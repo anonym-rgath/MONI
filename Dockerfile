@@ -14,8 +14,8 @@ FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916
 
 WORKDIR /app
 
-# zlib1g-Fix (deb13u1) liegt noch nicht im Basis-Image; entfällt mit einem neueren Digest
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g \
+# zlib1g- und libzstd1-Fix (deb13u1, CVE-2026-124851) liegen noch nicht im Basis-Image; entfällt mit einem neueren Digest
+RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 \
     && rm -rf /var/lib/apt/lists/*
 
 # pip und setuptools werden zur Laufzeit nicht gebraucht; ohne sie entfallen ihre mitgelieferten Abhängigkeiten (Trivy)
@@ -53,6 +53,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     supervisor \
     curl \
     zlib1g \
+    libzstd1 \
     && sed -i 's|^user .*|# user directive disabled for non-root runtime;|' /etc/nginx/nginx.conf \
     && sed -i 's|^pid .*|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
     && sed -i 's|^[[:space:]]*error_log .*|error_log /dev/stderr warn;|' /etc/nginx/nginx.conf \
