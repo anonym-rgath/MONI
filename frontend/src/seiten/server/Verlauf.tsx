@@ -31,7 +31,7 @@ export const Verlauf = memo(function Verlauf({ serverId, snapshot, bereich, onBe
   return (
     <section aria-labelledby="verlauf-h" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="verlauf-h" className="m-0 text-[1.0625rem] font-semibold">{t('server.verlauf', { zeitraum: t(`server.l${bereich}`) })}</h2>
+        <h2 id="verlauf-h" className="m-0 text-[1.0625rem] font-medium">{t('server.verlauf', { zeitraum: t(`server.l${bereich}`) })}</h2>
         <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={onBereich}
           optionen={BEREICHE.map((b) => ({ id: b.id, text: t(`server.z${b.id}` as TextSchluessel) }))} />
       </div>
@@ -45,10 +45,10 @@ export const Verlauf = memo(function Verlauf({ serverId, snapshot, bereich, onBe
           ]} />
         ) : (
           <figure className="m-0 flex flex-col gap-1 rounded-[14px] border border-border bg-surface p-4">
-            <figcaption><h3 className="m-0 text-base font-semibold">{t('server.netzwerk')}</h3><p className="m-0 text-sm text-muted">{t('server.keineVerlaufsdaten')}</p></figcaption>
+            <figcaption><h3 className="m-0 text-base font-medium">{t('server.netzwerk')}</h3><p className="m-0 text-sm text-muted">{t('server.keineVerlaufsdaten')}</p></figcaption>
           </figure>
         )}
-        <Diagramm serverId={serverId} bereichMs={ms} titel={t('server.diagrammTemp')} reihen={[{ metric: 'moni_host_temperature_celsius', name: t('server.temperatur'), format: fmt('moni_host_temperature_celsius') }]} />
+        <Diagramm optional serverId={serverId} bereichMs={ms} titel={t('server.diagrammTemp')} reihen={[{ metric: 'moni_host_temperature_celsius', name: t('server.temperatur'), format: fmt('moni_host_temperature_celsius') }]} />
       </div>
     </section>
   )

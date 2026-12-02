@@ -26,7 +26,7 @@ function PublicUrl({ wert, onGespeichert }: { wert: string; onGespeichert: () =>
   }
   return (
     <section aria-labelledby="public-url-h" className="flex max-w-xl flex-col gap-3">
-      <h2 id="public-url-h" className="m-0 text-[1.0625rem] font-semibold">{t('verwaltung.publicUrlTitel')}</h2>
+      <h2 id="public-url-h" className="m-0 text-[1.0625rem] font-medium">{t('verwaltung.publicUrlTitel')}</h2>
       <Formular onSubmit={senden} absenden={t('verwaltung.publicUrlSpeichern')}>
         <Feld label={t('verwaltung.fPublicUrl')} hinweis={t('verwaltung.fPublicUrlHinweis')} value={url} onChange={(e) => setUrl(e.target.value)} required inputMode="url" autoComplete="off" spellCheck={false} />
       </Formular>
@@ -46,7 +46,7 @@ function Karte({ a, basis, onBearbeiten, onLoeschen, onMeldung }: { a: OidcAnbie
   }
   return (
     <li className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface px-5 py-4.5">
-      <h3 className="m-0 text-base font-semibold">{a.label}</h3>
+      <h3 className="m-0 text-base font-medium">{a.label}</h3>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         <dt className="text-muted">{t('verwaltung.fKennung')}</dt><dd className="num m-0">{a.id}</dd>
         <dt className="text-muted">{t('verwaltung.fIssuer')}</dt><dd className="num m-0 break-all">{a.issuer}</dd>
@@ -81,7 +81,7 @@ export function Anmeldeanbieter() {
           <PublicUrl wert={konfig.data.public_url ?? ''} onGespeichert={() => setMeldung(t('verwaltung.publicUrlGespeichert'))} />
           <section aria-labelledby="anbieter-h" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="anbieter-h" className="m-0 text-[1.0625rem] font-semibold">{t('verwaltung.anbieterTitel')}</h2>
+              <h2 id="anbieter-h" className="m-0 text-[1.0625rem] font-medium">{t('verwaltung.anbieterTitel')}</h2>
               <Knopf art="haupt" onClick={() => { setMeldung(''); setBearbeite('neu') }}>{t('verwaltung.anbieterAnlegen')}</Knopf>
             </div>
             {konfig.data.providers.length === 0 && <Leerzustand text={t('verwaltung.anbieterLeer')} />}

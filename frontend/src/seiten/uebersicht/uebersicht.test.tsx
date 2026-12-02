@@ -112,7 +112,8 @@ describe('Übersicht', () => {
     await zeige()
     const karte = (await screen.findByRole('heading', { level: 3, name: 'vps-backup' })).closest('a')!
     expect(karte).toHaveAttribute('href', '/server/13')
-    expect(within(karte).getAllByText('keine Daten')).toHaveLength(5) // vier Kennzahlen und Container
+    expect(within(karte).getAllByText('keine Daten')).toHaveLength(4) // vier Kennzahlen
+    expect(within(karte).getByText('Container: keine Daten')).toBeInTheDocument()
     expect(karte).not.toHaveTextContent('NaN')
     expect(karte).toHaveTextContent('Nicht erreichbar')
     expect(karte).toHaveTextContent('Agent · Token')

@@ -46,7 +46,7 @@ export function Verlauf() {
               <tr key={e.id} className="border-t border-border">
                 <Zelle num>{e.ts ? lokal(Date.parse(e.ts), jetzt) : t('alarme.ohneSchwere')}</Zelle>
                 <Zeilenkopf>{EREIGNIS[e.event] ? t(EREIGNIS[e.event]!) : e.event}</Zeilenkopf>
-                <td className={`px-4 py-2.5 font-semibold ${e.severity === 'critical' ? 'text-crit' : e.severity === 'warning' ? 'text-warn' : 'text-muted'}`}>
+                <td className={`px-4 py-2.5 font-medium ${e.severity === 'critical' ? 'text-crit' : e.severity === 'warning' ? 'text-warn' : 'text-muted'}`}>
                   {e.severity ? t(e.severity === 'critical' ? 'alarme.kritisch' : 'alarme.warnung') : t('alarme.ohneSchwere')}
                 </td>
                 <Zelle>{e.rule_name}</Zelle>

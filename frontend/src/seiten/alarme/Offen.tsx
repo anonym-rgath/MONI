@@ -28,7 +28,7 @@ export function Offen() {
       {alarme.isPending && <Ladezustand text={t('alarme.laden')} />}
       {alarme.data && (
         <>
-          <h2 id="offen-h" className="m-0 text-[1.0625rem] font-semibold">{offen.length === 1 ? t('alarme.offenEins') : t('alarme.offenMehr', { n: offen.length })}</h2>
+          <h2 id="offen-h" className="m-0 text-[1.0625rem] font-medium">{offen.length === 1 ? t('alarme.offenEins') : t('alarme.offenMehr', { n: offen.length })}</h2>
           {offen.length === 0 && <Leerzustand text={t('alarme.keine')} />}
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {offen.map((a) => {
@@ -43,9 +43,9 @@ export function Offen() {
               const stumm = a.muted ? ((srv && stummBis(srv, jetzt)) || t('status.stumm').toLowerCase()) : null
               return (
                 <li key={`${a.rule.id}-${a.server.id}-${JSON.stringify(a.labels)}`} className={`flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[14px] border border-border border-l-4 bg-surface px-4.5 py-4 ${FARBE[a.severity]}`}>
-                  <span className="min-w-19 font-semibold">{t(a.severity === 'critical' ? 'alarme.kritisch' : 'alarme.warnung')}</span>
+                  <span className="min-w-19 font-medium">{t(a.severity === 'critical' ? 'alarme.kritisch' : 'alarme.warnung')}</span>
                   <div className="flex min-w-60 flex-1 flex-col gap-0.5 text-text">
-                    <span className="font-semibold">
+                    <span className="font-medium">
                       {a.rule.name}{t('alarme.trenner')}
                       <Link to={`/server/${a.server.id}`} className="underline underline-offset-3">{a.server.name}</Link>
                     </span>

@@ -6,9 +6,10 @@ import socket
 
 log = logging.getLogger(__name__)
 
+# Schreibgeschützte Abbilder (squashfs, erofs) sind per Bauart voll und würden einen falschen Speicher-Alarm auslösen.
 PSEUDO_FS = frozenset({
     "proc", "sysfs", "tmpfs", "devtmpfs", "devpts", "overlay", "cgroup", "cgroup2",
-    "mqueue", "nsfs", "squashfs", "tracefs", "debugfs", "securityfs", "pstore", "bpf",
+    "mqueue", "nsfs", "squashfs", "erofs", "tracefs", "debugfs", "securityfs", "pstore", "bpf",
     "autofs", "fusectl", "configfs", "binfmt_misc", "hugetlbfs", "rpc_pipefs", "ramfs",
 })
 SKIP_MOUNT_PREFIXES = ("/proc", "/sys", "/dev", "/run", "/var/lib/docker", "/snap")

@@ -48,7 +48,8 @@ function schwelle(regeln: Regel[] | undefined, metric: string, serverId: number,
 
 const parseLabel = (l: string | undefined): Record<string, string> => { const [k, ...v] = (l ?? '').split(':'); return k ? { [k]: v.join(':') } : {} }
 
-export function Diagramm({ serverId, titel, reihen, bereichMs }: { serverId: number; titel: string; reihen: Reihe[]; bereichMs: number }) {
+// optional: ohne Daten im Zeitraum entfällt das Diagramm ganz (z. B. Temperatur ohne Sensor) statt einer leeren Kachel
+export function Diagramm({ serverId, titel, reihen, bereichMs, optional = false }: { serverId: number; titel: string; reihen: Reihe[]; bereichMs: number; optional?: boolean }) {
   const regeln = useRegeln()
   const abfragen = useQueries({ queries: reihen.map((r) => verlaufOptionen(serverId, r.metric, r.label, bereichMs)) })
   const fehler = abfragen.find((q) => q.error)?.error
@@ -72,13 +73,16 @@ export function Diagramm({ serverId, titel, reihen, bereichMs }: { serverId: num
     teile.push(t(Math.max(...linien.map((l) => spitze(l.punkte))) >= grenze ? 'server.schwelleUeber' : 'server.schwelleUnter', { art: t(regel!.art), wert: fmt(grenze) }))
   }
   const zusammenfassung = teile.join('; ')
-  const lang = bereichMs > 86_400_000
-  const zeit = new Intl.DateTimeFormat('de-DE', lang ? { dateStyle: 'short' } : { timeStyle: 'short' })
+  const daten = zusammenfuehren(linien)
+  const spanne = daten.length > 1 ? daten.at(-1)!.ts - daten[0]!.ts : 0
+  // Spannen unter 15 Minuten brauchen Sekunden, sonst steht dieselbe Uhrzeit mehrfach an der Achse
+  const zeit = new Intl.DateTimeFormat('de-DE', bereichMs > 86_400_000 ? { dateStyle: 'short' } : spanne < 900_000 ? { timeStyle: 'medium' } : { timeStyle: 'short' })
+  if (optional && !laedt && !fehler && linien.length === 0) return null
 
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
       <figcaption className="flex flex-col gap-1">
-        <h3 className="m-0 text-base font-semibold">{titel}</h3>
+        <h3 className="m-0 text-base font-medium">{titel}</h3>
         {fehler && <Hinweis art="fehler">{fehlertext(fehler)}</Hinweis>}
         {laedt && <p className="m-0 text-sm text-muted">{t('server.verlaufLaedt')}</p>}
         {!laedt && (zusammenfassung || !fehler) && <p className="num m-0 text-sm text-muted">{zusammenfassung || t('server.keineVerlaufsdaten')}</p>}
@@ -86,10 +90,10 @@ export function Diagramm({ serverId, titel, reihen, bereichMs }: { serverId: num
       {linien.length > 0 && (
         <div role="img" aria-label={`${titel}. ${zusammenfassung}`}>
           <ResponsiveContainer width="100%" height={HOEHE} initialDimension={{ width: 600, height: HOEHE }}>
-            <LineChart data={zusammenfuehren(linien)} accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+            <LineChart data={daten} accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="ts" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => zeit.format(v)} stroke="var(--muted)" tick={{ fill: 'var(--muted)', fontSize: 12 }} />
-              <YAxis width={64} domain={[0, (m: number) => Math.max(m, grenze ?? 0)]} tickFormatter={(v: number) => fmt(v)} stroke="var(--muted)" tick={{ fill: 'var(--muted)', fontSize: 12 }} />
+              <YAxis width={80} domain={[0, (m: number) => Math.max(m, grenze ?? 0)]} tickFormatter={(v: number) => fmt(v)} stroke="var(--muted)" tick={{ fill: 'var(--muted)', fontSize: 12 }} />
               <Tooltip formatter={(v) => fmt(Number(v))} labelFormatter={(v) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'medium' }).format(Number(v))} contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }} />
               {grenze !== null && (
                 <ReferenceLine y={grenze} stroke="var(--warn)" strokeDasharray="2 4" strokeWidth={2} label={{ value: t('server.schwelleLinie', { art: t(regel!.art), wert: fmt(grenze) }), position: 'insideTopRight', fill: 'var(--warn)', fontSize: 12 }} />

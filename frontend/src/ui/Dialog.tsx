@@ -33,7 +33,7 @@ export function Dialog({ titel, offen, onClose, breit = false, gesperrt = false,
     >
       {offen && (
         <div className="flex flex-col gap-4">
-          <h2 id={titelId} className="m-0 text-[1.0625rem] font-semibold">{titel}</h2>
+          <h2 id={titelId} className="m-0 text-[1.0625rem] font-medium">{titel}</h2>
           {children}
         </div>
       )}

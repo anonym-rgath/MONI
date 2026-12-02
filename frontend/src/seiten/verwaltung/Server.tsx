@@ -68,7 +68,7 @@ export function Server() {
                 <Zeilenkopf>{s.name}</Zeilenkopf>
                 <Zelle>{t(art(s))}</Zelle>
                 <Zelle><Statusmarke ton={st.ton}>{t(st.text)}</Statusmarke></Zelle>
-                <Zelle><span className="num break-all">{s.url}</span></Zelle>
+                <Zelle><span className="num break-all">{s.url ?? '–'}</span></Zelle>
                 <Zelle num>{tag(s.cert_not_after)}</Zelle>
                 <Zelle>
                   <div className="flex flex-wrap gap-2">

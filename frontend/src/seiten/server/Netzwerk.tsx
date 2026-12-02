@@ -20,7 +20,8 @@ export function Netzwerk({ serverId, snapshot }: { serverId: number; snapshot: S
     const serie = daten?.series.find((s) => s.labels.interface === name)
     return serie ? rateDerSerie(punkteDerSerie(serie.points)).at(-1)?.avg : undefined
   }
-  const liste = snapshot?.host?.network ?? []
+  // Virtuelle Schnittstellen ohne jeden Verkehr (bond0, tunl0 …) verdecken sonst die echten
+  const liste = (snapshot?.host?.network ?? []).filter((n) => !(istZahl(n.rx_bytes) && istZahl(n.tx_bytes) && n.rx_bytes + n.tx_bytes === 0))
   if (liste.length === 0) return <Leerzustand text={t('server.keineSchnittstellen')} />
   return (
     <Tabelle id="netzwerk-h" titel={t('server.netzwerk')} kopf={[t('server.schnittstelle'), t('server.empfangenJeS'), t('server.gesendetJeS'), t('server.gesamt')]}>

@@ -30,8 +30,8 @@ export function Dateisysteme({ snapshot }: { snapshot: Snapshot | undefined }) {
     <Tabelle id="dateisysteme-h" titel={t('server.dateisysteme')} kopf={[t('server.einhaengepunkt'), t('server.geraet'), t('server.typ'), t('server.belegt'), t('server.auslastung')]}>
       {liste.map((f, i) => (
         <tr key={`${f.mountpoint}-${i}`} className="border-b border-border last:border-0">
-          <Zeilenkopf>{f.mountpoint ?? nv}</Zeilenkopf>
-          <Zelle>{f.device ?? nv}</Zelle>
+          <Zeilenkopf umbrechen>{f.mountpoint ?? nv}</Zeilenkopf>
+          <Zelle><span className="break-all">{f.device ?? nv}</span></Zelle>
           <Zelle>{f.fstype ?? nv}</Zelle>
           <Zelle num>{istZahl(f.used_bytes) && istZahl(f.total_bytes) ? t('server.belegtVon', { genutzt: formatWert('moni_filesystem_used_bytes', f.used_bytes), gesamt: formatWert('moni_filesystem_size_bytes', f.total_bytes) }) : nv}</Zelle>
           <Zelle num><Auslastung prozent={f.usage_percent} /></Zelle>

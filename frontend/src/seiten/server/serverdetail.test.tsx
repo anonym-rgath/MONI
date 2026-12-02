@@ -87,7 +87,8 @@ describe('Verlauf', () => {
   test('ohne Regel keine Schwelle; ohne Daten der Hinweis', async () => {
     await zeige({ regeln: [], verlauf: (m) => (m === 'moni_host_cpu_usage_percent' ? punkte(10, 30) : []) })
     expect(await screen.findByText('Ø 20 %, Spitze 30 %')).toBeInTheDocument()
-    expect((await screen.findAllByText('Für diesen Zeitraum liegen keine Daten vor.')).length).toBe(3)
+    expect((await screen.findAllByText('Für diesen Zeitraum liegen keine Daten vor.')).length).toBe(2) // RAM, Netzwerk
+    expect(screen.queryByRole('heading', { level: 3, name: 'Temperatur' })).not.toBeInTheDocument() // ohne Sensor keine leere Kachel
   })
 
   test('Netzwerk-Diagramm nutzt das Interface mit den meisten empfangenen Bytes, nie lo; gesendet ist eine zweite Reihe', async () => {
