@@ -14,7 +14,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 
-from .. import netguard, pki
+from .. import __version__, netguard, pki
 from ..auth import audit
 from ..auth.sessions import SessionStore
 from ..collector import Collector
@@ -78,7 +78,8 @@ class AgentClient:
         """Mit `ssl_context` (mTLS) meldet das Client-Zertifikat an, ohne Authorization-Header."""
         self._base = url.rstrip("/")
         auth = {} if ssl_context is not None else {"Authorization": f"Bearer {token}"}
-        self._headers = {**headers, **auth, "Accept": "application/json"}
+        # Eigener User-Agent: Cloudflares Browser Integrity Check sperrt "Python-urllib" (Fehler 1010); ein Header des Admins geht vor
+        self._headers = {"User-Agent": f"moni/{__version__}", **headers, **auth, "Accept": "application/json"}
         self._timeout = timeout
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, netguard.HTTPHandler,
                                                    netguard.HTTPSHandler(context=ssl_context or _system_context()))
