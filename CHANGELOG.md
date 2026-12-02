@@ -4,6 +4,30 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 [Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
 `backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
 
+## [2.1.1] – 2026-12-02
+
+Fehlerbehebungen, keine Migration. Ein Rückweg auf 2.1.0 ist möglich.
+
+### Behoben
+
+- **Agents hinter Cloudflare erreichbar:** Der Manager ruft Agents mit eigenem User-Agent `moni/<version>` ab. Bisher
+  meldete er sich als `Python-urllib`, Cloudflares Browser Integrity Check sperrte das (Fehler 1010), und die Oberfläche
+  zeigte „Agent lehnt Token ab“. Ein als Zusatz-Header gesetzter `User-Agent` geht weiterhin vor.
+- **Kein falscher Speicher-Alarm mehr:** Schreibgeschützte `erofs`-Abbilder zählen wie `squashfs` nicht als Dateisystem.
+- **Serverdetail:** Lange Einhängepunkte brechen um statt die Tabelle zu verbreitern; Schnittstellen ohne jeden Verkehr
+  sind ausgeblendet; Diagramm-Achsen zeigen Werte vollständig und bei kurzen Spannen Sekunden; ohne Temperaturdaten
+  entfällt das leere Temperatur-Diagramm.
+- **Oberfläche:** Kopfzeile auf schmalen Bildschirmen zweizeilig, Alarmzähler nur bei offenen Alarmen, ruhigere
+  Schriftgewichte, klarere Texte in Übersicht und Serverkarte.
+
+### Sicherheit
+
+- Image zieht `libzstd1` aus dem Debian-Update (CVE-2026-124851).
+
+### Abhängigkeiten
+
+- fastapi 0.163.1; für Tests httpx2 2.16.2 und msw 3.0.6.
+
 ## [2.1.0] – 2026-11-16
 
 Schließt die niedrigen Befunde N1–N9 aus dem Security-Audit vom 16.11.2026. Das Update von 2.0.1 ist vorab mit
