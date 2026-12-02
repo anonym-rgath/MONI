@@ -37,7 +37,7 @@ export function Serverkarte({ server, zustand, jetzt }: { server: Server; zustan
     <Link to={`/server/${server.id}`} className={`flex flex-1 flex-col gap-3.5 rounded-[14px] border border-t-4 border-border bg-surface p-4.5 ${m.rand}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="m-0 text-[1.0625rem] font-semibold">{server.name}</h3>
+          <h3 className="m-0 text-[1.0625rem] font-medium">{server.name}</h3>
           <div className="mt-0.5 text-[0.8125rem] text-muted">{t(art(server))}</div>
         </div>
         <Statusmarke ton={m.ton}>{t(m.text)}</Statusmarke>
@@ -49,7 +49,7 @@ export function Serverkarte({ server, zustand, jetzt }: { server: Server; zustan
         <Balken name={t('karte.temperatur')} wert={sm?.temperature_max_c} einheit="°C" grenzen={TEMPERATUR} />
       </dl>
       <div className="mt-auto flex flex-wrap justify-between gap-x-3 gap-y-1.5 border-t border-border pt-3 text-[0.8125rem] text-muted">
-        <span>{laeuft ? t('karte.container', { laufen: sm.containers_running!, gesamt: sm.containers_total! }) : t('karte.keineDaten')}</span>
+        <span>{laeuft ? t('karte.container', { laufen: sm.containers_running!, gesamt: sm.containers_total! }) : t('karte.containerUnbekannt')}</span>
         <span>{rechts}</span>
       </div>
     </Link>

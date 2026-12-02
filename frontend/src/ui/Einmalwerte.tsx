@@ -38,7 +38,7 @@ export function Einmalwerte({ titel, werte, onFertig, bestaetigung = t('einmalwe
 
   return (
     <section className="flex flex-col gap-4.5">
-      <h2 ref={titelRef} tabIndex={-1} className="text-[1.0625rem] font-semibold">{titel}</h2>
+      <h2 ref={titelRef} tabIndex={-1} className="text-[1.0625rem] font-medium">{titel}</h2>
       <ul className="num grid grid-cols-1 gap-1.5 rounded-lg bg-bg p-3 text-lg sm:grid-cols-2">
         {werte.map((w) => <li key={w}>{w}</li>)}
       </ul>

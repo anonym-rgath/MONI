@@ -75,7 +75,8 @@ def test_filesystems_filters_and_dedupes(tmp_path, monkeypatch):
           "/dev/root / ext4 rw 0 0\nproc /proc proc rw 0 0\ntmpfs /run tmpfs rw 0 0\n"
           "/dev/sda1 /mnt/data ext4 rw 0 0\n"
           "overlay /var/lib/docker/overlay2/x/merged overlay rw 0 0\n"
-          "/dev/root /home ext4 rw 0 0\n")
+          "/dev/root /home ext4 rw 0 0\n"
+          "/dev/vda2 /oldroot erofs ro 0 0\n")
     class St: f_blocks, f_bfree, f_bavail, f_frsize = 1000, 400, 300, 4096
     seen = []
     monkeypatch.setattr(host.os, "statvfs", lambda p: seen.append(p) or St)

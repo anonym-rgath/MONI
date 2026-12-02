@@ -14,8 +14,8 @@ export function Balken({ name, wert, einheit, grenzen }: { name: string; wert: n
   const wort = stufe === 'crit' ? ` ${t('karte.wortKritisch')}` : stufe === 'warn' ? ` ${t('karte.wortWarnung')}` : ''
   const breite = da ? Math.min(100, Math.max(0, (wert / grenzen.max) * 100)) : 0
   return (
-    <div className="grid grid-cols-[minmax(84px,auto)_minmax(40px,1fr)_auto] items-center gap-2.5 text-sm">
-      <dt className="text-muted">{name}</dt>
+    <div className="grid grid-cols-[minmax(84px,max-content)_minmax(40px,1fr)_auto] items-center gap-2.5 text-sm">
+      <dt className="max-w-40 truncate text-muted" title={name}>{name}</dt>
       <dd aria-hidden="true" className="m-0 h-1.5 overflow-hidden rounded-[3px] bg-track">
         <span className={`block h-full ${FUELLUNG[stufe]}`} style={{ width: `${breite}%` }} />
       </dd>

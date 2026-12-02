@@ -14,7 +14,7 @@ const START: Record<Stage, string> = {
 
 function KeineBerechtigung() {
   useTitel(t('waechter.keineBerechtigung'))
-  return <h1 tabIndex={-1} className="text-[1.625rem] leading-tight font-semibold">{t('waechter.keineBerechtigung')}</h1>
+  return <h1 tabIndex={-1} className="text-[1.625rem] leading-tight font-medium">{t('waechter.keineBerechtigung')}</h1>
 }
 
 // Lässt nur durch, wenn die Sitzung genau in der verlangten Stage ist; sonst geht es zur passenden Seite der echten Stage.

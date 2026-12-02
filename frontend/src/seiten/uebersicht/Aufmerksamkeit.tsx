@@ -44,7 +44,7 @@ export function Aufmerksamkeit({ probleme, uebrige, alarme, regeln, jetzt }: { p
   const stumm = uebrige.filter((s) => zustand(s, alarme, jetzt) === 'stumm').length
   return (
     <section aria-labelledby="att-h" className={`flex flex-col gap-3 ${BOX}`}>
-      <h2 id="att-h" className="m-0 text-[1.0625rem] font-semibold">
+      <h2 id="att-h" className="m-0 text-[1.0625rem] font-medium">
         {probleme.length === 1 ? t('uebersicht.attentionEins') : t('uebersicht.attentionMehr', { n: probleme.length })}
       </h2>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -52,8 +52,8 @@ export function Aufmerksamkeit({ probleme, uebrige, alarme, regeln, jetzt }: { p
           const z = zeile(s, alarme, regeln, jetzt)
           return (
             <li key={s.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className={`min-w-24 font-semibold ${FARBE[z.schwere]}`}>{t(z.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}</span>
-              <Link to={`/server/${s.id}`} className="font-semibold underline underline-offset-3">{s.name}</Link>
+              <span className={`min-w-24 font-medium ${FARBE[z.schwere]}`}>{t(z.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}</span>
+              <Link to={`/server/${s.id}`} className="font-medium underline underline-offset-3">{s.name}</Link>
               <span>{z.text}</span>
               {stummBis(s, jetzt) && <span className="text-muted">{stummBis(s, jetzt)}</span>}
               {z.seit != null && <span className="text-muted">{t('uebersicht.seit', { dauer: dauer(sekundenSeit(z.seit, jetzt)) })}</span>}
@@ -62,7 +62,7 @@ export function Aufmerksamkeit({ probleme, uebrige, alarme, regeln, jetzt }: { p
         })}
       </ul>
       <p className="m-0 text-muted">
-        {t('uebersicht.uebrige', { n: uebrige.length, m: stumm })}{' '}
+        {uebrige.length > 0 && <>{t(stumm > 0 ? 'uebersicht.uebrigeStumm' : 'uebersicht.uebrige', { n: uebrige.length, m: stumm })}{'. '}</>}
         <Link to="/alarme" className="text-accent underline underline-offset-3">{t('uebersicht.alleAlarme')}</Link>
       </p>
     </section>

@@ -23,9 +23,9 @@ export function Konto() {
   const oidc = user.kind === 'oidc'
   return (
     <>
-      <h1 tabIndex={-1} className="text-[1.625rem] leading-tight font-semibold">{t('seiten.konto')}</h1>
+      <h1 tabIndex={-1} className="text-[1.625rem] leading-tight font-medium">{t('seiten.konto')}</h1>
       <section aria-labelledby="konto-profil" className={karte}>
-        <h2 id="konto-profil" className="text-[1.0625rem] font-semibold">{t('konto.profil')}</h2>
+        <h2 id="konto-profil" className="text-[1.0625rem] font-medium">{t('konto.profil')}</h2>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
           <dt className="text-muted">{t('konto.name')}</dt><dd>{user.name}</dd>
           <dt className="text-muted">{t('konto.email')}</dt><dd>{user.email}</dd>
@@ -52,7 +52,7 @@ function Passwort() {
   const [fertig, setFertig] = useState(false)
   return (
     <section aria-labelledby="konto-passwort" className={karte}>
-      <h2 id="konto-passwort" className="text-[1.0625rem] font-semibold">{t('konto.passwortTitel')}</h2>
+      <h2 id="konto-passwort" className="text-[1.0625rem] font-medium">{t('konto.passwortTitel')}</h2>
       {fertig && <Hinweis>{t('konto.passwortGeaendert')}</Hinweis>}
       <Formular
         absenden={t('konto.passwortTitel')}
@@ -75,7 +75,7 @@ function Darstellung() {
   const { wahl, setzen } = useDarstellung()
   return (
     <fieldset className={karte}>
-      <legend className="px-1 text-[1.0625rem] font-semibold">{t('konto.darstellungTitel')}</legend>
+      <legend className="px-1 text-[1.0625rem] font-medium">{t('konto.darstellungTitel')}</legend>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         {WAHLEN.map((o) => (
           <label key={o.wahl} className="flex min-h-11 cursor-pointer items-center gap-2">

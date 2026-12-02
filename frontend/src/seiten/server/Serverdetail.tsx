@@ -27,7 +27,7 @@ function Unbekannt() {
   useTitel(t('server.nichtGefunden'))
   return (
     <>
-      <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-semibold">{t('seiten.server')}</h1>
+      <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{t('seiten.server')}</h1>
       <Leerzustand text={t('server.nichtGefunden')}><Link to="/" className="text-accent underline underline-offset-3">{t('server.zurUebersicht')}</Link></Leerzustand>
     </>
   )
@@ -51,7 +51,7 @@ function Detail({ id }: { id: number }) {
   const s = server.data
   useTitel(s?.name ?? t('seiten.server'))
 
-  const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-semibold">{s?.name ?? t('seiten.server')}</h1>
+  const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('seiten.server')}</h1>
   if (!s) {
     const fehlt = server.error instanceof ApiFehler && server.error.status === 404
     return (
@@ -95,7 +95,7 @@ function Detail({ id }: { id: number }) {
           {user?.role === 'admin' && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
         </div>
         <p className="m-0">
-          {problem ? <><span className={`font-semibold ${FARBE[problem.schwere]}`}>{t(problem.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}:</span> {problem.text}</>
+          {problem ? <><span className={`font-medium ${FARBE[problem.schwere]}`}>{t(problem.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}:</span> {problem.text}</>
             : s.enabled ? t('server.keineProbleme') : t('server.ausgeschaltet')}
         </p>
         <p className="m-0 text-sm text-muted">{meta}</p>

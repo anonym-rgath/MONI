@@ -97,8 +97,8 @@ describe('Rahmen', () => {
     expect(screen.getByText('Robin · Admin')).toBeInTheDocument()
   })
 
-  test('Alarmzähler steht auch als Text da', async () => {
+  test('ohne offene Alarme kein Zähler, keine rote Null', async () => {
     await zeigeRahmen(sitzungAdmin)
-    expect(screen.getByRole('link', { name: 'Alarme 0 offen' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Alarme' })).toBeInTheDocument()
   })
 })

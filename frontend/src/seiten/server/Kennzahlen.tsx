@@ -41,7 +41,7 @@ export function Kennzahlen({ snapshot }: { snapshot: Snapshot | undefined }) {
           <dt className="text-[0.8125rem] text-muted">{k.label}</dt>
           <dd className={`m-0 text-[1.375rem] font-medium ${k.wert ? 'num' : 'text-muted'}`}>
             {k.wert ?? t('server.nv')}
-            {k.unter && <span className="block font-sans text-[0.8125rem] font-normal text-muted">{k.unter}</span>}
+            {k.unter && <span className="block truncate font-sans text-[0.8125rem] font-normal text-muted" title={k.unter}>{k.unter}</span>}
           </dd>
         </div>
       ))}

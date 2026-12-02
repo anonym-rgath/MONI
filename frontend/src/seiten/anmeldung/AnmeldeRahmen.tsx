@@ -19,5 +19,5 @@ export function AnmeldeRahmen({ children }: { children: ReactNode }) {
 }
 
 export function Ueberschrift({ children }: { children: ReactNode }) {
-  return <h1 tabIndex={-1} className="mb-4.5 text-[1.375rem] font-semibold">{children}</h1>
+  return <h1 tabIndex={-1} className="mb-4.5 text-[1.375rem] font-medium">{children}</h1>
 }

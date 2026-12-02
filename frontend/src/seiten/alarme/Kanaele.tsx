@@ -33,7 +33,7 @@ function Karte({ kanal, onBearbeiten, onLoeschen }: { kanal: Kanal; onBearbeiten
   return (
     <li className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface px-5 py-4.5">
       <div>
-        <h3 className="m-0 text-base font-semibold">{kanal.name}{!kanal.enabled && <span className="ml-2 text-sm font-normal text-muted">({t('alarme.kanalAus')})</span>}</h3>
+        <h3 className="m-0 text-base font-medium">{kanal.name}{!kanal.enabled && <span className="ml-2 text-sm font-normal text-muted">({t('alarme.kanalAus')})</span>}</h3>
         <div className="text-sm text-muted">{art(kanal)}</div>
       </div>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
@@ -69,7 +69,7 @@ export function Kanaele() {
     <div className="flex flex-col gap-6">
       <section aria-labelledby="kanaele-h" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="kanaele-h" className="m-0 text-[1.0625rem] font-semibold">{t('alarme.kanaele')}</h2>
+          <h2 id="kanaele-h" className="m-0 text-[1.0625rem] font-medium">{t('alarme.kanaele')}</h2>
           <Knopf art="haupt" onClick={() => { setMeldung(''); setBearbeite('neu') }}>{t('alarme.kanalAnlegen')}</Knopf>
         </div>
         <Meldung text={meldung} />
