@@ -406,7 +406,9 @@ class _Handler(BaseHTTPRequestHandler):
             except OSError:
                 pass
             return
-        if self.path.startswith("/good/"):
+        if self.path == "/ua":
+            r = (200, json.dumps({"ua": self.headers.get("User-Agent")}).encode())
+        elif self.path.startswith("/good/"):
             r = (200, json.dumps(snap(int(time.time())) if self.path.endswith("/snapshot") else {}).encode())
         else:
             r = routes.get(self.path.split("?")[0], (404, b""))
@@ -449,6 +451,13 @@ def test_agent_client_errors(http_url, monkeypatch, path, message, fatal):
         AgentClient(http_url, "geheim-token", {"X-A": "geheim-header"}, 0.3).get(path)
     assert e.value.message == message and e.value.fatal is fatal
     assert e.value.__context__ is None and "geheim" not in repr(e.value) + str(e.value)
+
+
+def test_agent_client_sends_own_user_agent(http_url):
+    from moni import __version__
+    # ohne eigenen User-Agent sperrt Cloudflare (Browser Integrity Check) den Abruf mit Fehler 1010
+    assert AgentClient(http_url, "t", {}, 2).get("/ua") == {"ua": f"moni/{__version__}"}
+    assert AgentClient(http_url, "t", {"User-Agent": "eigener"}, 2).get("/ua") == {"ua": "eigener"}
 
 
 def test_agent_client_ok_and_unreachable(http_url):
