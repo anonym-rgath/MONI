@@ -129,7 +129,7 @@ describe('Übersicht', () => {
     daten()
     await zeige()
     const tr = await zeileVon('vps-backup')
-    expect(within(tr).getAllByText('keine Daten')).toHaveLength(4) // CPU, RAM, Speicher, Container
+    expect(within(tr).getAllByText('keine Daten')).toHaveLength(5) // CPU, RAM, Speicher, Temperatur, Container
     expect(tr).not.toHaveTextContent('NaN')
     expect(tr).toHaveTextContent('Nicht erreichbar')
     expect(tr).toHaveTextContent('Agent · Token')
@@ -202,6 +202,21 @@ describe('Übersicht', () => {
     const legende = await screen.findByRole('list', { name: 'Legende' })
     await waitFor(() => expect(within(legende).getAllByRole('listitem')).toHaveLength(8))
     expect(screen.getByText('+ 2 weitere')).toBeInTheDocument()
+  })
+
+  test('Temperatur: ab 65 Warnung, ab 75 kritisch, ohne Wert keine Daten', async () => {
+    const mit = (c: number | null) => ({ ...serverPi, summary: { ...serverPi.summary!, temperature_max_c: c } })
+    daten([mit(70)], [])
+    const { unmount } = await zeige()
+    expect(await screen.findByText('70 °C Warnung')).toBeInTheDocument()
+    unmount()
+    daten([mit(80)], [])
+    const r2 = await zeige()
+    expect(await screen.findByText('80 °C kritisch')).toBeInTheDocument()
+    r2.unmount()
+    daten([mit(null)], [])
+    await zeige()
+    expect(within(await zeileVon('pi')).getAllByText('keine Daten')).toHaveLength(1)
   })
 
   test('Schwellen: CPU ab 85 kritisch', async () => {

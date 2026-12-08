@@ -9,16 +9,17 @@ import { stummBis } from './Aufmerksamkeit'
 import { brauchtAufmerksamkeit, sortiere, zustand } from './dringlichkeit'
 import { art, MARKE } from './marke'
 
-// D12 Paket 5: Standardregeln für CPU, RAM und Speicher
-const WARN = 75
-const KRIT = 85
+// D12 Paket 5: Standardregeln für CPU, RAM, Speicher (Prozent) und Temperatur (°C)
+const PROZENT = { warn: 75, crit: 85 }
+const TEMPERATUR = { warn: 65, crit: 75 }
 const ZAHL = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
 
-function Prozent({ wert, ort }: { wert: number | null | undefined; ort?: string }) {
+function Messwert({ wert, einheit, grenzen, ort }: { wert: number | null | undefined; einheit: string; grenzen: { warn: number; crit: number }; ort?: string }) {
   if (typeof wert !== 'number' || !Number.isFinite(wert)) return <Zelle><span className="text-muted">{t('karte.keineDaten')}</span></Zelle>
-  const wort = wert >= KRIT ? ` ${t('karte.wortKritisch')}` : wert >= WARN ? ` ${t('karte.wortWarnung')}` : ''
-  const farbe = wert >= KRIT ? 'text-crit' : wert >= WARN ? 'text-warn' : ''
-  return <Zelle num><span title={ort} className={farbe}>{`${ZAHL.format(wert)} %${wort}`}</span></Zelle>
+  const krit = wert >= grenzen.crit
+  const warn = wert >= grenzen.warn
+  const wort = krit ? ` ${t('karte.wortKritisch')}` : warn ? ` ${t('karte.wortWarnung')}` : ''
+  return <Zelle num><span title={ort} className={krit ? 'text-crit' : warn ? 'text-warn' : ''}>{`${ZAHL.format(wert)} ${einheit}${wort}`}</span></Zelle>
 }
 
 const FILTER = 'min-h-11 cursor-pointer rounded-lg border border-control px-3 text-sm aria-pressed:bg-surface-2 aria-pressed:font-medium'
@@ -28,7 +29,7 @@ export function Servertabelle({ server, alarme, jetzt }: { server: Server[]; ala
   const sortiert = sortiere(server, alarme, jetzt)
   const probleme = sortiert.filter((s) => brauchtAufmerksamkeit(s, alarme))
   const zeilen = nurProbleme ? probleme : sortiert
-  const kopf = [t('uebersicht.spName'), t('uebersicht.spStatus'), t('karte.cpu'), t('karte.ram'), t('karte.speicher'), t('uebersicht.kennContainer'), t('uebersicht.spZuletzt')]
+  const kopf = [t('uebersicht.spName'), t('uebersicht.spStatus'), t('karte.cpu'), t('karte.ram'), t('karte.speicher'), t('karte.temperatur'), t('uebersicht.kennContainer'), t('uebersicht.spZuletzt')]
   const filter = (
     <div role="group" aria-label={t('uebersicht.filter')} className="flex flex-wrap gap-1">
       <button type="button" aria-pressed={!nurProbleme} onClick={() => setNurProbleme(false)} className={FILTER}>{t('uebersicht.filterAlle', { n: sortiert.length })}</button>
@@ -54,9 +55,10 @@ export function Servertabelle({ server, alarme, jetzt }: { server: Server[]; ala
               </Link>
             </Zeilenkopf>
             <Zelle><Statusmarke ton={m.ton}>{t(m.text)}</Statusmarke></Zelle>
-            <Prozent wert={sm?.cpu_percent} />
-            <Prozent wert={sm?.memory_percent} />
-            <Prozent wert={sm?.filesystem_max?.percent} ort={sm?.filesystem_max?.mountpoint} />
+            <Messwert wert={sm?.cpu_percent} einheit="%" grenzen={PROZENT} />
+            <Messwert wert={sm?.memory_percent} einheit="%" grenzen={PROZENT} />
+            <Messwert wert={sm?.filesystem_max?.percent} einheit="%" grenzen={PROZENT} ort={sm?.filesystem_max?.mountpoint} />
+            <Messwert wert={sm?.temperature_max_c} einheit="°C" grenzen={TEMPERATUR} />
             <Zelle num>{container ?? <span className="text-muted">{t('karte.keineDaten')}</span>}</Zelle>
             <Zelle><span className="text-muted">{zuletzt}</span></Zelle>
           </tr>

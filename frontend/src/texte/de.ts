@@ -458,6 +458,7 @@ export const de = {
     cpu: 'CPU',
     ram: 'RAM',
     speicher: 'Speicher',
+    temperatur: 'Temperatur',
     keineDaten: 'keine Daten',
     wortWarnung: 'Warnung',
     wortKritisch: 'kritisch',
