@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { t } from '../texte/de'
 import { Fehlergrenze } from './Fehlergrenze'
+import { seite } from './FokusNachWechsel'
 import { Seitenleiste } from './Seitenleiste'
 
 export function Rahmen({ children }: { children: ReactNode }) {
@@ -36,7 +37,7 @@ export function Rahmen({ children }: { children: ReactNode }) {
           </header>
           <main id="inhalt" tabIndex={-1} className="mx-auto flex max-w-310 flex-col gap-6 px-5 pt-7 pb-12">
             {/* Renderfehler einer Seite lassen die Seitenleiste stehen; ein Seitenwechsel setzt die Grenze zurück */}
-            <Fehlergrenze key={pathname}>{children}</Fehlergrenze>
+            <Fehlergrenze key={seite(pathname)}>{children}</Fehlergrenze>
           </main>
         </div>
       </div>

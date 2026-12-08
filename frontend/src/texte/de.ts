@@ -200,7 +200,10 @@ export const de = {
     spZuletzt: 'Zuletzt',
   },
   server: {
-    brotkrumen: 'Brotkrumen',
+    reiterLabel: 'Bereiche des Servers',
+    ueberblick: 'Überblick',
+    alleContainer: 'Alle {n} ansehen',
+    alleAlarme: 'Alle Alarme',
     laden: 'Server wird geladen …',
     nichtGefunden: 'Server nicht gefunden.',
     zurUebersicht: 'Zur Übersicht',

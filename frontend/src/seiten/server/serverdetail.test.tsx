@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
 import { describe, expect, test, vi } from 'vitest'
-import type { Alarm, Regel, Server, Snapshot, Verlaufspunkt } from '../../api/typen'
+import type { Alarm, Regel, Server, Snapshot, Verlaufseintrag, Verlaufspunkt } from '../../api/typen'
 import { alarmSau, regelCpu, serverEins, serverSau, sitzungAdmin, sitzungBetrachter, snapshotSau } from '../../test/fixtures'
 import { zeigeApp } from '../../test/render'
 import { BASIS, problem, server, sitzungAntwort } from '../../test/server'
@@ -19,7 +19,7 @@ vi.mock('./Diagramm', async (original) => {
 
 const punkte = (...werte: number[]): Verlaufspunkt[] => werte.map((w, i) => [new Date(Date.UTC(2026, 10, 11, 9, i)).toISOString(), w])
 
-interface Daten { fehler?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; regeln?: Regel[]; alarme?: Alarm[]; verlauf?: (metric: string, label: string | null) => Verlaufspunkt[] }
+interface Daten { fehler?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; regeln?: Regel[]; alarme?: Alarm[]; verlauf?: (metric: string, label: string | null) => Verlaufspunkt[]; verlaufseintraege?: Verlaufseintrag[] }
 const anfragen: URL[] = []
 
 function daten(d: Daten = {}) {
@@ -30,6 +30,7 @@ function daten(d: Daten = {}) {
     http.get(`${BASIS}/servers/${s.id}/snapshot`, () => (d.snapshot === null ? problem(404, 'Noch kein Snapshot') : HttpResponse.json(d.snapshot ?? snapshotSau))),
     http.get(`${BASIS}/alert-rules`, () => HttpResponse.json(d.regeln ?? [regelCpu])),
     http.get(`${BASIS}/alerts`, () => HttpResponse.json(d.alarme ?? [])),
+    http.get(`${BASIS}/alerts/history`, () => HttpResponse.json({ entries: d.verlaufseintraege ?? [], next_before: null })),
     http.get(`${BASIS}/servers/${s.id}/history`, ({ request }) => {
       const u = new URL(request.url)
       anfragen.push(u)
@@ -41,11 +42,11 @@ function daten(d: Daten = {}) {
   return s
 }
 
-const zeige = async (d: Daten = {}, sitzung = sitzungAdmin) => {
+const zeige = async (d: Daten = {}, sitzung = sitzungAdmin, reiter = '') => {
   const s = daten(d)
   server.use(sitzungAntwort(sitzung))
-  const r = zeigeApp(`/server/${s.id}`)
-  await screen.findByRole('heading', { level: 1, name: s.name })
+  const r = zeigeApp(`/server/${s.id}${reiter}`)
+  await screen.findByRole('heading', { level: 1, name: new RegExp(`^${s.name}`) }) // der Titel trägt die Statusmarke
   return r
 }
 
@@ -171,7 +172,7 @@ describe('ungültige id', () => {
 describe('Serverdetail', () => {
   test('Kopf mit Brotkrumen, Status, dringendstem Problem und Metadaten', async () => {
     await zeige({ server: { ...serverSau, cert_not_after: '2027-02-08T00:00:00Z' }, alarme: [alarmSau], regeln: [{ ...regelCpu, id: 1, metric: 'moni_filesystem_usage_percent', name: 'Dateisystem voll' }] })
-    expect(screen.getByRole('navigation', { name: 'Brotkrumen' })).toHaveTextContent('Übersicht / sau-index')
+    expect(screen.getByRole('navigation', { name: 'Brotkrumen' })).toHaveTextContent('Übersicht/sau-index')
     expect(screen.getByText('sau-index', { selector: '[aria-current="page"]' })).toBeInTheDocument()
     expect(await screen.findByText(/Dateisystem voll \(Einhängepunkt \/var\)/)).toBeInTheDocument()
     expect(screen.getByText('Warnung')).toBeInTheDocument()
@@ -202,7 +203,7 @@ describe('Serverdetail', () => {
     server.use(http.get(`${BASIS}/servers/${s.id}`, () => problem(502, 'weg')))
     act(() => { window.dispatchEvent(new Event('visibilitychange')) }) // Rückkehr zum Tab löst den Abruf aus
     expect(await screen.findByText('Manager nicht erreichbar, neuer Versuch in 15 s')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: s.name })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: new RegExp(`^${s.name}`) })).toBeInTheDocument()
   })
 
   test('Kennzahlen als dl, Tabellen mit Zeilenkopf und scrollbarem Bereich', async () => {
@@ -210,16 +211,23 @@ describe('Serverdetail', () => {
     const dl = (await screen.findByText('CPU', { selector: 'dt' })).closest('dl')!
     expect(within(dl).getByText('41 %')).toBeInTheDocument()
     expect(within(dl).getByText('/var')).toBeInTheDocument()
-    const region = screen.getByRole('region', { name: 'Dateisysteme' })
-    expect(region).toHaveAttribute('tabindex', '0')
-    expect(within(region).getByRole('rowheader', { name: '/var' })).toBeInTheDocument()
-    expect(within(region).getAllByRole('columnheader').length).toBe(5)
-    const netz = screen.getByRole('region', { name: 'Netzwerk' })
-    expect(within(netz).getByRole('rowheader', { name: 'eth0' })).toBeInTheDocument()
     const cont = screen.getByRole('region', { name: 'Container' })
     const zeile = within(cont).getByRole('rowheader', { name: 'photoprism' }).closest('tr')!
     expect(zeile).toHaveTextContent('gesund')
     expect(zeile).toHaveTextContent('512,0 MB')
+  })
+
+  test('Dateisysteme und Netzwerk als Tabellen mit Zeilenkopf und scrollbarem Bereich', async () => {
+    const user = userEvent.setup()
+    await zeige()
+    await user.click(screen.getByRole('link', { name: 'Dateisysteme' }))
+    const region = await screen.findByRole('region', { name: 'Dateisysteme' })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(within(region).getByRole('rowheader', { name: '/var' })).toBeInTheDocument()
+    expect(within(region).getAllByRole('columnheader').length).toBe(5)
+    await user.click(screen.getByRole('link', { name: 'Netzwerk' }))
+    const netz = await screen.findByRole('region', { name: 'Netzwerk' })
+    expect(within(netz).getByRole('rowheader', { name: 'eth0' })).toBeInTheDocument()
   })
 
   test('Snapshot ohne Temperatur und Docker zeigt "nicht verfügbar", keine leere Tabelle ohne Hinweis', async () => {
@@ -227,8 +235,9 @@ describe('Serverdetail', () => {
     expect(await screen.findAllByText('nicht verfügbar')).not.toHaveLength(0)
     expect(screen.getByText('Temperatur', { selector: 'dt' }).nextElementSibling).toHaveTextContent('nicht verfügbar')
     expect(screen.getByText('Docker ist auf diesem Server nicht verfügbar.')).toBeInTheDocument()
-    expect(screen.getByText('Keine Dateisysteme gemeldet.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Container' })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Dateisysteme' }))
+    expect(await screen.findByText('Keine Dateisysteme gemeldet.')).toBeInTheDocument()
   })
 
   test('ohne Snapshot (404) bleibt die Seite benutzbar', async () => {
@@ -282,6 +291,70 @@ describe('Serverdetail', () => {
     await user.click(await screen.findByRole('button', { name: 'Verlauf von photoprism' }))
     await screen.findAllByText(/Ø/)
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+const viele = (n: number): Snapshot => ({
+  ...snapshotSau,
+  containers: Array.from({ length: n }, (_, i) => ({ id: `c${i}`, name: `dienst-${i}`, image: 'x:1', status: 'running', health: 'none', cpu_percent: 1, memory_usage_bytes: 1024, restart_count: 0, uptime_seconds: 60 })),
+})
+
+describe('Reiter', () => {
+  test('Reiter sind Links mit aria-current und behalten den Zeitraum', async () => {
+    const user = userEvent.setup()
+    await zeige()
+    const reiter = screen.getByRole('navigation', { name: 'Bereiche des Servers' })
+    const netz = within(reiter).getByRole('link', { name: 'Netzwerk' })
+    expect(within(reiter).getByRole('link', { name: 'Überblick' })).toHaveAttribute('aria-current', 'page')
+    expect(within(reiter).getByRole('link', { name: /Container/ })).toHaveTextContent('2')
+    await user.click(await screen.findByRole('button', { name: '7 Tage' })) // der Überblick lädt als eigener Chunk nach
+    await user.click(netz)
+    await waitFor(() => expect(netz).toHaveAttribute('aria-current', 'page'))
+    expect(netz).toHaveFocus() // Reiterwechsel nimmt den Fokus nicht mit zur Überschrift
+    expect(within(reiter).getByRole('link', { name: 'Überblick' })).not.toHaveAttribute('aria-current')
+    expect(await screen.findByRole('button', { name: '7 Tage' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(reiter).getByRole('link', { name: 'Überblick' }))
+    expect(screen.getByRole('button', { name: '7 Tage' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('Direktaufruf /server/1/dateisysteme zeigt nur die Dateisysteme', async () => {
+    await zeige({}, sitzungAdmin, '/dateisysteme')
+    expect(await screen.findByRole('region', { name: 'Dateisysteme' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Container' })).not.toBeInTheDocument()
+    expect(screen.queryByText('CPU', { selector: 'dt' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Verlauf der/ })).not.toBeInTheDocument()
+  })
+
+  test('Überblick zeigt höchstens 5 Container und verlinkt auf alle', async () => {
+    await zeige({ snapshot: viele(7) })
+    const cont = await screen.findByRole('region', { name: 'Container' })
+    expect(within(cont).getAllByRole('rowheader')).toHaveLength(5)
+    expect(screen.getByRole('link', { name: 'Alle 7 ansehen' })).toHaveAttribute('href', `/server/${serverSau.id}/container`)
+  })
+
+  test('Container-Reiter zeigt alle Container', async () => {
+    await zeige({ snapshot: viele(7) }, sitzungAdmin, '/container')
+    const cont = await screen.findByRole('region', { name: 'Container' })
+    expect(within(cont).getAllByRole('rowheader')).toHaveLength(7)
+    expect(screen.queryByRole('link', { name: /Alle \d+ ansehen/ })).not.toBeInTheDocument()
+  })
+
+  test('Unbekannter Server auch im Reiter: /server/999/netzwerk', async () => {
+    server.use(sitzungAntwort(sitzungAdmin), http.get(`${BASIS}/servers/999`, () => problem(404, 'weg')))
+    zeigeApp('/server/999/netzwerk')
+    expect(await screen.findByText('Server nicht gefunden.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Netzwerk' })).not.toBeInTheDocument()
+  })
+
+  test('Alarme-Reiter zeigt nur Alarme dieses Servers', async () => {
+    const fremd: Alarm = { ...alarmSau, rule: { id: 5, name: 'Fremder Alarm' }, server: { id: 12, name: 'nas' } }
+    const eintrag = (id: number, server_id: number, rule_name: string): Verlaufseintrag => ({ id, ts: new Date().toISOString(), rule_id: 1, rule_name, server_id, server_name: 'x', labels: {}, event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false })
+    await zeige({ alarme: [alarmSau, fremd], verlaufseintraege: [eintrag(1, serverSau.id, 'Eigenes Ereignis')] }, sitzungAdmin, '/alarme')
+    expect(await screen.findByRole('heading', { level: 2, name: '1 offener Alarm' })).toBeInTheDocument()
+    expect(screen.getAllByText('Dateisystem voll').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Fremder Alarm')).not.toBeInTheDocument()
+    expect(await screen.findByText('Eigenes Ereignis')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Alle Alarme' })).toHaveAttribute('href', '/alarme')
   })
 })
 

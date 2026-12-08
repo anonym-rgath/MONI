@@ -1,4 +1,5 @@
 import { Fragment, memo, useId, useState } from 'react'
+import { Link } from 'react-router'
 import type { Snapshot } from '../../api/typen'
 import { t, type TextSchluessel } from '../../texte/de'
 import { formatWert } from '../../texte/metriken'
@@ -41,16 +42,18 @@ function Verlaufszeile({ id, c, serverId, bereichMs }: { id: string; c: Dock; se
 }
 
 // memo: der Sekundentakt der Seite (Altersangaben) soll die Diagramme nicht neu zeichnen; die Props sind stabil.
-export const Container = memo(function Container({ serverId, snapshot, bereichMs }: { serverId: number; snapshot: Snapshot | undefined; bereichMs: number }) {
+export const Container = memo(function Container({ serverId, snapshot, bereichMs, vorschau }: { serverId: number; snapshot: Snapshot | undefined; bereichMs: number; vorschau?: number }) {
   const basis = useId()
   const [offen, setOffen] = useState<ReadonlySet<string>>(new Set())
-  const liste = snapshot?.containers ?? []
-  if (liste.length === 0) {
+  const alle = snapshot?.containers ?? []
+  const liste = vorschau === undefined ? alle : alle.slice(0, vorschau)
+  if (alle.length === 0) {
     return <Leerzustand text={snapshot?.docker?.reachable ? t('server.keineContainer') : t('server.keineDocker')} />
   }
   const umschalten = (name: string) => setOffen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n })
   return (
-    <Tabelle id="container-h" titel={t('server.container')} kopf={[t('server.cVerlauf'), t('server.cName'), t('server.cImage'), t('server.cZustand'), t('server.cHealth'), t('server.cCpu'), t('server.cRam'), t('server.cNeustarts'), t('server.cLaeuftSeit')]}>
+    <Tabelle id="container-h" titel={t('server.container')}
+      aktion={alle.length > liste.length && <Link to={`/server/${serverId}/container`} className="text-sm text-accent underline underline-offset-3">{t('server.alleContainer', { n: alle.length })}</Link>} kopf={[t('server.cVerlauf'), t('server.cName'), t('server.cImage'), t('server.cZustand'), t('server.cHealth'), t('server.cCpu'), t('server.cRam'), t('server.cNeustarts'), t('server.cLaeuftSeit')]}>
       {liste.map((c, i) => {
         const name = c.name ?? `${i}`
         const zeile = `${basis}-${i}`
