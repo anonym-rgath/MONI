@@ -61,7 +61,7 @@ export function Seitenleiste({ offen, onSchliessen }: { offen: boolean; onSchlie
 
   return (
     <aside id="seitenleiste"
-      className={`${offen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-4 overflow-y-auto border-r border-border bg-surface p-3 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0`}>
+      className={`${offen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-4 overflow-y-auto border-r border-border bg-surface p-3 pt-18 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:pt-3`}>
       <div className="num flex items-center gap-2.5 px-2.5 pt-1 text-lg font-medium">
         <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-text" />
         <span>{t('app.name')}</span>

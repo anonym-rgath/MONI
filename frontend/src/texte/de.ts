@@ -18,6 +18,7 @@ export const de = {
     serverGruppe: 'Server',
     keineServer: 'Noch keine Server.',
     menue: 'Menü',
+    menueSchliessen: 'Menü schließen',
     serverArtManager: 'Manager',
     serverArtMtls: 'mTLS',
     serverArtToken: 'Token',

@@ -174,8 +174,22 @@ describe('Seitenleiste', () => {
     expect(knopf).toHaveAttribute('aria-controls', 'seitenleiste')
     await user.click(knopf)
     expect(knopf).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('searchbox', { name: 'Server suchen' })).toHaveFocus()
     await user.keyboard('{Escape}')
     expect(knopf).toHaveAttribute('aria-expanded', 'false')
+    expect(knopf).toHaveFocus()
+  })
+
+  test('Hintergrund schließt die Seitenleiste und der Fokus kehrt zum Menüknopf zurück', async () => {
+    const user = userEvent.setup()
+    await zeigeRahmen(sitzungAdmin)
+    const knopf = screen.getByRole('button', { name: 'Menü' })
+    expect(screen.queryByRole('button', { name: 'Menü schließen' })).toBeNull()
+    await user.click(knopf)
+    await user.click(screen.getByRole('button', { name: 'Menü schließen' }))
+    expect(knopf).toHaveAttribute('aria-expanded', 'false')
+    expect(knopf).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Menü schließen' })).toBeNull()
   })
 
   test('Navigationsklick schließt die Seitenleiste', async () => {
