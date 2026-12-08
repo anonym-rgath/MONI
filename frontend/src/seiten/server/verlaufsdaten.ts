@@ -46,6 +46,17 @@ export function rateDerSerie(punkte: Punkt[]): Punkt[] {
   return rate(punkte.map((p) => [p.ts / 1000, p.max])).map((r) => ({ ts: r.ts * 1000, avg: r.bytes_je_s, max: r.bytes_je_s }))
 }
 
+// Punkte mit gleichem ts zu einem zusammenfassen (Maximum oder Summe von avg und max), nach ts sortiert.
+export function kombiniere(serien: Punkt[][], art: 'max' | 'summe'): Punkt[] {
+  const f = art === 'max' ? Math.max : (a: number, b: number) => a + b
+  const nachZeit = new Map<number, Punkt>()
+  for (const p of serien.flat()) {
+    const alt = nachZeit.get(p.ts)
+    nachZeit.set(p.ts, alt ? { ts: p.ts, avg: f(alt.avg, p.avg), max: f(alt.max, p.max) } : p)
+  }
+  return [...nachZeit.values()].sort((a, b) => a.ts - b.ts)
+}
+
 export interface Zeile { ts: number; [linie: string]: number }
 export function zusammenfuehren(linien: Linie[]): Zeile[] {
   const nachZeit = new Map<number, Zeile>()

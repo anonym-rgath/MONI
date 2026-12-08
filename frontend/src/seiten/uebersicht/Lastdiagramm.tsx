@@ -7,12 +7,15 @@ import { t } from '../../texte/de'
 import { formatWert } from '../../texte/metriken'
 import { Zeitraum } from '../../ui/Zeitraum'
 import { ACHSE, FARBEN, Flaechen, InfoBox, muster } from '../server/diagrammteile'
-import { punkteDerSerie, zeitFormat, zusammenfuehren, type Linie } from '../server/verlaufsdaten'
+import { kombiniere, punkteDerSerie, rateDerSerie, zeitFormat, zusammenfuehren, type Linie } from '../server/verlaufsdaten'
 
 export const MAX_LINIEN = 8
+// art: wie die Serien eines Servers zusammenfallen; netz: kumulative Zähler, gezeichnet als Rate.
 const MESSWERTE = {
-  cpu: { metrik: CPU_METRIK, titel: 'uebersicht.diagrammTitel', text: 'karte.cpu' },
-  ram: { metrik: 'moni_host_memory_usage_percent', titel: 'uebersicht.diagrammTitelRam', text: 'karte.ram' },
+  cpu: { metriken: [CPU_METRIK], titel: 'uebersicht.diagrammTitel', text: 'karte.cpu', art: 'max', netz: false },
+  ram: { metriken: ['moni_host_memory_usage_percent'], titel: 'uebersicht.diagrammTitelRam', text: 'karte.ram', art: 'max', netz: false },
+  speicher: { metriken: ['moni_filesystem_usage_percent'], titel: 'uebersicht.diagrammTitelSpeicher', text: 'karte.speicher', art: 'max', netz: false },
+  netz: { metriken: ['moni_network_receive_bytes', 'moni_network_transmit_bytes'], titel: 'uebersicht.diagrammTitelNetz', text: 'karte.netzwerk', art: 'summe', netz: true },
 } as const
 type MesswertId = keyof typeof MESSWERTE
 const HOEHE = 240
@@ -20,12 +23,12 @@ const HOEHE = 240
 // server kommt schon nach Dringlichkeit sortiert; gezeichnet werden nur die ersten MAX_LINIEN.
 export function Lastdiagramm({ server, bereichMs, zeitraumText }: { server: Server[]; bereichMs: number; zeitraumText: string }) {
   const [messwert, setMesswert] = useState<MesswertId>('cpu')
-  const { metrik, titel: titelSchluessel } = MESSWERTE[messwert]
+  const { metriken, titel: titelSchluessel, art, netz } = MESSWERTE[messwert]
   const titel = t(titelSchluessel)
-  const fmt = (w: number) => formatWert(metrik, w)
+  const fmt = (w: number) => (netz ? `${formatWert(metriken[0], w)}/s` : formatWert(metriken[0], w))
   const gezeigt = server.slice(0, MAX_LINIEN)
-  const abfragen = useQueries({ queries: gezeigt.map((s) => verlaufOptionen(s.id, metrik, undefined, bereichMs)) })
-  const linien: Linie[] = gezeigt.map((s, i) => ({ name: s.name, punkte: punkteDerSerie(abfragen[i]?.data?.series[0]?.points ?? []) })).filter((l) => l.punkte.length > 0)
+  const abfragen = useQueries({ queries: gezeigt.flatMap((s) => metriken.map((m) => verlaufOptionen(s.id, m, undefined, bereichMs))) })
+  const linien: Linie[] = gezeigt.map((s, i) => ({ name: s.name, punkte: kombiniere(metriken.flatMap((_, j) => (abfragen[i * metriken.length + j]?.data?.series ?? []).map((r) => { const p = punkteDerSerie(r.points); return netz ? rateDerSerie(p) : p })), art) })).filter((l) => l.punkte.length > 0)
   const daten = zusammenfuehren(linien)
   const laedt = abfragen.some((q) => q.isPending)
   const rest = server.length - gezeigt.length
@@ -62,7 +65,7 @@ export function Lastdiagramm({ server, bereichMs, zeitraumText }: { server: Serv
             <AreaChart data={daten} accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
               <XAxis {...ACHSE} dataKey="ts" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => zeit.format(v)} />
-              <YAxis {...ACHSE} width={56} domain={[0, 100]} tickFormatter={fmt} />
+              <YAxis {...ACHSE} width={56} domain={netz ? [0, 'auto'] : [0, 100]} tickFormatter={fmt} />
               <Tooltip content={<InfoBox format={(w) => fmt(w)} />} cursor={{ stroke: 'var(--text)', strokeOpacity: 0.18 }} />
               <Flaechen linien={linien} />
             </AreaChart>
