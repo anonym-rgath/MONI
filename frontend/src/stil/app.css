@@ -55,6 +55,14 @@
   }
 }
 
+@utility karte {
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--karte-rand),
+    0 1px 2px var(--karte-schatten);
+}
+
 @utility num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

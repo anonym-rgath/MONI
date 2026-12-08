@@ -6,6 +6,8 @@
   --surface: #0e1215;
   --surface-2: #161c21;
   --border: #242c34;
+  --karte-rand: #242c34;
+  --karte-schatten: rgba(0, 0, 0, 0.3);
   --control: #6e7a86;
   --text: #e8ecef;
   --muted: #a0aab4;
@@ -27,6 +29,8 @@
   --surface: #ffffff;
   --surface-2: #eaeff3;
   --border: #d6dde3;
+  --karte-rand: #e9ecef;
+  --karte-schatten: rgba(16, 23, 30, 0.04);
   --control: #7b8794;
   --text: #10171e;
   --muted: #56626e;
@@ -50,6 +54,8 @@
     --surface: #ffffff;
     --surface-2: #eaeff3;
     --border: #d6dde3;
+  --karte-rand: #e9ecef;
+  --karte-schatten: rgba(16, 23, 30, 0.04);
     --control: #7b8794;
     --text: #10171e;
     --muted: #56626e;

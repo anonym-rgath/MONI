@@ -10,7 +10,7 @@ import { Seitenkopf } from '../../ui/Seitenkopf'
 import { useTitel } from '../../ui/useTitel'
 import { ZweiFaktorKonto } from './ZweiFaktorKonto'
 
-const karte = 'flex flex-col gap-4 rounded-xl border border-border bg-surface p-5'
+const karte = 'flex flex-col gap-4 karte p-5'
 const WAHLEN: { wahl: Wahl; text: 'rahmen.auto' | 'rahmen.hell' | 'rahmen.dunkel' }[] = [
   { wahl: 'auto', text: 'rahmen.auto' },
   { wahl: 'hell', text: 'rahmen.hell' },

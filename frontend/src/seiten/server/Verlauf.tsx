@@ -27,7 +27,7 @@ export const Verlauf = memo(function Verlauf({ serverId, snapshot, bereich, onBe
       { metric: 'moni_network_transmit_bytes', label: `interface:${netz}`, name: t('server.gesendet'), zaehler: true, format: je('moni_network_transmit_bytes') },
     ]} />
   ) : (
-    <figure className="m-0 flex flex-col gap-1 rounded-[14px] border border-border bg-surface p-4">
+    <figure className="m-0 flex flex-col gap-1 karte p-4">
       <figcaption><h3 className="m-0 text-base font-medium">{t('server.netzwerk')}</h3><p className="m-0 text-sm text-muted">{t('server.keineVerlaufsdaten')}</p></figcaption>
     </figure>
   )

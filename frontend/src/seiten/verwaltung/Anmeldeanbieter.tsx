@@ -45,7 +45,7 @@ function Karte({ a, basis, onBearbeiten, onLoeschen, onMeldung }: { a: OidcAnbie
     }
   }
   return (
-    <li className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface px-5 py-4.5">
+    <li className="flex flex-col gap-3 karte px-5 py-4.5">
       <h3 className="m-0 text-base font-medium">{a.label}</h3>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         <dt className="text-muted">{t('verwaltung.fKennung')}</dt><dd className="num m-0">{a.id}</dd>

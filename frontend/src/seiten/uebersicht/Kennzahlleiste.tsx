@@ -6,7 +6,7 @@ import { brauchtAufmerksamkeit } from './dringlichkeit'
 
 function Kennzahl({ label, wert, unter }: { label: string; wert: string; unter: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-[14px] border border-border bg-surface px-5 py-4">
+    <div className="flex flex-col gap-1 karte px-5 py-4">
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd className="num m-0 text-[28px] leading-tight font-medium">{wert}</dd>
       <dd className="m-0 text-[13px] text-muted">{unter}</dd>

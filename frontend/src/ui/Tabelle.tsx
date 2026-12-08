@@ -9,7 +9,7 @@ export function Tabelle({ id, titel, kopf, aktion, children }: { id: string; tit
         {aktion}
       </div>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollbarer Bereich muss per Tastatur erreichbar sein (WCAG 2.1.1) */}
-      <div role="region" aria-labelledby={id} tabIndex={0} className="overflow-x-auto rounded-[14px] border border-border bg-surface">
+      <div role="region" aria-labelledby={id} tabIndex={0} className="overflow-x-auto karte">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-border text-muted">

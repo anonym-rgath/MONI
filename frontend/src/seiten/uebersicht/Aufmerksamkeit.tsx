@@ -35,7 +35,7 @@ export function zeile(server: Server, alarme: Alarm[], regeln: Regel[], jetzt: n
   return { server, schwere: z === 'kritisch' ? 'kritisch' : 'warnung', text: offen.length > 1 ? `${text} · ${t('uebersicht.weitere', { n: offen.length - 1 })}` : text, seit: a.since ? Date.parse(a.since) : null }
 }
 
-const BOX = 'rounded-[14px] border border-border bg-surface px-5 py-4.5'
+const BOX = 'karte px-5 py-4.5'
 const FARBE = { kritisch: 'text-crit', warnung: 'text-warn' } as const
 
 // probleme und uebrige sind schon nach Dringlichkeit sortiert.

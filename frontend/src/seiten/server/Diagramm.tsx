@@ -78,7 +78,7 @@ export function Diagramm({ serverId, titel, reihen, bereichMs, optional = false 
   if (optional && !laedt && !fehler && linien.length === 0) return null
 
   return (
-    <figure className="m-0 flex min-w-0 flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
+    <figure className="m-0 flex min-w-0 flex-col gap-3 karte p-4">
       <figcaption className="flex flex-col gap-1">
         <h3 className="m-0 text-base font-medium">{titel}</h3>
         {fehler && <Hinweis art="fehler">{fehlertext(fehler)}</Hinweis>}
