@@ -53,29 +53,39 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
 
   // Übersicht mit dem lokalen Server
   await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible()
-  await expect(page.getByText('Manager · lokal')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Manager · lokal')).toBeVisible()
 
   // Tastatur: erster Tab-Stopp ist der Sprunglink, Enter springt in main
   await page.reload() // frischer Fokus-Startpunkt (nach dem Routenwechsel steht der Fokus auf der H1)
-  await expect(page.getByText('Manager · lokal')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Manager · lokal')).toBeVisible()
   await page.keyboard.press('Tab')
   const sprunglink = page.getByRole('link', { name: 'Zum Inhalt springen' })
   await expect(sprunglink).toBeFocused()
   await page.keyboard.press('Enter')
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main'))).toBe(true)
 
+  // "Verwaltung" ist ein Aufklappknopf; zugeklappt sind die Links nicht sichtbar
   const verwaltung = (link: string, h1: string) => ({ wo: `Verwaltung: ${h1}`, oeffnen: async () => {
+    const knopf = page.getByRole('button', { name: 'Verwaltung', exact: true })
+    if ((await knopf.getAttribute('aria-expanded')) !== 'true') await knopf.click()
     await page.getByRole('navigation', { name: 'Bereiche der Verwaltung' }).getByRole('link', { name: link, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible()
   } })
 
+  // Reiter des Serverdetails (Routen unter /server/:id)
+  const reiter = (link: string | RegExp, pfad: RegExp, wo: string) => ({ wo: `Serverdetail: ${wo}`, oeffnen: async () => {
+    await page.getByRole('navigation', { name: 'Bereiche des Servers' }).getByRole('link', { name: link }).click()
+    await expect(page).toHaveURL(pfad)
+    await expect(page.getByText('Diese Seite konnte nicht geladen werden.')).toHaveCount(0)
+  } })
+
   // Serverdetail mit Diagrammen
   const seiten = [
-    { wo: 'Übersicht', oeffnen: async () => { await page.getByRole('link', { name: 'Übersicht', exact: true }).first().click(); await expect(page.getByText('Manager · lokal')).toBeVisible() } },
+    { wo: 'Übersicht', oeffnen: async () => { await page.getByRole('link', { name: 'Übersicht', exact: true }).first().click(); await expect(page.getByRole('main').getByText('Manager · lokal')).toBeVisible() } },
     {
       wo: 'Serverdetail',
       oeffnen: async () => {
-        await page.getByText('Manager · lokal').click()
+        await page.getByRole('main').getByText('Manager · lokal').click()
         await expect(page).toHaveURL(/\/server\/\d+$/)
         // Standardansicht 24 Std.: "auto" fällt auf frischer Installation auf Rohpunkte zurück (P6-R14)
         await expect(page.getByRole('button', { name: '24 Std.' })).toHaveAttribute('aria-pressed', 'true')
@@ -85,12 +95,14 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
         await expect(page.getByText('Diese Seite konnte nicht geladen werden.')).toHaveCount(0)
       },
     },
+    reiter('Netzwerk', /\/server\/\d+\/netzwerk$/, 'Netzwerk'),
+    reiter(/^Container/, /\/server\/\d+\/container$/, 'Container'),
     { wo: 'Alarme', oeffnen: async () => { await page.getByRole('link', { name: 'Alarme' }).first().click(); await expect(page.getByRole('heading', { level: 1, name: 'Alarme' })).toBeVisible() } },
     // nur lesen: Konto (samt erstem Schritt von "Authenticator wechseln", der noch keinen Code verbraucht) und die Verwaltung
     {
       wo: 'Konto',
       oeffnen: async () => {
-        await page.locator('header a[href="/konto"]').click()
+        await page.locator('aside a[href="/konto"]').click()
         await expect(page.getByRole('heading', { level: 1, name: 'Konto' })).toBeVisible()
       },
     },
@@ -101,7 +113,7 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
         await expect(page.getByLabel('Aktueller Code')).toBeVisible()
       },
     },
-    { wo: 'Verwaltung: Server', oeffnen: async () => { await page.getByRole('link', { name: 'Verwaltung', exact: true }).click(); await expect(page.getByRole('heading', { level: 1, name: 'Server verwalten' })).toBeVisible() } },
+    verwaltung('Server', 'Server verwalten'),
     verwaltung('Benutzer', 'Benutzer'),
     verwaltung('API-Tokens', 'API-Tokens'),
     verwaltung('Audit-Protokoll', 'Audit-Protokoll'),
