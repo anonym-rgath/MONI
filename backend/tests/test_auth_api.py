@@ -110,7 +110,7 @@ def test_full_first_run_flow(mgr_client, mgr_app, caplog):
     assert {"totp.enabled", "login.success"} <= {e["action"] for e in entries}
     me = mgr_client.get("/api/v1/auth/session").json()
     assert me["stage"] == "full" and me["user"]["role"] == "admin" and me["user"]["totp_enabled"] is True
-    assert set(me["user"]) == {"id", "email", "name", "role", "kind", "totp_enabled"}
+    assert set(me["user"]) == {"id", "email", "name", "role", "kind", "totp_enabled", "darstellung"}
 
 
 def test_setup_wrong_token_is_throttled_and_403_text(mgr_client, caplog):
@@ -573,3 +573,16 @@ def test_admin_create_and_resets_start_deadline(mgr_app, make_user, login_cookie
         assert _store(mgr_app, lambda s, conn: s.enroll_expired(s.get(r["id"]), int(time.time()))) is False
     oidc = c.post("/api/v1/users", json={"email": "o@example.org", "name": "O", "role": "viewer", "kind": "oidc"}, headers=h).json()
     assert oidc["enroll_until"] is None
+
+
+def test_darstellung_am_konto(mgr_client, mgr_app, make_user, login_cookie):
+    u, _, _ = totp_user(mgr_app, make_user)
+    (a, csrf), (b, _) = login_cookie(u), login_cookie(u)
+    use(mgr_client, a)
+    assert mgr_client.get("/api/v1/auth/session").json()["user"]["darstellung"] == "auto"
+    url = "/api/v1/account/darstellung"
+    assert mgr_client.put(url, json={"darstellung": "dunkel"}).status_code == 403  # ohne CSRF-Token
+    assert mgr_client.put(url, json={"darstellung": "lila"}, headers={"X-CSRF-Token": csrf}).status_code == 422
+    assert mgr_client.put(url, json={"darstellung": "dunkel"}, headers={"X-CSRF-Token": csrf}).status_code == 204
+    use(mgr_client, b)  # gilt am Konto, also auch in der anderen Sitzung
+    assert mgr_client.get("/api/v1/auth/session").json()["user"]["darstellung"] == "dunkel"

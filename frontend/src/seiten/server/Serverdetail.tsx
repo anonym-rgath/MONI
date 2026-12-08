@@ -1,14 +1,16 @@
-import { Link, Outlet, useParams } from 'react-router'
+import { Link, Outlet, useLocation, useParams } from 'react-router'
 import { useAlarme, useRegeln, useServerEinzeln, useSnapshot } from '../../api/abfragen'
 import { ApiFehler } from '../../api/client'
 import { useSitzung } from '../../auth/Sitzung'
-import { t } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/de'
+import { Fehlergrenze } from '../../ui/Fehlergrenze'
 import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'
 import { Leerzustand } from '../../ui/Leerzustand'
 import { fehlertext, Meldung } from '../../ui/Meldungen'
 import { Seitenkopf, type Reiter } from '../../ui/Seitenkopf'
 import { Statusmarke } from '../../ui/Statusmarke'
+import { Zeitraum } from '../../ui/Zeitraum'
 import { useTitel } from '../../ui/useTitel'
 import { lokal, sekundenSeit, useJetzt, vor } from '../../ui/Zeit'
 import { Suspense, useMemo, useState } from 'react'
@@ -44,12 +46,13 @@ function Detail({ id }: { id: number }) {
   const snapshot = useSnapshot(id)
   const alarme = useAlarme()
   const regeln = useRegeln()
+  const { pathname } = useLocation()
   const [bereich, setBereich] = useState<BereichId>('24h')
   const [meldung, setMeldung] = useState('')
   const s = server.data
   const snap = snapshot.data
   const ms = BEREICHE.find((b) => b.id === bereich)!.ms
-  const kontext = useMemo<ServerKontext>(() => ({ id, snapshot: snap, bereich, setBereich, bereichMs: ms }), [id, snap, bereich, ms])
+  const kontext = useMemo<ServerKontext>(() => ({ id, snapshot: snap, bereich, bereichMs: ms }), [id, snap, bereich, ms])
   useTitel(s?.name ?? t('seiten.server'))
 
   const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('seiten.server')}</h1>
@@ -92,12 +95,22 @@ function Detail({ id }: { id: number }) {
     { to: `/server/${id}/alarme`, text: t('rahmen.alarme') },
   ]
 
+  const zeitraumSichtbar = !/\/(dateisysteme|alarme)\/?$/.test(pathname) // dort ohne Wirkung
+  const admin = user?.role === 'admin'
   return (
     <>
       <Seitenkopf
         titel={<span className="flex flex-wrap items-center gap-3">{s.name}<Statusmarke ton={marke.ton}>{t(marke.text)}</Statusmarke></span>}
         brotkrumen={[{ text: t('rahmen.uebersicht'), to: '/' }, { text: s.name }]}
-        aktionen={user?.role === 'admin' && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
+        aktionen={(zeitraumSichtbar || admin) && (
+          <>
+            {zeitraumSichtbar && (
+              <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={setBereich}
+                optionen={BEREICHE.map((b) => ({ id: b.id, text: t(`server.z${b.id}` as TextSchluessel) }))} />
+            )}
+            {admin && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
+          </>
+        )}
         unter={(
           <>
             <p className="m-0">
@@ -116,7 +129,10 @@ function Detail({ id }: { id: number }) {
       {s.last_error && s.security === 'mtls' && (
         <Hinweis>{t('server.pairVor')}<code className="num">{t('server.pairBefehl')}</code>{t('server.pairNach')}</Hinweis>
       )}
-      <Suspense fallback={<Ladezustand text={t('server.laden')} />}><Outlet context={kontext} /></Suspense>
+      {/* ein werfender Reiter lässt Kopf und Reiter stehen; der Reiterwechsel setzt die Grenze zurück */}
+      <Fehlergrenze key={pathname}>
+        <Suspense fallback={<Ladezustand text={t('server.laden')} />}><Outlet context={kontext} /></Suspense>
+      </Fehlergrenze>
     </>
   )
 }

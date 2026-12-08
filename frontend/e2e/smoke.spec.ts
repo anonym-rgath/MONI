@@ -107,20 +107,49 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
       },
     },
     {
+      wo: 'Konto: Einstellungen',
+      oeffnen: async () => {
+        await page.getByRole('navigation', { name: 'Bereiche des Kontos' }).getByRole('link', { name: 'Einstellungen' }).click()
+        await expect(page).toHaveURL(/\/konto\/einstellungen$/)
+      },
+    },
+    {
+      wo: 'Konto: Sicherheit',
+      oeffnen: async () => {
+        await page.getByRole('navigation', { name: 'Bereiche des Kontos' }).getByRole('link', { name: 'Sicherheit' }).click()
+        await expect(page).toHaveURL(/\/konto\/sicherheit$/)
+      },
+    },
+    {
       wo: 'Konto: Authenticator wechseln',
       oeffnen: async () => {
         await page.getByRole('button', { name: 'Authenticator wechseln' }).click()
         await expect(page.getByLabel('Aktueller Code')).toBeVisible()
       },
     },
-    verwaltung('Server', 'Server verwalten'),
+    {
+      wo: 'Verwaltung: Server koppeln',
+      oeffnen: async () => {
+        await page.locator('aside').getByRole('link', { name: 'Server koppeln', exact: true }).click()
+        await expect(page.getByRole('heading', { level: 1, name: 'Server verwalten' })).toBeVisible()
+        // der Link öffnet den modalen Kopplungs-Dialog; offen blockiert er alle weiteren Klicks
+        const dialog = page.getByRole('dialog', { name: 'Server koppeln' })
+        await expect(dialog).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(dialog).toBeHidden()
+      },
+    },
     verwaltung('Benutzer', 'Benutzer'),
+    verwaltung('Benutzerrollen', 'Benutzerrollen'),
     verwaltung('API-Tokens', 'API-Tokens'),
     verwaltung('Audit-Protokoll', 'Audit-Protokoll'),
-    verwaltung('Anmeldung', 'Anmeldung'),
+    verwaltung('Single Sign-on', 'Single Sign-on'),
   ]
   for (const theme of ['Hell', 'Dunkel']) {
-    await page.getByRole('button', { name: theme, exact: true }).click()
+    // Die Darstellungswahl gibt es nur noch im Konto
+    await page.locator('aside a[href="/konto"]').click()
+    await page.getByRole('navigation', { name: 'Bereiche des Kontos' }).getByRole('link', { name: 'Einstellungen' }).click()
+    await page.getByRole('radio', { name: theme, exact: true }).check()
     for (const s of seiten) {
       await s.oeffnen()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme === 'Hell' ? 'light' : 'dark')

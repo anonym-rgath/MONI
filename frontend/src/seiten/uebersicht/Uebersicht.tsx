@@ -63,7 +63,7 @@ export function Uebersicht() {
             <Lastdiagramm server={sortiert} bereichMs={ms} zeitraumText={t(`server.l${bereich}` as TextSchluessel)} />
           </Suspense>
           <Aufmerksamkeit probleme={probleme} uebrige={uebrige} alarme={a} regeln={regeln.data ?? []} jetzt={jetzt} />
-          <Servertabelle server={liste} alarme={a} jetzt={jetzt} />
+          <Servertabelle server={liste} alarme={a} jetzt={jetzt} bereichMs={ms} />
         </div>
       )}
     </>

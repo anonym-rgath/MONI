@@ -7,7 +7,7 @@ import hmac
 import re
 import sqlite3
 import time
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints
@@ -48,6 +48,10 @@ class CodeBody(_Body):
 
 class TotpSetupBody(_Body):
     current_code: Str | None = None
+
+
+class DarstellungBody(_Body):
+    darstellung: Literal["auto", "hell", "dunkel"]
 
 
 class PasswordBody(_Body):
@@ -265,7 +269,7 @@ def session_info(auth=Depends(require_stage("mfa", "enroll", "full"))):
     session, user = auth
     return {"stage": session.stage, "csrf_token": session.csrf,
             "user": {"id": user.id, "email": user.email, "name": user.name, "role": user.role, "kind": user.kind,
-                     "totp_enabled": user.totp_enabled}}
+                     "totp_enabled": user.totp_enabled, "darstellung": user.darstellung}}
 
 
 @router.post("/auth/logout", status_code=204)
@@ -305,6 +309,14 @@ def change_password(request: Request, body: PasswordBody, principal: Principal =
             users.store_password(user.id, pw_hash)
             SessionStore(conn, request.app.state.settings).delete_for_user(user.id, keep=principal.session.id_hash)
             audit.record(conn, _actor(user), "password.changed", target=user.email, ip=client_ip(request), now=now)
+    return Response(status_code=204)
+
+
+@router.put("/account/darstellung", status_code=204)
+def set_darstellung(request: Request, body: DarstellungBody, principal: Principal = Depends(require_scope("read"))):
+    _browser(principal)  # Komfortwert, auch für OIDC-Konten; kein Audit-Eintrag
+    with db.request_conn(request) as conn:
+        UserStore(conn, request.app.state.box).set_darstellung(principal.user_id, body.darstellung)
     return Response(status_code=204)
 
 

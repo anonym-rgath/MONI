@@ -1,17 +1,20 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { lazy, Suspense } from 'react'
 import { MemoryRouter, Link, Route, Routes } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import { sitzungAdmin, sitzungMfa } from '../test/fixtures'
+import { http, HttpResponse } from 'msw'
+import { serverSau, sitzungAdmin, sitzungMfa, snapshotSau } from '../test/fixtures'
 import { zeigeApp } from '../test/render'
-import { server, sitzungAntwort } from '../test/server'
+import { BASIS, server, sitzungAntwort } from '../test/server'
 import { FokusNachWechsel } from './FokusNachWechsel'
 import { Fehlergrenze } from './Fehlergrenze'
 
 // Je eine Seite im Rahmen und eine Anmeldeseite werfen beim Rendern.
-vi.mock('../seiten/konto/Konto', () => ({ Konto: () => { throw new Error('kaputt') } }))
+vi.mock('../seiten/konto/Konto', () => ({ Konto: () => { throw new Error('kaputt') }, KontoDaten: () => null, KontoSicherheit: () => null, KontoEinstellungen: () => null }))
 vi.mock('../seiten/anmeldung/ZweiterFaktor', () => ({ ZweiterFaktor: () => { throw new Error('kaputt') } }))
+// Ein Reiter des Serverdetails wirft, die anderen bleiben echt.
+vi.mock('../seiten/server/Reiter', async (original) => ({ ...(await original<object>()), DateisystemeReiter: () => { throw new Error('kaputt') } }))
 
 test('fehlgeschlagenes Nachladen zeigt Hinweis mit Neu laden, die Navigation bleibt', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {}) // React meldet den gefangenen Fehler
@@ -66,5 +69,24 @@ test('Renderfehler einer Anmeldeseite zeigt den Hinweis statt einer leeren App',
   server.use(sitzungAntwort(sitzungMfa))
   zeigeApp('/login/zweiter-faktor')
   expect(await screen.findByRole('alert')).toHaveTextContent('Diese Seite konnte nicht geladen werden.')
+  vi.mocked(console.error).mockRestore()
+})
+
+test('Renderfehler eines Reiters: Kopf und Reiter bleiben, Reiterwechsel erholt sich', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  server.use(
+    sitzungAntwort(sitzungAdmin),
+    http.get(`${BASIS}/servers/${serverSau.id}`, () => HttpResponse.json(serverSau)),
+    http.get(`${BASIS}/servers/${serverSau.id}/snapshot`, () => HttpResponse.json(snapshotSau)),
+    http.get(`${BASIS}/servers/${serverSau.id}/history`, () => HttpResponse.json({ resolution: 'raw', series: [] })),
+    http.get(`${BASIS}/alerts/history`, () => HttpResponse.json({ entries: [], next_before: null })),
+  )
+  zeigeApp(`/server/${serverSau.id}/dateisysteme`)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Diese Seite konnte nicht geladen werden.')
+  expect(screen.getByRole('heading', { level: 1, name: new RegExp(`^${serverSau.name}`) })).toBeInTheDocument()
+  const reiter = screen.getByRole('navigation', { name: 'Bereiche des Servers' })
+  await userEvent.setup().click(within(reiter).getByRole('link', { name: 'Netzwerk' }))
+  expect(await screen.findByRole('region', { name: /Netzwerk/ })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   vi.mocked(console.error).mockRestore()
 })

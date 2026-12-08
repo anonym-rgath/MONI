@@ -6,7 +6,7 @@ import { Einrichtung } from './seiten/anmeldung/Einrichtung'
 import { Login } from './seiten/anmeldung/Login'
 import { ZweiFaktorRoute } from './seiten/anmeldung/ZweiFaktorEinrichten'
 import { ZweiterFaktor } from './seiten/anmeldung/ZweiterFaktor'
-import { Konto } from './seiten/konto/Konto'
+import { Konto, KontoDaten, KontoEinstellungen, KontoSicherheit } from './seiten/konto/Konto'
 import { Alarme } from './seiten/alarme/Alarme'
 import { Kanaele } from './seiten/alarme/Kanaele'
 import { Offen } from './seiten/alarme/Offen'
@@ -16,6 +16,7 @@ import { Uebersicht } from './seiten/uebersicht/Uebersicht'
 import { Anmeldeanbieter } from './seiten/verwaltung/Anmeldeanbieter'
 import { Audit } from './seiten/verwaltung/Audit'
 import { Benutzer } from './seiten/verwaltung/Benutzer'
+import { Rollen } from './seiten/verwaltung/Rollen'
 import { Server } from './seiten/verwaltung/Server'
 import { Tokens } from './seiten/verwaltung/Tokens'
 import { Verwaltung } from './seiten/verwaltung/Verwaltung'
@@ -60,14 +61,19 @@ export function Routen() {
           <Route path="alarme/regeln" element={<Alarme><Regeln /></Alarme>} />
           <Route path="alarme/kanaele" element={<Geschuetzt stage="full" rolle="admin"><Alarme><Kanaele /></Alarme></Geschuetzt>} />
           <Route path="verwaltung" element={<Geschuetzt stage="full" rolle="admin"><Outlet /></Geschuetzt>}>
-            <Route index element={<Navigate to="server" replace />} />
+            <Route index element={<Navigate to="benutzer" replace />} />
             <Route path="server" element={<Verwaltung titel="seiten.verwaltungServer"><Server /></Verwaltung>} />
             <Route path="benutzer" element={<Verwaltung titel="seiten.benutzer"><Benutzer /></Verwaltung>} />
+            <Route path="rollen" element={<Verwaltung titel="seiten.rollen"><Rollen /></Verwaltung>} />
             <Route path="tokens" element={<Verwaltung titel="seiten.tokens"><Tokens /></Verwaltung>} />
             <Route path="audit" element={<Verwaltung titel="seiten.audit"><Audit /></Verwaltung>} />
             <Route path="anmeldung" element={<Verwaltung titel="seiten.anmeldung"><Anmeldeanbieter /></Verwaltung>} />
           </Route>
-          <Route path="konto" element={<Konto />} />
+          <Route path="konto" element={<Konto />}>
+            <Route index element={<KontoDaten />} />
+            <Route path="sicherheit" element={<KontoSicherheit />} />
+            <Route path="einstellungen" element={<KontoEinstellungen />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

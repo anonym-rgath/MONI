@@ -6,6 +6,9 @@
   --surface: #0e1215;
   --surface-2: #161c21;
   --border: #242c34;
+  --karte-rand: #242c34;
+  --karte-schatten: rgba(0, 0, 0, 0.3);
+  --segment-an: #1f272e;
   --control: #6e7a86;
   --text: #e8ecef;
   --muted: #a0aab4;
@@ -19,6 +22,9 @@
   --crit: #ff6b85;
   --crit-bg: rgba(255, 107, 133, 0.15);
   --track: #1d252c;
+  /* Vorschau-Tokens absichtlich modusunabhängig: die Kacheln zeigen immer Hell bzw. Dunkel */
+  --vorschau-hell: #f4f6f8;
+  --vorschau-dunkel: #0e1215;
 }
 
 :root[data-theme='light'] {
@@ -27,6 +33,9 @@
   --surface: #ffffff;
   --surface-2: #eaeff3;
   --border: #d6dde3;
+  --karte-rand: #e9ecef;
+  --karte-schatten: rgba(16, 23, 30, 0.04);
+  --segment-an: #ffffff;
   --control: #7b8794;
   --text: #10171e;
   --muted: #56626e;
@@ -40,6 +49,8 @@
   --crit: #c21f43;
   --crit-bg: #fbe4e9;
   --track: #e2e8ed;
+  --vorschau-hell: #f4f6f8;
+  --vorschau-dunkel: #0e1215;
 }
 
 /* Ohne data-theme (vor dem ersten Render, ohne JavaScript) folgt die Seite dem System. */
@@ -50,6 +61,9 @@
     --surface: #ffffff;
     --surface-2: #eaeff3;
     --border: #d6dde3;
+    --karte-rand: #e9ecef;
+    --karte-schatten: rgba(16, 23, 30, 0.04);
+    --segment-an: #ffffff;
     --control: #7b8794;
     --text: #10171e;
     --muted: #56626e;
@@ -63,5 +77,7 @@
     --crit: #c21f43;
     --crit-bg: #fbe4e9;
     --track: #e2e8ed;
+    --vorschau-hell: #f4f6f8;
+    --vorschau-dunkel: #0e1215;
   }
 }

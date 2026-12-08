@@ -37,7 +37,7 @@ export function Kennzahlen({ snapshot }: { snapshot: Snapshot | undefined }) {
   return (
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-3">
       {kacheln(snapshot).map((k) => (
-        <div key={k.label} className="flex flex-col gap-0.5 rounded-xl border border-border bg-surface px-4 py-3.5">
+        <div key={k.label} className="flex flex-col gap-0.5 karte px-4 py-3.5">
           <dt className="text-[0.8125rem] text-muted">{k.label}</dt>
           <dd className={`m-0 text-[1.375rem] font-medium ${k.wert ? 'num' : 'text-muted'}`}>
             {k.wert ?? t('server.nv')}

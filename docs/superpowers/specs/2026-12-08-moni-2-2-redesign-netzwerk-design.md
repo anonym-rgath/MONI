@@ -75,6 +75,24 @@ Container wie viel überträgt, und wer von außen auf die Dienste zugreift.
 - Die Servertabelle der Übersicht ersetzt die Serverkarten; die Dringlichkeitssortierung und der Hinweis „braucht
   Aufmerksamkeit“ bleiben (als Filter-Chip „Probleme“ und als Hinweisleiste über der Tabelle).
 
+**Runde 2 (Rückmeldung zu 2.2.0-rc.1, Entwürfe „Vorschlag 2“ auf der Design-Leinwand, Richtung am 08.12. bestätigt)**
+- Die Seitenleiste bleibt, wie sie ist. Die Darstellungswahl (Auto/Hell/Dunkel) verschwindet aus der Seitenleiste und
+  steht nur noch im Konto; die Anmeldeseite behält ihre eigene Wahl, weil dort noch kein Konto erreichbar ist.
+- Das Konto bekommt drei Reiter als eigene Routen: Persönliche Daten (`/konto`: Name, E-Mail, Rolle, Kontoart),
+  Sicherheit (`/konto/sicherheit`: Passwort, Zwei-Faktor, Wiederherstellungscodes; bei OIDC der Hinweis) und
+  Einstellungen (`/konto/einstellungen`: Darstellung als drei Vorschaukacheln). Jeder Bereich: links Titel und ein
+  Satz Erklärung, rechts eine Karte. Der Benutzerblock unten in der Seitenleiste führt ins Konto.
+- Karten: weicher Rand (Schatten-Ring statt harter Linie), Radius 16 px, an einer Stelle definiert (Tailwind-Utility),
+  Farben weiter nur aus den Tokens, auch für den dunklen Modus.
+- Zeitraum-Wahl als Segment-Schalter in der Kopfzeile, gilt für die ganze Seite (Übersicht und Serverdetail).
+- Diagramme: Fläche mit schwacher Füllung unter einer geglätteten Linie, nur eine dezente Hilfslinie, Achsen ohne
+  Striche, aktueller Wert groß im Kartenkopf mit Durchschnitt und Spitze daneben, beim Überfahren senkrechte Linie,
+  Punkte und eine Infobox mit Uhrzeit und allen Werten. Die zweite und weitere Reihen bleiben zusätzlich gestrichelt
+  (keine Unterscheidung nur über Farbe).
+- Übersicht: ein Diagramm mit Umschalter CPU/RAM (Speicher und Netzwerk über alle Server kommen mit Stufe 1);
+  Servertabelle mit Mini-Kurve für CPU und Balken für RAM und Speicher.
+- Die Netzwerk-Kennzahl in der Kennzahlleiste aus dem Entwurf kommt erst mit Stufe 1.
+
 **Stufe 1**
 - Quelle `/proc/1/net/dev` (schon gelesen) für Pakete, Fehler, Verwerfungen; `/proc/1/net/sockstat` und
   `sockstat6` für Verbindungszahlen. Beides funktioniert mit den heutigen Rechten (auf srv-rg geprüft).
@@ -96,6 +114,7 @@ Container wie viel überträgt, und wer von außen auf die Dienste zugreift.
 ## 7. Reihenfolge und Releases
 
 1. **2.2.0-rc**: neuer Aufbau (Seitenleiste, Kopfzeile, Übersicht, Serverdetail mit Reitern) mit den heutigen Daten.
+   **2.2.0-rc.2**: Runde 2 (Konto, Karten, Diagramme) und die offenen Punkte aus dem Review von rc.1.
 2. Stufe 1 (Agent und Manager), danach Release 2.2.0.
 3. Stufe 3 als 2.3.0, weil eine neue Ausgangsverbindung und Einrichtung dazukommen.
 

@@ -30,18 +30,18 @@ describe('Darstellung', () => {
   test('folgt dem System und lässt sich überschreiben', async () => {
     const user = userEvent.setup()
     mockMatchMedia({ light: true })
-    await zeigeRahmen(sitzungAdmin)
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
     expect(document.documentElement.dataset.theme).toBe('light')
-    await user.click(screen.getByRole('button', { name: 'Dunkel' }))
+    await user.click(screen.getByRole('radio', { name: 'Dunkel' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(screen.getByRole('button', { name: 'Dunkel' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'Dunkel' })).toBeChecked()
     expect(localStorage.getItem('moni.darstellung')).toBe('dunkel')
   })
 
   test('Auto folgt einem Wechsel der Systemeinstellung', async () => {
     mockMatchMedia({ light: false })
-    await zeigeRahmen(sitzungAdmin)
-    expect(screen.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
+    expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
     expect(document.documentElement.dataset.theme).toBe('dark')
     act(() => wechsleSystem(true))
     expect(document.documentElement.dataset.theme).toBe('light')
@@ -52,11 +52,11 @@ describe('Darstellung', () => {
   test('Klick auf Auto speichert auto', async () => {
     const user = userEvent.setup()
     localStorage.setItem('moni.darstellung', 'hell')
-    await zeigeRahmen(sitzungAdmin)
-    expect(screen.getByRole('button', { name: 'Hell' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Auto' }))
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
+    expect(screen.getByRole('radio', { name: 'Hell' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Auto' }))
     expect(localStorage.getItem('moni.darstellung')).toBe('auto')
-    expect(screen.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
   })
 
   test('ohne lesbaren Speicher gilt Auto', async () => {
@@ -64,17 +64,17 @@ describe('Darstellung', () => {
     mockMatchMedia({ light: true })
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('gesperrt') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('gesperrt') })
-    await zeigeRahmen(sitzungAdmin)
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
     expect(document.documentElement.dataset.theme).toBe('light')
-    expect(screen.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Dunkel' }))  // Schreiben schlägt fehl, die Wahl gilt trotzdem
+    expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Dunkel' }))  // Schreiben schlägt fehl, die Wahl gilt trotzdem
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
   test('gespeicherte Wahl hat Vorrang vor dem System', async () => {
     mockMatchMedia({ light: true })
     localStorage.setItem('moni.darstellung', 'dunkel')
-    await zeigeRahmen(sitzungAdmin)
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 })
@@ -82,7 +82,7 @@ describe('Darstellung', () => {
 describe('Rahmen', () => {
   test('Sprunglink führt zu main und ist der erste Tab-Stopp', async () => {
     const user = userEvent.setup()
-    await zeigeRahmen(sitzungAdmin)
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
     await user.tab()
     const link = screen.getByRole('link', { name: 'Zum Inhalt springen' })
     expect(link).toHaveFocus()
@@ -193,6 +193,21 @@ describe('Seitenleiste', () => {
     expect(screen.queryByRole('button', { name: 'Menü schließen' })).toBeNull()
   })
 
+  test('offene Seitenleiste hält den Fokus: Tab und Shift+Tab kreisen, aside ist benannt', async () => {
+    const user = userEvent.setup()
+    await zeigeRahmen(sitzungAdmin)
+    expect(screen.getByRole('complementary', { name: 'Seitenleiste' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Menü' }))
+    const suche = screen.getByRole('searchbox', { name: 'Server suchen' })
+    const abmelden = screen.getByRole('button', { name: 'Abmelden' })
+    await user.tab({ shift: true })
+    expect(suche).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(abmelden).toHaveFocus()
+    await user.tab()
+    expect(suche).toHaveFocus()
+  })
+
   test('Navigationsklick schließt die Seitenleiste', async () => {
     const user = userEvent.setup()
     await zeigeRahmen(sitzungAdmin)
@@ -202,4 +217,35 @@ describe('Seitenleiste', () => {
     expect(knopf).toHaveAttribute('aria-expanded', 'false')
     expect(knopf).not.toHaveFocus()
   })
+})
+
+test('Seitenleiste hat keine Darstellungswahl; Benutzerblock bleibt auf Konto-Unterseiten aktiv', async () => {
+  await zeigeRahmen(sitzungAdmin, undefined, '/konto/sicherheit')
+  const leiste = screen.getByRole('complementary')
+  expect(within(leiste).queryByRole('group', { name: 'Darstellung' })).not.toBeInTheDocument()
+  expect(within(leiste).getByRole('link', { name: 'Robin · Admin' })).toHaveAttribute('aria-current', 'page')
+})
+
+test('Klick auf den Link der offenen Seite setzt den Fokus auf die Überschrift', async () => {
+  const user = userEvent.setup()
+  await zeigeRahmen(sitzungAdmin)
+  const h1 = await screen.findByRole('heading', { level: 1, name: 'Übersicht' })
+  await user.click(within(screen.getByRole('navigation', { name: 'Hauptnavigation' })).getByRole('link', { name: 'Übersicht' }))
+  await vi.waitFor(() => expect(h1).toHaveFocus())
+})
+
+test('mobiles Menü: Klick auf den Benutzerblock von /konto/sicherheit setzt den Fokus auf die Überschrift', async () => {
+  // jsdom kennt checkVisibility nicht: sichtbar ist, was nicht in der geschlossenen (Klasse hidden) Seitenleiste steckt.
+  Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value(this: Element) { return !this.closest('.hidden') } })
+  try {
+    const user = userEvent.setup()
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/sicherheit')
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Konto' })
+    await user.click(screen.getByRole('button', { name: 'Menü' }))
+    await user.click(within(screen.getByRole('complementary')).getByRole('link', { name: 'Robin · Admin' }))
+    expect(screen.getByTestId('ort')).toHaveTextContent('/konto')
+    await vi.waitFor(() => expect(h1).toHaveFocus())
+  } finally {
+    delete (Element.prototype as Partial<Element>).checkVisibility
+  }
 })

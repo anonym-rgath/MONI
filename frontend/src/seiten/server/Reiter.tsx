@@ -18,7 +18,7 @@ import { Netzwerk } from './Netzwerk'
 import { Verlauf } from './Verlauf'
 import type { BereichId } from './verlaufsdaten'
 
-export interface ServerKontext { id: number; snapshot: Snapshot | undefined; bereich: BereichId; setBereich: (b: BereichId) => void; bereichMs: number }
+export interface ServerKontext { id: number; snapshot: Snapshot | undefined; bereich: BereichId; bereichMs: number }
 export const useServerKontext = () => useOutletContext<ServerKontext>()
 
 export function Ueberblick() {
@@ -26,7 +26,7 @@ export function Ueberblick() {
   return (
     <>
       <Kennzahlen snapshot={k.snapshot} />
-      <Verlauf serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} onBereich={k.setBereich} />
+      <Verlauf serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} />
       <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} vorschau={5} />
     </>
   )
@@ -34,7 +34,8 @@ export function Ueberblick() {
 
 export function ContainerReiter() {
   const k = useServerKontext()
-  return <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} />
+  // im Überblick nennt die Verlauf-Überschrift den Zeitraum schon
+  return <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} zeitraum={t('server.verlauf', { zeitraum: t(`server.l${k.bereich}`) })} />
 }
 
 export function DateisystemeReiter() {
@@ -45,7 +46,7 @@ export function NetzwerkReiter() {
   const k = useServerKontext()
   return (
     <>
-      <Verlauf nurNetzwerk serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} onBereich={k.setBereich} />
+      <Verlauf nurNetzwerk serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} />
       <Netzwerk serverId={k.id} snapshot={k.snapshot} />
     </>
   )

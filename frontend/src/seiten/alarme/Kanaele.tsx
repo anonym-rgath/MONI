@@ -31,7 +31,7 @@ function Karte({ kanal, onBearbeiten, onLoeschen }: { kanal: Kanal; onBearbeiten
     : test.data?.ok ? t('alarme.testOk')
     : test.data ? <><span>{t('alarme.testFehler')}</span> <span>{test.data.error}</span></> : null
   return (
-    <li className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface px-5 py-4.5">
+    <li className="flex flex-col gap-3 karte px-5 py-4.5">
       <div>
         <h3 className="m-0 text-base font-medium">{kanal.name}{!kanal.enabled && <span className="ml-2 text-sm font-normal text-muted">({t('alarme.kanalAus')})</span>}</h3>
         <div className="text-sm text-muted">{art(kanal)}</div>

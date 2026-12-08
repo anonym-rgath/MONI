@@ -1,8 +1,7 @@
 import { memo } from 'react'
 import type { Snapshot } from '../../api/typen'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t } from '../../texte/de'
 import { formatWert } from '../../texte/metriken'
-import { Zeitraum } from '../../ui/Zeitraum'
 import { Diagramm } from './Diagramm'
 import { istZahl } from './Kennzahlen'
 import { BEREICHE, type BereichId } from './verlaufsdaten'
@@ -17,8 +16,8 @@ const je = (metric: string) => (w: number) => `${formatWert(metric, w)}/s`
 const fmt = (metric: string) => (w: number) => formatWert(metric, w)
 
 // memo: der Sekundentakt der Seite (Altersangaben) soll die Diagramme nicht neu zeichnen; die Props sind stabil.
-// nurNetzwerk: der Netzwerk-Reiter zeigt über der Tabelle nur das Netzwerk-Diagramm, mit demselben Zeitraum-Schalter.
-export const Verlauf = memo(function Verlauf({ serverId, snapshot, bereich, onBereich, nurNetzwerk = false }: { serverId: number; snapshot: Snapshot | undefined; bereich: BereichId; onBereich: (b: BereichId) => void; nurNetzwerk?: boolean }) {
+// nurNetzwerk: der Netzwerk-Reiter zeigt über der Tabelle nur das Netzwerk-Diagramm, der Zeitraum-Schalter sitzt in der Kopfzeile.
+export const Verlauf = memo(function Verlauf({ serverId, snapshot, bereich, nurNetzwerk = false }: { serverId: number; snapshot: Snapshot | undefined; bereich: BereichId; nurNetzwerk?: boolean }) {
   const ms = BEREICHE.find((b) => b.id === bereich)!.ms
   const netz = hauptInterface(snapshot)
   const netzDiagramm = netz ? (
@@ -27,17 +26,13 @@ export const Verlauf = memo(function Verlauf({ serverId, snapshot, bereich, onBe
       { metric: 'moni_network_transmit_bytes', label: `interface:${netz}`, name: t('server.gesendet'), zaehler: true, format: je('moni_network_transmit_bytes') },
     ]} />
   ) : (
-    <figure className="m-0 flex flex-col gap-1 rounded-[14px] border border-border bg-surface p-4">
-      <figcaption><h3 className="m-0 text-base font-medium">{t('server.netzwerk')}</h3><p className="m-0 text-sm text-muted">{t('server.keineVerlaufsdaten')}</p></figcaption>
+    <figure className="m-0 flex flex-col gap-3 karte p-4">
+      <figcaption className="flex flex-col gap-1"><h3 className="m-0 text-sm font-medium text-muted">{t('server.netzwerk')}</h3><p className="m-0 text-sm text-muted">{t('server.keineVerlaufsdaten')}</p></figcaption>
     </figure>
   )
   return (
     <section aria-labelledby="verlauf-h" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="verlauf-h" className="m-0 text-[1.0625rem] font-medium">{t('server.verlauf', { zeitraum: t(`server.l${bereich}`) })}</h2>
-        <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={onBereich}
-          optionen={BEREICHE.map((b) => ({ id: b.id, text: t(`server.z${b.id}` as TextSchluessel) }))} />
-      </div>
+      <h2 id="verlauf-h" className="m-0 text-[1.0625rem] font-medium">{t('server.verlauf', { zeitraum: t(`server.l${bereich}`) })}</h2>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-4">
         {nurNetzwerk ? netzDiagramm : (
           <>

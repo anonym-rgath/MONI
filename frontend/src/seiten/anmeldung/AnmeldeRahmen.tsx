@@ -13,7 +13,7 @@ export function AnmeldeRahmen({ children }: { children: ReactNode }) {
         </div>
         <DarstellungWahl />
       </div>
-      <main className="box-border w-full max-w-100 rounded-[14px] border border-border bg-surface p-7">{children}</main>
+      <main className="box-border w-full max-w-100 karte p-7">{children}</main>
     </div>
   )
 }

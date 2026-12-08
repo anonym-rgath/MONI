@@ -106,6 +106,25 @@
         "title": "CodeBody",
         "type": "object"
       },
+      "DarstellungBody": {
+        "additionalProperties": false,
+        "properties": {
+          "darstellung": {
+            "enum": [
+              "auto",
+              "hell",
+              "dunkel"
+            ],
+            "title": "Darstellung",
+            "type": "string"
+          }
+        },
+        "required": [
+          "darstellung"
+        ],
+        "title": "DarstellungBody",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -789,10 +808,41 @@
   },
   "info": {
     "title": "Moni Manager",
-    "version": "2.2.0-rc.1"
+    "version": "2.2.0-rc.2"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/account/darstellung": {
+      "put": {
+        "operationId": "set_darstellung_api_v1_account_darstellung_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DarstellungBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Darstellung"
+      }
+    },
     "/api/v1/account/password": {
       "post": {
         "operationId": "change_password_api_v1_account_password_post",

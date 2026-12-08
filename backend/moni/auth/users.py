@@ -37,12 +37,13 @@ class User:
     oidc_bound: bool
     oidc_iss: str | None = None  # N2: vor der ersten Anmeldung der einzige erlaubte Anbieter; None = jeder (vor 2.1)
     enroll_until: int | None = None
+    darstellung: str = "auto"
 
 
 def _user(r: sqlite3.Row) -> User:
     return User(r["id"], r["email"], r["name"], r["role"], r["kind"], r["totp_enc"] is not None, bool(r["disabled"]),
                 r["failed_logins"], r["locked_until"], r["created_at"], r["last_login"], r["oidc_sub"] is not None,
-                r["oidc_iss"], r["enroll_until"])
+                r["oidc_iss"], r["enroll_until"], r["darstellung"])
 
 
 def _email_shape(s: str) -> bool:
@@ -154,6 +155,10 @@ class UserStore:
             self._conn.execute("UPDATE users SET name=?, role=?, disabled=? WHERE id=?",
                                (r["name"] if name is None else name, new_role, new_disabled, user_id))
         return self.get(user_id)
+
+    def set_darstellung(self, user_id: int, darstellung: str) -> None:
+        with self._tx():
+            self._conn.execute("UPDATE users SET darstellung=? WHERE id=?", (darstellung, user_id))
 
     def delete(self, user_id: int) -> bool:
         with self._tx(immediate=True):

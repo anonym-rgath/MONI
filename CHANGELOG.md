@@ -4,6 +4,28 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 [Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
 `backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
 
+## [2.2.0-rc.2] – 2026-12-08
+
+Feinschliff der neuen Oberfläche. Eine Migration (Datenbank-Version 7): die Darstellung wird am Konto gespeichert.
+Moni legt vor der Migration eine Sicherung an (`moni.db.bak-v6-…`); ein Rückweg auf 2.1.2 oder 2.2.0-rc.1 geht
+nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öffnen.
+
+### Geändert
+
+- Konto mit drei Reitern: Persönliche Daten, Sicherheit, Einstellungen; die Darstellung (Auto/Hell/Dunkel) steht nur noch im Konto, der Benutzerblock der Seitenleiste führt dorthin.
+- Die Darstellung wird am Konto gespeichert und gilt auf jedem Gerät (`PUT /api/v1/account/darstellung`, `darstellung` in `/auth/session`); Voreinstellung bleibt Auto.
+- „Server koppeln“ steht nur noch unter „Server“ in der Seitenleiste; die Verwaltung beginnt mit „Benutzer“.
+- Neue Seite „Benutzerrollen“ in der Verwaltung: was Admin und Betrachter dürfen und wer welche Rolle hat. Reihenfolge der Verwaltung: Benutzer, Benutzerrollen, API-Tokens, Audit-Protokoll, Single Sign-on.
+- „Anmeldung“ in der Verwaltung heißt jetzt „Single Sign-on“.
+- Karten mit weichem Rand, Zeitraum als Segment-Schalter in der Kopfzeile, im Serverdetail für alle Reiter.
+- Diagramme mit Fläche, aktuellem Wert im Kartenkopf und Infobox beim Überfahren; weitere Reihen bleiben gestrichelt.
+- Übersicht: Diagramm mit Umschalter CPU/RAM, Servertabelle mit Mini-Kurve für CPU und Balken für RAM und Speicher.
+
+### Behoben
+
+- Fehler in einem Reiter des Serverdetails lassen Kopf und Reiter stehen.
+- Container-Reiter nennt den Zeitraum, Speicherort der Speicher-Spalte für Screenreader, Fokus bleibt in der mobilen Seitenleiste, Klick auf die offene Seite setzt den Fokus auf die Überschrift.
+
 ## [2.2.0-rc.1] – 2026-12-08
 
 Neuer Aufbau der Oberfläche, keine Migration; ein Rückweg auf 2.1.2 ist möglich.

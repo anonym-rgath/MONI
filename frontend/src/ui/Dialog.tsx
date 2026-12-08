@@ -29,7 +29,7 @@ export function Dialog({ titel, offen, onClose, breit = false, gesperrt = false,
         onClose()
         if (ausloeser.current instanceof HTMLElement) ausloeser.current.focus()
       }}
-      className={`m-auto ${breit ? 'w-[min(92vw,46rem)]' : 'w-[min(92vw,30rem)]'} rounded-[14px] border border-border bg-surface max-h-[92vh] overflow-y-auto p-5 text-text backdrop:bg-[rgb(0_0_0/0.6)]`}
+      className={`m-auto ${breit ? 'w-[min(92vw,46rem)]' : 'w-[min(92vw,30rem)]'} karte max-h-[92vh] overflow-y-auto p-5 text-text backdrop:bg-[rgb(0_0_0/0.6)]`}
     >
       {offen && (
         <div className="flex flex-col gap-4">

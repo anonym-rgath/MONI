@@ -12,6 +12,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-segment-an: var(--segment-an);
   --color-border: var(--border);
   --color-control: var(--control);
   --color-text: var(--text);
@@ -26,6 +27,8 @@
   --color-crit: var(--crit);
   --color-crit-bg: var(--crit-bg);
   --color-track: var(--track);
+  --color-vorschau-hell: var(--vorschau-hell);
+  --color-vorschau-dunkel: var(--vorschau-dunkel);
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
@@ -53,6 +56,14 @@
     font: inherit;
     background: transparent;
   }
+}
+
+@utility karte {
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--karte-rand),
+    0 1px 2px var(--karte-schatten);
 }
 
 @utility num {

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
@@ -7,6 +7,7 @@ import type { Alarm, Regel, Server, Snapshot, Verlaufseintrag, Verlaufspunkt } f
 import { alarmSau, regelCpu, serverEins, serverSau, sitzungAdmin, sitzungBetrachter, snapshotSau } from '../../test/fixtures'
 import { zeigeApp } from '../../test/render'
 import { BASIS, problem, server, sitzungAntwort } from '../../test/server'
+import { InfoBox } from './diagrammteile'
 import { morgenAcht } from './StummDialog'
 import { rate } from './verlaufsdaten'
 
@@ -117,12 +118,45 @@ describe('Diagramm-Details', () => {
     expect(figur.textContent).toMatch(/empfangen: Ø/)
   })
 
+  test('zeigt den aktuellen Wert groß im Kartenkopf', async () => {
+    await zeige({ regeln: [], verlauf: (m) => (m === 'moni_host_cpu_usage_percent' ? punkte(10, 23) : []) })
+    const figur = (await screen.findByRole('heading', { level: 3, name: 'CPU' })).closest('figure')!
+    expect(await within(figur).findByText('23 %')).toBeInTheDocument()
+    expect(within(figur).getByText('Ø 16,5 %, Spitze 23 %')).toBeInTheDocument()
+  })
+
+  test('bei mehreren Reihen steht der Name der ersten Reihe beim großen Wert', async () => {
+    await zeige()
+    const figur = (await screen.findByRole('heading', { level: 3, name: /Netzwerk/ })).closest('figure')!
+    expect(await within(figur).findByText('empfangen', { selector: 'p > span' })).toBeInTheDocument()
+    const cpu = screen.getByRole('heading', { level: 3, name: 'CPU' }).closest('figure')!
+    expect(cpu.querySelector('p > span')).toBeNull()
+  })
+
+  test('ohne Daten steht im Kartenkopf "keine Daten", nie NaN', async () => {
+    await zeige({ regeln: [], verlauf: () => [] })
+    const figur = (await screen.findByRole('heading', { level: 3, name: 'CPU' })).closest('figure')!
+    await waitFor(() => expect(figur.textContent).toMatch(/keine Daten/))
+    expect(figur.textContent).not.toMatch(/NaN/)
+  })
+
   test('Legende zeigt das Strichmuster der zweiten Reihe', async () => {
     await zeige()
     const figur = (await screen.findByRole('heading', { level: 3, name: /Netzwerk/ })).closest('figure')!
     const eintraege = await within(figur).findAllByRole('listitem')
     expect(eintraege.map((e) => e.textContent)).toEqual(['empfangen', 'gesendet'])
     expect(eintraege.map((e) => e.querySelector('line')!.getAttribute('stroke-dasharray'))).toEqual([null, '6 4'])
+  })
+})
+
+describe('InfoBox', () => {
+  test('zeigt Uhrzeit, je Reihe Marke, Name und Wert; Lücken entfallen', () => {
+    const payload = [{ dataKey: 'l0', name: 'empfangen', value: 5 }, { dataKey: 'l1', name: 'gesendet', value: 7 }, { dataKey: 'l2', name: 'Lücke', value: undefined }]
+    const { container } = render(<InfoBox active label={new Date(2026, 10, 11, 9, 5).getTime()} payload={payload as never} format={(w, i) => `${w} B/s #${i}`} />)
+    const zeilen = [...container.querySelectorAll('p')].map((p) => p.textContent)
+    expect(zeilen).toEqual(['11.11.26, 09:05', 'empfangen5 B/s #0', 'gesendet7 B/s #1'])
+    expect([...container.querySelectorAll('line')].map((l) => l.getAttribute('stroke-dasharray'))).toEqual([null, '6 4'])
+    expect(container.textContent).not.toMatch(/NaN/)
   })
 })
 
@@ -317,6 +351,23 @@ describe('Reiter', () => {
     expect(screen.getByRole('button', { name: '7 Tage' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('Zeitraum steht in der Kopfzeile und gilt für alle Reiter', async () => {
+    const user = userEvent.setup()
+    await zeige()
+    const gruppe = () => screen.getAllByRole('group', { name: 'Zeitraum' })
+    expect(within(screen.getByRole('heading', { level: 1 }).closest('header')!).getByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: '7 Tage' }))
+    await user.click(within(screen.getByRole('navigation', { name: 'Bereiche des Servers' })).getByRole('link', { name: 'Netzwerk' }))
+    expect(await screen.findByRole('region', { name: /Netzwerk/ })).toBeInTheDocument()
+    expect(gruppe()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: '7 Tage' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test.each(['/dateisysteme', '/alarme'])('auf %s gibt es keinen Zeitraum', async (reiter) => {
+    await zeige({}, sitzungAdmin, reiter)
+    expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
+  })
+
   test('Direktaufruf /server/1/dateisysteme zeigt nur die Dateisysteme', async () => {
     await zeige({}, sitzungAdmin, '/dateisysteme')
     expect(await screen.findByRole('region', { name: 'Dateisysteme' })).toBeInTheDocument()
@@ -337,6 +388,13 @@ describe('Reiter', () => {
     const cont = await screen.findByRole('region', { name: 'Container' })
     expect(within(cont).getAllByRole('rowheader')).toHaveLength(7)
     expect(screen.queryByRole('link', { name: /Alle \d+ ansehen/ })).not.toBeInTheDocument()
+  })
+
+  test('Container-Reiter nennt den Zeitraum der Verläufe in Worten', async () => {
+    await zeige({ snapshot: viele(2) }, sitzungAdmin, '/container')
+    expect(await screen.findByText('Verlauf der letzten 24 Stunden')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: '7 Tage' }))
+    expect(screen.getByText('Verlauf der letzten 7 Tage')).toBeInTheDocument()
   })
 
   test('Unbekannter Server auch im Reiter: /server/999/netzwerk', async () => {

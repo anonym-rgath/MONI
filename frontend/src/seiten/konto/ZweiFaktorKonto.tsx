@@ -25,8 +25,7 @@ export function ZweiFaktorKonto({ aktiv }: { aktiv: boolean }) {
   const zurueck = () => { setSchritt(UEBERSICHT); setCode('') }
 
   return (
-    <section aria-labelledby="konto-2fa" className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5">
-      <h2 id="konto-2fa" className="text-[1.0625rem] font-medium">{t('konto.zweiFaktorTitel')}</h2>
+    <div className="flex flex-col gap-4">
       {schritt.art === 'uebersicht' && (
         <>
           <p><span className="text-muted">{t('konto.status')}: </span>{aktiv ? t('konto.eingerichtet') : t('konto.nichtEingerichtet')}</p>
@@ -85,6 +84,6 @@ export function ZweiFaktorKonto({ aktiv }: { aktiv: boolean }) {
           <Einmalwerte titel={schritt.titel} werte={schritt.codes} onFertig={zurueck} />
         </>
       )}
-    </section>
+    </div>
   )
 }
