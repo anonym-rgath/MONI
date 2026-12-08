@@ -11,3 +11,7 @@ export const MARKE: Record<Zustand, { text: TextSchluessel; ton: Ton; rand: stri
   stumm: { text: 'status.stumm', ton: 'neutral', rand: 'border-t-muted' },
   deaktiviert: { text: 'status.deaktiviert', ton: 'neutral', rand: 'border-t-muted' },
 }
+
+// Art des Servers als Text ("Manager · lokal"); Seitenleiste und Tabelle zeigen dasselbe.
+export const art = (s: { is_local: boolean; security: string | null }): TextSchluessel =>
+  s.is_local ? 'karte.managerLokal' : s.security === 'mtls' ? 'karte.agentMtls' : 'karte.agentToken'

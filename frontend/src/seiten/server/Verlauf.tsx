@@ -5,15 +5,7 @@ import { formatWert } from '../../texte/metriken'
 import { Zeitraum } from '../../ui/Zeitraum'
 import { Diagramm } from './Diagramm'
 import { istZahl } from './Kennzahlen'
-
-export const BEREICHE = [
-  { id: '1h', ms: 3_600_000 },
-  { id: '24h', ms: 86_400_000 },
-  { id: '7d', ms: 7 * 86_400_000 },
-  { id: '30d', ms: 30 * 86_400_000 },
-  { id: '1y', ms: 365 * 86_400_000 },
-] as const
-export type BereichId = (typeof BEREICHE)[number]['id']
+import { BEREICHE, type BereichId } from './verlaufsdaten'
 
 // Das Haupt-Interface ist das mit den meisten empfangenen Bytes; lo zählt nicht.
 export function hauptInterface(s: Snapshot | undefined): string | null {

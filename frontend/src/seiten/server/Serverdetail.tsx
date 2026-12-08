@@ -19,7 +19,8 @@ import { Container } from './Container'
 import { Dateisysteme } from './Dateisysteme'
 import { Kennzahlen } from './Kennzahlen'
 import { Netzwerk } from './Netzwerk'
-import { BEREICHE, Verlauf, type BereichId } from './Verlauf'
+import { Verlauf } from './Verlauf'
+import { BEREICHE, type BereichId } from './verlaufsdaten'
 
 const FARBE = { kritisch: 'text-crit', warnung: 'text-warn' } as const
 

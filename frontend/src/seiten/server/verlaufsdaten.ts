@@ -1,5 +1,14 @@
 import type { Verlauf } from '../../api/typen'
 
+export const BEREICHE = [
+  { id: '1h', ms: 3_600_000 },
+  { id: '24h', ms: 86_400_000 },
+  { id: '7d', ms: 7 * 86_400_000 },
+  { id: '30d', ms: 30 * 86_400_000 },
+  { id: '1y', ms: 365 * 86_400_000 },
+] as const
+export type BereichId = (typeof BEREICHE)[number]['id']
+
 export interface Punkt { ts: number; avg: number; max: number } // ts in ms
 export interface Linie { name: string; punkte: Punkt[] }
 

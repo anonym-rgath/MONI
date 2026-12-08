@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { useAlarme, useServer } from '../api/abfragen'
-import type { Server } from '../api/typen'
 import { useSitzung } from '../auth/Sitzung'
 import { sortiere, zustand } from '../seiten/uebersicht/dringlichkeit'
-import { MARKE } from '../seiten/uebersicht/marke'
+import { art, MARKE } from '../seiten/uebersicht/marke'
 import { t, type TextSchluessel } from '../texte/de'
 import { DarstellungWahl } from './DarstellungWahl'
 import type { Ton } from './Statusmarke'
@@ -18,7 +17,6 @@ const VERWALTUNG: [string, TextSchluessel][] = [
   ['/verwaltung/anmeldung', 'verwaltung.navAnmeldung'],
 ]
 const eintrag = 'flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-muted hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium aria-[current=page]:text-text md:min-h-9'
-const art = (s: Server): TextSchluessel => (s.is_local ? 'rahmen.serverArtManager' : s.security === 'mtls' ? 'rahmen.serverArtMtls' : 'rahmen.serverArtToken')
 
 const Suche = ({ wert, onChange }: { wert: string; onChange: (w: string) => void }) => {
   const feld = useRef<HTMLInputElement>(null)
