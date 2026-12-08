@@ -107,6 +107,20 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
       },
     },
     {
+      wo: 'Konto: Einstellungen',
+      oeffnen: async () => {
+        await page.getByRole('navigation', { name: 'Bereiche des Kontos' }).getByRole('link', { name: 'Einstellungen' }).click()
+        await expect(page).toHaveURL(/\/konto\/einstellungen$/)
+      },
+    },
+    {
+      wo: 'Konto: Sicherheit',
+      oeffnen: async () => {
+        await page.getByRole('navigation', { name: 'Bereiche des Kontos' }).getByRole('link', { name: 'Sicherheit' }).click()
+        await expect(page).toHaveURL(/\/konto\/sicherheit$/)
+      },
+    },
+    {
       wo: 'Konto: Authenticator wechseln',
       oeffnen: async () => {
         await page.getByRole('button', { name: 'Authenticator wechseln' }).click()
@@ -120,7 +134,10 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
     verwaltung('Anmeldung', 'Anmeldung'),
   ]
   for (const theme of ['Hell', 'Dunkel']) {
-    await page.getByRole('button', { name: theme, exact: true }).click()
+    // Die Darstellungswahl gibt es nur noch im Konto
+    await page.locator('aside a[href="/konto"]').click()
+    await page.getByRole('navigation', { name: 'Bereiche des Kontos' }).getByRole('link', { name: 'Einstellungen' }).click()
+    await page.getByRole('radio', { name: theme, exact: true }).check()
     for (const s of seiten) {
       await s.oeffnen()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme === 'Hell' ? 'light' : 'dark')
