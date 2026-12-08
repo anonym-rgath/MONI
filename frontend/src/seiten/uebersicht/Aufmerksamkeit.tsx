@@ -17,7 +17,7 @@ export function zeile(server: Server, alarme: Alarm[], regeln: Regel[], jetzt: n
       : (server.failures === 1 ? t('uebersicht.nichtErreichbarAbruf') : server.failures > 1 ? t('uebersicht.nichtErreichbarAbrufe', { n: server.failures }) : t('uebersicht.nichtErreichbar'))
     return { server, schwere: 'kritisch', text, seit: null }
   }
-  const offen = offeneAlarme(server, alarme).sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'))
+  const offen = offeneAlarme(server.id, alarme)
   const a = offen[0]!
   const regel = regeln.find((r) => r.id === a.rule.id)
   const metric = regel?.metric ?? ''

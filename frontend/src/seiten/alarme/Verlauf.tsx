@@ -12,7 +12,7 @@ import { useTitel } from '../../ui/useTitel'
 import { lokal, useJetzt } from '../../ui/Zeit'
 import { Auswahl } from './felder'
 
-const EREIGNIS: Record<string, TextSchluessel> = {
+export const EREIGNIS: Record<string, TextSchluessel> = {
   firing: 'alarme.ereignisFiring', resolved: 'alarme.ereignisResolved', changed: 'alarme.ereignisChanged', reminder: 'alarme.ereignisReminder',
 }
 const KOPF: TextSchluessel[] = ['alarme.spZeit', 'alarme.spEreignis', 'alarme.spSchwere', 'alarme.spRegel', 'alarme.spServer', 'alarme.spWert', 'alarme.spGrund']

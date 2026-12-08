@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router'
+import { Link, Outlet, useParams } from 'react-router'
 import { useAlarme, useRegeln, useServerEinzeln, useSnapshot } from '../../api/abfragen'
 import { ApiFehler } from '../../api/client'
 import { useSitzung } from '../../auth/Sitzung'
@@ -7,19 +7,17 @@ import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'
 import { Leerzustand } from '../../ui/Leerzustand'
 import { fehlertext, Meldung } from '../../ui/Meldungen'
+import { Seitenkopf, type Reiter } from '../../ui/Seitenkopf'
 import { Statusmarke } from '../../ui/Statusmarke'
 import { useTitel } from '../../ui/useTitel'
 import { lokal, sekundenSeit, useJetzt, vor } from '../../ui/Zeit'
-import { useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { stummBis, zeile } from '../uebersicht/Aufmerksamkeit'
 import { brauchtAufmerksamkeit, zustand } from '../uebersicht/dringlichkeit'
-import { MARKE } from '../uebersicht/Serverkarte'
+import { MARKE } from '../uebersicht/marke'
 import { Aktionen } from './Aktionen'
-import { Container } from './Container'
-import { Dateisysteme } from './Dateisysteme'
-import { Kennzahlen } from './Kennzahlen'
-import { Netzwerk } from './Netzwerk'
-import { BEREICHE, Verlauf, type BereichId } from './Verlauf'
+import type { ServerKontext } from './Reiter'
+import { BEREICHE, type BereichId } from './verlaufsdaten'
 
 const FARBE = { kritisch: 'text-crit', warnung: 'text-warn' } as const
 
@@ -49,6 +47,9 @@ function Detail({ id }: { id: number }) {
   const [bereich, setBereich] = useState<BereichId>('24h')
   const [meldung, setMeldung] = useState('')
   const s = server.data
+  const snap = snapshot.data
+  const ms = BEREICHE.find((b) => b.id === bereich)!.ms
+  const kontext = useMemo<ServerKontext>(() => ({ id, snapshot: snap, bereich, setBereich, bereichMs: ms }), [id, snap, bereich, ms])
   useTitel(s?.name ?? t('seiten.server'))
 
   const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('seiten.server')}</h1>
@@ -81,36 +82,41 @@ function Detail({ id }: { id: number }) {
     s.last_seen ? t('karte.zuletzt', { vor: vor(sekundenSeit(Date.parse(s.last_seen), jetzt)) }) : t('karte.nieGesehen'),
     stummBis(s, jetzt),
   ].filter(Boolean).join(' · ')
-  const snap = snapshot.data
-  const ms = BEREICHE.find((b) => b.id === bereich)!.ms
+
+  const anzahl = snap?.containers?.length ?? 0
+  const reiter: Reiter[] = [
+    { to: `/server/${id}`, text: t('server.ueberblick'), end: true },
+    { to: `/server/${id}/container`, text: t('server.container'), zusatz: anzahl > 0 ? String(anzahl) : undefined },
+    { to: `/server/${id}/dateisysteme`, text: t('server.dateisysteme') },
+    { to: `/server/${id}/netzwerk`, text: t('server.netzwerk') },
+    { to: `/server/${id}/alarme`, text: t('rahmen.alarme') },
+  ]
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <nav aria-label={t('server.brotkrumen')} className="text-sm text-muted">
-          <Link to="/" className="text-accent underline underline-offset-3">{t('rahmen.uebersicht')}</Link> <span aria-hidden="true">/</span> <span aria-current="page">{s.name}</span>
-        </nav>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">{h1}<Statusmarke ton={marke.ton}>{t(marke.text)}</Statusmarke></div>
-          {user?.role === 'admin' && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
-        </div>
-        <p className="m-0">
-          {problem ? <><span className={`font-medium ${FARBE[problem.schwere]}`}>{t(problem.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}:</span> {problem.text}</>
-            : s.enabled ? t('server.keineProbleme') : t('server.ausgeschaltet')}
-        </p>
-        <p className="m-0 text-sm text-muted">{meta}</p>
-        <Meldung text={meldung} />
-        {server.isError && <Hinweis art="fehler">{t('uebersicht.managerFehler')}</Hinweis>}{/* alte Daten bleiben stehen, wie in der Übersicht */}
-        {s.last_error && !problem?.text.includes(s.last_error) && <Hinweis art="fehler">{s.last_error}</Hinweis>}{/* steht der Fehler schon in der Problemzeile, nicht doppelt */}
-        {s.last_error && s.security === 'mtls' && (
-          <Hinweis>{t('server.pairVor')}<code className="num">{t('server.pairBefehl')}</code>{t('server.pairNach')}</Hinweis>
+      <Seitenkopf
+        titel={<span className="flex flex-wrap items-center gap-3">{s.name}<Statusmarke ton={marke.ton}>{t(marke.text)}</Statusmarke></span>}
+        brotkrumen={[{ text: t('rahmen.uebersicht'), to: '/' }, { text: s.name }]}
+        aktionen={user?.role === 'admin' && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
+        unter={(
+          <>
+            <p className="m-0">
+              {problem ? <><span className={`font-medium ${FARBE[problem.schwere]}`}>{t(problem.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}:</span> {problem.text}</>
+                : s.enabled ? t('server.keineProbleme') : t('server.ausgeschaltet')}
+            </p>
+            <p className="m-0 text-sm text-muted">{meta}</p>
+          </>
         )}
-      </div>
-      <Kennzahlen snapshot={snap} />
-      <Verlauf serverId={id} snapshot={snap} bereich={bereich} onBereich={setBereich} />
-      <Dateisysteme snapshot={snap} />
-      <Netzwerk serverId={id} snapshot={snap} />
-      <Container serverId={id} snapshot={snap} bereichMs={ms} />
+        reiter={reiter}
+        reiterLabel={t('server.reiterLabel')}
+      />
+      <Meldung text={meldung} />
+      {server.isError && <Hinweis art="fehler">{t('uebersicht.managerFehler')}</Hinweis>}{/* alte Daten bleiben stehen, wie in der Übersicht */}
+      {s.last_error && !problem?.text.includes(s.last_error) && <Hinweis art="fehler">{s.last_error}</Hinweis>}{/* steht der Fehler schon in der Problemzeile, nicht doppelt */}
+      {s.last_error && s.security === 'mtls' && (
+        <Hinweis>{t('server.pairVor')}<code className="num">{t('server.pairBefehl')}</code>{t('server.pairNach')}</Hinweis>
+      )}
+      <Suspense fallback={<Ladezustand text={t('server.laden')} />}><Outlet context={kontext} /></Suspense>
     </>
   )
 }

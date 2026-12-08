@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
 import { describe, expect, test } from 'vitest'
 import type { Alarm, Server } from '../../api/typen'
-import { alarmSau, alleServer, regelDateisystem, serverPi, serverVps, sitzungAdmin, sitzungBetrachter } from '../../test/fixtures'
+import { alarmSau, alleServer, serverEins, regelDateisystem, serverPi, serverVps, sitzungAdmin, sitzungBetrachter } from '../../test/fixtures'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { zeigeApp } from '../../test/render'
 import { BASIS, problem, server, sitzungAntwort } from '../../test/server'
@@ -14,8 +15,13 @@ const daten = (servers: Server[] = alleServer, alarme: Alarm[] = [alarmSau]) => 
     http.get(`${BASIS}/servers`, () => HttpResponse.json(servers)),
     http.get(`${BASIS}/alerts`, () => HttpResponse.json(alarme)),
     http.get(`${BASIS}/alert-rules`, () => HttpResponse.json([regelDateisystem])),
+    http.get(`${BASIS}/servers/:id/history`, () => HttpResponse.json({ resolution: 'raw', series: [{ labels: {}, points: VERLAUF }] })),
   )
 }
+const VERLAUF = [10, 20, 30].map((v, i) => [new Date(Date.now() - (3 - i) * 60_000).toISOString(), v])
+// Tabellenzeile eines Servers über den Namenslink
+const zeileVon = async (name: string) => (await within(screen.getByRole('main')).findByRole('link', { name: new RegExp(`^${name} `) })).closest('tr')!
+const karte = (label: string) => screen.getByText(label, { selector: 'dt' }).closest('div')!
 const zeige = async (s = sitzungAdmin) => {
   server.use(sitzungAntwort(s))
   const r = zeigeApp('/')
@@ -53,7 +59,7 @@ describe('Alarmzeilen in Klartext', () => {
     daten([{ ...s, id: a.server.id }], [a])
     MIT_REGELN(regeln)
     await zeige()
-    const li = (await screen.findAllByRole('listitem')).find((x) => x.textContent?.includes('Kritisch') || x.textContent?.includes('Warnung'))!
+    const li = (await within(await screen.findByRole('main')).findAllByRole('listitem')).find((x) => x.textContent?.includes('Kritisch') || x.textContent?.includes('Warnung'))!
     // Regeln laden nach den Servern; kurz warten, bis die Zeile endgültig steht
     await waitFor(() => expect(li.textContent).toMatch(/Regel \d|nicht erreichbar|gestoppt|Healthcheck/))
     return li
@@ -86,11 +92,11 @@ describe('Alarmzeilen in Klartext', () => {
     const stumm = { ...serverPi, id: 11, name: 'sau-index', muted_until: new Date(Date.now() + 3600_000).toISOString() }
     daten([stumm], [alarmSau])
     await zeige()
-    await screen.findByRole('heading', { level: 3, name: 'sau-index' })
+    const tr = await zeileVon('sau-index')
     const zeile = screen.getAllByRole('listitem').find((x) => x.textContent?.includes('Schwelle'))
     expect(zeile).toHaveTextContent(/stummgeschaltet bis /)
-    expect(screen.getByRole('heading', { level: 3, name: 'sau-index' }).closest('a')).toHaveTextContent(/stummgeschaltet bis /)
-    expect(screen.getByRole('heading', { level: 3, name: 'sau-index' }).closest('a')).not.toHaveTextContent('zuletzt gesehen')
+    expect(tr).toHaveTextContent(/stummgeschaltet bis /)
+    expect(tr).not.toHaveTextContent(/vor \d/)
   })
 
   test('1 fehlgeschlagener Abruf steht im Singular', async () => {
@@ -99,50 +105,125 @@ describe('Alarmzeilen in Klartext', () => {
     expect(await screen.findByText('ist nicht erreichbar (1 Abruf in Folge fehlgeschlagen)')).toBeInTheDocument()
   })
 
-  test('Karte hat den Namen und Status als zugänglichen Namen', async () => {
+  test('Zeile verlinkt Name samt Art und nennt den Status', async () => {
     daten()
     await zeige()
-    expect(await screen.findByRole('link', { name: /^vps-backup .*Nicht erreichbar/ })).toHaveAttribute('href', '/server/13')
+    const link = await within(screen.getByRole('main')).findByRole('link', { name: /Manager · lokal/ })
+    expect(link).toHaveAttribute('href', '/server/10')
+    expect(link).toHaveTextContent('pi')
+    expect(within(await zeileVon('vps-backup')).getByRole('link')).toHaveAttribute('href', '/server/13')
+    expect(within(await zeileVon('vps-backup')).getByText('Nicht erreichbar')).toBeInTheDocument()
   })
 })
 
 describe('Übersicht', () => {
-  test('Karte ohne summary zeigt "keine Daten" statt NaN', async () => {
+  test('Tabelle sortiert nach Dringlichkeit', async () => {
     daten()
     await zeige()
-    const karte = (await screen.findByRole('heading', { level: 3, name: 'vps-backup' })).closest('a')!
-    expect(karte).toHaveAttribute('href', '/server/13')
-    expect(within(karte).getAllByText('keine Daten')).toHaveLength(4) // vier Kennzahlen
-    expect(within(karte).getByText('Container: keine Daten')).toBeInTheDocument()
-    expect(karte).not.toHaveTextContent('NaN')
-    expect(karte).toHaveTextContent('Nicht erreichbar')
-    expect(karte).toHaveTextContent('Agent · Token')
-    expect(karte).toHaveTextContent('zuletzt gesehen vor 12 min')
+    await zeileVon('pi')
+    const namen = within(screen.getByRole('table')).getAllByRole('link').map((l) => l.textContent)
+    expect(namen).toEqual(['vps-backup Agent · Token', 'sau-index Agent · mTLS', 'pi Manager · lokal', 'nas Agent · mTLS'])
   })
 
-  test('Karte zeigt Zahl, bei Warnung mit Wort, dazu Art, Container und Stummschaltung', async () => {
+  test('Zeile ohne summary zeigt "keine Daten" statt NaN', async () => {
     daten()
     await zeige()
-    const sau = (await screen.findByRole('heading', { level: 3, name: 'sau-index' })).closest('a')!
-    expect(sau).toHaveTextContent('Agent · mTLS')
-    expect(within(sau).getByText('81 % Warnung')).toBeInTheDocument()
-    expect(sau).toHaveTextContent('Speicher /var')
-    expect(within(sau).getByText('41 %')).toBeInTheDocument()
-    expect(within(sau).getByText('58 °C')).toBeInTheDocument()
-    expect(sau).toHaveTextContent('9 von 9 Containern laufen')
-    const nas = screen.getByRole('heading', { level: 3, name: 'nas' }).closest('a')!
+    const tr = await zeileVon('vps-backup')
+    expect(within(tr).getAllByText('keine Daten')).toHaveLength(5) // CPU, RAM, Speicher, Temperatur, Container
+    expect(tr).not.toHaveTextContent('NaN')
+    expect(tr).toHaveTextContent('Nicht erreichbar')
+    expect(tr).toHaveTextContent('Agent · Token')
+    expect(tr).toHaveTextContent('vor 12 min')
+  })
+
+  test('Zeile zeigt Zahl, bei Warnung mit Wort, dazu Speicherort, Container und Stummschaltung', async () => {
+    daten()
+    await zeige()
+    const sau = await zeileVon('sau-index')
+    expect(within(sau).getByText('72 %')).toBeInTheDocument()
+    expect(within(sau).getByText('81 % Warnung')).toHaveAttribute('title', '/var')
+    expect(sau).toHaveTextContent('9/9')
+    const nas = await zeileVon('nas')
     expect(nas).toHaveTextContent('Stummgeschaltet')
-    expect(nas).toHaveTextContent('5 von 6 Containern laufen')
+    expect(nas).toHaveTextContent('5/6')
     expect(nas).toHaveTextContent(/stummgeschaltet bis /)
-    const pi = screen.getByRole('heading', { level: 3, name: 'pi' }).closest('a')!
-    expect(pi).toHaveTextContent('Manager · lokal')
   })
 
-  test('Schwellen: Temperatur ab 75 kritisch, CPU ab 85 kritisch', async () => {
-    daten([{ ...serverPi, summary: { ...serverPi.summary!, temperature_max_c: 76, cpu_percent: 85 } }], [])
+  test('Filter Probleme zeigt nur Server mit Aufmerksamkeitsbedarf', async () => {
+    const user = userEvent.setup()
+    daten()
     await zeige()
-    expect(await screen.findByText('76 °C kritisch')).toBeInTheDocument()
-    expect(screen.getByText('85 % kritisch')).toBeInTheDocument()
+    await zeileVon('pi')
+    const alle = screen.getByRole('button', { name: 'Alle 4' })
+    const probleme = screen.getByRole('button', { name: 'Probleme 2' })
+    expect(alle).toHaveAttribute('aria-pressed', 'true')
+    await user.click(probleme)
+    expect(probleme).toHaveAttribute('aria-pressed', 'true')
+    expect(alle).toHaveAttribute('aria-pressed', 'false')
+    expect(within(screen.getByRole('table')).getAllByRole('link').map((l) => l.textContent)).toEqual(['vps-backup Agent · Token', 'sau-index Agent · mTLS'])
+  })
+
+  test('Kennzahlen zählen Server, offene Alarme und Container', async () => {
+    daten()
+    await zeige()
+    await zeileVon('pi')
+    expect(within(karte('Server')).getByText('4')).toBeInTheDocument()
+    expect(karte('Server')).toHaveTextContent('2 brauchen Aufmerksamkeit')
+    expect(within(karte('Offene Alarme')).getByText('1')).toBeInTheDocument()
+    expect(within(karte('Container')).getByText('28/29')).toBeInTheDocument()
+    expect(karte('Zuletzt aktualisiert')).toHaveTextContent(/vor \d+ s/)
+    expect(karte('Zuletzt aktualisiert')).toHaveTextContent('automatisch alle 15 Sekunden')
+  })
+
+  test('Kennzahlen: alle erreichbar, Container ohne Daten', async () => {
+    daten([{ ...serverPi, summary: null }], [])
+    await zeige()
+    await zeileVon('pi')
+    expect(karte('Server')).toHaveTextContent('alle erreichbar')
+    expect(within(karte('Container')).getByText('keine Daten')).toBeInTheDocument()
+    expect(karte('Container')).not.toHaveTextContent('NaN')
+  })
+
+  test('Diagramm zeigt je Server eine Linie in der Legende, Zeitraum wirkt auf die Unterzeile', async () => {
+    const user = userEvent.setup()
+    daten()
+    await zeige()
+    expect(await screen.findByRole('heading', { level: 2, name: 'CPU-Auslastung' })).toBeInTheDocument()
+    expect(screen.getByText('alle Server, 24 Stunden')).toBeInTheDocument()
+    const legende = await screen.findByRole('list', { name: 'Legende' })
+    await waitFor(() => expect(within(legende).getAllByRole('listitem')).toHaveLength(4))
+    await user.click(screen.getByRole('button', { name: '7 Tage' }))
+    expect(screen.getByText('alle Server, 7 Tage')).toBeInTheDocument()
+  })
+
+  test('Diagramm zeigt höchstens 8 Server und nennt den Rest', async () => {
+    const viele = Array.from({ length: 10 }, (_, i) => ({ ...serverEins, id: 100 + i, name: `s${i}` }))
+    daten(viele, [])
+    await zeige()
+    const legende = await screen.findByRole('list', { name: 'Legende' })
+    await waitFor(() => expect(within(legende).getAllByRole('listitem')).toHaveLength(8))
+    expect(screen.getByText('+ 2 weitere')).toBeInTheDocument()
+  })
+
+  test('Temperatur: ab 65 Warnung, ab 75 kritisch, ohne Wert keine Daten', async () => {
+    const mit = (c: number | null) => ({ ...serverPi, summary: { ...serverPi.summary!, temperature_max_c: c } })
+    daten([mit(70)], [])
+    const { unmount } = await zeige()
+    expect(await screen.findByText('70 °C Warnung')).toBeInTheDocument()
+    unmount()
+    daten([mit(80)], [])
+    const r2 = await zeige()
+    expect(await screen.findByText('80 °C kritisch')).toBeInTheDocument()
+    r2.unmount()
+    daten([mit(null)], [])
+    await zeige()
+    expect(within(await zeileVon('pi')).getAllByText('keine Daten')).toHaveLength(1)
+  })
+
+  test('Schwellen: CPU ab 85 kritisch', async () => {
+    daten([{ ...serverPi, summary: { ...serverPi.summary!, cpu_percent: 85 } }], [])
+    await zeige()
+    expect(await screen.findByText('85 % kritisch')).toBeInTheDocument()
   })
 
   test('Aufmerksamkeit nennt Regel, Wert und Schwelle; die übrigen werden gezählt', async () => {
@@ -171,13 +252,13 @@ describe('Übersicht', () => {
     daten()
     await zeige()
     expect(await screen.findByText(/^4 Server · aktualisiert vor \d+ s$/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Server koppeln' })).toHaveAttribute('href', '/verwaltung/server?koppeln=1')
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Server koppeln' })).toHaveAttribute('href', '/verwaltung/server?koppeln=1')
   })
 
   test('Betrachter sieht keinen Knopf "Server koppeln"', async () => {
     daten()
     await zeige(sitzungBetrachter)
-    await screen.findByRole('heading', { level: 3, name: 'pi' })
+    await zeileVon('pi')
     expect(screen.queryByRole('link', { name: 'Server koppeln' })).not.toBeInTheDocument()
   })
 
@@ -185,7 +266,9 @@ describe('Übersicht', () => {
     daten([], [])
     const { unmount } = await zeige()
     expect(await screen.findByText('Noch keine Server.')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Server koppeln' })).toHaveLength(2) // Kopf und Leerzustand
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'CPU-Auslastung' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getAllByRole('link', { name: 'Server koppeln' })).toHaveLength(2) // Kopf und Leerzustand
     unmount()
     await zeige(sitzungBetrachter)
     expect(await screen.findByText('Noch keine Server.')).toBeInTheDocument()
@@ -202,17 +285,17 @@ describe('Übersicht', () => {
     server.use(http.get(`${BASIS}/servers`, () => problem(500, 'kaputt')))
     await zeige()
     expect(await screen.findByRole('alert')).toHaveTextContent('Manager nicht erreichbar, neuer Versuch in 15 s')
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   test('Fehler des Managers zeigt Hinweis und behält letzte Daten', async () => {
     daten()
     await zeige()
-    await screen.findByRole('heading', { level: 3, name: 'pi' })
+    await zeileVon('pi')
     server.use(http.get(`${BASIS}/servers`, () => problem(502, 'weg')))
     act(() => { window.dispatchEvent(new Event('visibilitychange')) }) // Rückkehr zum Tab löst den Abruf aus
     expect(await screen.findByRole('alert')).toHaveTextContent('Manager nicht erreichbar, neuer Versuch in 15 s')
-    expect(screen.getByRole('heading', { level: 3, name: 'pi' })).toBeInTheDocument()
+    expect(await zeileVon('pi')).toBeInTheDocument()
   })
 
   test('Alarmzähler im Rahmen zählt offene firing-Alarme', async () => {
@@ -225,7 +308,8 @@ describe('Übersicht', () => {
     mockMatchMedia({ light: hell })
     daten()
     const { container } = await zeige()
-    await screen.findByRole('heading', { level: 3, name: 'pi' })
+    await zeileVon('pi')
+    await screen.findByRole('list', { name: 'Legende' })
     expect(await axe(container)).toHaveNoViolations()
   })
 

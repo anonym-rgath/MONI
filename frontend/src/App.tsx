@@ -28,6 +28,14 @@ import { Rahmen } from './ui/Rahmen'
 
 // Recharts steckt nur hier; die Seite lädt erst bei Bedarf, damit der Hauptteil klein bleibt.
 const Serverdetail = lazy(() => import('./seiten/server/Serverdetail').then((m) => ({ default: m.Serverdetail })))
+// Die Reiter-Inhalte liegen im selben Chunk (Reiter.tsx zieht die Diagramme); der Layout-Teil lädt sie über Outlet nach.
+const reiter = (name: 'Ueberblick' | 'ContainerReiter' | 'DateisystemeReiter' | 'NetzwerkReiter' | 'AlarmeReiter') =>
+  lazy(() => import('./seiten/server/Reiter').then((m) => ({ default: m[name] })))
+const Ueberblick = reiter('Ueberblick')
+const ContainerReiter = reiter('ContainerReiter')
+const DateisystemeReiter = reiter('DateisystemeReiter')
+const NetzwerkReiter = reiter('NetzwerkReiter')
+const AlarmeReiter = reiter('AlarmeReiter')
 
 // Alle Routen aus D9. Die äußere Fehlergrenze ist die letzte, vor allem für die Anmeldeseiten ohne Rahmen.
 export function Routen() {
@@ -40,7 +48,13 @@ export function Routen() {
         <Route path="einrichtung/zwei-faktor" element={<ZweiFaktorRoute />} />
         <Route element={<Geschuetzt stage="full"><Rahmen><Outlet /></Rahmen></Geschuetzt>}>
           <Route index element={<Uebersicht />} />
-          <Route path="server/:id" element={<Fehlergrenze><Suspense fallback={<Ladezustand text={t('server.laden')} />}><Serverdetail /></Suspense></Fehlergrenze>} />
+          <Route path="server/:id" element={<Fehlergrenze><Suspense fallback={<Ladezustand text={t('server.laden')} />}><Serverdetail /></Suspense></Fehlergrenze>}>
+            <Route index element={<Ueberblick />} />
+            <Route path="container" element={<ContainerReiter />} />
+            <Route path="dateisysteme" element={<DateisystemeReiter />} />
+            <Route path="netzwerk" element={<NetzwerkReiter />} />
+            <Route path="alarme" element={<AlarmeReiter />} />
+          </Route>
           <Route path="alarme" element={<Alarme><Offen /></Alarme>} />
           <Route path="alarme/verlauf" element={<Alarme><Verlauf /></Alarme>} />
           <Route path="alarme/regeln" element={<Alarme><Regeln /></Alarme>} />

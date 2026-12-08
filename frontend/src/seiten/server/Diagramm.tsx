@@ -6,7 +6,7 @@ import { t } from '../../texte/de'
 import { labelText } from '../../texte/metriken'
 import { Hinweis } from '../../ui/Hinweis'
 import { fehlertext } from '../../ui/Meldungen'
-import { type Linie, mittel, punkteDerSerie, rateDerSerie, spitze, zusammenfuehren } from './verlaufsdaten'
+import { type Linie, mittel, punkteDerSerie, rateDerSerie, spitze, zeitFormat, zusammenfuehren } from './verlaufsdaten'
 
 export interface Reihe {
   metric: string
@@ -74,9 +74,7 @@ export function Diagramm({ serverId, titel, reihen, bereichMs, optional = false 
   }
   const zusammenfassung = teile.join('; ')
   const daten = zusammenfuehren(linien)
-  const spanne = daten.length > 1 ? daten.at(-1)!.ts - daten[0]!.ts : 0
-  // Spannen unter 15 Minuten brauchen Sekunden, sonst steht dieselbe Uhrzeit mehrfach an der Achse
-  const zeit = new Intl.DateTimeFormat('de-DE', bereichMs > 86_400_000 ? { dateStyle: 'short' } : spanne < 900_000 ? { timeStyle: 'medium' } : { timeStyle: 'short' })
+  const zeit = zeitFormat(bereichMs, daten)
   if (optional && !laedt && !fehler && linien.length === 0) return null
 
   return (
