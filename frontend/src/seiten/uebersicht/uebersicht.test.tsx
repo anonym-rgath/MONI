@@ -53,7 +53,7 @@ describe('Alarmzeilen in Klartext', () => {
     daten([{ ...s, id: a.server.id }], [a])
     MIT_REGELN(regeln)
     await zeige()
-    const li = (await screen.findAllByRole('listitem')).find((x) => x.textContent?.includes('Kritisch') || x.textContent?.includes('Warnung'))!
+    const li = (await within(await screen.findByRole('main')).findAllByRole('listitem')).find((x) => x.textContent?.includes('Kritisch') || x.textContent?.includes('Warnung'))!
     // Regeln laden nach den Servern; kurz warten, bis die Zeile endgültig steht
     await waitFor(() => expect(li.textContent).toMatch(/Regel \d|nicht erreichbar|gestoppt|Healthcheck/))
     return li
@@ -171,7 +171,7 @@ describe('Übersicht', () => {
     daten()
     await zeige()
     expect(await screen.findByText(/^4 Server · aktualisiert vor \d+ s$/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Server koppeln' })).toHaveAttribute('href', '/verwaltung/server?koppeln=1')
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Server koppeln' })).toHaveAttribute('href', '/verwaltung/server?koppeln=1')
   })
 
   test('Betrachter sieht keinen Knopf "Server koppeln"', async () => {
@@ -185,7 +185,7 @@ describe('Übersicht', () => {
     daten([], [])
     const { unmount } = await zeige()
     expect(await screen.findByText('Noch keine Server.')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Server koppeln' })).toHaveLength(2) // Kopf und Leerzustand
+    expect(within(screen.getByRole('main')).getAllByRole('link', { name: 'Server koppeln' })).toHaveLength(2) // Kopf und Leerzustand
     unmount()
     await zeige(sitzungBetrachter)
     expect(await screen.findByText('Noch keine Server.')).toBeInTheDocument()

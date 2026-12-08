@@ -2,20 +2,12 @@ import { Link } from 'react-router'
 import type { Server } from '../../api/typen'
 import { t, type TextSchluessel } from '../../texte/de'
 import { Balken } from '../../ui/Balken'
-import { Statusmarke, type Ton } from '../../ui/Statusmarke'
+import { Statusmarke } from '../../ui/Statusmarke'
 import { sekundenSeit, vor } from '../../ui/Zeit'
 import { stummBis } from './Aufmerksamkeit'
 import type { Zustand } from './dringlichkeit'
+import { MARKE } from './marke'
 
-export const MARKE: Record<Zustand, { text: TextSchluessel; ton: Ton; rand: string }> = {
-  fehler: { text: 'status.nichtErreichbar', ton: 'crit', rand: 'border-t-crit' },
-  kritisch: { text: 'status.kritisch', ton: 'crit', rand: 'border-t-crit' },
-  warnung: { text: 'status.warnung', ton: 'warn', rand: 'border-t-warn' },
-  ok: { text: 'status.ok', ton: 'ok', rand: 'border-t-ok' },
-  unbekannt: { text: 'status.unbekannt', ton: 'neutral', rand: 'border-t-muted' },
-  stumm: { text: 'status.stumm', ton: 'neutral', rand: 'border-t-muted' },
-  deaktiviert: { text: 'status.deaktiviert', ton: 'neutral', rand: 'border-t-muted' },
-}
 // D12 Paket 5: Standardregeln für CPU, RAM, Speicher und Temperatur. Temperaturbalken ist bei 90 °C voll.
 const PROZENT = { warn: 75, crit: 85, max: 100 }
 const TEMPERATUR = { warn: 65, crit: 75, max: 90 }

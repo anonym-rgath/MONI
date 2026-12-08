@@ -14,6 +14,13 @@ export const de = {
     hell: 'Hell',
     dunkel: 'Dunkel',
     benutzer: '{name} · {rolle}',
+    suchen: 'Server suchen',
+    serverGruppe: 'Server',
+    keineServer: 'Noch keine Server.',
+    menue: 'Menü',
+    serverArtManager: 'Manager',
+    serverArtMtls: 'mTLS',
+    serverArtToken: 'Token',
   },
   fehler: {
     seiteLaden: 'Diese Seite konnte nicht geladen werden.',
