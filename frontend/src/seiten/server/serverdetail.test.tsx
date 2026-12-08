@@ -1,3 +1,4 @@
+import { formatWert } from '../../texte/metriken'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -545,6 +546,13 @@ describe('Netzwerk-Reiter', () => {
     expect(zellen(zeileVon('eth0'))[2]).toBe('150')
     expect(zellen(zeileVon('eth0'))[4]).toBe('nicht verfügbar')
     expect(screen.getByRole('heading', { level: 3, name: 'Fehler und verworfene Pakete · eth0' })).toBeInTheDocument()
+  })
+
+  test('Fehlerraten im Diagramm je Minute', async () => {
+    const mitRate = [{ labels: { interface: 'eth0' }, points: [[new Date(Date.UTC(2026, 10, 11, 9, 0, 0)).toISOString(), 0], [new Date(Date.UTC(2026, 10, 11, 9, 5, 0)).toISOString(), 10]] as Verlaufspunkt[] }]
+    await netz({ serien: (m) => (m === 'moni_network_receive_errors' ? mitRate : leer()) })
+    const bild = await screen.findByRole('img', { name: /Fehler und verworfene Pakete/ })
+    expect(bild.getAttribute('aria-label')).toContain(`${formatWert('moni_network_receive_errors', 2)}/min`)
   })
 
   test('Fehler-Zähler mit Rückfall zählt den neuen Stand', async () => {

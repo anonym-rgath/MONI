@@ -28,6 +28,7 @@ export function Lastdiagramm({ server, bereichMs, zeitraumText }: { server: Serv
   const fmt = (w: number) => (netz ? `${formatWert(metriken[0], w)}/s` : formatWert(metriken[0], w))
   const gezeigt = server.slice(0, MAX_LINIEN)
   const abfragen = useQueries({ queries: gezeigt.flatMap((s) => metriken.map((m) => verlaufOptionen(s.id, m, undefined, bereichMs))) })
+  // shortcut: summiert alle Schnittstellen, Bond/VLAN/Tunnel zählen doppelt; bei Bedarf nur hauptInterface je Server
   const linien: Linie[] = gezeigt.map((s, i) => ({ name: s.name, punkte: kombiniere(metriken.flatMap((_, j) => (abfragen[i * metriken.length + j]?.data?.series ?? []).map((r) => { const p = punkteDerSerie(r.points); return netz ? rateDerSerie(p) : p })), art) })).filter((l) => l.punkte.length > 0)
   const daten = zusammenfuehren(linien)
   const laedt = abfragen.some((q) => q.isPending)
@@ -65,7 +66,7 @@ export function Lastdiagramm({ server, bereichMs, zeitraumText }: { server: Serv
             <AreaChart data={daten} accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
               <XAxis {...ACHSE} dataKey="ts" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => zeit.format(v)} />
-              <YAxis {...ACHSE} width={56} domain={netz ? [0, 'auto'] : [0, 100]} tickFormatter={fmt} />
+              <YAxis {...ACHSE} width={netz ? 80 : 56} domain={netz ? [0, 'auto'] : [0, 100]} tickFormatter={fmt} />
               <Tooltip content={<InfoBox format={(w) => fmt(w)} />} cursor={{ stroke: 'var(--text)', strokeOpacity: 0.18 }} />
               <Flaechen linien={linien} />
             </AreaChart>

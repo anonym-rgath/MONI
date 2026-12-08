@@ -35,9 +35,9 @@ export function Netzwerk({ serverId, snapshot }: { serverId: number; snapshot: S
   const liste = (snapshot?.host?.network ?? []).filter((n) => !(istZahl(n.rx_bytes) && istZahl(n.tx_bytes) && n.rx_bytes + n.tx_bytes === 0))
   const pakete = (name: string | undefined) => { const a = letzte(rxP, 'interface', name), b = letzte(txP, 'interface', name); return a === undefined || b === undefined ? undefined : a + b }
 
-  const tcpZeilen: [string, TcpZaehler][] = [
-    ...(snapshot?.host?.tcp ? [[t('server.tcpHost'), snapshot.host.tcp] as [string, TcpZaehler]] : []),
-    ...(snapshot?.containers ?? []).flatMap((c) => (c.status === 'running' && c.tcp && c.name ? [[c.name, c.tcp] as [string, TcpZaehler]] : [])),
+  const tcpZeilen: [string, string, TcpZaehler][] = [
+    ...(snapshot?.host?.tcp ? [['__host', t('server.tcpHost'), snapshot.host.tcp] as [string, string, TcpZaehler]] : []),
+    ...(snapshot?.containers ?? []).flatMap((c) => (c.status === 'running' && c.tcp && c.name ? [[`c:${c.name}`, c.name, c.tcp] as [string, string, TcpZaehler]] : [])),
   ]
   // Laufende Container aus dem Snapshot plus alle Namen mit Verlauf
   const containerNamen = [...new Set([...(snapshot?.containers ?? []).filter((c) => c.status === 'running').map((c) => c.name), ...(crx?.series ?? []).map((s) => s.labels.name), ...(ctx?.series ?? []).map((s) => s.labels.name)].filter((n): n is string => !!n))].sort()
@@ -61,9 +61,9 @@ export function Netzwerk({ serverId, snapshot }: { serverId: number; snapshot: S
         </Tabelle>
       )}
       {tcpZeilen.length === 0 ? <Leerzustand text={t('server.tcpLeer')} /> : (
-        <Tabelle id="tcp-h" titel={t('server.tcpTitel')} kopf={[t('server.container'), t('server.tcpAufgebaut'), t('server.tcpLauschend'), t('server.tcpTimeWait'), t('server.tcpCloseWait'), t('server.tcpAndere')]}>
-          {tcpZeilen.map(([name, z]) => (
-            <tr key={name} className="border-b border-border last:border-0">
+        <Tabelle id="tcp-h" titel={t('server.tcpTitel')} kopf={[t('server.tcpQuelle'), t('server.tcpAufgebaut'), t('server.tcpLauschend'), t('server.tcpTimeWait'), t('server.tcpCloseWait'), t('server.tcpAndere')]}>
+          {tcpZeilen.map(([key, name, z]) => (
+            <tr key={key} className="border-b border-border last:border-0">
               <Zeilenkopf>{name}</Zeilenkopf>
               {[z.established, z.listen, z.time_wait, z.close_wait, z.other].map((w, i) => <Zelle key={i} num>{zahl(istZahl(w) ? w : undefined)}</Zelle>)}
             </tr>

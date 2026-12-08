@@ -1,5 +1,5 @@
 -- 2.2: Standardalarme für Netzwerkfehler und verworfene Pakete
-INSERT INTO alert_rules (name, metric, func, window_seconds, op, warning, critical, for_seconds, key_labels, require_prior_ok, created_at, updated_at)
+INSERT OR IGNORE INTO alert_rules (name, metric, func, window_seconds, op, warning, critical, for_seconds, key_labels, require_prior_ok, created_at, updated_at)
 SELECT name, metric, 'increase', 300, '>=', warning, critical, 0, '["interface"]', 0, strftime('%s','now'), strftime('%s','now')
 FROM (
   SELECT 'Netzwerkfehler (Empfang)' AS name, 'moni_network_receive_errors' AS metric, 10 AS warning, 100 AS critical

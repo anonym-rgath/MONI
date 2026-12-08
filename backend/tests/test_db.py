@@ -153,6 +153,27 @@ def test_migration_8_legt_netzwerkregeln_an(tmp_path):
         ("Verworfene Pakete (Senden)", "moni_network_transmit_drops", "increase", 300, ">=", 100, 1000, 0, '["interface"]', 0)]
 
 
+def test_migration_8_ignoriert_vorhandenen_regelnamen(tmp_path, monkeypatch):
+    p = tmp_path / "moni.db"
+    v7 = tmp_path / "mig7"; v7.mkdir()
+    for f in db.MIGRATIONS_DIR.glob("*.sql"):
+        if int(f.name[:4]) <= 7:
+            (v7 / f.name).write_text(f.read_text())
+    monkeypatch.setattr(db, "MIGRATIONS_DIR", v7)
+    assert db.migrate(p) == 7
+    c = db.connect(p)
+    c.execute("INSERT INTO alert_rules (name, metric, func, window_seconds, op, warning, critical, for_seconds, key_labels, require_prior_ok, created_at, updated_at) "
+              "VALUES ('Netzwerkfehler (Empfang)', 'moni_network_receive_errors', 'increase', 60, '>=', 1, 2, 0, '[]', 0, 1, 1)")
+    c.commit(); c.close()
+    monkeypatch.undo()
+    assert db.migrate(p) == 8
+    c = db.connect(p)
+    rows = c.execute("SELECT name, window_seconds, warning, critical FROM alert_rules WHERE metric LIKE 'moni_network_%' ORDER BY id").fetchall()
+    c.close()
+    assert [tuple(r) for r in rows] == [("Netzwerkfehler (Empfang)", 60, 1, 2), ("Netzwerkfehler (Senden)", 300, 10, 100),
+                                        ("Verworfene Pakete (Empfang)", 300, 100, 1000), ("Verworfene Pakete (Senden)", 300, 100, 1000)]
+
+
 def test_migration_v4_keeps_existing_data(tmp_path, monkeypatch):
     p = tmp_path / "moni.db"
     full = db.MIGRATIONS_DIR

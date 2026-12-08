@@ -102,7 +102,7 @@ def _summary(snap) -> dict | None:
         nets = [x["rx_bytes_per_second"] + x["tx_bytes_per_second"] for x in snap["host"]["network"]
                 if all(isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) and x[k] >= 0
                        for k in ("rx_bytes_per_second", "tx_bytes_per_second"))]
-        total = sum(nets)
+        total = sum(nets)  # shortcut: summiert alle Schnittstellen, Bond/VLAN/Tunnel zählen doppelt; bei Bedarf nur hauptInterface je Server
         net = _round(total) if nets and math.isfinite(total) else None
     except (AttributeError, TypeError, KeyError, OverflowError):  # OverflowError: riesige Ganzzahlen
         net = None

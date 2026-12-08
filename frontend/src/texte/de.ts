@@ -287,6 +287,7 @@ export const de = {
     fehler10: 'Fehler (10 min)',
     verworfen10: 'Verworfen (10 min)',
     tcpTitel: 'TCP-Verbindungen',
+    tcpQuelle: 'Quelle',
     tcpHost: 'Host',
     tcpAufgebaut: 'Aufgebaut',
     tcpLauschend: 'Lauschend',
