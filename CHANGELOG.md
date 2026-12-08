@@ -4,6 +4,19 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 [Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
 `backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
 
+## [2.1.2] – 2026-12-08
+
+Sicherheits- und Wartungsrelease, keine Migration. Ein Rückweg auf 2.1.1 ist möglich.
+
+### Sicherheit
+
+- Image zieht OpenSSL (`libssl3t64`, `openssl`, `openssl-provider-legacy`) in 3.5.10 aus dem Debian-Update
+  (CVE-2026-107494, Denial of Service über QUIC-Frames).
+
+### Abhängigkeiten
+
+- fastapi 0.165.0; Socket-Proxy `wollomatic/socket-proxy` 1.14.0 in beiden Compose-Dateien.
+
 ## [2.1.1] – 2026-12-02
 
 Fehlerbehebungen, keine Migration. Ein Rückweg auf 2.1.0 ist möglich.

@@ -109,7 +109,7 @@
   },
   "info": {
     "title": "Moni Agent",
-    "version": "2.1.1"
+    "version": "2.1.2"
   },
   "openapi": "3.1.0",
   "paths": {
