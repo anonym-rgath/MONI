@@ -6,6 +6,7 @@ import { useDarstellung, type Wahl } from '../../ui/Darstellung'
 import { Feld } from '../../ui/Feld'
 import { Formular } from '../../ui/Formular'
 import { Hinweis } from '../../ui/Hinweis'
+import { Seitenkopf } from '../../ui/Seitenkopf'
 import { useTitel } from '../../ui/useTitel'
 import { ZweiFaktorKonto } from './ZweiFaktorKonto'
 
@@ -23,7 +24,7 @@ export function Konto() {
   const oidc = user.kind === 'oidc'
   return (
     <>
-      <h1 tabIndex={-1} className="text-[1.625rem] leading-tight font-medium">{t('seiten.konto')}</h1>
+      <Seitenkopf titel={t('seiten.konto')} />
       <section aria-labelledby="konto-profil" className={karte}>
         <h2 id="konto-profil" className="text-[1.0625rem] font-medium">{t('konto.profil')}</h2>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
