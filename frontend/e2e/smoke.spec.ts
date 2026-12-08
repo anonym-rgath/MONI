@@ -127,11 +127,18 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
         await expect(page.getByLabel('Aktueller Code')).toBeVisible()
       },
     },
-    verwaltung('Server', 'Server verwalten'),
+    {
+      wo: 'Verwaltung: Server koppeln',
+      oeffnen: async () => {
+        await page.locator('aside').getByRole('link', { name: 'Server koppeln', exact: true }).click()
+        await expect(page.getByRole('heading', { level: 1, name: 'Server verwalten' })).toBeVisible()
+      },
+    },
     verwaltung('Benutzer', 'Benutzer'),
+    verwaltung('Benutzerrollen', 'Benutzerrollen'),
     verwaltung('API-Tokens', 'API-Tokens'),
     verwaltung('Audit-Protokoll', 'Audit-Protokoll'),
-    verwaltung('Anmeldung', 'Anmeldung'),
+    verwaltung('Single Sign-on', 'Single Sign-on'),
   ]
   for (const theme of ['Hell', 'Dunkel']) {
     // Die Darstellungswahl gibt es nur noch im Konto

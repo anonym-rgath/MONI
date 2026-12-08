@@ -67,13 +67,13 @@ const zeige = async (pfad: string, h1: string, s = sitzungAdmin) => {
 const ort = () => screen.getByTestId('ort').textContent
 
 describe('Bereichsnavigation', () => {
-  test('vier Links mit aria-current; /verwaltung führt zu den Benutzern', async () => {
+  test('fünf Links mit aria-current; /verwaltung führt zu den Benutzern', async () => {
     daten()
     const user = userEvent.setup()
     await zeige('/verwaltung', 'Benutzer')
     expect(ort()).toBe('/verwaltung/benutzer')
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Verwaltung' })
-    expect(within(nav).getAllByRole('link')).toHaveLength(4)
+    expect(within(nav).getAllByRole('link')).toHaveLength(5)
     expect(within(nav).queryByRole('link', { name: 'Server' })).toBeNull() // Server koppeln steht unter Server
     expect(within(nav).getByRole('link', { name: 'Benutzer' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: 'Audit-Protokoll' }))
@@ -81,6 +81,27 @@ describe('Bereichsnavigation', () => {
     await waitFor(() => expect(document.title).toBe('Audit-Protokoll – Moni'))
     // die Seite ist neu aufgebaut (Fehlergrenze je Pfad), also die Navigation neu suchen
     expect(within(screen.getByRole('navigation', { name: 'Bereiche der Verwaltung' })).getByRole('link', { name: 'Audit-Protokoll' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('Benutzerrollen', () => {
+  test('zwei Rollen mit Rechten und ihren Benutzern', async () => {
+    daten({ benutzer: [benutzer(1, { role: 'admin', name: 'Robin' }), benutzer(2, { name: 'Kim' }), benutzer(3, { name: 'Alex' })] })
+    await zeige('/verwaltung/rollen', 'Benutzerrollen')
+    const admin = await screen.findByRole('region', { name: 'Admin' })
+    const betrachter = screen.getByRole('region', { name: 'Betrachter' })
+    expect(within(admin).getByText('Benutzer mit dieser Rolle (1)')).toBeInTheDocument()
+    expect(within(admin).getByText('Robin')).toBeInTheDocument()
+    expect(within(admin).getByText('API-Tokens erstellen und widerrufen')).toBeInTheDocument()
+    expect(within(betrachter).getByText('Benutzer mit dieser Rolle (2)')).toBeInTheDocument()
+    expect(within(betrachter).getByText('Kim')).toBeInTheDocument()
+    expect(within(betrachter).queryByText('API-Tokens erstellen und widerrufen')).toBeNull()
+  })
+
+  test('Rolle ohne Benutzer zeigt „Niemand.“', async () => {
+    daten({ benutzer: [benutzer(1, { role: 'admin', name: 'Robin' })] })
+    await zeige('/verwaltung/rollen', 'Benutzerrollen')
+    expect(await within(screen.getByRole('region', { name: 'Betrachter' })).findByText('Niemand.')).toBeInTheDocument()
   })
 })
 
@@ -572,7 +593,7 @@ describe('Anmeldeanbieter', () => {
   test('zeigt die Redirect-URI je Anbieter mit Kopierknopf', async () => {
     daten()
     const user = userEvent.setup()
-    await zeige('/verwaltung/anmeldung', 'Anmeldung')
+    await zeige('/verwaltung/anmeldung', 'Single Sign-on')
     const karte = (await screen.findByRole('heading', { level: 3, name: 'Keycloak' })).closest('li')!
     expect(karte).toHaveTextContent('https://moni.example.org/api/v1/auth/oidc/callback/keycloak')
     expect(karte).toHaveTextContent('https://sso.example.org/realms/x')
@@ -587,7 +608,7 @@ describe('Anmeldeanbieter', () => {
   test('Öffentliche URL speichern (PUT /auth/oidc/public-url)', async () => {
     daten({ oidc: { public_url: null, providers: [] } })
     const user = userEvent.setup()
-    await zeige('/verwaltung/anmeldung', 'Anmeldung')
+    await zeige('/verwaltung/anmeldung', 'Single Sign-on')
     expect(await screen.findByText('Noch keine Anmeldeanbieter.')).toBeInTheDocument()
     aufzeichnen('put', '/auth/oidc/public-url', () => HttpResponse.json({ public_url: 'https://moni.example.org' }))
     await user.type(screen.getByLabelText('Öffentliche URL'), 'https://moni.example.org')
@@ -600,7 +621,7 @@ describe('Anmeldeanbieter', () => {
   test('Anbieter anlegen fragt nach der Kennung; Bearbeiten lässt das Secret leer und sendet es dann nicht', async () => {
     daten()
     const user = userEvent.setup()
-    await zeige('/verwaltung/anmeldung', 'Anmeldung')
+    await zeige('/verwaltung/anmeldung', 'Single Sign-on')
     aufzeichnen('put', '/auth/oidc/providers/gitlab', () => HttpResponse.json({ id: 'gitlab', label: 'GitLab' }))
     await user.click(await screen.findByRole('button', { name: 'Anbieter anlegen' }))
     let dialog = await screen.findByRole('dialog')
@@ -631,7 +652,7 @@ describe('Anmeldeanbieter', () => {
   test('Löschen fragt vorher nach; API-Fehler beim Speichern erscheinen im Formular', async () => {
     daten()
     const user = userEvent.setup()
-    await zeige('/verwaltung/anmeldung', 'Anmeldung')
+    await zeige('/verwaltung/anmeldung', 'Single Sign-on')
     aufzeichnen('delete', '/auth/oidc/providers/keycloak')
     await user.click(await screen.findByRole('button', { name: /Löschen Keycloak/ }))
     const dialog = await screen.findByRole('dialog')
@@ -651,9 +672,10 @@ describe('Zugriff und Barrierefreiheit', () => {
   test.each([
     ['/verwaltung/server', 'Server verwalten', 'sau-index'],
     ['/verwaltung/benutzer', 'Benutzer', 'Robin'],
+    ['/verwaltung/rollen', 'Benutzerrollen', 'Robin'],
     ['/verwaltung/tokens', 'API-Tokens', 'Token t1'],
     ['/verwaltung/audit', 'Audit-Protokoll', 'user.created'],
-    ['/verwaltung/anmeldung', 'Anmeldung', 'Keycloak'],
+    ['/verwaltung/anmeldung', 'Single Sign-on', 'Keycloak'],
   ])('Verwaltung ohne axe-Verstöße: %s', async (pfad, h1, warte) => {
     daten()
     const { container } = await zeige(pfad, h1)

@@ -16,6 +16,7 @@ import { Uebersicht } from './seiten/uebersicht/Uebersicht'
 import { Anmeldeanbieter } from './seiten/verwaltung/Anmeldeanbieter'
 import { Audit } from './seiten/verwaltung/Audit'
 import { Benutzer } from './seiten/verwaltung/Benutzer'
+import { Rollen } from './seiten/verwaltung/Rollen'
 import { Server } from './seiten/verwaltung/Server'
 import { Tokens } from './seiten/verwaltung/Tokens'
 import { Verwaltung } from './seiten/verwaltung/Verwaltung'
@@ -63,6 +64,7 @@ export function Routen() {
             <Route index element={<Navigate to="benutzer" replace />} />
             <Route path="server" element={<Verwaltung titel="seiten.verwaltungServer"><Server /></Verwaltung>} />
             <Route path="benutzer" element={<Verwaltung titel="seiten.benutzer"><Benutzer /></Verwaltung>} />
+            <Route path="rollen" element={<Verwaltung titel="seiten.rollen"><Rollen /></Verwaltung>} />
             <Route path="tokens" element={<Verwaltung titel="seiten.tokens"><Tokens /></Verwaltung>} />
             <Route path="audit" element={<Verwaltung titel="seiten.audit"><Audit /></Verwaltung>} />
             <Route path="anmeldung" element={<Verwaltung titel="seiten.anmeldung"><Anmeldeanbieter /></Verwaltung>} />

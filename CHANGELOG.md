@@ -15,6 +15,8 @@ nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öf
 - Konto mit drei Reitern: Persönliche Daten, Sicherheit, Einstellungen; die Darstellung (Auto/Hell/Dunkel) steht nur noch im Konto, der Benutzerblock der Seitenleiste führt dorthin.
 - Die Darstellung wird am Konto gespeichert und gilt auf jedem Gerät (`PUT /api/v1/account/darstellung`, `darstellung` in `/auth/session`); Voreinstellung bleibt Auto.
 - „Server koppeln“ steht nur noch unter „Server“ in der Seitenleiste; die Verwaltung beginnt mit „Benutzer“.
+- Neue Seite „Benutzerrollen“ in der Verwaltung: was Admin und Betrachter dürfen und wer welche Rolle hat. Reihenfolge der Verwaltung: Benutzer, Benutzerrollen, API-Tokens, Audit-Protokoll, Single Sign-on.
+- „Anmeldung“ in der Verwaltung heißt jetzt „Single Sign-on“.
 - Karten mit weichem Rand, Zeitraum als Segment-Schalter in der Kopfzeile, im Serverdetail für alle Reiter.
 - Diagramme mit Fläche, aktuellem Wert im Kartenkopf und Infobox beim Überfahren; weitere Reihen bleiben gestrichelt.
 - Übersicht: Diagramm mit Umschalter CPU/RAM, Servertabelle mit Mini-Kurve für CPU und Balken für RAM und Speicher.

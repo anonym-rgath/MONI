@@ -10,6 +10,7 @@ import type { Ton } from './Statusmarke'
 const PUNKT: Record<Ton, string> = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', neutral: 'bg-muted' }
 const VERWALTUNG: [string, TextSchluessel][] = [
   ['/verwaltung/benutzer', 'verwaltung.navBenutzer'],
+  ['/verwaltung/rollen', 'verwaltung.navRollen'],
   ['/verwaltung/tokens', 'verwaltung.navTokens'],
   ['/verwaltung/audit', 'verwaltung.navAudit'],
   ['/verwaltung/anmeldung', 'verwaltung.navAnmeldung'],
