@@ -134,7 +134,7 @@ def read_temperatures(sys: str) -> dict:
             "zones": zones, "available": bool(zones)}
 
 
-def read_net_counters(proc: str) -> dict[str, tuple[int, int]] | None:
+def read_net_counters(proc: str) -> dict[str, dict[str, int]] | None:
     text = _read(f"{proc}/1/net/dev")
     if text is None:
         return None
@@ -146,8 +146,12 @@ def read_net_counters(proc: str) -> dict[str, tuple[int, int]] | None:
             continue
         try:
             f = rest.split()
-            out[name] = (int(f[0]), int(f[8]))
-        except (IndexError, ValueError):
+            v = [int(x) for x in f[:12]]
+            if len(v) < 12:
+                continue
+            out[name] = {"rx_bytes": v[0], "rx_packets": v[1], "rx_errors": v[2], "rx_dropped": v[3],
+                         "tx_bytes": v[8], "tx_packets": v[9], "tx_errors": v[10], "tx_dropped": v[11]}
+        except ValueError:
             continue
     return out
 

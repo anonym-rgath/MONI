@@ -13,7 +13,8 @@ from datetime import datetime, timezone  # noqa: E402
 import pytest  # noqa: E402
 
 
-def raw(t, idle_total=(700, 900), net={"eth0": (1000, 500)}, containers=None, **host_over):
+def raw(t, idle_total=(700, 900), net={"eth0": {"rx_bytes": 1000, "rx_packets": 0, "rx_errors": 0, "rx_dropped": 0,
+                                   "tx_bytes": 500, "tx_packets": 0, "tx_errors": 0, "tx_dropped": 0}}, containers=None, **host_over):
     host = {"hostname": "pi", "uptime_seconds": 1.0, "process_count": 1,
             "cpu_info": {"cores": 4, "frequency_mhz": None},
             "memory": {"available": True}, "load": {"available": True},

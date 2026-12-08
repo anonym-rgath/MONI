@@ -55,12 +55,12 @@ def derive(prev: dict | None, cur: dict) -> dict:
     network = None
     if cur["net"] is not None:
         network = []
-        for iface, (rx, tx) in cur["net"].items():
+        for iface, n in cur["net"].items():
             before = prev_net.get(iface)
             network.append({
-                "interface": iface, "rx_bytes": rx, "tx_bytes": tx,
-                "rx_bytes_per_second": _rate(before[0], rx, elapsed) if before else None,
-                "tx_bytes_per_second": _rate(before[1], tx, elapsed) if before else None,
+                "interface": iface, **n,
+                "rx_bytes_per_second": _rate(before["rx_bytes"], n["rx_bytes"], elapsed) if before else None,
+                "tx_bytes_per_second": _rate(before["tx_bytes"], n["tx_bytes"], elapsed) if before else None,
             })
 
     prev_c = {c["full_id"]: c for c in (prev or {}).get("containers", [])}

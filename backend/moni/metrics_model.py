@@ -19,6 +19,14 @@ HELP = {
     "moni_filesystem_usage_percent": "Auslastung des Dateisystems in Prozent",
     "moni_network_receive_bytes": "Empfangene Bytes je Schnittstelle (kumulativ)",
     "moni_network_transmit_bytes": "Gesendete Bytes je Schnittstelle (kumulativ)",
+    "moni_network_receive_packets": "Empfangene Pakete je Schnittstelle (kumulativ)",
+    "moni_network_transmit_packets": "Gesendete Pakete je Schnittstelle (kumulativ)",
+    "moni_network_receive_errors": "Empfangsfehler je Schnittstelle (kumulativ)",
+    "moni_network_transmit_errors": "Sendefehler je Schnittstelle (kumulativ)",
+    "moni_network_receive_drops": "Beim Empfang verworfene Pakete je Schnittstelle (kumulativ)",
+    "moni_network_transmit_drops": "Beim Senden verworfene Pakete je Schnittstelle (kumulativ)",
+    "moni_container_network_receive_bytes": "Vom Container empfangene Bytes (kumulativ)",
+    "moni_container_network_transmit_bytes": "Vom Container gesendete Bytes (kumulativ)",
     "moni_container_up": "1, wenn der Container läuft",
     "moni_container_cpu_usage_percent": "CPU-Auslastung des Containers in Prozent",
     "moni_container_memory_usage_bytes": "Speichernutzung des Containers in Bytes",
@@ -65,12 +73,18 @@ def flatten(snapshot: dict) -> list[Sample]:
     for n in h.get("network") or []:
         add("moni_network_receive_bytes", n.get("rx_bytes"), interface=n.get("interface"))
         add("moni_network_transmit_bytes", n.get("tx_bytes"), interface=n.get("interface"))
+        for m, k in (("receive_packets", "rx_packets"), ("transmit_packets", "tx_packets"),
+                     ("receive_errors", "rx_errors"), ("transmit_errors", "tx_errors"),
+                     ("receive_drops", "rx_dropped"), ("transmit_drops", "tx_dropped")):
+            add(f"moni_network_{m}", n.get(k), interface=n.get("interface"))
     for c in snapshot.get("containers") or []:
         name = c.get("name")
         add("moni_container_up", c.get("status") == "running",
             name=name, image=c.get("image"), status=c.get("status"))
         add("moni_container_cpu_usage_percent", c.get("cpu_percent"), name=name)
         add("moni_container_memory_usage_bytes", c.get("memory_usage_bytes"), name=name)
+        add("moni_container_network_receive_bytes", c.get("rx_bytes"), name=name)
+        add("moni_container_network_transmit_bytes", c.get("tx_bytes"), name=name)
         add("moni_container_restarts", c.get("restart_count"), name=name)
         if c.get("health") in ("healthy", "unhealthy"):
             add("moni_container_healthy", c["health"] == "healthy", name=name)
