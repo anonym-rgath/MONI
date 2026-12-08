@@ -27,6 +27,8 @@
   --color-crit: var(--crit);
   --color-crit-bg: var(--crit-bg);
   --color-track: var(--track);
+  --color-vorschau-hell: var(--vorschau-hell);
+  --color-vorschau-dunkel: var(--vorschau-dunkel);
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }

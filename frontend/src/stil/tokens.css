@@ -22,6 +22,8 @@
   --crit: #ff6b85;
   --crit-bg: rgba(255, 107, 133, 0.15);
   --track: #1d252c;
+  --vorschau-hell: #f4f6f8;
+  --vorschau-dunkel: #0e1215;
 }
 
 :root[data-theme='light'] {
@@ -46,6 +48,8 @@
   --crit: #c21f43;
   --crit-bg: #fbe4e9;
   --track: #e2e8ed;
+  --vorschau-hell: #f4f6f8;
+  --vorschau-dunkel: #0e1215;
 }
 
 /* Ohne data-theme (vor dem ersten Render, ohne JavaScript) folgt die Seite dem System. */
@@ -72,5 +76,7 @@
     --crit: #c21f43;
     --crit-bg: #fbe4e9;
     --track: #e2e8ed;
+    --vorschau-hell: #f4f6f8;
+    --vorschau-dunkel: #0e1215;
   }
 }

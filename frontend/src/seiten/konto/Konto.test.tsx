@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
@@ -31,10 +31,10 @@ function QcSonde() {
   useEffect(() => { qc = client }, [client])
   return null
 }
-async function zeige(s: Session = sitzungAdmin) {
+async function zeige(s: Session = sitzungAdmin, pfad = '/konto/sicherheit') {
   aufrufe.length = 0
   server.use(sitzungAntwort(s))
-  const r = zeigeApp('/konto', <QcSonde />)
+  const r = zeigeApp(pfad, <QcSonde />)
   await screen.findByRole('heading', { level: 1, name: 'Konto' })
   return r
 }
@@ -47,15 +47,20 @@ async function codeEingeben(nutzer: ReturnType<typeof userEvent.setup>, label: R
 }
 
 describe('Konto', () => {
-  test('Profil, Titel, Link in der Kopfzeile', async () => {
-    await zeige()
+  test('Reiter, Profil, Titel; Benutzerblock der Seitenleiste führt hierher', async () => {
+    await zeige(sitzungAdmin, '/konto')
     expect(document.title).toBe('Konto – Moni')
     expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('tabindex', '-1')
+    const reiter = screen.getByRole('navigation', { name: 'Bereiche des Kontos' })
+    expect(within(reiter).getByRole('link', { name: 'Persönliche Daten' })).toHaveAttribute('aria-current', 'page')
+    expect(within(reiter).getByRole('link', { name: 'Sicherheit' })).toHaveAttribute('href', '/konto/sicherheit')
+    expect(within(reiter).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('href', '/konto/einstellungen')
     const profil = screen.getByRole('region', { name: 'Profil' })
     expect(within(profil).getByText('Robin')).toBeInTheDocument()
     expect(within(profil).getByText('robin@example.test')).toBeInTheDocument()
-    expect(within(profil).getByText('Admin')).toBeInTheDocument()
-    expect(within(profil).getByText('Lokales Konto')).toBeInTheDocument()
+    const zugang = screen.getByRole('region', { name: 'Zugang' })
+    expect(within(zugang).getByText('Admin')).toBeInTheDocument()
+    expect(within(zugang).getByText('Lokales Konto')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Robin · Admin' })).toHaveAttribute('href', '/konto')
   })
 
@@ -102,7 +107,7 @@ describe('Konto', () => {
     await codeEingeben(nutzer, 'Aktueller Code aus der App', '000000', 'Weiter')
     expect(await screen.findByText('Anmeldung fehlgeschlagen')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(ort()).toBe('/konto')
+    expect(ort()).toBe('/konto/sicherheit')
     expect(screen.getByLabelText('Aktueller Code aus der App')).toBeInTheDocument()
   })
 
@@ -147,7 +152,7 @@ describe('Konto', () => {
     await codeEingeben(nutzer, 'Aktueller Code aus der App', '000000', 'Codes erzeugen')
     expect(await screen.findByText('Anmeldung fehlgeschlagen')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(ort()).toBe('/konto')
+    expect(ort()).toBe('/konto/sicherheit')
   })
 
   test('Passwort ändern: Erfolg leert die Felder und nennt die beendeten Sitzungen', async () => {
@@ -175,13 +180,13 @@ describe('Konto', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Passwort ändern' }))
     expect(await screen.findByText('Anmeldung fehlgeschlagen')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(ort()).toBe('/konto')
+    expect(ort()).toBe('/konto/sicherheit')
     expect(screen.getByLabelText('Neues Passwort')).toHaveValue('neues-passwort-123')
 
     antwort = () => problem(422, 'Das Passwort muss mindestens 12 Zeichen lang sein')
     await nutzer.click(screen.getByRole('button', { name: 'Passwort ändern' }))
     expect(await screen.findByText('Das Passwort muss mindestens 12 Zeichen lang sein')).toBeInTheDocument()
-    expect(ort()).toBe('/konto')
+    expect(ort()).toBe('/konto/sicherheit')
   })
 
   test('OIDC-Konto sieht keinen Passwort-Abschnitt', async () => {
@@ -190,28 +195,36 @@ describe('Konto', () => {
     expect(screen.queryByLabelText('Aktuelles Passwort')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Passwort ändern' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Authenticator wechseln' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('group', { name: 'Darstellung' })).toHaveLength(2) // Kopfzeile und Konto
   })
 
-  test('Darstellung im Konto und in der Kopfzeile sind synchron', async () => {
+  test('Darstellung nur im Konto: Kachel Dunkel setzt sie, Seitenleiste hat keine Wahl', async () => {
     const nutzer = userEvent.setup()
-    await zeige()
-    const konto = screen.getAllByRole('group', { name: 'Darstellung' }).find((g) => g.tagName === 'FIELDSET')!
-    expect(konto.tagName).toBe('FIELDSET')
+    await zeige(sitzungAdmin, '/konto/einstellungen')
+    const konto = screen.getByRole('group', { name: 'Darstellung' })
     expect(within(konto).getByRole('radio', { name: 'Auto' })).toBeChecked()
     await nutzer.click(within(konto).getByRole('radio', { name: 'Dunkel' }))
-    const kopf = screen.getAllByRole('group', { name: 'Darstellung' }).find((g) => g.tagName !== 'FIELDSET')!
-    expect(within(kopf).getByRole('button', { name: 'Dunkel' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(konto).getByRole('radio', { name: 'Dunkel' })).toBeChecked()
     expect(document.documentElement.dataset.theme).toBe('dark')
-    await nutzer.click(within(kopf).getByRole('button', { name: 'Hell' }))
-    await waitFor(() => expect(within(konto).getByRole('radio', { name: 'Hell' })).toBeChecked())
-    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(screen.getAllByRole('group', { name: 'Darstellung' })).toHaveLength(1)
+  })
+
+  test('Fokus wandert beim Reiterwechsel nicht auf die H1', async () => {
+    const nutzer = userEvent.setup()
+    await zeige(sitzungAdmin, '/konto')
+    await nutzer.click(screen.getByRole('link', { name: 'Sicherheit' }))
+    expect(ort()).toBe('/konto/sicherheit')
+    expect(screen.getByRole('link', { name: 'Sicherheit' })).toHaveFocus()
   })
 
   test('Konto ohne axe-Verstöße', async () => {
     const nutzer = userEvent.setup()
     const { container } = await zeige()
     expect(await axe(container)).toHaveNoViolations()
+    for (const pfad of ['/konto', '/konto/einstellungen']) {
+      const r = await zeige(sitzungAdmin, pfad)
+      expect(await axe(r.container)).toHaveNoViolations()
+      r.unmount()
+    }
     await nutzer.click(screen.getByRole('button', { name: 'Neue Wiederherstellungscodes erzeugen' }))
     expect(await axe(container)).toHaveNoViolations()
   })

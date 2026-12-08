@@ -5,7 +5,6 @@ import { useSitzung } from '../auth/Sitzung'
 import { sortiere, zustand } from '../seiten/uebersicht/dringlichkeit'
 import { artKurz, MARKE } from '../seiten/uebersicht/marke'
 import { t, type TextSchluessel } from '../texte/de'
-import { DarstellungWahl } from './DarstellungWahl'
 import type { Ton } from './Statusmarke'
 
 const PUNKT: Record<Ton, string> = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', neutral: 'bg-muted' }
@@ -119,7 +118,6 @@ export function Seitenleiste({ offen, onSchliessen, onAbbrechen }: { offen: bool
             <span className="truncate">{t('rahmen.benutzer', { name: user.name, rolle: t(user.role === 'admin' ? 'rolle.admin' : 'rolle.betrachter') })}</span>
           </NavLink>
         )}
-        <DarstellungWahl />
         <button type="button" onClick={() => void abmelden()} className="min-h-11 cursor-pointer rounded-lg border border-control px-3 text-sm md:min-h-10">{t('rahmen.abmelden')}</button>
       </div>
     </aside>

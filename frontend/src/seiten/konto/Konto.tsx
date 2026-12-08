@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { Outlet } from 'react-router'
 import { api } from '../../api/client'
 import { useSitzung } from '../../auth/Sitzung'
 import { t } from '../../texte/de'
@@ -10,41 +11,84 @@ import { Seitenkopf } from '../../ui/Seitenkopf'
 import { useTitel } from '../../ui/useTitel'
 import { ZweiFaktorKonto } from './ZweiFaktorKonto'
 
-const karte = 'flex flex-col gap-4 karte p-5'
-const WAHLEN: { wahl: Wahl; text: 'rahmen.auto' | 'rahmen.hell' | 'rahmen.dunkel' }[] = [
-  { wahl: 'auto', text: 'rahmen.auto' },
-  { wahl: 'hell', text: 'rahmen.hell' },
-  { wahl: 'dunkel', text: 'rahmen.dunkel' },
+const WAHLEN: { wahl: Wahl; text: 'rahmen.auto' | 'rahmen.hell' | 'rahmen.dunkel'; vorschau: string }[] = [
+  { wahl: 'auto', text: 'rahmen.auto', vorschau: 'bg-linear-to-r from-vorschau-hell from-50% to-vorschau-dunkel to-50%' },
+  { wahl: 'hell', text: 'rahmen.hell', vorschau: 'bg-vorschau-hell' },
+  { wahl: 'dunkel', text: 'rahmen.dunkel', vorschau: 'bg-vorschau-dunkel' },
 ]
 
 export function Konto() {
   useTitel(t('seiten.konto'))
   const { user } = useSitzung()
   if (!user) return null
-  const oidc = user.kind === 'oidc'
   return (
     <>
-      <Seitenkopf titel={t('seiten.konto')} />
-      <section aria-labelledby="konto-profil" className={karte}>
-        <h2 id="konto-profil" className="text-[1.0625rem] font-medium">{t('konto.profil')}</h2>
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
-          <dt className="text-muted">{t('konto.name')}</dt><dd>{user.name}</dd>
-          <dt className="text-muted">{t('konto.email')}</dt><dd>{user.email}</dd>
-          <dt className="text-muted">{t('konto.rolle')}</dt><dd>{t(user.role === 'admin' ? 'rolle.admin' : 'rolle.betrachter')}</dd>
-          <dt className="text-muted">{t('konto.art')}</dt><dd>{t(oidc ? 'konto.artOidc' : 'konto.artLokal')}</dd>
-        </dl>
-      </section>
-      {oidc ? (
-        <Hinweis>{t('konto.oidcHinweis', { anbieter: t('konto.anbieterAllgemein') })}</Hinweis>
-      ) : (
-        <>
-          <Passwort />
-          <ZweiFaktorKonto aktiv={user.totp_enabled} />
-        </>
-      )}
-      <Darstellung />
+      <Seitenkopf
+        titel={t('seiten.konto')}
+        reiter={[
+          { to: '/konto', text: t('konto.reiterDaten'), end: true },
+          { to: '/konto/sicherheit', text: t('konto.reiterSicherheit') },
+          { to: '/konto/einstellungen', text: t('konto.reiterEinstellungen') },
+        ]}
+        reiterLabel={t('konto.reiterLabel')}
+      />
+      <Outlet />
     </>
   )
+}
+
+// Links Titel und Satz, rechts die Karte; auf schmalen Bildschirmen untereinander.
+function Bereich({ titel, text, children }: { titel: string; text: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-8">
+      <div className="flex flex-col gap-1">
+        <h2 id={id} className="m-0 text-[1.0625rem] font-medium">{titel}</h2>
+        <p className="m-0 text-sm text-muted">{text}</p>
+      </div>
+      <div className="flex flex-col gap-4 karte p-5">{children}</div>
+    </section>
+  )
+}
+
+const Zeilen = ({ zeilen }: { zeilen: [string, string][] }) => (
+  <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
+    {zeilen.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0">{v}</dd></div>)}
+  </dl>
+)
+
+export function KontoDaten() {
+  const { user } = useSitzung()
+  if (!user) return null
+  return (
+    <>
+      <Bereich titel={t('konto.profil')} text={t('konto.profilText')}>
+        <Zeilen zeilen={[[t('konto.name'), user.name], [t('konto.email'), user.email]]} />
+      </Bereich>
+      <Bereich titel={t('konto.zugang')} text={t('konto.zugangText')}>
+        <Zeilen zeilen={[
+          [t('konto.rolle'), t(user.role === 'admin' ? 'rolle.admin' : 'rolle.betrachter')],
+          [t('konto.art'), t(user.kind === 'oidc' ? 'konto.artOidc' : 'konto.artLokal')],
+        ]} />
+      </Bereich>
+    </>
+  )
+}
+
+export function KontoSicherheit() {
+  const { user } = useSitzung()
+  if (!user) return null
+  if (user.kind === 'oidc') return <Hinweis>{t('konto.oidcHinweis', { anbieter: t('konto.anbieterAllgemein') })}</Hinweis>
+  return (
+    <>
+      <Bereich titel={t('konto.passwortTitel')} text={t('konto.passwortText')}><Passwort /></Bereich>
+      <Bereich titel={t('konto.zweiFaktorTitel')} text={t('konto.zweiFaktorText')}><ZweiFaktorKonto aktiv={user.totp_enabled} /></Bereich>
+    </>
+  )
+}
+
+export function KontoEinstellungen() {
+  return <Bereich titel={t('konto.darstellungTitel')} text={t('konto.darstellungText')}><Darstellung /></Bereich>
 }
 
 function Passwort() {
@@ -52,8 +96,7 @@ function Passwort() {
   const [neu, setNeu] = useState('')
   const [fertig, setFertig] = useState(false)
   return (
-    <section aria-labelledby="konto-passwort" className={karte}>
-      <h2 id="konto-passwort" className="text-[1.0625rem] font-medium">{t('konto.passwortTitel')}</h2>
+    <>
       {fertig && <Hinweis>{t('konto.passwortGeaendert')}</Hinweis>}
       <Formular
         absenden={t('konto.passwortTitel')}
@@ -68,23 +111,23 @@ function Passwort() {
         <Feld label={t('konto.passwortAktuell')} type="password" autoComplete="current-password" required value={aktuell} onChange={(e) => setAktuell(e.target.value)} />
         <Feld label={t('konto.passwortNeu')} type="password" autoComplete="new-password" required hinweis={t('konto.passwortHinweis')} value={neu} onChange={(e) => setNeu(e.target.value)} />
       </Formular>
-    </section>
+    </>
   )
 }
 
 function Darstellung() {
   const { wahl, setzen } = useDarstellung()
   return (
-    <fieldset className={karte}>
-      <legend className="px-1 text-[1.0625rem] font-medium">{t('konto.darstellungTitel')}</legend>
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        {WAHLEN.map((o) => (
-          <label key={o.wahl} className="flex min-h-11 cursor-pointer items-center gap-2">
+    <div role="group" aria-label={t('rahmen.darstellung')} className="grid grid-cols-3 gap-3">
+      {WAHLEN.map((o) => (
+        <label key={o.wahl} className="flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-border p-2 has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
+          <span aria-hidden="true" className={`h-12 rounded-md border border-border ${o.vorschau}`} />
+          <span className="flex items-center gap-2">
             <input type="radio" name="darstellung" checked={wahl === o.wahl} onChange={() => setzen(o.wahl)} className="size-5 accent-accent" />
             {t(o.text)}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+          </span>
+        </label>
+      ))}
+    </div>
   )
 }

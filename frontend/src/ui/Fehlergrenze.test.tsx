@@ -10,7 +10,7 @@ import { FokusNachWechsel } from './FokusNachWechsel'
 import { Fehlergrenze } from './Fehlergrenze'
 
 // Je eine Seite im Rahmen und eine Anmeldeseite werfen beim Rendern.
-vi.mock('../seiten/konto/Konto', () => ({ Konto: () => { throw new Error('kaputt') } }))
+vi.mock('../seiten/konto/Konto', () => ({ Konto: () => { throw new Error('kaputt') }, KontoDaten: () => null, KontoSicherheit: () => null, KontoEinstellungen: () => null }))
 vi.mock('../seiten/anmeldung/ZweiterFaktor', () => ({ ZweiterFaktor: () => { throw new Error('kaputt') } }))
 
 test('fehlgeschlagenes Nachladen zeigt Hinweis mit Neu laden, die Navigation bleibt', async () => {

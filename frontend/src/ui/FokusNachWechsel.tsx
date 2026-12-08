@@ -3,8 +3,8 @@ import { useLocation } from 'react-router'
 
 const H1 = 'h1[tabindex="-1"]'
 
-// Ein Reiterwechsel im Serverdetail ist kein Seitenwechsel: Zustand (Zeitraum) bleibt, der Fokus bleibt am Reiter.
-export const seite = (pathname: string) => pathname.replace(/^(\/server\/[^/]+)\/.*$/, '$1')
+// Ein Reiterwechsel (Serverdetail, Konto) ist kein Seitenwechsel: Zustand bleibt, der Fokus bleibt am Reiter.
+export const seite = (pathname: string) => pathname.replace(/^(\/server\/[^/]+|\/konto)\/.*$/, '$1')
 
 // D9: Nach einem Routenwechsel (nicht beim ersten Laden) bekommt die H1 der neuen Seite den Fokus.
 // Lädt die Seite nach (React.lazy), steht zuerst nur der Ladezustand im DOM; dann wird auf die H1 gewartet.

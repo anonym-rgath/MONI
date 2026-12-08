@@ -6,7 +6,7 @@ import { Einrichtung } from './seiten/anmeldung/Einrichtung'
 import { Login } from './seiten/anmeldung/Login'
 import { ZweiFaktorRoute } from './seiten/anmeldung/ZweiFaktorEinrichten'
 import { ZweiterFaktor } from './seiten/anmeldung/ZweiterFaktor'
-import { Konto } from './seiten/konto/Konto'
+import { Konto, KontoDaten, KontoEinstellungen, KontoSicherheit } from './seiten/konto/Konto'
 import { Alarme } from './seiten/alarme/Alarme'
 import { Kanaele } from './seiten/alarme/Kanaele'
 import { Offen } from './seiten/alarme/Offen'
@@ -67,7 +67,11 @@ export function Routen() {
             <Route path="audit" element={<Verwaltung titel="seiten.audit"><Audit /></Verwaltung>} />
             <Route path="anmeldung" element={<Verwaltung titel="seiten.anmeldung"><Anmeldeanbieter /></Verwaltung>} />
           </Route>
-          <Route path="konto" element={<Konto />} />
+          <Route path="konto" element={<Konto />}>
+            <Route index element={<KontoDaten />} />
+            <Route path="sicherheit" element={<KontoSicherheit />} />
+            <Route path="einstellungen" element={<KontoEinstellungen />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
