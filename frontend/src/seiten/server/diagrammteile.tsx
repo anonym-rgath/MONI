@@ -2,8 +2,9 @@ import { Area, type TooltipContentProps } from 'recharts'
 import type { Linie } from './verlaufsdaten'
 
 // Zweite und weitere Reihen sind gestrichelt (D11); die Farben stammen aus den Tokens.
+// Ab der fünften Reihe wiederholen sich die Farben, dann mit eigenem Muster: bis 8 Reihen bleibt jede eindeutig.
 export const FARBEN = ['var(--accent)', 'var(--muted)', 'var(--warn)', 'var(--ok)']
-export const muster = (i: number) => (i > 0 ? '6 4' : undefined)
+export const muster = (i: number) => (i === 0 ? undefined : i < FARBEN.length ? '6 4' : '2 3')
 const farbe = (i: number) => FARBEN[i % FARBEN.length]
 
 export const ACHSE = { axisLine: false, tickLine: false, tick: { fill: 'var(--muted)', fontSize: 11 } }

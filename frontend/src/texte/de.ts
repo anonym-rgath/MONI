@@ -191,6 +191,8 @@ export const de = {
     containerLaufen: 'laufen',
     kennlinien: 'Kennzahlen',
     diagrammTitel: 'CPU-Auslastung',
+    diagrammTitelRam: 'RAM-Auslastung',
+    messwert: 'Messwert',
     diagrammUnter: 'alle Server, {zeitraum}',
     legende: 'Legende',
     weitereServer: '+ {n} weitere',

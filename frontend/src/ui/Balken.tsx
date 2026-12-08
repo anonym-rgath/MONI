@@ -1,7 +1,7 @@
 import { t } from '../texte/de'
 
 const ZAHL = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
-const FUELLUNG = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit' } as const
+export const FUELLUNG = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit' } as const
 const TEXT = { ok: 'text-text', warn: 'text-warn', crit: 'text-crit' } as const
 
 export interface Grenzen { warn: number; crit: number; max: number } // max: Wert, bei dem der Balken voll ist

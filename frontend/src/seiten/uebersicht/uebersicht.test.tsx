@@ -196,6 +196,60 @@ describe('Übersicht', () => {
     expect(screen.getByText('alle Server, 7 Tage')).toBeInTheDocument()
   })
 
+  test('Lastdiagramm schaltet zwischen CPU und RAM', async () => {
+    const user = userEvent.setup()
+    const metriken: (string | null)[] = []
+    daten()
+    server.use(http.get(`${BASIS}/servers/:id/history`, ({ request }) => {
+      metriken.push(new URL(request.url).searchParams.get('metric'))
+      return HttpResponse.json({ resolution: 'raw', series: [{ labels: {}, points: VERLAUF }] })
+    }))
+    await zeige()
+    const gruppe = await screen.findByRole('group', { name: 'Messwert' })
+    expect(within(gruppe).getByRole('button', { name: 'CPU' })).toHaveAttribute('aria-pressed', 'true')
+    expect(metriken).not.toContain('moni_host_memory_usage_percent')
+    await user.click(within(gruppe).getByRole('button', { name: 'RAM' }))
+    expect(within(gruppe).getByRole('button', { name: 'RAM' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('heading', { level: 2, name: 'RAM-Auslastung' })).toBeInTheDocument()
+    await waitFor(() => expect(metriken).toContain('moni_host_memory_usage_percent'))
+  })
+
+  test('Legende zeigt den aktuellen Wert je Server', async () => {
+    daten()
+    await zeige()
+    const legende = await screen.findByRole('list', { name: 'Legende' })
+    await waitFor(() => expect(within(legende).getAllByRole('listitem')).toHaveLength(4))
+    for (const li of within(legende).getAllByRole('listitem')) expect(li).toHaveTextContent(/30 %$/) // letzter Punkt aus VERLAUF
+  })
+
+  test('Tabelle zeigt RAM als Balken mit Zahl', async () => {
+    daten()
+    await zeige()
+    const fuellung = (zelle: HTMLElement) => zelle.closest('td')!.querySelector<HTMLElement>('[aria-hidden="true"] > span')!
+    const pi = await zeileVon('pi')
+    const ram = within(pi).getByText('61 %')
+    expect(fuellung(ram)).toHaveClass('bg-ok')
+    expect(fuellung(ram).style.width).toBe('61%')
+    const speicher = within(await zeileVon('sau-index')).getByText('81 % Warnung')
+    expect(fuellung(speicher)).toHaveClass('bg-warn')
+  })
+
+  test('Mini-Kurve in der CPU-Zelle nur mit Verlaufspunkten', async () => {
+    daten()
+    await zeige()
+    const cpu = within(await zeileVon('pi')).getByText('23 %').closest('td')!
+    await waitFor(() => expect(cpu.querySelector('svg[aria-hidden="true"] path')).not.toBeNull())
+    expect(cpu.querySelector('path')!.getAttribute('d')).not.toContain('NaN')
+  })
+
+  test('Mini-Kurve fehlt ohne Verlaufspunkte', async () => {
+    daten()
+    server.use(http.get(`${BASIS}/servers/:id/history`, () => HttpResponse.json({ resolution: 'raw', series: [] })))
+    await zeige()
+    expect(await screen.findByText('Für diesen Zeitraum liegen keine Daten vor.')).toBeInTheDocument()
+    expect(within(await zeileVon('pi')).getByText('23 %').closest('td')!.querySelector('svg')).toBeNull()
+  })
+
   test('Diagramm zeigt höchstens 8 Server und nennt den Rest', async () => {
     const viele = Array.from({ length: 10 }, (_, i) => ({ ...serverEins, id: 100 + i, name: `s${i}` }))
     daten(viele, [])
