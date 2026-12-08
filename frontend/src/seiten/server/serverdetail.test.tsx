@@ -125,6 +125,14 @@ describe('Diagramm-Details', () => {
     expect(within(figur).getByText('Ø 16,5 %, Spitze 23 %')).toBeInTheDocument()
   })
 
+  test('bei mehreren Reihen steht der Name der ersten Reihe beim großen Wert', async () => {
+    await zeige()
+    const figur = (await screen.findByRole('heading', { level: 3, name: /Netzwerk/ })).closest('figure')!
+    expect(await within(figur).findByText('empfangen', { selector: 'p > span' })).toBeInTheDocument()
+    const cpu = screen.getByRole('heading', { level: 3, name: 'CPU' }).closest('figure')!
+    expect(cpu.querySelector('p > span')).toBeNull()
+  })
+
   test('ohne Daten steht im Kartenkopf "keine Daten", nie NaN', async () => {
     await zeige({ regeln: [], verlauf: () => [] })
     const figur = (await screen.findByRole('heading', { level: 3, name: 'CPU' })).closest('figure')!

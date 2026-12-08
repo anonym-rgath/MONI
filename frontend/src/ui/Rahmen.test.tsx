@@ -233,3 +233,19 @@ test('Klick auf den Link der offenen Seite setzt den Fokus auf die Überschrift'
   await user.click(within(screen.getByRole('navigation', { name: 'Hauptnavigation' })).getByRole('link', { name: 'Übersicht' }))
   await vi.waitFor(() => expect(h1).toHaveFocus())
 })
+
+test('mobiles Menü: Klick auf den Benutzerblock von /konto/sicherheit setzt den Fokus auf die Überschrift', async () => {
+  // jsdom kennt checkVisibility nicht: sichtbar ist, was nicht in der geschlossenen (Klasse hidden) Seitenleiste steckt.
+  Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value(this: Element) { return !this.closest('.hidden') } })
+  try {
+    const user = userEvent.setup()
+    await zeigeRahmen(sitzungAdmin, undefined, '/konto/sicherheit')
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Konto' })
+    await user.click(screen.getByRole('button', { name: 'Menü' }))
+    await user.click(within(screen.getByRole('complementary')).getByRole('link', { name: 'Robin · Admin' }))
+    expect(screen.getByTestId('ort')).toHaveTextContent('/konto')
+    await vi.waitFor(() => expect(h1).toHaveFocus())
+  } finally {
+    delete (Element.prototype as Partial<Element>).checkVisibility
+  }
+})

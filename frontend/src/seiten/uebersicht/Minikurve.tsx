@@ -1,9 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { verlaufOptionen } from '../../api/abfragen'
+import { CPU_METRIK, verlaufOptionen } from '../../api/abfragen'
 import { punkteDerSerie } from '../server/verlaufsdaten'
 
-// Auch vom Lastdiagramm genutzt: gleicher Query-Key, die Kurve kommt also aus dem Cache.
-export const CPU_METRIK = 'moni_host_cpu_usage_percent'
 const B = 96
 const H = 28
 

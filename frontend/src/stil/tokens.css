@@ -22,6 +22,7 @@
   --crit: #ff6b85;
   --crit-bg: rgba(255, 107, 133, 0.15);
   --track: #1d252c;
+  /* Vorschau-Tokens absichtlich modusunabhängig: die Kacheln zeigen immer Hell bzw. Dunkel */
   --vorschau-hell: #f4f6f8;
   --vorschau-dunkel: #0e1215;
 }

@@ -1,9 +1,10 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
 import { api } from '../../api/client'
 import { useSitzung } from '../../auth/Sitzung'
 import { t } from '../../texte/de'
 import { useDarstellung, type Wahl } from '../../ui/Darstellung'
+import { Fehlergrenze } from '../../ui/Fehlergrenze'
 import { Feld } from '../../ui/Feld'
 import { Formular } from '../../ui/Formular'
 import { Hinweis } from '../../ui/Hinweis'
@@ -20,6 +21,7 @@ const WAHLEN: { wahl: Wahl; text: 'rahmen.auto' | 'rahmen.hell' | 'rahmen.dunkel
 export function Konto() {
   useTitel(t('seiten.konto'))
   const { user } = useSitzung()
+  const { pathname } = useLocation()
   if (!user) return null
   return (
     <>
@@ -32,7 +34,8 @@ export function Konto() {
         ]}
         reiterLabel={t('konto.reiterLabel')}
       />
-      <Outlet />
+      {/* wie im Serverdetail: Kopf und Reiter bleiben, ein Reiterwechsel setzt die Grenze zurück */}
+      <Fehlergrenze key={pathname}><Outlet /></Fehlergrenze>
     </>
   )
 }

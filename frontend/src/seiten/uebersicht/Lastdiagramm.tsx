@@ -1,14 +1,13 @@
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { verlaufOptionen } from '../../api/abfragen'
+import { CPU_METRIK, verlaufOptionen } from '../../api/abfragen'
 import type { Server } from '../../api/typen'
 import { t } from '../../texte/de'
 import { formatWert } from '../../texte/metriken'
 import { Zeitraum } from '../../ui/Zeitraum'
 import { ACHSE, FARBEN, Flaechen, InfoBox, muster } from '../server/diagrammteile'
 import { punkteDerSerie, zeitFormat, zusammenfuehren, type Linie } from '../server/verlaufsdaten'
-import { CPU_METRIK } from './Minikurve'
 
 export const MAX_LINIEN = 8
 const MESSWERTE = {

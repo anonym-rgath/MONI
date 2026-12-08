@@ -84,7 +84,7 @@ export function Diagramm({ serverId, titel, reihen, bereichMs, optional = false 
         {laedt && <p className="m-0 text-sm text-muted">{t('server.verlaufLaedt')}</p>}
         {!laedt && (zusammenfassung || !fehler) && (
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            {letzter && <p className="num m-0 text-[28px] leading-tight font-medium">{linien[0]!.format(letzter.avg)}</p>}
+            {letzter && <p className="num m-0 text-[28px] leading-tight font-medium">{benannt && <span className="mr-2 text-sm font-normal text-muted">{linien[0]!.name}</span>}{linien[0]!.format(letzter.avg)}</p>}
             <p className="num m-0 text-sm text-muted">{zusammenfassung || t('server.keineVerlaufsdaten')}</p>
           </div>
         )}

@@ -18,7 +18,7 @@ import { Netzwerk } from './Netzwerk'
 import { Verlauf } from './Verlauf'
 import type { BereichId } from './verlaufsdaten'
 
-export interface ServerKontext { id: number; snapshot: Snapshot | undefined; bereich: BereichId; setBereich: (b: BereichId) => void; bereichMs: number }
+export interface ServerKontext { id: number; snapshot: Snapshot | undefined; bereich: BereichId; bereichMs: number }
 export const useServerKontext = () => useOutletContext<ServerKontext>()
 
 export function Ueberblick() {

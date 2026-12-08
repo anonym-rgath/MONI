@@ -52,7 +52,7 @@ function Detail({ id }: { id: number }) {
   const s = server.data
   const snap = snapshot.data
   const ms = BEREICHE.find((b) => b.id === bereich)!.ms
-  const kontext = useMemo<ServerKontext>(() => ({ id, snapshot: snap, bereich, setBereich, bereichMs: ms }), [id, snap, bereich, ms])
+  const kontext = useMemo<ServerKontext>(() => ({ id, snapshot: snap, bereich, bereichMs: ms }), [id, snap, bereich, ms])
   useTitel(s?.name ?? t('seiten.server'))
 
   const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('seiten.server')}</h1>

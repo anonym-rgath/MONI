@@ -48,6 +48,8 @@ export const useRegeln = () => useQuery({ queryKey: schluessel.regeln, queryFn: 
 
 // D7: Verlauf alle 60 s. Das Fenster wird erst beim Abruf berechnet, damit es mitwandert und der Schlüssel stabil bleibt.
 export const VERLAUF_MS = 60_000
+// Minikurve und Lastdiagramm nutzen dieselbe Metrik: gleicher Query-Key, die Kurve kommt also aus dem Cache.
+export const CPU_METRIK = 'moni_host_cpu_usage_percent'
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
 export const verlaufOptionen = (id: number, metric: string, label: string | undefined, bereichMs: number) => ({
   queryKey: schluessel.verlauf(id, metric, label ?? '', bereichMs),
