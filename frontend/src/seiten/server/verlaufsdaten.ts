@@ -37,6 +37,10 @@ export function rate(punkte: [number, number][]): { ts: number; bytes_je_s: numb
   return out
 }
 
+// Zuwachs eines Zählers über die Punkte; ein Rückfall zählt den neuen Stand (wie rate()).
+export const zuwachs = (punkte: Punkt[]): number | undefined =>
+  punkte.length < 2 ? undefined : punkte.slice(1).reduce((sum, p, i) => sum + (p.max >= punkte[i]!.max ? p.max - punkte[i]!.max : p.max), 0)
+
 // Zähler aus der Historie: Rate aus dem jeweils größten Wert je Zeitfenster (der Zähler steigt, das Maximum ist der Endstand).
 export function rateDerSerie(punkte: Punkt[]): Punkt[] {
   return rate(punkte.map((p) => [p.ts / 1000, p.max])).map((r) => ({ ts: r.ts * 1000, avg: r.bytes_je_s, max: r.bytes_je_s }))

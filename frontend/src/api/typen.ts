@@ -24,6 +24,7 @@ export interface ServerSummary {
   filesystem_max: { mountpoint: string; percent: number } | null
   containers_running: number | null
   containers_total: number | null
+  network_bytes_per_second?: number | null // ab 2.2
 }
 export interface Server {
   id: number
@@ -45,6 +46,7 @@ export interface Server {
   agent_info?: Record<string, unknown> | null // nur im Einzelabruf
 }
 
+export interface TcpZaehler { established: number; listen: number; time_wait: number; close_wait: number; other: number }
 export interface Snapshot {
   timestamp: string
   host?: {
@@ -55,7 +57,9 @@ export interface Snapshot {
     process_count?: number | null
     temperature?: { zones?: { name?: string; id?: string; celsius?: number | null }[] }
     filesystems?: { mountpoint?: string; device?: string; fstype?: string; total_bytes?: number | null; used_bytes?: number | null; usage_percent?: number | null }[]
-    network?: { interface?: string; rx_bytes?: number | null; tx_bytes?: number | null }[]
+    // Pakete, Fehler, Verwerfungen: kumulativ, nur von Agent 2.2
+    network?: { interface?: string; rx_bytes?: number | null; tx_bytes?: number | null; rx_packets?: number | null; tx_packets?: number | null; rx_errors?: number | null; tx_errors?: number | null; rx_dropped?: number | null; tx_dropped?: number | null }[]
+    tcp?: TcpZaehler | null
   }
   containers?: {
     id?: string
@@ -68,6 +72,7 @@ export interface Snapshot {
     memory_limit_bytes?: number | null
     restart_count?: number | null
     uptime_seconds?: number | null
+    tcp?: TcpZaehler | null
   }[]
   docker?: { reachable?: boolean; container_count?: number }
   warnings?: unknown[]
