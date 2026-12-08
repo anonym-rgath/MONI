@@ -25,7 +25,7 @@ def _data(**over):
 
 def test_migration_seeds_default_rules(conn):
     rules = {r.name: r for r in RuleStore(conn).list()}
-    assert len(rules) == 9
+    assert len(rules) == 13
     disk = rules["Dateisystem voll"]
     assert (disk.metric, disk.op, disk.warning, disk.critical, disk.for_seconds, disk.key_labels) == \
         ("moni_filesystem_usage_percent", ">", 75, 85, 300, ("mountpoint",))
@@ -45,7 +45,11 @@ def test_migration_seeds_default_rules(conn):
         "Container gestoppt": ("moni_container_up", "value", None, "<", None, 1, 60, ("name",), True),
         "Container unhealthy": ("moni_container_healthy", "value", None, "<", 1, None, 120, ("name",), False),
         "Restart-Schleife": ("moni_container_restarts", "increase", 600, ">=", None, 3, 0, ("name",), False),
-        "Docker-API nicht erreichbar": ("moni_docker_up", "value", None, "<", None, 1, 60, (), False)}
+        "Docker-API nicht erreichbar": ("moni_docker_up", "value", None, "<", None, 1, 60, (), False),
+        "Netzwerkfehler (Empfang)": ("moni_network_receive_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
+        "Netzwerkfehler (Senden)": ("moni_network_transmit_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
+        "Verworfene Pakete (Empfang)": ("moni_network_receive_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False),
+        "Verworfene Pakete (Senden)": ("moni_network_transmit_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False)}
     assert all(r.enabled and r.server_id is None and r.label_filter == {} for r in rules.values())
 
 
@@ -117,7 +121,7 @@ def test_no_commit_inside_foreign_transaction(conn):
     RuleStore(conn).create(_data(), 1)
     assert conn.in_transaction
     conn.rollback()
-    assert len(RuleStore(conn).list()) == 9
+    assert len(RuleStore(conn).list()) == 13
 
 
 def test_transaction_is_public_and_commits(conn):

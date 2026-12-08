@@ -147,6 +147,24 @@ def test_increase_sums_series_per_key(db_, servers, server, channel):
     assert [(e["rule_name"], e["value"]) for e in events(db_)] == [("Neustarts gesamt", 4)]
 
 
+def test_netzwerkfehler_regel_feuert_nach_zuwachs(db_, servers, server, channel):
+    set_snapshot(db_, servers, server)
+    now = T + 1000
+
+    def lauf(punkte, iface):
+        db_.execute("DELETE FROM series WHERE name='moni_network_receive_errors'")
+        db_.execute("DELETE FROM alert_instances"); db_.execute("DELETE FROM alert_events")
+        sid_ = db_.execute("INSERT INTO series (server_id, name, labels) VALUES (?, 'moni_network_receive_errors', ?)",
+                           (server, json.dumps([["interface", iface]], separators=(",", ":")))).lastrowid
+        db_.executemany("INSERT INTO samples_raw VALUES (?, ?, ?)", [(sid_, now - 250 + i * 100, v) for i, v in enumerate(punkte)])
+        alerting.run(db_, now)
+        return [(e["rule_name"], e["key"], e["value"], e["severity"]) for e in events(db_)]
+
+    assert lauf([0, 15], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 15, "warning")]
+    assert lauf([0, 150], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 150, "critical")]
+    assert lauf([100, 5], "eth0") == []     # Rückfall (Zähler-Reset) zählt nicht negativ
+
+
 def test_muted_server_records_but_does_not_queue_then_notifies_once_after(db_, servers, server, channel):
     assert servers.set_muted(server, T + 1000) and servers.get(server).muted_until == T + 1000
     assert not servers.set_muted(9999, T)
