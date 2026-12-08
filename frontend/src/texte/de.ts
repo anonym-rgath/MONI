@@ -3,6 +3,7 @@ export const de = {
   app: { name: 'moni', titel: 'Moni' },
   rahmen: {
     zumInhalt: 'Zum Inhalt springen',
+    brotkrumen: 'Brotkrumen',
     hauptnavigation: 'Hauptnavigation',
     uebersicht: 'Übersicht',
     alarme: 'Alarme',
