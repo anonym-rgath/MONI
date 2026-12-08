@@ -94,18 +94,20 @@ function Detail({ id }: { id: number }) {
     { to: `/server/${id}/alarme`, text: t('rahmen.alarme') },
   ]
 
+  const zeitraumSichtbar = !/\/(dateisysteme|alarme)\/?$/.test(pathname) // dort ohne Wirkung
+  const admin = user?.role === 'admin'
   return (
     <>
       <Seitenkopf
         titel={<span className="flex flex-wrap items-center gap-3">{s.name}<Statusmarke ton={marke.ton}>{t(marke.text)}</Statusmarke></span>}
         brotkrumen={[{ text: t('rahmen.uebersicht'), to: '/' }, { text: s.name }]}
-        aktionen={(
+        aktionen={(zeitraumSichtbar || admin) && (
           <>
-            {!/\/(dateisysteme|alarme)$/.test(pathname) && (
+            {zeitraumSichtbar && (
               <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={setBereich}
                 optionen={BEREICHE.map((b) => ({ id: b.id, text: t(`server.z${b.id}` as TextSchluessel) }))} />
             )}
-            {user?.role === 'admin' && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
+            {admin && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
           </>
         )}
         unter={(

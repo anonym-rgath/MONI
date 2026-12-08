@@ -355,6 +355,11 @@ describe('Reiter', () => {
     expect(screen.getByRole('button', { name: '7 Tage' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test.each(['/dateisysteme', '/alarme'])('auf %s gibt es keinen Zeitraum', async (reiter) => {
+    await zeige({}, sitzungAdmin, reiter)
+    expect(screen.queryByRole('group', { name: 'Zeitraum' })).not.toBeInTheDocument()
+  })
+
   test('Direktaufruf /server/1/dateisysteme zeigt nur die Dateisysteme', async () => {
     await zeige({}, sitzungAdmin, '/dateisysteme')
     expect(await screen.findByRole('region', { name: 'Dateisysteme' })).toBeInTheDocument()
