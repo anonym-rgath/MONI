@@ -42,7 +42,7 @@ export function Offen() {
               const srv = server.find((s) => s.id === a.server.id)
               const stumm = a.muted ? ((srv && stummBis(srv, jetzt)) || t('status.stumm').toLowerCase()) : null
               return (
-                <li key={`${a.rule.id}-${a.server.id}-${JSON.stringify(a.labels)}`} className={`flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[14px] border border-border border-l-4 bg-surface px-4.5 py-4 ${FARBE[a.severity]}`}>
+                <li key={`${a.rule.id}-${a.server.id}-${JSON.stringify(a.labels)}`} className={`flex flex-wrap items-center gap-x-5 gap-y-2 karte border-l-4 px-4.5 py-4 ${FARBE[a.severity]}`}>
                   <span className="min-w-19 font-medium">{t(a.severity === 'critical' ? 'alarme.kritisch' : 'alarme.warnung')}</span>
                   <div className="flex min-w-60 flex-1 flex-col gap-0.5 text-text">
                     <span className="font-medium">
