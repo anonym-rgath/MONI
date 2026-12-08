@@ -268,6 +268,16 @@ def test_summary_netzwerk(client, read_auth, local_id, conn, app):
     assert client.get("/api/v1/servers", headers=read_auth).json()[0]["summary"]["network_bytes_per_second"] is None
 
 
+@pytest.mark.parametrize("net", [None, [1], [{"rx_bytes_per_second": True, "tx_bytes_per_second": 1}],
+                                 [{"rx_bytes_per_second": 1e308, "tx_bytes_per_second": 1e308}],  # Summe läuft über
+                                 [{"rx_bytes_per_second": -5, "tx_bytes_per_second": 1}]])
+def test_summary_netzwerk_unbrauchbar(client, read_auth, local_id, conn, app, net):
+    _set_snapshot(conn, app, local_id, _snap(host={"network": net}))
+    r = client.get("/api/v1/servers", headers=read_auth)
+    summary = r.json()[0]["summary"]  # flatten lehnt [1] ab: dann ist die ganze Zusammenfassung null
+    assert (r.status_code, (summary or {}).get("network_bytes_per_second")) == (200, None)
+
+
 def test_summary_null_without_snapshot_and_null_fields_for_missing_metrics(client, read_auth, admin_auth, local_id, conn, app):
     assert client.get("/api/v1/servers", headers=read_auth).json()[0]["summary"] is None
     _set_snapshot(conn, app, local_id, _snap(host={"cpu": {"usage_percent": 7}}))

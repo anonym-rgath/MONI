@@ -162,7 +162,8 @@ def test_netzwerkfehler_regel_feuert_nach_zuwachs(db_, servers, server, channel)
 
     assert lauf([0, 15], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 15, "warning")]
     assert lauf([0, 150], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 150, "critical")]
-    assert lauf([100, 5], "eth0") == []     # Rückfall (Zähler-Reset) zählt nicht negativ
+    # Zähler-Reset: nicht negativ, der neue Wert zählt als Zuwachs (12 >= 10)
+    assert lauf([100, 12], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 12, "warning")]
 
 
 def test_muted_server_records_but_does_not_queue_then_notifies_once_after(db_, servers, server, channel):
