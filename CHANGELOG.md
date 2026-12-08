@@ -6,11 +6,15 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 
 ## [2.2.0-rc.2] – 2026-12-08
 
-Feinschliff der neuen Oberfläche, keine Migration; ein Rückweg auf 2.1.2 ist möglich.
+Feinschliff der neuen Oberfläche. Eine Migration (Datenbank-Version 7): die Darstellung wird am Konto gespeichert.
+Moni legt vor der Migration eine Sicherung an (`moni.db.bak-v6-…`); ein Rückweg auf 2.1.2 oder 2.2.0-rc.1 geht
+nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öffnen.
 
 ### Geändert
 
 - Konto mit drei Reitern: Persönliche Daten, Sicherheit, Einstellungen; die Darstellung (Auto/Hell/Dunkel) steht nur noch im Konto, der Benutzerblock der Seitenleiste führt dorthin.
+- Die Darstellung wird am Konto gespeichert und gilt auf jedem Gerät (`PUT /api/v1/account/darstellung`, `darstellung` in `/auth/session`); Voreinstellung bleibt Auto.
+- „Server koppeln“ steht nur noch unter „Server“ in der Seitenleiste; die Verwaltung beginnt mit „Benutzer“.
 - Karten mit weichem Rand, Zeitraum als Segment-Schalter in der Kopfzeile, im Serverdetail für alle Reiter.
 - Diagramme mit Fläche, aktuellem Wert im Kartenkopf und Infobox beim Überfahren; weitere Reihen bleiben gestrichelt.
 - Übersicht: Diagramm mit Umschalter CPU/RAM, Servertabelle mit Mini-Kurve für CPU und Balken für RAM und Speicher.

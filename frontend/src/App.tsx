@@ -60,7 +60,7 @@ export function Routen() {
           <Route path="alarme/regeln" element={<Alarme><Regeln /></Alarme>} />
           <Route path="alarme/kanaele" element={<Geschuetzt stage="full" rolle="admin"><Alarme><Kanaele /></Alarme></Geschuetzt>} />
           <Route path="verwaltung" element={<Geschuetzt stage="full" rolle="admin"><Outlet /></Geschuetzt>}>
-            <Route index element={<Navigate to="server" replace />} />
+            <Route index element={<Navigate to="benutzer" replace />} />
             <Route path="server" element={<Verwaltung titel="seiten.verwaltungServer"><Server /></Verwaltung>} />
             <Route path="benutzer" element={<Verwaltung titel="seiten.benutzer"><Benutzer /></Verwaltung>} />
             <Route path="tokens" element={<Verwaltung titel="seiten.tokens"><Tokens /></Verwaltung>} />

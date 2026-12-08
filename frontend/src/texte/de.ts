@@ -141,7 +141,8 @@ export const de = {
     zugangText: 'Rolle und Kontoart legt ein Admin fest.',
     passwortText: 'Nach der Änderung bleibst du hier angemeldet; auf anderen Geräten endet die Anmeldung.',
     zweiFaktorText: 'Schützt dein Konto, falls jemand dein Passwort kennt.',
-    darstellungText: 'Auto folgt der Einstellung deines Systems.',
+    darstellungText: 'Auto folgt der Einstellung deines Systems. Die Wahl gilt auf allen Geräten.',
+    darstellungGespeichert: 'Gespeichert.',
   },
   rolle: { admin: 'Admin', betrachter: 'Betrachter' },
   zeit: {
@@ -492,7 +493,6 @@ export const de = {
   },
   verwaltung: {
     navLabel: 'Bereiche der Verwaltung',
-    navServer: 'Server',
     navBenutzer: 'Benutzer',
     navTokens: 'API-Tokens',
     navAudit: 'Audit-Protokoll',

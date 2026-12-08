@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { erzeugeQueryClient, schluessel } from '../api/abfragen'
 import { ApiFehler, api, setzeAblauf, setzeCsrf } from '../api/client'
 import type { Session, SitzungBenutzer, Stage } from '../api/typen'
+import { useDarstellung } from '../ui/Darstellung'
 
 // Warum die Sitzung hier endete: abgelaufen führt mit Hinweis und Rücksprungziel zur Anmeldung, abgemeldet ohne.
 // unbestaetigt: der Manager hat das Abmelden nicht bestätigt (Zeitüberschreitung, Netzfehler); es führt mit Warnhinweis zur Anmeldung.
@@ -64,6 +65,11 @@ function Innen({ children }: { children: ReactNode }) {
       }
     },
   })
+
+  // Die Darstellung gehört zum Konto: nach der Anmeldung gilt die gespeicherte Wahl auch auf diesem Gerät.
+  const { setzen } = useDarstellung()
+  const vomKonto = q.data?.user.darstellung
+  useEffect(() => { if (vomKonto) setzen(vomKonto) }, [vomKonto, setzen])
 
   const laden = q.isPending
   const stage: Stage = q.data?.stage ?? 'none'

@@ -67,15 +67,15 @@ const zeige = async (pfad: string, h1: string, s = sitzungAdmin) => {
 const ort = () => screen.getByTestId('ort').textContent
 
 describe('Bereichsnavigation', () => {
-  test('fünf Links mit aria-current; /verwaltung führt zu den Servern', async () => {
+  test('vier Links mit aria-current; /verwaltung führt zu den Benutzern', async () => {
     daten()
     const user = userEvent.setup()
-    await zeige('/verwaltung', 'Server verwalten')
-    expect(ort()).toBe('/verwaltung/server')
-    await waitFor(() => expect(document.title).toBe('Server verwalten – Moni'))
+    await zeige('/verwaltung', 'Benutzer')
+    expect(ort()).toBe('/verwaltung/benutzer')
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Verwaltung' })
-    expect(within(nav).getAllByRole('link')).toHaveLength(5)
-    expect(within(nav).getByRole('link', { name: 'Server' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getAllByRole('link')).toHaveLength(4)
+    expect(within(nav).queryByRole('link', { name: 'Server' })).toBeNull() // Server koppeln steht unter Server
+    expect(within(nav).getByRole('link', { name: 'Benutzer' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: 'Audit-Protokoll' }))
     await screen.findByRole('heading', { level: 1, name: 'Audit-Protokoll' })
     await waitFor(() => expect(document.title).toBe('Audit-Protokoll – Moni'))

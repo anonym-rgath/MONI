@@ -202,10 +202,32 @@ describe('Konto', () => {
     await zeige(sitzungAdmin, '/konto/einstellungen')
     const konto = screen.getByRole('group', { name: 'Darstellung' })
     expect(within(konto).getByRole('radio', { name: 'Auto' })).toBeChecked()
+    const gesendet: unknown[] = []
+    server.use(http.put(`${BASIS}/account/darstellung`, async ({ request }) => {
+      gesendet.push(await request.json())
+      return new HttpResponse(null, { status: 204 })
+    }))
     await nutzer.click(within(konto).getByRole('radio', { name: 'Dunkel' }))
     expect(within(konto).getByRole('radio', { name: 'Dunkel' })).toBeChecked()
     expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(await screen.findByText('Gespeichert.')).toHaveAttribute('role', 'status')
+    expect(gesendet).toEqual([{ darstellung: 'dunkel' }])
     expect(screen.getAllByRole('group', { name: 'Darstellung' })).toHaveLength(1)
+  })
+
+  test('Darstellung: Fehler beim Speichern nimmt die Wahl zurück', async () => {
+    const nutzer = userEvent.setup()
+    await zeige(sitzungAdmin, '/konto/einstellungen')
+    server.use(http.put(`${BASIS}/account/darstellung`, () => problem(500, 'Speichern ging nicht')))
+    await nutzer.click(screen.getByRole('radio', { name: 'Hell' }))
+    expect(await screen.findByText('Speichern ging nicht')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
+  })
+
+  test('Darstellung aus dem Konto gilt nach der Anmeldung auf diesem Gerät', async () => {
+    await zeige({ ...sitzungAdmin, user: { ...sitzungAdmin.user, darstellung: 'dunkel' } }, '/konto/einstellungen')
+    expect(screen.getByRole('radio', { name: 'Dunkel' })).toBeChecked()
+    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
   test('Fokus wandert beim Reiterwechsel nicht auf die H1', async () => {

@@ -142,7 +142,7 @@ describe('Seitenleiste', () => {
     expect(knopf).toHaveAttribute('aria-expanded', 'false')
     await user.click(knopf)
     expect(knopf).toHaveAttribute('aria-expanded', 'true')
-    expect(within(screen.getByRole('navigation', { name: 'Bereiche der Verwaltung' })).getAllByRole('link')).toHaveLength(5)
+    expect(within(screen.getByRole('navigation', { name: 'Bereiche der Verwaltung' })).getAllByRole('link')).toHaveLength(4)
     unmount()
     await zeigeRahmen(sitzungAdmin, [pi, srv], '/verwaltung/tokens')
     expect(screen.getByRole('button', { name: 'Verwaltung' })).toHaveAttribute('aria-expanded', 'true')

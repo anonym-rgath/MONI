@@ -1,6 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { schluessel } from '../../api/abfragen'
 import { api } from '../../api/client'
+import type { Session } from '../../api/typen'
 import { useSitzung } from '../../auth/Sitzung'
 import { t } from '../../texte/de'
 import { useDarstellung, type Wahl } from '../../ui/Darstellung'
@@ -8,6 +11,7 @@ import { Fehlergrenze } from '../../ui/Fehlergrenze'
 import { Feld } from '../../ui/Feld'
 import { Formular } from '../../ui/Formular'
 import { Hinweis } from '../../ui/Hinweis'
+import { fehlertext } from '../../ui/Meldungen'
 import { Seitenkopf } from '../../ui/Seitenkopf'
 import { useTitel } from '../../ui/useTitel'
 import { ZweiFaktorKonto } from './ZweiFaktorKonto'
@@ -120,17 +124,36 @@ function Passwort() {
 
 function Darstellung() {
   const { wahl, setzen } = useDarstellung()
+  const qc = useQueryClient()
+  const [meldung, setMeldung] = useState<{ fehler: boolean; text: string } | null>(null)
+  async function waehlen(w: Wahl) {
+    const vorher = wahl
+    setzen(w)
+    setMeldung(null)
+    try {
+      await api.put('/account/darstellung', { darstellung: w })
+      qc.setQueryData<Session | null>(schluessel.sitzung, (s) => s && { ...s, user: { ...s.user, darstellung: w } })
+      setMeldung({ fehler: false, text: t('konto.darstellungGespeichert') })
+    } catch (e) {
+      setzen(vorher)
+      setMeldung({ fehler: true, text: fehlertext(e) })
+    }
+  }
   return (
+    <>
     <div role="group" aria-label={t('rahmen.darstellung')} className="grid grid-cols-3 gap-3">
       {WAHLEN.map((o) => (
         <label key={o.wahl} className="flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-border p-2 has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
           <span aria-hidden="true" className={`h-12 rounded-md border border-border ${o.vorschau}`} />
           <span className="flex items-center gap-2">
-            <input type="radio" name="darstellung" checked={wahl === o.wahl} onChange={() => setzen(o.wahl)} className="size-5 accent-accent" />
+            <input type="radio" name="darstellung" checked={wahl === o.wahl} onChange={() => void waehlen(o.wahl)} className="size-5 accent-accent" />
             {t(o.text)}
           </span>
         </label>
       ))}
     </div>
+    {meldung?.fehler && <Hinweis art="fehler">{meldung.text}</Hinweis>}
+    <p role="status" className="m-0 min-h-5 text-sm text-muted">{meldung && !meldung.fehler ? meldung.text : ''}</p>
+    </>
   )
 }
