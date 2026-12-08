@@ -48,7 +48,7 @@ export function Lastdiagramm({ server, bereichMs, zeitraumText }: { server: Serv
             {linien.map((l, i) => (
               <li key={i} className="flex items-center gap-2">
                 <svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke={FARBEN[i % FARBEN.length]} strokeWidth="2" strokeDasharray={muster(i)} /></svg>
-                {l.name}<span className="num text-text">{fmt(l.punkte.at(-1)!.avg)}</span>
+                {l.name}{' '}<span className="num text-text">{fmt(l.punkte.at(-1)!.avg)}</span>
               </li>
             ))}
           </ul>
