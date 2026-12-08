@@ -4,6 +4,22 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 [Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
 `backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
 
+## [2.2.0-rc.2] – 2026-12-08
+
+Feinschliff der neuen Oberfläche, keine Migration; ein Rückweg auf 2.1.2 ist möglich.
+
+### Geändert
+
+- Konto mit drei Reitern: Persönliche Daten, Sicherheit, Einstellungen; die Darstellung (Auto/Hell/Dunkel) steht nur noch im Konto, der Benutzerblock der Seitenleiste führt dorthin.
+- Karten mit weichem Rand, Zeitraum als Segment-Schalter in der Kopfzeile, im Serverdetail für alle Reiter.
+- Diagramme mit Fläche, aktuellem Wert im Kartenkopf und Infobox beim Überfahren; weitere Reihen bleiben gestrichelt.
+- Übersicht: Diagramm mit Umschalter CPU/RAM, Servertabelle mit Mini-Kurve für CPU und Balken für RAM und Speicher.
+
+### Behoben
+
+- Fehler in einem Reiter des Serverdetails lassen Kopf und Reiter stehen.
+- Container-Reiter nennt den Zeitraum, Speicherort der Speicher-Spalte für Screenreader, Fokus bleibt in der mobilen Seitenleiste, Klick auf die offene Seite setzt den Fokus auf die Überschrift.
+
 ## [2.2.0-rc.1] – 2026-12-08
 
 Neuer Aufbau der Oberfläche, keine Migration; ein Rückweg auf 2.1.2 ist möglich.
