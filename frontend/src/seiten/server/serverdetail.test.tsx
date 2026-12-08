@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
@@ -7,6 +7,7 @@ import type { Alarm, Regel, Server, Snapshot, Verlaufseintrag, Verlaufspunkt } f
 import { alarmSau, regelCpu, serverEins, serverSau, sitzungAdmin, sitzungBetrachter, snapshotSau } from '../../test/fixtures'
 import { zeigeApp } from '../../test/render'
 import { BASIS, problem, server, sitzungAntwort } from '../../test/server'
+import { InfoBox } from './diagrammteile'
 import { morgenAcht } from './StummDialog'
 import { rate } from './verlaufsdaten'
 
@@ -137,6 +138,17 @@ describe('Diagramm-Details', () => {
     const eintraege = await within(figur).findAllByRole('listitem')
     expect(eintraege.map((e) => e.textContent)).toEqual(['empfangen', 'gesendet'])
     expect(eintraege.map((e) => e.querySelector('line')!.getAttribute('stroke-dasharray'))).toEqual([null, '6 4'])
+  })
+})
+
+describe('InfoBox', () => {
+  test('zeigt Uhrzeit, je Reihe Marke, Name und Wert; Lücken entfallen', () => {
+    const payload = [{ dataKey: 'l0', name: 'empfangen', value: 5 }, { dataKey: 'l1', name: 'gesendet', value: 7 }, { dataKey: 'l2', name: 'Lücke', value: undefined }]
+    const { container } = render(<InfoBox active label={new Date(2026, 10, 11, 9, 5).getTime()} payload={payload as never} format={(w, i) => `${w} B/s #${i}`} />)
+    const zeilen = [...container.querySelectorAll('p')].map((p) => p.textContent)
+    expect(zeilen).toEqual(['11.11.26, 09:05', 'empfangen5 B/s #0', 'gesendet7 B/s #1'])
+    expect([...container.querySelectorAll('line')].map((l) => l.getAttribute('stroke-dasharray'))).toEqual([null, '6 4'])
+    expect(container.textContent).not.toMatch(/NaN/)
   })
 })
 

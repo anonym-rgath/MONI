@@ -21,7 +21,7 @@ export function InfoBox({ active, payload, label, format }: Partial<TooltipConte
   return (
     <div className="rounded-md bg-surface px-3 py-2 text-xs text-text shadow-[0_0_0_1px_var(--karte-rand),0_4px_12px_var(--karte-schatten)]">
       <p className="m-0 mb-1 text-muted">{uhrzeit.format(Number(label))}</p>
-      {payload.map((p) => {
+      {payload.filter((p) => p.value != null).map((p) => {
         const i = Number(String(p.dataKey).slice(1))
         return (
           <p key={i} className="m-0 flex items-center gap-2">
