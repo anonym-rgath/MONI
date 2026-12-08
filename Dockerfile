@@ -14,8 +14,9 @@ FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916
 
 WORKDIR /app
 
-# zlib1g- und libzstd1-Fix (deb13u1, CVE-2026-124851) liegen noch nicht im Basis-Image; entfällt mit einem neueren Digest
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 \
+# Fixes aus Debian-Updates, die noch nicht im Basis-Image liegen (zlib1g, libzstd1: CVE-2026-124851; OpenSSL: CVE-2026-107494);
+# entfällt mit einem neueren Digest
+RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
 
 # pip und setuptools werden zur Laufzeit nicht gebraucht; ohne sie entfallen ihre mitgelieferten Abhängigkeiten (Trivy)
@@ -54,6 +55,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     zlib1g \
     libzstd1 \
+    libssl3t64 \
+    openssl \
+    openssl-provider-legacy \
     && sed -i 's|^user .*|# user directive disabled for non-root runtime;|' /etc/nginx/nginx.conf \
     && sed -i 's|^pid .*|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
     && sed -i 's|^[[:space:]]*error_log .*|error_log /dev/stderr warn;|' /etc/nginx/nginx.conf \
