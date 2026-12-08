@@ -132,6 +132,11 @@ test('Oberfläche läuft unter der CSP, per Tastatur und ohne axe-Verstöße', a
       oeffnen: async () => {
         await page.locator('aside').getByRole('link', { name: 'Server koppeln', exact: true }).click()
         await expect(page.getByRole('heading', { level: 1, name: 'Server verwalten' })).toBeVisible()
+        // der Link öffnet den modalen Kopplungs-Dialog; offen blockiert er alle weiteren Klicks
+        const dialog = page.getByRole('dialog', { name: 'Server koppeln' })
+        await expect(dialog).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(dialog).toBeHidden()
       },
     },
     verwaltung('Benutzer', 'Benutzer'),
