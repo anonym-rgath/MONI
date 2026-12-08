@@ -27,6 +27,8 @@ HELP = {
     "moni_network_transmit_drops": "Beim Senden verworfene Pakete je Schnittstelle (kumulativ)",
     "moni_container_network_receive_bytes": "Vom Container empfangene Bytes (kumulativ)",
     "moni_container_network_transmit_bytes": "Vom Container gesendete Bytes (kumulativ)",
+    "moni_tcp_connections": "TCP-Verbindungen des Hosts je Zustand",
+    "moni_container_tcp_connections": "TCP-Verbindungen des Containers je Zustand",
     "moni_container_up": "1, wenn der Container läuft",
     "moni_container_cpu_usage_percent": "CPU-Auslastung des Containers in Prozent",
     "moni_container_memory_usage_bytes": "Speichernutzung des Containers in Bytes",
@@ -77,6 +79,8 @@ def flatten(snapshot: dict) -> list[Sample]:
                      ("receive_errors", "rx_errors"), ("transmit_errors", "tx_errors"),
                      ("receive_drops", "rx_dropped"), ("transmit_drops", "tx_dropped")):
             add(f"moni_network_{m}", n.get(k), interface=n.get("interface"))
+    for st, v in (h.get("tcp") or {}).items():
+        add("moni_tcp_connections", v, state=st)
     for c in snapshot.get("containers") or []:
         name = c.get("name")
         add("moni_container_up", c.get("status") == "running",
@@ -85,6 +89,8 @@ def flatten(snapshot: dict) -> list[Sample]:
         add("moni_container_memory_usage_bytes", c.get("memory_usage_bytes"), name=name)
         add("moni_container_network_receive_bytes", c.get("rx_bytes"), name=name)
         add("moni_container_network_transmit_bytes", c.get("tx_bytes"), name=name)
+        for st, v in (c.get("tcp") or {}).items():
+            add("moni_container_tcp_connections", v, name=name, state=st)
         add("moni_container_restarts", c.get("restart_count"), name=name)
         if c.get("health") in ("healthy", "unhealthy"):
             add("moni_container_healthy", c["health"] == "healthy", name=name)

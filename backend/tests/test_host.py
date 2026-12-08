@@ -104,3 +104,32 @@ def test_filesystems_filters_and_dedupes(tmp_path, monkeypatch):
 
 def test_filesystems_unreadable_mounts_is_none(tmp_path):
     assert host.read_filesystems(str(tmp_path), "/") is None
+
+
+def _tcp(tmp_path, tcp, tcp6=None):
+    write(tmp_path / "1/net/tcp", "hdr\n" + "".join(f"   0: 0100007F:0035 00000000:0000 {st} 0:0 0:0 0 0\n" for st in tcp))
+    if tcp6 is not None:
+        write(tmp_path / "1/net/tcp6", "hdr\n" + "".join(f"   0: 0:0 0:0 {st} 0:0 0:0 0 0\n" for st in tcp6))
+
+
+def test_tcp_states_zaehlt_zustaende(tmp_path):
+    _tcp(tmp_path, ["01", "01", "0A", "06"], ["0A", "08", "02"])
+    assert host.read_tcp_states(str(tmp_path), 1) == {
+        "established": 2, "listen": 2, "time_wait": 1, "close_wait": 1, "other": 1}
+
+
+def test_tcp_states_nur_tcp4_lesbar(tmp_path):
+    _tcp(tmp_path, ["01", "0A"])
+    assert host.read_tcp_states(str(tmp_path), 1) == {
+        "established": 1, "listen": 1, "time_wait": 0, "close_wait": 0, "other": 0}
+
+
+def test_tcp_states_nicht_lesbar(tmp_path):
+    assert host.read_tcp_states(str(tmp_path), 1) is None
+
+
+def test_tcp_states_gibt_keine_adressen_zurueck(tmp_path):
+    _tcp(tmp_path, ["01"])
+    r = host.read_tcp_states(str(tmp_path), 1)
+    assert set(r) == {"established", "listen", "time_wait", "close_wait", "other"}
+    assert all(type(v) is int for v in r.values())

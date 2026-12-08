@@ -30,6 +30,7 @@ def read_raw(settings: Settings, client: DockerClient) -> dict:
             "load": hostmod.read_load(proc),
             "filesystems": hostmod.read_filesystems(proc, settings.host_root),
             "temperature": hostmod.read_temperatures(settings.host_sys),
+            "tcp": hostmod.read_tcp_states(proc, 1),
         },
         "containers": containers, "docker": docker_status, "warnings": warnings,
     }
@@ -75,6 +76,7 @@ def derive(prev: dict | None, cur: dict) -> dict:
     for ok, text in ((h["memory"]["available"], "Host-Speicher nicht lesbar"),
                      (h["filesystems"] is not None, "Dateisysteme nicht lesbar"),
                      (cur["net"] is not None, "Netzwerk nicht lesbar"),
+                     (h["tcp"] is not None, "TCP-Verbindungen nicht lesbar"),
                      (h["load"]["available"], "Load Average nicht lesbar"),
                      (h["temperature"]["available"], "Temperatur nicht lesbar")):
         if not ok:
@@ -88,7 +90,7 @@ def derive(prev: dict | None, cur: dict) -> dict:
             "cpu": {"usage_percent": usage, "cores": h["cpu_info"]["cores"],
                     "frequency_mhz": h["cpu_info"]["frequency_mhz"], "available": usage is not None},
             "load": h["load"], "memory": h["memory"], "filesystems": h["filesystems"],
-            "network": network, "temperature": h["temperature"],
+            "network": network, "tcp": h["tcp"], "temperature": h["temperature"],
         },
         "containers": containers, "docker": cur["docker"], "warnings": warnings,
     }

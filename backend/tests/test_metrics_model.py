@@ -42,3 +42,11 @@ def test_flatten_ohne_neue_felder():
     names = {s.name for s in out}
     assert names == {"moni_network_receive_bytes", "moni_network_transmit_bytes",
                      "moni_container_up", "moni_snapshot_timestamp_seconds"}
+
+
+def test_flatten_tcp():
+    t = {"established": 1, "listen": 2, "time_wait": 3, "close_wait": 4, "other": 5}
+    out = flatten({"timestamp": "2026-11-04T12:00:00Z", "host": {"tcp": t}, "containers": [{"name": "web", "tcp": t}]})
+    for st, v in t.items():
+        assert Sample("moni_tcp_connections", (("state", st),), v) in out
+        assert Sample("moni_container_tcp_connections", (("name", "web"), ("state", st)), v) in out
