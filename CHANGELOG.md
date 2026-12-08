@@ -4,6 +4,18 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 [Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
 `backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
 
+## [2.2.0-rc.1] – 2026-12-08
+
+Neuer Aufbau der Oberfläche, keine Migration; ein Rückweg auf 2.1.2 ist möglich.
+
+### Geändert
+
+- Seitenleiste: Suche mit ⌘K/Strg+K, Server mit Statuspunkt, aufklappbare Verwaltung nur für Admins, Profil/Darstellung/Abmelden unten; auf schmalen Bildschirmen per Menüknopf.
+- Einheitlicher Seitenkopf mit Brotkrumen, Titel, Reitern und Aktionen.
+- Übersicht mit Kennzahlen, CPU-Diagramm über alle Server (höchstens 8 Linien) und einer Servertabelle mit Filtern statt Karten.
+- Serverdetail mit Reitern als eigene Adressen: Überblick, Container, Dateisysteme, Netzwerk, Alarme; der Zeitraum bleibt beim Wechsel erhalten.
+- Alarme-Reiter je Server mit „Ältere laden“.
+
 ## [2.1.2] – 2026-12-08
 
 Sicherheits- und Wartungsrelease, keine Migration. Ein Rückweg auf 2.1.1 ist möglich.
