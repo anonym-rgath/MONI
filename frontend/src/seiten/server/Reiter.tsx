@@ -5,9 +5,11 @@ import { t } from '../../texte/de'
 import { formatWert, labelText } from '../../texte/metriken'
 import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'
+import { Knopf } from '../../ui/Knopf'
 import { Leerzustand } from '../../ui/Leerzustand'
 import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Tabelle'
 import { dauer, lokal, sekundenSeit, useJetzt } from '../../ui/Zeit'
+import { offeneAlarme } from '../uebersicht/dringlichkeit'
 import { EREIGNIS } from '../alarme/Verlauf'
 import { Container } from './Container'
 import { Dateisysteme } from './Dateisysteme'
@@ -57,8 +59,7 @@ export function AlarmeReiter() {
   const alarme = useAlarme()
   const regeln = useRegeln().data ?? []
   const verlauf = useAlarmVerlauf(id)
-  // Wartende Alarme zählen wie überall nicht als offen.
-  const offen = (alarme.data ?? []).filter((a) => a.state === 'firing' && a.server.id === id).sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'))
+  const offen = offeneAlarme(id, alarme.data ?? [])
   const eintraege = verlauf.data?.pages.flatMap((p) => p.entries) ?? []
   const metrik = (ruleId: number) => regeln.find((r) => r.id === ruleId)?.metric ?? ''
   const schwere = (s: 'critical' | 'warning' | null) => (s ? t(s === 'critical' ? 'alarme.kritisch' : 'alarme.warnung') : t('alarme.ohneSchwere'))
@@ -68,7 +69,7 @@ export function AlarmeReiter() {
       {alarme.isPending && <Ladezustand text={t('alarme.laden')} />}
       {alarme.data && (offen.length === 0 ? <Leerzustand text={t('alarme.keine')} /> : (
         <Tabelle id="server-offen-h" titel={offen.length === 1 ? t('alarme.offenEins') : t('alarme.offenMehr', { n: offen.length })}
-          kopf={[t('alarme.spSchwere'), t('alarme.spRegel'), t('alarme.spWert'), t('alarme.spGrund')]}>
+          kopf={[t('alarme.spSchwere'), t('alarme.spRegel'), t('alarme.spWert'), t('alarme.spDetails')]}>
           {offen.map((a) => (
             <tr key={`${a.rule.id}-${JSON.stringify(a.labels)}`} className="border-b border-border last:border-0">
               <td className={`px-4 py-2.5 font-medium ${FARBE[a.severity]}`}>{schwere(a.severity)}</td>
@@ -94,6 +95,13 @@ export function AlarmeReiter() {
           ))}
         </Tabelle>
       ))}
+      {verlauf.hasNextPage && (
+        <div>
+          <Knopf disabled={verlauf.isFetchingNextPage} onClick={() => void verlauf.fetchNextPage()}>
+            {verlauf.isFetchingNextPage ? t('alarme.aelterLaden') : t('alarme.aeltere')}
+          </Knopf>
+        </div>
+      )}
       <p className="m-0"><Link to="/alarme" className="text-accent underline underline-offset-3">{t('server.alleAlarme')}</Link></p>
     </>
   )

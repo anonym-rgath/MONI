@@ -19,7 +19,7 @@ vi.mock('./Diagramm', async (original) => {
 
 const punkte = (...werte: number[]): Verlaufspunkt[] => werte.map((w, i) => [new Date(Date.UTC(2026, 10, 11, 9, i)).toISOString(), w])
 
-interface Daten { fehler?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; regeln?: Regel[]; alarme?: Alarm[]; verlauf?: (metric: string, label: string | null) => Verlaufspunkt[]; verlaufseintraege?: Verlaufseintrag[] }
+interface Daten { fehler?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; regeln?: Regel[]; alarme?: Alarm[]; verlauf?: (metric: string, label: string | null) => Verlaufspunkt[]; verlaufseintraege?: Verlaufseintrag[]; verlaufSeite?: (before: string | null) => { entries: Verlaufseintrag[]; next_before: number | null } }
 const anfragen: URL[] = []
 
 function daten(d: Daten = {}) {
@@ -30,7 +30,7 @@ function daten(d: Daten = {}) {
     http.get(`${BASIS}/servers/${s.id}/snapshot`, () => (d.snapshot === null ? problem(404, 'Noch kein Snapshot') : HttpResponse.json(d.snapshot ?? snapshotSau))),
     http.get(`${BASIS}/alert-rules`, () => HttpResponse.json(d.regeln ?? [regelCpu])),
     http.get(`${BASIS}/alerts`, () => HttpResponse.json(d.alarme ?? [])),
-    http.get(`${BASIS}/alerts/history`, () => HttpResponse.json({ entries: d.verlaufseintraege ?? [], next_before: null })),
+    http.get(`${BASIS}/alerts/history`, ({ request }) => HttpResponse.json(d.verlaufSeite ? d.verlaufSeite(new URL(request.url).searchParams.get('before')) : { entries: d.verlaufseintraege ?? [], next_before: null })),
     http.get(`${BASIS}/servers/${s.id}/history`, ({ request }) => {
       const u = new URL(request.url)
       anfragen.push(u)
@@ -355,6 +355,18 @@ describe('Reiter', () => {
     expect(screen.queryByText('Fremder Alarm')).not.toBeInTheDocument()
     expect(await screen.findByText('Eigenes Ereignis')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Alle Alarme' })).toHaveAttribute('href', '/alarme')
+  })
+})
+
+describe('Alarme-Reiter Verlauf', () => {
+  test('Ältere laden holt die nächste Seite', async () => {
+    const user = userEvent.setup()
+    const eintrag = (id: number, rule_name: string): Verlaufseintrag => ({ id, ts: new Date().toISOString(), rule_id: 1, rule_name, server_id: serverSau.id, server_name: 'x', labels: {}, event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false })
+    await zeige({ verlaufSeite: (before) => (before ? { entries: [eintrag(1, 'Zweite Seite')], next_before: null } : { entries: [eintrag(2, 'Erste Seite')], next_before: 2 }) }, sitzungAdmin, '/alarme')
+    await user.click(await screen.findByRole('button', { name: 'Ältere laden' }))
+    expect(await screen.findByText('Zweite Seite')).toBeInTheDocument()
+    expect(screen.getByText('Erste Seite')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ältere laden' })).not.toBeInTheDocument()
   })
 })
 

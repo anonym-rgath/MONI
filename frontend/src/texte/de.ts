@@ -346,6 +346,7 @@ export const de = {
     spServer: 'Server',
     spWert: 'Wert',
     spGrund: 'Grund',
+    spDetails: 'Details',
     ereignisFiring: 'ausgelöst',
     ereignisResolved: 'behoben',
     ereignisChanged: 'Schwere geändert',
