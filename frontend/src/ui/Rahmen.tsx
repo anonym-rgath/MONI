@@ -11,18 +11,22 @@ export function Rahmen({ children }: { children: ReactNode }) {
   const schliessen = useCallback(() => setOffen(false), [])
   const knopf = useRef<HTMLButtonElement>(null)
   const warOffen = useRef(false)
-  // Fokus folgt der Ebene: beim Öffnen hinein, beim Schließen zurück zum Menüknopf (nicht beim ersten Rendern)
+  const fokusZurueck = useRef(false)
+  // Escape und Hintergrund brechen ab: der Fokus kehrt zum Menüknopf zurück. Ein Klick auf einen Navigationslink nicht, dort gehört der Fokus der neuen Seite.
+  const abbrechen = useCallback(() => { fokusZurueck.current = true; setOffen(false) }, [])
+  // Beim Öffnen springt der Fokus auf den ersten Link, nicht in die Suche (das Suchfeld öffnet auf dem Telefon die Tastatur über dem Menü).
   useEffect(() => {
-    if (offen) document.getElementById('seitenleiste')?.querySelector<HTMLElement>('input, a, button')?.focus()
-    else if (warOffen.current) knopf.current?.focus()
+    if (offen) document.getElementById('seitenleiste')?.querySelector<HTMLElement>('a')?.focus()
+    else if (warOffen.current && fokusZurueck.current) knopf.current?.focus()
+    if (!offen) fokusZurueck.current = false
     warOffen.current = offen
   }, [offen])
   return (
     <>
       <a className="skip" href="#inhalt">{t('rahmen.zumInhalt')}</a>
       <div className="md:flex">
-        {offen && <button type="button" aria-label={t('rahmen.menueSchliessen')} onClick={schliessen} className="fixed inset-0 z-10 cursor-pointer bg-text/30 md:hidden" />}
-        <Seitenleiste offen={offen} onSchliessen={schliessen} />
+        {offen && <button type="button" aria-label={t('rahmen.menueSchliessen')} onClick={abbrechen} className="fixed inset-0 z-10 cursor-pointer bg-text/30 md:hidden" />}
+        <Seitenleiste offen={offen} onSchliessen={schliessen} onAbbrechen={abbrechen} />
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-5 py-2 md:hidden">
             <div className="num flex items-center gap-2.5 text-lg font-medium">

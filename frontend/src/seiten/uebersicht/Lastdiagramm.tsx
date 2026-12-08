@@ -4,7 +4,7 @@ import { verlaufOptionen } from '../../api/abfragen'
 import type { Server } from '../../api/typen'
 import { t } from '../../texte/de'
 import { formatWert } from '../../texte/metriken'
-import { punkteDerSerie, zusammenfuehren, type Linie } from '../server/verlaufsdaten'
+import { punkteDerSerie, zeitFormat, zusammenfuehren, type Linie } from '../server/verlaufsdaten'
 
 export const MAX_LINIEN = 8
 const METRIK = 'moni_host_cpu_usage_percent'
@@ -22,7 +22,7 @@ export function Lastdiagramm({ server, bereichMs, zeitraumText }: { server: Serv
   const daten = zusammenfuehren(linien)
   const laedt = abfragen.some((q) => q.isPending)
   const rest = server.length - gezeigt.length
-  const zeit = new Intl.DateTimeFormat('de-DE', bereichMs > 86_400_000 ? { dateStyle: 'short' } : { timeStyle: 'short' })
+  const zeit = zeitFormat(bereichMs, daten)
   return (
     <section aria-labelledby="last-h" className="flex min-w-0 flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">

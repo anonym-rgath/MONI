@@ -84,6 +84,17 @@ describe('Bereichsnavigation', () => {
   })
 })
 
+describe('Brotkrumen', () => {
+  test('nur der Seitentitel ist die aktuelle Seite, Verwaltung ist kein Link', async () => {
+    daten()
+    await zeige('/verwaltung/benutzer', 'Benutzer')
+    const nav = screen.getByRole('navigation', { name: 'Brotkrumen' })
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
+    expect(within(nav).getByText('Benutzer', { selector: 'nav span' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).queryByRole('link', { name: 'Verwaltung' })).toBeNull()
+  })
+})
+
 describe('Server', () => {
   test('Tabelle zeigt Name, Art, Status, URL und Zertifikat', async () => {
     daten({ server: [{ ...serverEins, cert_not_after: '2027-03-01T12:00:00Z' }] })

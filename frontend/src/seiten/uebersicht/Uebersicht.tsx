@@ -44,7 +44,7 @@ export function Uebersicht() {
       <Seitenkopf
         titel={t('rahmen.uebersicht')}
         unter={liste && servers.dataUpdatedAt > 0 && (
-          <p className="m-0 mb-3 text-muted">{t('uebersicht.kopf', { n: liste.length, vor: vor(sekundenSeit(servers.dataUpdatedAt, jetzt)) })}</p>
+          <p className="m-0 text-muted">{t('uebersicht.kopf', { n: liste.length, vor: vor(sekundenSeit(servers.dataUpdatedAt, jetzt)) })}</p>
         )}
         aktionen={<>
           <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={setBereich}

@@ -1,3 +1,4 @@
+import { LIVE_MS } from '../../api/abfragen'
 import type { Alarm, Server } from '../../api/typen'
 import { t } from '../../texte/de'
 import { sekundenSeit, vor } from '../../ui/Zeit'
@@ -24,11 +25,11 @@ export function Kennzahlleiste({ server, alarme, jetzt, aktualisiert }: { server
   return (
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4" aria-label={t('uebersicht.kennlinien')}>
       <Kennzahl label={t('uebersicht.kennServer')} wert={String(server.length)}
-        unter={probleme === 0 ? t('uebersicht.alleErreichbar') : t('uebersicht.brauchenAufmerksamkeit', { n: probleme })} />
+        unter={probleme === 0 ? t('uebersicht.alleErreichbar') : t(probleme === 1 ? 'uebersicht.brauchtAufmerksamkeit' : 'uebersicht.brauchenAufmerksamkeit', { n: probleme })} />
       <Kennzahl label={t('uebersicht.kennAlarme')} wert={String(offen.length)}
         unter={kritisch > 0 ? t('uebersicht.alarmeKritisch', { n: kritisch }) : t('uebersicht.alarmeRuhig')} />
       <Kennzahl label={t('uebersicht.kennContainer')} wert={mitDaten.length > 0 ? `${laufen}/${gesamt}` : t('karte.keineDaten')} unter={t('uebersicht.containerLaufen')} />
-      <Kennzahl label={t('uebersicht.kennAktuell')} wert={aktualisiert > 0 ? vor(sekundenSeit(aktualisiert, jetzt)) : t('karte.keineDaten')} unter={t('uebersicht.kennServer')} />
+      <Kennzahl label={t('uebersicht.kennAktuell')} wert={aktualisiert > 0 ? vor(sekundenSeit(aktualisiert, jetzt)) : t('karte.keineDaten')} unter={t('uebersicht.kennAktuellUnter', { n: LIVE_MS / 1000 })} />
     </dl>
   )
 }

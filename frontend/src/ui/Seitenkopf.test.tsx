@@ -25,6 +25,18 @@ describe('Seitenkopf', () => {
     expect(within(nav).getByText('Benutzer')).toHaveAttribute('aria-current', 'page')
   })
 
+  test('nur die letzte Brotkrume ist die aktuelle Seite', () => {
+    render(
+      <MemoryRouter>
+        <Seitenkopf titel="Benutzer" brotkrumen={[{ text: 'Verwaltung' }, { text: 'Benutzer' }]} />
+      </MemoryRouter>,
+    )
+    const nav = screen.getByRole('navigation', { name: 'Brotkrumen' })
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
+    expect(within(nav).getByText('Benutzer')).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByText('Verwaltung')).not.toHaveAttribute('aria-current')
+  })
+
   test('genau eine H1 als Fokusziel', () => {
     zeige('/a')
     const h1 = screen.getAllByRole('heading', { level: 1 })

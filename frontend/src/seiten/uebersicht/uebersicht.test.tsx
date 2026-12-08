@@ -172,6 +172,7 @@ describe('Übersicht', () => {
     expect(within(karte('Offene Alarme')).getByText('1')).toBeInTheDocument()
     expect(within(karte('Container')).getByText('28/29')).toBeInTheDocument()
     expect(karte('Zuletzt aktualisiert')).toHaveTextContent(/vor \d+ s/)
+    expect(karte('Zuletzt aktualisiert')).toHaveTextContent('automatisch alle 15 Sekunden')
   })
 
   test('Kennzahlen: alle erreichbar, Container ohne Daten', async () => {

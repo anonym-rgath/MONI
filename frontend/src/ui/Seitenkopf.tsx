@@ -17,14 +17,14 @@ export function Seitenkopf({ titel, brotkrumen, reiter, reiterLabel, aktionen, u
   unter?: ReactNode
 }) {
   return (
-    <header className="flex flex-col gap-2 border-b border-border">
+    <header className={`flex flex-col gap-2 border-b border-border${reiter ? '' : ' pb-3'}`}>
       {brotkrumen && (
         <nav aria-label={t('rahmen.brotkrumen')} className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
           {brotkrumen.map((b, i) => (
             <Fragment key={i}>
               {i > 0 && <span aria-hidden="true">/</span>}
               {b.to ? <Link to={b.to} className="rounded-sm hover:text-text focus-visible:outline-2 focus-visible:outline-accent">{b.text}</Link>
-                : <span aria-current="page">{b.text}</span>}
+                : <span {...(i === brotkrumen.length - 1 && { 'aria-current': 'page' as const })}>{b.text}</span>}
             </Fragment>
           ))}
         </nav>

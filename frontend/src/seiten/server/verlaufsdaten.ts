@@ -55,3 +55,9 @@ export function zusammenfuehren(linien: Linie[]): Zeile[] {
 
 export const mittel = (punkte: Punkt[]) => punkte.reduce((s, p) => s + p.avg, 0) / punkte.length
 export const spitze = (punkte: Punkt[]) => Math.max(...punkte.map((p) => p.max))
+
+// Achsenformat: Datum ab Bereichen über 24 h, Sekunden bei Datenspannen unter 15 Minuten (sonst steht dieselbe Uhrzeit mehrfach), sonst hh:mm.
+export function zeitFormat(bereichMs: number, daten: { ts: number }[]): Intl.DateTimeFormat {
+  const spanne = daten.length > 1 ? daten.at(-1)!.ts - daten[0]!.ts : 0
+  return new Intl.DateTimeFormat('de-DE', bereichMs > 86_400_000 ? { dateStyle: 'short' } : spanne < 900_000 ? { timeStyle: 'medium' } : { timeStyle: 'short' })
+}

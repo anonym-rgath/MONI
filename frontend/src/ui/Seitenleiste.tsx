@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router'
 import { useAlarme, useServer } from '../api/abfragen'
 import { useSitzung } from '../auth/Sitzung'
 import { sortiere, zustand } from '../seiten/uebersicht/dringlichkeit'
-import { art, MARKE } from '../seiten/uebersicht/marke'
+import { artKurz, MARKE } from '../seiten/uebersicht/marke'
 import { t, type TextSchluessel } from '../texte/de'
 import { DarstellungWahl } from './DarstellungWahl'
 import type { Ton } from './Statusmarke'
@@ -38,7 +38,7 @@ const Suche = ({ wert, onChange }: { wert: string; onChange: (w: string) => void
   )
 }
 
-export function Seitenleiste({ offen, onSchliessen }: { offen: boolean; onSchliessen: () => void }) {
+export function Seitenleiste({ offen, onSchliessen, onAbbrechen }: { offen: boolean; onSchliessen: () => void; onAbbrechen: () => void }) {
   const { user, abmelden } = useSitzung()
   const { pathname } = useLocation()
   const servers = useServer().data ?? []
@@ -52,10 +52,10 @@ export function Seitenleiste({ offen, onSchliessen }: { offen: boolean; onSchlie
 
   useEffect(() => {
     if (!offen) return
-    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') onSchliessen() }
+    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') onAbbrechen() }
     document.addEventListener('keydown', taste)
     return () => document.removeEventListener('keydown', taste)
-  }, [offen, onSchliessen])
+  }, [offen, onAbbrechen])
 
   return (
     <aside id="seitenleiste"
@@ -90,7 +90,7 @@ export function Seitenleiste({ offen, onSchliessen }: { offen: boolean; onSchlie
                     <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${PUNKT[m.ton]}`} />
                     <span className="truncate">{s.name}</span>
                     <span className="sr-only">{t(m.text)}</span>
-                    <span className="ml-auto shrink-0 text-[0.8125rem] text-muted">{t(art(s))}</span>
+                    <span className="ml-auto shrink-0 text-[0.8125rem] text-muted">{t(artKurz(s))}</span>
                   </NavLink>
                 </li>
               )
