@@ -270,6 +270,7 @@ def test_summary_netzwerk(client, read_auth, local_id, conn, app):
 
 @pytest.mark.parametrize("net", [None, [1], [{"rx_bytes_per_second": True, "tx_bytes_per_second": 1}],
                                  [{"rx_bytes_per_second": 1e308, "tx_bytes_per_second": 1e308}],  # Summe läuft über
+                                 [{"rx_bytes_per_second": 10**400, "tx_bytes_per_second": 1.0}],  # int zu groß für float
                                  [{"rx_bytes_per_second": -5, "tx_bytes_per_second": 1}]])
 def test_summary_netzwerk_unbrauchbar(client, read_auth, local_id, conn, app, net):
     _set_snapshot(conn, app, local_id, _snap(host={"network": net}))
