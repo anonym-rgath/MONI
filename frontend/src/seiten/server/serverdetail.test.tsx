@@ -343,6 +343,18 @@ describe('Reiter', () => {
     expect(screen.getByRole('button', { name: '7 Tage' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('Zeitraum steht in der Kopfzeile und gilt für alle Reiter', async () => {
+    const user = userEvent.setup()
+    await zeige()
+    const gruppe = () => screen.getAllByRole('group', { name: 'Zeitraum' })
+    expect(within(screen.getByRole('heading', { level: 1 }).closest('header')!).getByRole('group', { name: 'Zeitraum' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: '7 Tage' }))
+    await user.click(within(screen.getByRole('navigation', { name: 'Bereiche des Servers' })).getByRole('link', { name: 'Netzwerk' }))
+    expect(await screen.findByRole('region', { name: /Netzwerk/ })).toBeInTheDocument()
+    expect(gruppe()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: '7 Tage' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('Direktaufruf /server/1/dateisysteme zeigt nur die Dateisysteme', async () => {
     await zeige({}, sitzungAdmin, '/dateisysteme')
     expect(await screen.findByRole('region', { name: 'Dateisysteme' })).toBeInTheDocument()

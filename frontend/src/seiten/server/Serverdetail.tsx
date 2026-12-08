@@ -1,14 +1,15 @@
-import { Link, Outlet, useParams } from 'react-router'
+import { Link, Outlet, useLocation, useParams } from 'react-router'
 import { useAlarme, useRegeln, useServerEinzeln, useSnapshot } from '../../api/abfragen'
 import { ApiFehler } from '../../api/client'
 import { useSitzung } from '../../auth/Sitzung'
-import { t } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/de'
 import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'
 import { Leerzustand } from '../../ui/Leerzustand'
 import { fehlertext, Meldung } from '../../ui/Meldungen'
 import { Seitenkopf, type Reiter } from '../../ui/Seitenkopf'
 import { Statusmarke } from '../../ui/Statusmarke'
+import { Zeitraum } from '../../ui/Zeitraum'
 import { useTitel } from '../../ui/useTitel'
 import { lokal, sekundenSeit, useJetzt, vor } from '../../ui/Zeit'
 import { Suspense, useMemo, useState } from 'react'
@@ -44,6 +45,7 @@ function Detail({ id }: { id: number }) {
   const snapshot = useSnapshot(id)
   const alarme = useAlarme()
   const regeln = useRegeln()
+  const { pathname } = useLocation()
   const [bereich, setBereich] = useState<BereichId>('24h')
   const [meldung, setMeldung] = useState('')
   const s = server.data
@@ -97,7 +99,15 @@ function Detail({ id }: { id: number }) {
       <Seitenkopf
         titel={<span className="flex flex-wrap items-center gap-3">{s.name}<Statusmarke ton={marke.ton}>{t(marke.text)}</Statusmarke></span>}
         brotkrumen={[{ text: t('rahmen.uebersicht'), to: '/' }, { text: s.name }]}
-        aktionen={user?.role === 'admin' && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
+        aktionen={(
+          <>
+            {!/\/(dateisysteme|alarme)$/.test(pathname) && (
+              <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={setBereich}
+                optionen={BEREICHE.map((b) => ({ id: b.id, text: t(`server.z${b.id}` as TextSchluessel) }))} />
+            )}
+            {user?.role === 'admin' && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
+          </>
+        )}
         unter={(
           <>
             <p className="m-0">

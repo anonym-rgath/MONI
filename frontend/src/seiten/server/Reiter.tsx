@@ -26,7 +26,7 @@ export function Ueberblick() {
   return (
     <>
       <Kennzahlen snapshot={k.snapshot} />
-      <Verlauf serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} onBereich={k.setBereich} />
+      <Verlauf serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} />
       <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} vorschau={5} />
     </>
   )
@@ -45,7 +45,7 @@ export function NetzwerkReiter() {
   const k = useServerKontext()
   return (
     <>
-      <Verlauf nurNetzwerk serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} onBereich={k.setBereich} />
+      <Verlauf nurNetzwerk serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} />
       <Netzwerk serverId={k.id} snapshot={k.snapshot} />
     </>
   )
