@@ -117,6 +117,20 @@ describe('Diagramm-Details', () => {
     expect(figur.textContent).toMatch(/empfangen: Ø/)
   })
 
+  test('zeigt den aktuellen Wert groß im Kartenkopf', async () => {
+    await zeige({ regeln: [], verlauf: (m) => (m === 'moni_host_cpu_usage_percent' ? punkte(10, 23) : []) })
+    const figur = (await screen.findByRole('heading', { level: 3, name: 'CPU' })).closest('figure')!
+    expect(await within(figur).findByText('23 %')).toBeInTheDocument()
+    expect(within(figur).getByText('Ø 16,5 %, Spitze 23 %')).toBeInTheDocument()
+  })
+
+  test('ohne Daten steht im Kartenkopf "keine Daten", nie NaN', async () => {
+    await zeige({ regeln: [], verlauf: () => [] })
+    const figur = (await screen.findByRole('heading', { level: 3, name: 'CPU' })).closest('figure')!
+    await waitFor(() => expect(figur.textContent).toMatch(/keine Daten/))
+    expect(figur.textContent).not.toMatch(/NaN/)
+  })
+
   test('Legende zeigt das Strichmuster der zweiten Reihe', async () => {
     await zeige()
     const figur = (await screen.findByRole('heading', { level: 3, name: /Netzwerk/ })).closest('figure')!
