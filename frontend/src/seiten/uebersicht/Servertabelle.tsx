@@ -31,6 +31,7 @@ function Messwert({ wert, einheit, grenzen, ort, balken = false, children }: { w
           </span>
         )}
         <span title={ort} className={stufe === 'crit' ? 'text-crit' : stufe === 'warn' ? 'text-warn' : ''}>{`${ZAHL.format(wert)} ${einheit}${wort}`}</span>
+        {ort && <span className="sr-only">{` ${t('karte.ort', { ort })}`}</span>}
       </span>
     </Zelle>
   )

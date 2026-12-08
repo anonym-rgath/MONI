@@ -34,7 +34,8 @@ export function Ueberblick() {
 
 export function ContainerReiter() {
   const k = useServerKontext()
-  return <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} />
+  // im Überblick nennt die Verlauf-Überschrift den Zeitraum schon
+  return <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} zeitraum={t('server.verlauf', { zeitraum: t(`server.l${k.bereich}`) })} />
 }
 
 export function DateisystemeReiter() {

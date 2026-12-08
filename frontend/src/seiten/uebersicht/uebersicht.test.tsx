@@ -136,6 +136,14 @@ describe('Übersicht', () => {
     expect(tr).toHaveTextContent('vor 12 min')
   })
 
+  test('Speicherort ist auch für Screenreader Text, nicht nur title', async () => {
+    daten()
+    await zeige()
+    const sau = await zeileVon('sau-index')
+    expect(within(sau).getByText('auf /var')).toHaveClass('sr-only')
+    expect(sau).toHaveTextContent('81 % Warnung auf /var')
+  })
+
   test('Zeile zeigt Zahl, bei Warnung mit Wort, dazu Speicherort, Container und Stummschaltung', async () => {
     daten()
     await zeige()

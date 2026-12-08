@@ -3,6 +3,7 @@ import { useAlarme, useRegeln, useServerEinzeln, useSnapshot } from '../../api/a
 import { ApiFehler } from '../../api/client'
 import { useSitzung } from '../../auth/Sitzung'
 import { t, type TextSchluessel } from '../../texte/de'
+import { Fehlergrenze } from '../../ui/Fehlergrenze'
 import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'
 import { Leerzustand } from '../../ui/Leerzustand'
@@ -128,7 +129,10 @@ function Detail({ id }: { id: number }) {
       {s.last_error && s.security === 'mtls' && (
         <Hinweis>{t('server.pairVor')}<code className="num">{t('server.pairBefehl')}</code>{t('server.pairNach')}</Hinweis>
       )}
-      <Suspense fallback={<Ladezustand text={t('server.laden')} />}><Outlet context={kontext} /></Suspense>
+      {/* ein werfender Reiter lässt Kopf und Reiter stehen; der Reiterwechsel setzt die Grenze zurück */}
+      <Fehlergrenze key={pathname}>
+        <Suspense fallback={<Ladezustand text={t('server.laden')} />}><Outlet context={kontext} /></Suspense>
+      </Fehlergrenze>
     </>
   )
 }

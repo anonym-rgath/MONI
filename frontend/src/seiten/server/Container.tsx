@@ -42,7 +42,7 @@ function Verlaufszeile({ id, c, serverId, bereichMs }: { id: string; c: Dock; se
 }
 
 // memo: der Sekundentakt der Seite (Altersangaben) soll die Diagramme nicht neu zeichnen; die Props sind stabil.
-export const Container = memo(function Container({ serverId, snapshot, bereichMs, vorschau }: { serverId: number; snapshot: Snapshot | undefined; bereichMs: number; vorschau?: number }) {
+export const Container = memo(function Container({ serverId, snapshot, bereichMs, zeitraum, vorschau }: { serverId: number; snapshot: Snapshot | undefined; bereichMs: number; zeitraum?: string; vorschau?: number }) {
   const basis = useId()
   const [offen, setOffen] = useState<ReadonlySet<string>>(new Set())
   const alle = snapshot?.containers ?? []
@@ -52,7 +52,7 @@ export const Container = memo(function Container({ serverId, snapshot, bereichMs
   }
   const umschalten = (name: string) => setOffen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n })
   return (
-    <Tabelle id="container-h" titel={t('server.container')}
+    <Tabelle id="container-h" titel={t('server.container')} unter={zeitraum}
       aktion={alle.length > liste.length && <Link to={`/server/${serverId}/container`} className="text-sm text-accent underline underline-offset-3">{t('server.alleContainer', { n: alle.length })}</Link>} kopf={[t('server.cVerlauf'), t('server.cName'), t('server.cImage'), t('server.cZustand'), t('server.cHealth'), t('server.cCpu'), t('server.cRam'), t('server.cNeustarts'), t('server.cLaeuftSeit')]}>
       {liste.map((c, i) => {
         const name = c.name ?? `${i}`

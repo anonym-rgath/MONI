@@ -49,15 +49,24 @@ export function Seitenleiste({ offen, onSchliessen, onAbbrechen }: { offen: bool
   const verwaltungOffen = manuell ?? pathname.startsWith('/verwaltung')
   const liste = sortiere(servers, alarme).filter((s) => s.name.toLowerCase().includes(suche.trim().toLowerCase()))
 
+  const leiste = useRef<HTMLElement>(null)
+  // Nur offen (mobiles Overlay): Escape bricht ab, Tab und Shift+Tab kreisen innerhalb der Leiste.
   useEffect(() => {
     if (!offen) return
-    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') onAbbrechen() }
+    const taste = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onAbbrechen()
+      if (e.key !== 'Tab' || !leiste.current) return
+      const ziele = [...leiste.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')].filter((el) => !el.closest('[hidden]'))
+      const [erstes, letztes] = [ziele[0], ziele.at(-1)]
+      const aktiv = document.activeElement
+      if (!leiste.current.contains(aktiv) || aktiv === (e.shiftKey ? erstes : letztes)) { e.preventDefault(); (e.shiftKey ? letztes : erstes)?.focus() }
+    }
     document.addEventListener('keydown', taste)
     return () => document.removeEventListener('keydown', taste)
   }, [offen, onAbbrechen])
 
   return (
-    <aside id="seitenleiste"
+    <aside id="seitenleiste" ref={leiste} aria-label={t('rahmen.seitenleiste')}
       className={`${offen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-4 overflow-y-auto border-r border-border bg-surface p-3 pt-18 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:pt-3`}>
       <div className="num flex items-center gap-2.5 px-2.5 pt-1 text-lg font-medium">
         <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-text" />

@@ -193,6 +193,21 @@ describe('Seitenleiste', () => {
     expect(screen.queryByRole('button', { name: 'Menü schließen' })).toBeNull()
   })
 
+  test('offene Seitenleiste hält den Fokus: Tab und Shift+Tab kreisen, aside ist benannt', async () => {
+    const user = userEvent.setup()
+    await zeigeRahmen(sitzungAdmin)
+    expect(screen.getByRole('complementary', { name: 'Seitenleiste' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Menü' }))
+    const suche = screen.getByRole('searchbox', { name: 'Server suchen' })
+    const abmelden = screen.getByRole('button', { name: 'Abmelden' })
+    await user.tab({ shift: true })
+    expect(suche).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(abmelden).toHaveFocus()
+    await user.tab()
+    expect(suche).toHaveFocus()
+  })
+
   test('Navigationsklick schließt die Seitenleiste', async () => {
     const user = userEvent.setup()
     await zeigeRahmen(sitzungAdmin)
@@ -209,4 +224,12 @@ test('Seitenleiste hat keine Darstellungswahl; Benutzerblock bleibt auf Konto-Un
   const leiste = screen.getByRole('complementary')
   expect(within(leiste).queryByRole('group', { name: 'Darstellung' })).not.toBeInTheDocument()
   expect(within(leiste).getByRole('link', { name: 'Robin · Admin' })).toHaveAttribute('aria-current', 'page')
+})
+
+test('Klick auf den Link der offenen Seite setzt den Fokus auf die Überschrift', async () => {
+  const user = userEvent.setup()
+  await zeigeRahmen(sitzungAdmin)
+  const h1 = await screen.findByRole('heading', { level: 1, name: 'Übersicht' })
+  await user.click(within(screen.getByRole('navigation', { name: 'Hauptnavigation' })).getByRole('link', { name: 'Übersicht' }))
+  await vi.waitFor(() => expect(h1).toHaveFocus())
 })

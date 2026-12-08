@@ -382,6 +382,13 @@ describe('Reiter', () => {
     expect(screen.queryByRole('link', { name: /Alle \d+ ansehen/ })).not.toBeInTheDocument()
   })
 
+  test('Container-Reiter nennt den Zeitraum der Verläufe in Worten', async () => {
+    await zeige({ snapshot: viele(2) }, sitzungAdmin, '/container')
+    expect(await screen.findByText('Verlauf der letzten 24 Stunden')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: '7 Tage' }))
+    expect(screen.getByText('Verlauf der letzten 7 Tage')).toBeInTheDocument()
+  })
+
   test('Unbekannter Server auch im Reiter: /server/999/netzwerk', async () => {
     server.use(sitzungAntwort(sitzungAdmin), http.get(`${BASIS}/servers/999`, () => problem(404, 'weg')))
     zeigeApp('/server/999/netzwerk')
