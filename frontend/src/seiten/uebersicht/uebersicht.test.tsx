@@ -250,6 +250,18 @@ describe('Übersicht', () => {
     expect(cpu.querySelector('path')!.getAttribute('d')).not.toContain('NaN')
   })
 
+  test('Mini-Kurve setzt Punkte nach Zeit, Lücken behalten ihre Breite', async () => {
+    daten()
+    const t0 = Date.now() - 61 * 60_000
+    const punkte = [0, 1, 61].map((min) => [new Date(t0 + min * 60_000).toISOString(), 50])
+    server.use(http.get(`${BASIS}/servers/:id/history`, () => HttpResponse.json({ resolution: 'raw', series: [{ labels: {}, points: punkte }] })))
+    await zeige()
+    const cpu = within(await zeileVon('pi')).getByText('23 %').closest('td')!
+    await waitFor(() => expect(cpu.querySelector('svg[aria-hidden="true"] path')).not.toBeNull())
+    const xs = cpu.querySelector('path')!.getAttribute('d')!.match(/[ML][\d.]+/g)!.map((m) => Number(m.slice(1)))
+    expect(xs).toEqual([0, 1.6, 96]) // 1 von 61 Minuten, nicht die Hälfte
+  })
+
   test('Mini-Kurve fehlt ohne Verlaufspunkte', async () => {
     daten()
     server.use(http.get(`${BASIS}/servers/:id/history`, () => HttpResponse.json({ resolution: 'raw', series: [] })))

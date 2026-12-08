@@ -10,7 +10,10 @@ export function Minikurve({ serverId, bereichMs }: { serverId: number; bereichMs
   const { data } = useQuery(verlaufOptionen(serverId, CPU_METRIK, undefined, bereichMs))
   const punkte = punkteDerSerie(data?.series[0]?.points ?? [])
   if (punkte.length < 2) return null // aus einem Punkt wird keine Kurve
-  const d = punkte.map((p, i) => `${i ? 'L' : 'M'}${((i / (punkte.length - 1)) * B).toFixed(1)} ${(H - 1 - (Math.min(100, Math.max(0, p.avg)) / 100) * (H - 2)).toFixed(1)}`).join(' ')
+  // x nach Zeitstempel, damit Lücken (Agent offline) ihre echte Dauer behalten wie im großen Diagramm
+  const t0 = punkte[0].ts
+  const spanne = punkte[punkte.length - 1].ts - t0 || 1
+  const d = punkte.map((p, i) => `${i ? 'L' : 'M'}${(((p.ts - t0) / spanne) * B).toFixed(1)} ${(H - 1 - (Math.min(100, Math.max(0, p.avg)) / 100) * (H - 2)).toFixed(1)}`).join(' ')
   return (
     <svg width={B} height={H} viewBox={`0 0 ${B} ${H}`} aria-hidden="true" className="shrink-0">
       <path d={d} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
