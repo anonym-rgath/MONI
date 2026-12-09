@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## 3.0.0 – unreleased
+## [3.0.0-rc.1] – 2026-12-09
 
 Moni is now English throughout: user interface, API error texts, notifications, logs, scripts and documentation.
 One migration (database version 9). Back up before the update; Moni also creates a copy before the migration
