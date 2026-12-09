@@ -4,6 +4,26 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 [Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
 `backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
 
+## [2.2.0] – 2026-12-09
+
+Neue Oberfläche und Netzwerk-Kennzahlen. Fasst `2.2.0-rc.1` bis `2.2.0-rc.3` zusammen; die Einzelheiten stehen in
+deren Abschnitten unten. Das Update von 2.1.2 ist vorab erprobt: Agent auf srv-rg, Manager auf dem Pi (Migration
+von Version 6 auf 8, TCP-Zustände ohne neue Rechte lesbar, keine Fehlalarme bei den neuen Netzwerk-Alarmen).
+
+Zwei Migrationen (Datenbank-Version 7 und 8). Vor dem Update ein Backup anlegen; Moni legt zusätzlich vor der
+Migration eine Sicherung an (`moni.db.bak-v6-…`). Ein Rückweg auf 2.1 geht nur mit dieser Sicherung.
+
+### Überblick
+
+- Neuer Aufbau der Oberfläche: Seitenleiste mit Suche, Übersicht mit Kennzahlen und Servertabelle, Serverdetail mit Reitern (rc.1).
+- Konto in drei Reitern, Darstellung am Konto gespeichert, Seite „Benutzerrollen“, neuer Diagramm-Stil (rc.2).
+- Netzwerk Stufe 1: Pakete, Fehler und verworfene Pakete je Schnittstelle, TCP-Verbindungen nach Zustand, Verkehr je Container, vier neue Standardalarme (rc.3).
+- Images mit glibc aus dem Debian-Update (CVE-2026-136270).
+
+### Hinweis
+
+- Agents auf 2.1 arbeiten mit einem Manager 2.2 weiter; die neuen Netzwerkwerte erscheinen dann als „keine Daten“.
+
 ## [2.2.0-rc.3] – 2026-12-08
 
 Netzwerk Stufe 1. Eine Migration (Datenbank-Version 8): vier neue Standardalarme für das Netzwerk.
