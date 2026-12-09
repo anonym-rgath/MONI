@@ -239,7 +239,7 @@ jobs:
           echo "OK CLI neben laufendem Manager"
           # Anmeldung: Setup-Token kommt aus dem Log (D9), Dateien statt Pipes in grep -q (R7)
           docker compose -f compose.manager.yaml logs > manager.log
-          SETUP_TOKEN=$(grep -oE 'Setup-Token setup_[A-Za-z0-9_-]+' manager.log | head -n1 | cut -d' ' -f2)
+          SETUP_TOKEN=$(grep -oE 'setup token setup_[A-Za-z0-9_-]+' manager.log | head -n1 | cut -d' ' -f3)
           test -n "$SETUP_TOKEN"
           python3 scripts/ci/manager_auth_smoke.py https://127.0.0.1:8443 "$SETUP_TOKEN" "$RUNNER_TEMP/ci-recovery"
           # P3-R6: der OIDC-code darf nicht in den Zugriffslogs landen (Status egal)
