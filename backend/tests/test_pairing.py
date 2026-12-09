@@ -243,6 +243,8 @@ def test_api_pairing_errors_map_to_status(api, agent_tls_server, spy):
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": _code_with(agent_tls_server, token=TOK),
                                           "url": agent_tls_server.url})
     assert (r.status_code, r.json()["detail"]) == (401, "Invalid pairing token") and TOK not in r.text
+    # the frontend keeps the session only for this code (NO_EXPIRY); pairing_failed with 401 would sign the admin out
+    assert r.json()["code"] == "pairing_token_invalid"
     assert api.get("/api/v1/servers").json() == [] and _audit(api) == []
 
 
