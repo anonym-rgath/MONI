@@ -1,114 +1,113 @@
-# Kopplung von Agent und Manager
+# Pairing agent and manager
 
-Der Manager fragt die Agents ab (Pull). Der Agent baut nie selbst eine Verbindung auf und kennt keine
-Zugangsdaten zum Manager. Die Verbindung ist per mTLS abgesichert: Der Manager betreibt eine eigene kleine CA,
-der Agent akzeptiert für Manager-Zugriffe nur Client-Zertifikate dieser CA. Voraussetzung ist ein laufender
-[Agent](installation.md#agent-installieren) mit `MONI_TLS=on` (Standard), den der Manager im Netz erreicht
-(`MONI_AGENT_BIND=0.0.0.0`, Port 9810 per Firewall nur für den Manager offen).
+The manager polls the agents (pull). The agent never opens a connection itself and knows no credentials for the
+manager. The connection is secured with mTLS: the manager runs its own small CA, and for manager access the agent
+accepts only client certificates from this CA. You need a running [agent](installation.md#installing-the-agent) with
+`MONI_TLS=on` (default) that the manager can reach on the network (`MONI_AGENT_BIND=0.0.0.0`, port 9810 open in the
+firewall only for the manager).
 
-## Ablauf
+## Process
 
-1. Beim ersten Start erzeugt der Agent ein Schlüsselpaar, ein vorläufiges selbstsigniertes Zertifikat und ein
-   einmaliges Kopplungs-Token.
-2. Den **Kopplungscode** rufen Sie am Agent ab, solange er ungekoppelt ist:
+1. On its first start the agent creates a key pair, a temporary self-signed certificate and a one-time pairing
+   token.
+2. Get the **pairing code** on the agent while it is unpaired:
 
    ```
    docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli pair code
    ```
 
-   Der Code hat die Form `moni-pair-v1:<Fingerabdruck>:<Token>` und, wenn `MONI_PUBLIC_URL` gesetzt ist,
-   `:<URL>` am Ende. Er enthält ein Geheimnis: Übergeben Sie ihn nur über einen sicheren Kanal und teilen Sie
-   ihn nicht in Tickets oder Logs. Ist der Agent schon gekoppelt, meldet der Befehl das und gibt keinen Code aus.
-3. Im Manager unter **Verwaltung, Server, Server koppeln** (Art „Mit Kopplungscode“) den Code einfügen. Steht die URL nicht im Code, geben Sie sie
-   an (`https://agent.example.org:9810`). Alternativ per CLI im Manager-Container (Code über stdin, nie als Argument):
+   The code has the form `moni-pair-v1:<fingerprint>:<token>` and, if `MONI_PUBLIC_URL` is set, `:<URL>` at the end.
+   It contains a secret: pass it on only through a secure channel and do not share it in tickets or logs. If the
+   agent is already paired, the command says so and prints no code.
+3. In the manager, paste the code under **Administration, Servers, Pair server** ("With pairing code"). If the URL is
+   not in the code, enter it (`https://agent.example.org:9810`). Alternatively use the CLI in the manager container
+   (code through stdin, never as an argument):
 
    ```
    docker compose -f compose.manager.yaml exec -T moni-manager \
      python -m moni.cli server add --name web1 --url https://agent.example.org:9810 --pairing-code-file -
    ```
 
-4. Der Manager verbindet sich und prüft den **Fingerabdruck** des Agent-Zertifikats gegen den Code. Er legt das
-   Kopplungs-Token vor, der Agent erzeugt einen neuen Schlüssel samt Zertifikatsanfrage (CSR), der Manager
-   signiert sie mit seiner CA und übergibt auch sein CA-Zertifikat. Das Kopplungs-Token ist damit verbraucht.
-5. Ab jetzt nimmt der Agent für den Manager nur noch Verbindungen mit einem Client-Zertifikat dieser CA an.
+4. The manager connects and checks the **fingerprint** of the agent certificate against the code. It presents the
+   pairing token, the agent creates a new key with a certificate signing request (CSR), the manager signs it with its
+   CA and also hands over its CA certificate. The pairing token is then used up.
+5. From now on the agent accepts connections for the manager only with a client certificate from this CA.
 
-## Zertifikate und Erneuerung
+## Certificates and renewal
 
-Der Manager erneuert Agent-Zertifikate selbst, sobald weniger als 30 Tage Laufzeit bleiben (Agent-Zertifikate
-gelten 90 Tage); nach einem Fehlschlag versucht er es frühestens nach einer Stunde wieder. Sein eigenes
-Client-Zertifikat erneuert er ebenfalls selbst. Sie müssen nichts tun, solange der Manager die Agents regelmäßig erreicht.
+The manager renews agent certificates itself as soon as less than 30 days of validity remain (agent certificates are
+valid for 90 days); after a failure it tries again after one hour at the earliest. It also renews its own client
+certificate. You do not need to do anything as long as the manager reaches the agents regularly.
 
-**Ist ein Agent-Zertifikat abgelaufen** (z. B. weil der Manager lange aus war), kann der Manager ihn nicht mehr
-erreichen und auch nicht erneuern. Dann hilft nur neu koppeln, siehe nächster Abschnitt.
+**If an agent certificate has expired** (e.g. because the manager was off for a long time), the manager can no
+longer reach it and cannot renew it either. Then only pairing again helps, see the next section.
 
-## Neu koppeln (`pair reset`)
+## Pairing again (`pair reset`)
 
-Nötig bei abgelaufenem Zertifikat, nach einem Neuaufbau des Managers oder wenn die Kopplung nicht mehr
-funktioniert. Am Agent:
+Needed for an expired certificate, after rebuilding the manager or when the pairing no longer works. On the agent:
 
 ```
 docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli pair reset
 docker compose -f compose.agent.yaml restart moni-agent
 ```
 
-`pair reset` verwirft Zertifikat und CA des Agent und gibt einen neuen Kopplungscode aus. Danach fügen Sie den
-Code im Manager ein. Entfernen Sie den alten Eintrag des Servers vorher im Manager (**Entfernen**), sonst ist der Name belegt.
-Dabei werden Verlauf und Alarme dieses Servers gelöscht.
+`pair reset` discards the agent's certificate and CA and prints a new pairing code. Then paste the code in the
+manager. Remove the server's old entry in the manager first (**Remove**), otherwise the name is taken. This deletes
+the history and alerts of that server.
 
-## CA des Managers
+## The manager's CA
 
-Die CA-Datei ist öffentlich (kein Geheimnis): `GET /api/v1/ca.crt` auf dem Manager. Sie prüft damit selbst
-ausgestellte Zertifikate, etwa wenn ein Fremdsystem einen Agent per Token abfragt:
+The CA file is public (not a secret): `GET /api/v1/ca.crt` on the manager. Use it to verify the certificates it
+issued, for example when a third-party system queries an agent with a token:
 
 ```
 curl -k https://manager.example.org:8443/api/v1/ca.crt -o moni-ca.crt
 curl --cacert moni-ca.crt -H "Authorization: Bearer <TOKEN>" https://agent.example.org:9810/api/v1/info
 ```
 
-Der Abruf über `-k` ist *trust on first use*: Sie vertrauen dem ersten Download blind. Prüfen Sie den
-Fingerabdruck gegen die CA auf dem Manager-Host (weder Oberfläche noch CLI zeigen ihn an):
+Fetching with `-k` is *trust on first use*: you trust the first download blindly. Compare the fingerprint with the CA
+on the manager host (neither the interface nor the CLI shows it):
 
 ```
 docker compose -f compose.manager.yaml exec -T moni-manager cat /data/tls/ca.crt | openssl x509 -noout -fingerprint -sha256
 openssl x509 -in moni-ca.crt -noout -fingerprint -sha256
 ```
 
-Beide Zeilen müssen übereinstimmen.
+Both lines must match.
 
-Vertrauen Sie dieser CA **nur gezielt per `--cacert`** (oder dem entsprechenden Parameter Ihres Clients), nie im
-System-Zertifikatsspeicher: Sie ist nur für Moni gedacht, und wer sie systemweit vertraut, vertraut ihr für jede
-Domain.
+Trust this CA **only specifically with `--cacert`** (or the corresponding parameter of your client), never in the
+system certificate store: it is meant only for Moni, and whoever trusts it system-wide trusts it for every domain.
 
-**Keine CA-Rotation in 2.0.** Es gibt keinen Befehl, die CA zu ersetzen. Ist der CA-Schlüssel kompromittiert oder
-verloren (z. B. Volume ohne Backup), setzen Sie neu auf:
+**No CA rotation.** There is no command to replace the CA. If the CA key is compromised or lost (e.g. a volume
+without a backup), set up again:
 
-1. Manager stoppen, das Volume `moni-manager-data` verwerfen oder die CA-Dateien daraus entfernen. Dabei gehen
-   Benutzer, Verlauf und Alarmregeln verloren, wenn Sie das ganze Volume verwerfen. Sichern Sie zuerst ([Backup](backup.md)).
-2. Manager neu starten (er erzeugt eine neue CA und neue Zertifikate) und den Admin neu einrichten.
-3. Jeden Agent mit `pair reset` zurücksetzen und neu koppeln.
+1. Stop the manager, discard the `moni-manager-data` volume or remove the CA files from it. Discarding the whole
+   volume loses users, history and alert rules. Back up first ([Backup](backup.md)).
+2. Restart the manager (it creates a new CA and new certificates) and set up the admin again.
+3. Reset every agent with `pair reset` and pair it again.
 
-## Token-Modus (Agent ohne mTLS)
+## Token mode (agent without mTLS)
 
-Läuft ein Agent hinter einem Reverse-Proxy oder Tunnel mit `MONI_TLS=off` (siehe [Proxy](proxy.md)), gibt es
-kein End-to-End-mTLS. Der Manager authentisiert sich dann mit einem API-Token. Die Oberfläche zeigt je Server die Art der Kopplung
-(mTLS oder Token). Ablauf:
+If an agent runs behind a reverse proxy or tunnel with `MONI_TLS=off` (see [Proxy](proxy.md)), there is no end-to-end
+mTLS. The manager then authenticates with an API token. The interface shows the kind of pairing per server (mTLS or
+token). Process:
 
-1. Token am Agent erzeugen (wird nur einmal angezeigt):
+1. Create a token on the agent (shown only once):
 
    ```
    docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli token create --name manager
    ```
 
-2. Im Manager als Server mit Token anlegen, Token über stdin:
+2. Add it in the manager as a server with a token, token through stdin:
 
    ```
    docker compose -f compose.manager.yaml exec -T moni-manager \
      python -m moni.cli server add --name web1 --url https://moni-agent.example.org --token-file -
    ```
 
-   Header für einen vorgeschalteten Zugangs-Proxy (z. B. `CF-Access-Client-Id` und `CF-Access-Client-Secret` bei
-   Cloudflare Access) tragen Sie in der Oberfläche ein (**Verwaltung, Server**). Die Werte werden verschlüsselt gespeichert.
-   Die CLI nimmt sie nur als Argument (`--header NAME=WERT`, mehrfach möglich), und ein Argument landet in der
-   Shell-History und in `ps`. Nutzen Sie das nur für unkritische Werte.
+   Enter headers for an access proxy in front (e.g. `CF-Access-Client-Id` and `CF-Access-Client-Secret` for
+   Cloudflare Access) in the interface (**Administration, Servers**). The values are stored encrypted. The CLI takes
+   them only as an argument (`--header NAME=VALUE`, repeatable), and an argument ends up in the shell history and in
+   `ps`. Use that only for non-critical values.
 
-Tokens am Agent sind immer `read`. Mehr zu Tokens: [API](api.md#tokens-und-scopes).
+Tokens on the agent are always `read`. More about tokens: [API](api.md#tokens-and-scopes).

@@ -1,19 +1,20 @@
 # Installation
 
-Moni besteht aus zwei Rollen, die jeweils als Docker-Compose-Stack laufen: dem **Agent** (misst einen Host)
-und dem **Manager** (Weboberfläche, Verläufe, Alarme). Diese Seite beschreibt die Installation beider Rollen.
-Den Agent mit dem Manager zu verbinden steht in [Kopplung](pairing.md).
+Moni consists of two roles, each running as a Docker Compose stack: the **agent** (measures one host) and the
+**manager** (web interface, history, alerts). This page describes the installation of both roles. Connecting the
+agent to the manager is described in [Pairing](pairing.md).
 
-## Voraussetzungen
+## Requirements
 
-- Linux-Host mit Docker Engine und dem Compose-Plugin (`docker compose`). Architekturen: amd64 und arm64.
-- BuildKit, wenn Sie lokal bauen (das Dockerfile nutzt `FROM --platform=$BUILDPLATFORM`). Aktuelle Docker-Versionen bringen es mit.
-- Zugriff auf `ghcr.io` zum Laden der Images.
-- Der Benutzer, der die Skripte ausführt, darf den Docker-Socket nutzen.
-- Docker Desktop auf macOS: Die Einbindung `/:/host/root:ro,rslave` in den Compose-Dateien funktioniert dort
-  nicht. Für den Dauerbetrieb nehmen Sie einen Linux-Host.
+- Linux host with Docker Engine and the Compose plugin (`docker compose`). Architectures: amd64 and arm64.
+- BuildKit if you build locally (the Dockerfile uses `FROM --platform=$BUILDPLATFORM`). Current Docker versions
+  include it.
+- Access to `ghcr.io` to pull the images.
+- The user running the scripts may use the Docker socket.
+- Docker Desktop on macOS: the mount `/:/host/root:ro,rslave` in the Compose files does not work there. For
+  permanent operation use a Linux host.
 
-## Repository holen
+## Getting the repository
 
 ```
 git clone https://github.com/anonym-rgath/MONI.git
@@ -22,15 +23,15 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-`.env` enthält Geheimnisse und gehört nie in ein Repository. Compose liest sie automatisch.
-Tragen Sie dort außerdem `DOCKER_GID=<Wert>` ein (Linux: `stat -c %g /var/run/docker.sock`, Docker Desktop auf macOS: `0`,
-siehe [`DOCKER_GID`](#docker_gid)). Die Skripte setzen den Wert selbst; mit dem Eintrag funktionieren auch Ihre
-eigenen `docker compose`-Aufrufe (`exec`, `logs`, `cp`), die den Wert sonst ebenfalls verlangen.
+`.env` contains secrets and never belongs in a repository. Compose reads it automatically. Also add
+`DOCKER_GID=<value>` there (Linux: `stat -c %g /var/run/docker.sock`, Docker Desktop on macOS: `0`, see
+[`DOCKER_GID`](#docker_gid)). The scripts set the value themselves; with the entry your own `docker compose` calls
+(`exec`, `logs`, `cp`), which otherwise require the value as well, work too.
 
-## Signatur der Images prüfen
+## Verify the image signature
 
-Alle Images sind mit cosign (keyless über GitHub-OIDC) signiert. Prüfen Sie die Signatur, bevor Sie ein Image
-zum ersten Mal starten:
+All images are signed with cosign (keyless via GitHub OIDC). Verify the signature before you start an image for the
+first time:
 
 ```
 cosign verify ghcr.io/anonym-rgath/moni-agent:2.0.2 \
@@ -38,187 +39,185 @@ cosign verify ghcr.io/anonym-rgath/moni-agent:2.0.2 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Getestet mit cosign 3.x; ältere Versionen finden die Signatur ggf. nicht (cosign 3 legt sie standardmäßig im neuen
-Bundle-Format als OCI-Referrer ab).
+Tested with cosign 3.x; older versions may not find the signature (cosign 3 stores it by default in the new bundle
+format as an OCI referrer).
 
-Für das Manager-Image ersetzen Sie `moni-agent` durch `moni-manager`. Die Images enthalten außerdem ein SBOM
-und eine Provenance-Attestierung. Den Ablauf, der sie erzeugt, beschreibt [Release](release.md).
+For the manager image replace `moni-agent` with `moni-manager`. The images also contain an SBOM and a provenance
+attestation. The process that creates them is described in [Release](release.md).
 
-## Manager installieren
+## Installing the manager
 
-1. Master-Schlüssel erzeugen:
+1. Generate the master key:
 
    ```
    docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate
    ```
 
-2. Den ausgegebenen Wert in `.env` als `MONI_SECRET_KEY=` eintragen.
-3. Starten:
+2. Put the printed value into `.env` as `MONI_SECRET_KEY=`.
+3. Start:
 
    ```
    ./scripts/start.sh manager
    ```
 
-4. Den Setup-Token aus dem Log lesen (er steht dort einmalig, solange kein Admin existiert):
+4. Read the setup token from the log (it appears there once, as long as no admin exists):
 
    ```
    docker compose -f compose.manager.yaml logs moni-manager | grep "setup token"
    ```
 
-5. `https://localhost:8443` öffnen (Browserwarnung: das Zertifikat stammt aus der eigenen Manager-CA), den ersten
-   Admin mit dem Setup-Token anlegen und die Zwei-Faktor-Anmeldung (TOTP) einrichten. Bewahren Sie die
-   Wiederherstellungscodes sicher auf.
+5. Open `https://localhost:8443` (browser warning: the certificate comes from the manager's own CA), create the
+   first admin with the setup token and set up two-factor authentication (TOTP). Keep the recovery codes in a safe
+   place.
 
-### Master-Schlüssel
+### Master key
 
-`MONI_SECRET_KEY` verschlüsselt alle umkehrbar gespeicherten Geheimnisse: TOTP-Secrets, SMTP-Passwort,
-OIDC-Client-Secret, Webhook-HMAC-Secrets, Agent-Tokens im Token-Modus und den CA-Schlüssel auf der Platte.
+`MONI_SECRET_KEY` encrypts all secrets stored reversibly: TOTP secrets, SMTP password, OIDC client secret, webhook
+HMAC secrets, agent tokens in token mode and the CA key on disk.
 
-- Er liegt in `.env` auf dem Host, **nicht** im Daten-Volume. Sichern Sie ihn getrennt von der Datenbank
-  (siehe [Backup](backup.md)). Ohne ihn sind 2FA, Alarmkanäle und Kopplungen verloren.
-- Er erscheint nie im Log und nicht in der Ausgabe von `scripts/diagnose.sh`. Geben Sie ihn nicht weiter und
-  geben Sie `docker compose config` nicht weiter: das gibt ihn aus.
-- Schlüsselwechsel: Erzeugen Sie einen neuen Schlüssel, setzen Sie `MONI_SECRET_KEY=<neu>,<alt>` (der erste
-  verschlüsselt, alle entschlüsseln), starten Sie den Manager neu und führen Sie
-  `docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli secret reencrypt` aus. Danach setzen Sie
-  `MONI_SECRET_KEY=<neu>` und starten neu. Sichern Sie vorher die Datenbank.
+- It lives in `.env` on the host, **not** in the data volume. Back it up separately from the database (see
+  [Backup](backup.md)). Without it, 2FA, alert channels and pairings are lost.
+- It never appears in the log or in the output of `scripts/diagnose.sh`. Do not pass it on, and do not pass on the
+  output of `docker compose config`: that prints it.
+- Key rotation: generate a new key, set `MONI_SECRET_KEY=<new>,<old>` (the first encrypts, all decrypt), restart the
+  manager and run `docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli secret reencrypt`.
+  Then set `MONI_SECRET_KEY=<new>` and restart. Back up the database first.
 
-### Erstpasswörter und Zugangsdaten übergeben
+### Handing over initial passwords and credentials
 
-Neue Benutzer legt ein Admin an und vergibt dabei ein Anfangspasswort. Geben Sie es nur über einen sicheren
-Kanal weiter (Passwortmanager, persönlich), nie per E-Mail oder im Chat, und lassen Sie es beim ersten
-Anmelden ändern. Passwörter und Tokens übergeben Sie der CLI per Datei oder Standardeingabe
-(`--password-file`, `--token-file`, `--pairing-code-file`, `-` für stdin), nie als Argument: Argumente landen in der Shell-History.
+An admin creates new users and assigns an initial password. Pass it on only through a secure channel (password
+manager, in person), never by email or chat, and have it changed at the first sign-in. Pass passwords and tokens to
+the CLI through a file or standard input (`--password-file`, `--token-file`, `--pairing-code-file`, `-` for stdin),
+never as an argument: arguments end up in the shell history.
 
-## Agent installieren
+## Installing the agent
 
 ```
 ./scripts/start.sh agent
 ```
 
-Der Agent hört standardmäßig nur auf `127.0.0.1:9810`. Damit ein Manager auf einem anderen Rechner ihn erreicht,
-setzen Sie in `.env`:
+By default the agent only listens on `127.0.0.1:9810`. For a manager on another machine to reach it, set in `.env`:
 
 ```
 MONI_AGENT_BIND=0.0.0.0
 MONI_PUBLIC_URL=https://agent.example.org:9810
 ```
 
-und lassen den Port 9810 per Firewall nur vom Manager zu. `MONI_PUBLIC_URL` wird in den Kopplungscode
-eingebettet; ohne sie geben Sie die URL beim Koppeln selbst an. Weiter mit [Kopplung](pairing.md).
+and allow port 9810 in the firewall only from the manager. `MONI_PUBLIC_URL` is embedded in the pairing code;
+without it you enter the URL yourself when pairing. Continue with [Pairing](pairing.md).
 
-Manager und Agent auf demselben Host sind möglich. Die Compose-Dateien tragen feste Projektnamen
-(`moni-manager` und `moni-agent`), damit sich beide Stacks nicht in die Quere kommen und `docker compose -f compose.<rolle>.yaml …`
-immer den richtigen Stack trifft.
+Manager and agent on the same host are possible. The Compose files carry fixed project names (`moni-manager` and
+`moni-agent`), so both stacks do not get in each other's way and `docker compose -f compose.<role>.yaml …` always hits
+the right stack.
 
-## Docker-Socket und Socket-Proxy
+## Docker socket and socket proxy
 
-Moni liest Container-Informationen über die Docker-API, bekommt aber nie den Socket selbst. Jede Compose-Datei
-bringt einen eigenen `docker-socket-proxy` (`wollomatic/socket-proxy`, per Digest gepinnt) mit. Seine Allowlist erlaubt
-ausschließlich `GET` auf die Containerliste sowie `inspect` und `stats` einzelner Container. Kein `logs`, kein
-`exec`, keine schreibenden Methoden. Nur der jeweilige Moni-Dienst darf sich verbinden, das Netz `socket-proxy` ist `internal`.
+Moni reads container information through the Docker API but never gets the socket itself. Every Compose file brings
+its own `docker-socket-proxy` (`wollomatic/socket-proxy`, pinned by digest). Its allowlist permits only `GET` on the
+container list and `inspect` and `stats` of individual containers. No `logs`, no `exec`, no write methods. Only the
+respective Moni service may connect; the `socket-proxy` network is `internal`.
 
-Ehrlich gesagt: `inspect` liefert auch die Umgebungsvariablen anderer Container, ein kompromittiertes Moni könnte
-sie also lesen. Deshalb erlaubt der Proxy nur `GET` auf genau diese drei Pfade, und der Agent arbeitet ausschließlich lesend.
+To be honest: `inspect` also returns the environment variables of other containers, so a compromised Moni could read
+them. That is why the proxy allows only `GET` on exactly these three paths, and the agent works read-only.
 
 ### `DOCKER_GID`
 
-Der Proxy läuft als Nutzer `65534` mit der Gruppe des Docker-Sockets. `DOCKER_GID` ist **Pflicht**:
+The proxy runs as user `65534` with the group of the Docker socket. `DOCKER_GID` is **required**:
 
 - Linux: `stat -c %g /var/run/docker.sock`
-- Docker Desktop auf macOS: `0`
+- Docker Desktop on macOS: `0`
 
-Die Skripte `scripts/*.sh` setzen den Wert selbst, wenn er weder in der Umgebung noch in `.env` steht. Wenn Sie
-`docker compose` direkt aufrufen, tragen Sie ihn in `.env` ein. Ein falscher Wert zeigt sich so: Moni meldet Docker
-als „nicht erreichbar“ (Alarm „Docker-API nicht erreichbar“), obwohl Container laufen.
+The scripts `scripts/*.sh` set the value themselves if it is neither in the environment nor in `.env`. If you call
+`docker compose` directly, add it to `.env`. A wrong value shows like this: Moni reports Docker as "unreachable"
+(alert "Docker API unreachable") although containers are running.
 
-### Vorhandenen zentralen Socket-Proxy nutzen
+### Using an existing central socket proxy
 
-Wer schon einen Proxy mit passender Allowlist betreibt, ersetzt den mitgelieferten per Override. Beispiel
-`compose.override.yaml` für den Agent (für den Manager entsprechend mit `moni-manager`):
+If you already run a proxy with a matching allowlist, replace the bundled one with an override. Example
+`compose.override.yaml` for the agent (for the manager accordingly with `moni-manager`):
 
 ```yaml
 services:
   moni-agent:
     environment:
-      - DOCKER_API_BASE=http://mein-socket-proxy:2375
+      - DOCKER_API_BASE=http://my-socket-proxy:2375
     networks:
       - default
-      - zentraler-proxy
+      - central-proxy
   docker-socket-proxy:
-    profiles: ["nicht-starten"]
+    profiles: ["do-not-start"]
 
 networks:
-  zentraler-proxy:
+  central-proxy:
     external: true
 ```
 
-`compose.override.yaml` liest Compose nur, wenn Sie `docker compose` ohne `-f` aufrufen oder beide Dateien
-mit `-f` nennen. Die Skripte rufen `docker compose -f compose.<rolle>.yaml` auf und lesen den Override daher nicht;
-starten Sie in dem Fall mit `docker compose -f compose.agent.yaml -f compose.override.yaml up -d`.
-Der zentrale Proxy muss dieselbe Allowlist (nur `GET`, nur Container-Liste, `inspect`, `stats`) erzwingen.
+Compose reads `compose.override.yaml` only if you call `docker compose` without `-f` or name both files with `-f`.
+The scripts call `docker compose -f compose.<role>.yaml` and therefore do not read the override; in that case start
+with `docker compose -f compose.agent.yaml -f compose.override.yaml up -d`. The central proxy must enforce the same
+allowlist (only `GET`, only container list, `inspect`, `stats`).
 
-## Images lokal bauen
+## Building images locally
 
-Statt der veröffentlichten Images aus GHCR bauen Sie selbst (BuildKit nötig):
+Instead of the published images from GHCR you can build them yourself (BuildKit required):
 
 ```
 docker build --target agent -t moni-agent:local .
 docker build --target manager -t moni-manager:local .
 ```
 
-und setzen in `.env` `MONI_AGENT_IMAGE=moni-agent:local` bzw. `MONI_MANAGER_IMAGE=moni-manager:local`. Mit
-`./scripts/redeploy.sh agent --local` (bzw. `manager`) startet der Stack neu, ohne zu ziehen.
+and set `MONI_AGENT_IMAGE=moni-agent:local` or `MONI_MANAGER_IMAGE=moni-manager:local` in `.env`. With
+`./scripts/redeploy.sh agent --local` (or `manager`) the stack restarts without pulling.
 
-## Variablen
+## Variables
 
-Gesetzt werden sie in `.env` (Compose reicht sie an den Container). Ohne Eintrag gilt der Standardwert.
+They are set in `.env` (Compose passes them to the container). Without an entry the default applies.
 
-| Variable | Rolle | Standard | Bedeutung |
+| Variable | Role | Default | Meaning |
 |---|---|---|---|
-| `MONI_SECRET_KEY` | Manager | – (Pflicht) | Master-Schlüssel, siehe [oben](#master-schlüssel) |
-| `MONI_MANAGER_IMAGE` | Manager | `ghcr.io/anonym-rgath/moni-manager:2.0.2` | Image des Managers |
-| `MONI_AGENT_IMAGE` | Agent | `ghcr.io/anonym-rgath/moni-agent:2.0.2` | Image des Agents |
-| `DOCKER_GID` | beide | – (Pflicht) | Gruppe des Docker-Sockets, siehe [oben](#docker_gid) |
-| `MONI_TLS` | beide | `on` | `on`: HTTPS (Agent mit mTLS, Manager mit eigenem Zertifikat). `off`: nur hinter einem vertrauenswürdigen Proxy, siehe [Proxy](proxy.md) |
-| `MONI_TRUSTED_PROXIES` | beide | leer | IPs/CIDRs vertrauenswürdiger Proxys, kommagetrennt. Wirkt nur bei `MONI_TLS=off`; bei `on` wird sie ignoriert (Warnung im Log) |
-| `MONI_MANAGER_BIND` | Manager | `127.0.0.1` | Host-Adresse, an die der Manager seine Ports bindet |
-| `MONI_HTTPS_PORT` | Manager | `8443` | Veröffentlichter HTTPS-Port auf dem Host (Ziel der Umleitung von Port 8080, Healthcheck). Bei `MONI_TLS=on` sendet der Manager HSTS (`max-age=31536000`, ohne Unterdomänen) |
-| `MONI_MANAGER_HOSTNAMES` | Manager | Hostname, `localhost`, `127.0.0.1` | Namen und IPs im HTTPS-Zertifikat, kommagetrennt. Nur Anfragen an diese Namen leitet Port 8080 auf HTTPS um, alle anderen beantwortet er mit 400 |
-| `MONI_AGENT_BIND` | Agent | `127.0.0.1` | Host-Adresse für Port 9810; `0.0.0.0` für einen Manager auf anderem Rechner |
-| `MONI_PUBLIC_URL` | Agent | leer | `https://host[:port]`, wird in den Kopplungscode eingebettet; kein Pfad |
-| `MONI_ALLOW_PRIVATE_TARGETS` | Manager | `1` | `0`: Agents, Webhooks, OIDC-Anbieter und SMTP-Server nur unter öffentlichen Adressen erreichen (keine privaten Netze, kein localhost). Link-Local und Cloud-Metadaten (`169.254.0.0/16`, `fe80::/10`) sind immer gesperrt; geprüft wird jede aufgelöste Adresse beim Verbinden |
-| `MONI_COLLECT_INTERVAL` | beide | `15` | Mess- und Abruftakt in Sekunden |
-| `MONI_POLL_TIMEOUT` | Manager | `10` | Timeout je Agent-Abruf in Sekunden |
-| `MONI_RETENTION_RAW_HOURS` | Manager | `48` | Aufbewahrung der Rohdaten in Stunden |
-| `MONI_RETENTION_MINUTE_DAYS` | Manager | `30` | Aufbewahrung der Minutenwerte in Tagen |
-| `MONI_RETENTION_HOUR_DAYS` | Manager | `365` | Aufbewahrung der Stundenwerte in Tagen |
-| `MONI_SESSION_IDLE_MINUTES` | Manager | `60` | Abmeldung nach Leerlauf in Minuten |
-| `MONI_SESSION_MAX_HOURS` | Manager | `12` | Absolute Sitzungsdauer in Stunden |
-| `MONI_API_DOCS` | beide | `0` | `1`: interaktive API-Doku unter `/api/v1/docs` und Spezifikation unter `/api/v1/openapi.json`, beide ohne Anmeldung abrufbar. Standard aus; die Spezifikation liegt auch in [`docs/api/`](api/) |
-| `API_CORS_ORIGINS` | beide | leer | Erlaubte Ursprünge für Browser-Zugriffe auf die API, kommagetrennt |
-| `DOCKER_STATS_TIMEOUT` | beide | `2.5` | Timeout je Docker-Stats-Abfrage in Sekunden |
-| `DOCKER_INSPECT_TIMEOUT` | beide | `1.0` | Timeout je Container-Inspect in Sekunden |
-| `MAX_DOCKER_WORKERS` | beide | `8` | Parallele Worker für Container-Metriken |
+| `MONI_SECRET_KEY` | manager | – (required) | Master key, see [above](#master-key) |
+| `MONI_MANAGER_IMAGE` | manager | `ghcr.io/anonym-rgath/moni-manager:2.0.2` | Manager image |
+| `MONI_AGENT_IMAGE` | agent | `ghcr.io/anonym-rgath/moni-agent:2.0.2` | Agent image |
+| `DOCKER_GID` | both | – (required) | Group of the Docker socket, see [above](#docker_gid) |
+| `MONI_TLS` | both | `on` | `on`: HTTPS (agent with mTLS, manager with its own certificate). `off`: only behind a trusted proxy, see [Proxy](proxy.md) |
+| `MONI_TRUSTED_PROXIES` | both | empty | IPs/CIDRs of trusted proxies, comma-separated. Only effective with `MONI_TLS=off`; with `on` it is ignored (warning in the log) |
+| `MONI_MANAGER_BIND` | manager | `127.0.0.1` | Host address the manager binds its ports to |
+| `MONI_HTTPS_PORT` | manager | `8443` | Published HTTPS port on the host (target of the redirect from port 8080, health check). With `MONI_TLS=on` the manager sends HSTS (`max-age=31536000`, without subdomains) |
+| `MONI_MANAGER_HOSTNAMES` | manager | host name, `localhost`, `127.0.0.1` | Names and IPs in the HTTPS certificate, comma-separated. Port 8080 redirects only requests to these names to HTTPS and answers all others with 400 |
+| `MONI_AGENT_BIND` | agent | `127.0.0.1` | Host address for port 9810; `0.0.0.0` for a manager on another machine |
+| `MONI_PUBLIC_URL` | agent | empty | `https://host[:port]`, embedded in the pairing code; no path |
+| `MONI_ALLOW_PRIVATE_TARGETS` | manager | `1` | `0`: reach agents, webhooks, OIDC providers and SMTP servers only at public addresses (no private networks, no localhost). Link-local and cloud metadata (`169.254.0.0/16`, `fe80::/10`) are always blocked; every resolved address is checked when connecting |
+| `MONI_COLLECT_INTERVAL` | both | `15` | Measuring and polling interval in seconds |
+| `MONI_POLL_TIMEOUT` | manager | `10` | Timeout per agent poll in seconds |
+| `MONI_RETENTION_RAW_HOURS` | manager | `48` | Retention of raw data in hours |
+| `MONI_RETENTION_MINUTE_DAYS` | manager | `30` | Retention of minute values in days |
+| `MONI_RETENTION_HOUR_DAYS` | manager | `365` | Retention of hour values in days |
+| `MONI_SESSION_IDLE_MINUTES` | manager | `60` | Sign-out after inactivity in minutes |
+| `MONI_SESSION_MAX_HOURS` | manager | `12` | Absolute session duration in hours |
+| `MONI_API_DOCS` | both | `0` | `1`: interactive API documentation under `/api/v1/docs` and specification under `/api/v1/openapi.json`, both reachable without sign-in. Off by default; the specification is also in [`docs/api/`](api/) |
+| `API_CORS_ORIGINS` | both | empty | Allowed origins for browser access to the API, comma-separated |
+| `DOCKER_STATS_TIMEOUT` | both | `2.5` | Timeout per Docker stats query in seconds |
+| `DOCKER_INSPECT_TIMEOUT` | both | `1.0` | Timeout per container inspect in seconds |
+| `MAX_DOCKER_WORKERS` | both | `8` | Parallel workers for container metrics |
 
-Die folgenden Variablen setzt das Image bzw. die Compose-Datei. Ändern Sie sie nur, wenn Sie wissen warum.
+The following variables are set by the image or the Compose file. Only change them if you know why.
 
-| Variable | Standard | Bedeutung |
+| Variable | Default | Meaning |
 |---|---|---|
-| `MONI_ROLE` | `agent` (im Manager-Image `manager`) | Rolle des Prozesses |
-| `MONI_DATA_DIR` | `/data` | Datenverzeichnis im Container (das Volume) |
-| `MONI_PORT` | `9810` (Manager intern `8001`) | Port des Python-Prozesses im Container |
-| `MONI_BIND_HOST` | `0.0.0.0` (Manager intern `127.0.0.1`) | Bind-Adresse des Python-Prozesses |
-| `MONI_TRUST_LOCAL_PROXY` | leer (Manager intern `1`) | Weiterleitungs-Header vom nginx im Manager-Image auswerten |
-| `MONI_BUFFER_SECONDS` | `7200` | Größe des Ringpuffers im Agent (Sekunden) |
-| `MONI_RATE_LIMIT_PER_MINUTE` | `120` | Anfragen pro Minute und Client, bevor die API mit 429 antwortet |
+| `MONI_ROLE` | `agent` (`manager` in the manager image) | Role of the process |
+| `MONI_DATA_DIR` | `/data` | Data directory in the container (the volume) |
+| `MONI_PORT` | `9810` (manager internally `8001`) | Port of the Python process in the container |
+| `MONI_BIND_HOST` | `0.0.0.0` (manager internally `127.0.0.1`) | Bind address of the Python process |
+| `MONI_TRUST_LOCAL_PROXY` | empty (manager internally `1`) | Evaluate forwarding headers from the nginx in the manager image |
+| `MONI_BUFFER_SECONDS` | `7200` | Size of the ring buffer in the agent (seconds) |
+| `MONI_RATE_LIMIT_PER_MINUTE` | `120` | Requests per minute and client before the API answers with 429 |
 
-Ungültige Werte verhindern den Start mit einer deutschen Fehlermeldung (`docker compose logs`).
+Invalid values prevent the start with an error message (`docker compose logs`).
 
-## Prüfen
+## Checking
 
 ```
-./scripts/smoke.sh agent      # bzw. manager
+./scripts/smoke.sh agent      # or manager
 ```
 
-Weitere Skripte: [Betrieb](operations.md).
+More scripts: [Operations](operations.md).

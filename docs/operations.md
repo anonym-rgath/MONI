@@ -1,66 +1,67 @@
-# Betrieb
+# Operations
 
-## Skripte
+## Scripts
 
-Alle Skripte liegen in `scripts/` und nehmen die Rolle als erstes Argument: `scripts/<name>.sh agent|manager`.
-Ohne Rolle beenden sie sich mit Exit 2.
+All scripts live in `scripts/` and take the role as the first argument: `scripts/<name>.sh agent|manager`. Without a
+role they exit with code 2.
 
-| Skript | Zweck |
+| Script | Purpose |
 |---|---|
-| `start.sh` | Stack starten (legt `.env` aus `.env.example` an, wenn sie fehlt; beim Manager muss `MONI_SECRET_KEY` gesetzt sein) |
-| `stop.sh` | Stack stoppen (`docker compose down`); die Daten-Volumes bleiben |
-| `redeploy.sh` | Image ziehen und neu starten; Optionen `--local` (nicht ziehen, lokales Image), `--force` (Container neu erzeugen), `--no-smoke` |
-| `smoke.sh` | Prüft den laufenden Stack: Container, Health und Readiness, Härtung |
-| `diagnose.sh` | Zustand ohne Geheimnisse, **zum Teilen geeignet** (Version, Readiness, Status, maskierte Logzeilen) |
-| `logs.sh` | Folgt den **rohen** Logs |
-| `selftest.sh` | Selbsttest der Skripte (für Entwickler) |
+| `start.sh` | Start the stack (creates `.env` from `.env.example` if it is missing; for the manager `MONI_SECRET_KEY` must be set) |
+| `stop.sh` | Stop the stack (`docker compose down`); the data volumes stay |
+| `redeploy.sh` | Pull the image and restart; options `--local` (do not pull, local image), `--force` (recreate containers), `--no-smoke` |
+| `smoke.sh` | Checks the running stack: containers, health and readiness, hardening |
+| `diagnose.sh` | State without secrets, **suitable for sharing** (version, readiness, status, masked log lines) |
+| `logs.sh` | Follows the **raw** logs |
+| `selftest.sh` | Self-test of the scripts (for developers) |
 
-Die Skripte setzen `DOCKER_GID` selbst (siehe [Installation](installation.md#docker_gid)).
+The scripts set `DOCKER_GID` themselves (see [Installation](installation.md#docker_gid)).
 
-**Teilen Sie nie die Ausgabe von `logs.sh`, `docker compose logs` oder `docker compose config`.** Sie können Setup-Token,
-Kopplungscodes oder den Master-Schlüssel enthalten. Für Fehlermeldungen in Issues nehmen Sie `diagnose.sh`.
+**Never share the output of `logs.sh`, `docker compose logs` or `docker compose config`.** It can contain the setup
+token, pairing codes or the master key. For error reports in issues use `diagnose.sh`.
 
 ## Logs
 
-Moni schreibt strukturierte **JSON-Logs** (`ts`, `level`, `logger`, `msg`) nach stdout, Docker rotiert sie (10 MB,
-3 Dateien). Moni schreibt keine Passwörter, Tokens, Kopplungscodes oder Schlüssel ins Log. Einzige Ausnahme ist der
-**Setup-Token** beim ersten Start des Managers (siehe [Installation](installation.md#manager-installieren)), er gilt nur, bis der erste Admin
-existiert. Die Zugriffslogs des Managers enthalten keine Query-Strings.
+Moni writes structured **JSON logs** (`ts`, `level`, `logger`, `msg`) to stdout; Docker rotates them (10 MB, 3 files).
+Moni writes no passwords, tokens, pairing codes or keys to the log. The only exception is the **setup token** on the
+manager's first start (see [Installation](installation.md#installing-the-manager)); it is valid only until the first
+admin exists. The manager's access logs contain no query strings.
 
-## Admin zurücksetzen
+## Resetting an admin
 
-Ist der letzte Admin ausgesperrt, setzen Sie im Manager-Container per CLI zurück. Das Passwort kommt aus einer Datei oder stdin, nie als Argument:
+If the last admin is locked out, reset it with the CLI in the manager container. The password comes from a file or
+stdin, never as an argument:
 
 ```
-printf '%s' '<NEUES-PASSWORT>' | docker compose -f compose.manager.yaml exec -T moni-manager \
+printf '%s' '<NEW-PASSWORD>' | docker compose -f compose.manager.yaml exec -T moni-manager \
   python -m moni.cli user reset-password admin@example.org --password-file -
 docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli user reset-2fa admin@example.org
 docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli user unlock admin@example.org
 docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli user list
 ```
 
-`reset-password` und `reset-2fa` gehen nur für lokale Konten und beenden alle Sitzungen des Benutzers; `unlock`
-hebt die Sperre nach Fehlversuchen auf. Jeder dieser Schritte steht im Audit-Protokoll. Das Passwort steht kurz in der Shell-History,
-wenn Sie `printf` wie oben tippen: Nutzen Sie stattdessen eine Datei mit Rechten 600 und löschen Sie sie danach.
+`reset-password` and `reset-2fa` work only for local accounts and end all of the user's sessions; `unlock` lifts the
+lockout after failed attempts. Each of these steps is recorded in the audit log. The password briefly ends up in the
+shell history if you type `printf` as above: use a file with mode 600 instead and delete it afterwards.
 
-**Einrichtungsfrist für die 2FA:** Legt ein Admin ein lokales Konto an oder setzt Passwort bzw. 2FA zurück (Oberfläche
-oder CLI), gilt das Passwort ohne zweiten Faktor nur **72 Stunden**. In dieser Zeit meldet sich der Benutzer an und
-richtet TOTP ein; danach lehnt Moni die Anmeldung ab wie bei einem falschen Passwort (im Audit-Protokoll als
-`login.enroll_expired`), bis ein Admin erneut ein Passwort setzt. Konten mit eingerichteter 2FA betrifft das nicht.
+**Deadline for the 2FA setup:** if an admin creates a local account or resets the password or 2FA (interface or CLI),
+the password without a second factor is valid for only **72 hours**. In that time the user signs in and sets up TOTP;
+afterwards Moni rejects the sign-in like a wrong password (in the audit log as `login.enroll_expired`) until an admin
+sets a password again. Accounts with 2FA set up are not affected.
 
-Weitere CLI-Befehle: `server add|list|remove`, `token create|list|revoke`, `secret generate|reencrypt`,
-`pair code|reset` (Agent), `openapi`.
+More CLI commands: `server add|list|remove`, `token create|list|revoke`, `secret generate|reencrypt`,
+`pair code|reset` (agent), `openapi`.
 
-## Eigenkennzahlen und Readiness
+## Own metrics and readiness
 
-- `GET /api/v1/ready` (öffentlich): 200 bzw. 503, geeignet für Healthchecks und Überwachung von außen.
-- `GET /api/v1/metrics` (Manager, Token `read`): Abrufdauer und Fehler je Server, Zyklusdauer, Datenbankgröße.
-  Namen und Prometheus-Beispiel in der [API-Doku](api.md#metriken-und-readiness).
+- `GET /api/v1/ready` (public): 200 or 503, suitable for health checks and external monitoring.
+- `GET /api/v1/metrics` (manager, token `read`): poll duration and errors per server, cycle duration, database size.
+  Names and a Prometheus example in the [API documentation](api.md#metrics-and-readiness).
 
-Sinnvolle Alarme auf die Kennzahlen: `moni_manager_server_up == 0`, steigendes `moni_manager_poll_errors_total`,
-stark wachsendes `moni_manager_db_size_bytes` (prüfen Sie dann die Aufbewahrung, `MONI_RETENTION_*`).
+Useful alerts on these metrics: `moni_manager_server_up == 0`, a rising `moni_manager_poll_errors_total`, a strongly
+growing `moni_manager_db_size_bytes` (then check the retention, `MONI_RETENTION_*`).
 
-## Audit-Protokoll
+## Audit log
 
-Admins sehen sicherheitsrelevante Vorgänge (Anmeldungen, 2FA-Änderungen, Benutzer, Rollen, Tokens, Server, Regeln,
-Kanäle) unter **Verwaltung, Audit-Protokoll** und per `GET /api/v1/audit`. CLI-Aktionen erscheinen mit dem Akteur `cli`.
+Admins see security-relevant events (sign-ins, 2FA changes, users, roles, tokens, servers, rules, channels) under
+**Administration, Audit log** and with `GET /api/v1/audit`. CLI actions appear with the actor `cli`.

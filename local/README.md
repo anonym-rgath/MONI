@@ -1,118 +1,120 @@
-# Lokale Testumgebung (Docker Desktop)
+# Local test setup (Docker Desktop)
 
-Manager und Agent laufen auf einem Rechner mit Docker Desktop, mit den veröffentlichten Images. So lässt sich der
-ganze Ablauf ausprobieren: Ersteinrichtung, Kopplung per mTLS, Daten, Alarme. **Nur zum Testen**, produktiv gelten
-[Installation](../docs/installation.md) und die Compose-Dateien im Hauptordner.
+Manager and agent run on one machine with Docker Desktop, using the published images. This lets you try the whole
+process: initial setup, pairing over mTLS, data, alerts. **For testing only**; for production use the
+[installation guide](../docs/installation.md) and the Compose files in the main folder.
 
-## Was läuft
+## What runs
 
-| Container | Aufgabe | Erreichbar |
+| Container | Task | Reachable |
 |---|---|---|
-| `moni-manager-moni-manager-1` | Zentrale: Weboberfläche, API, Verlauf (SQLite), Alarme, eigene CA | <https://localhost:8443> |
-| `moni-manager-docker-socket-proxy-1` | liest für den Manager die Container des eigenen Hosts, nur lesend | nur intern |
-| `moni-agent-moni-agent-1` | Agent: misst den Host, API mit TLS | im Netz `moni-lokal` als `https://moni-agent:9810` |
-| `moni-agent-docker-socket-proxy-1` | dasselbe für den Agent | nur intern |
+| `moni-manager-moni-manager-1` | Central part: web interface, API, history (SQLite), alerts, own CA | <https://localhost:8443> |
+| `moni-manager-docker-socket-proxy-1` | reads the containers of its own host for the manager, read-only | internal only |
+| `moni-agent-moni-agent-1` | Agent: measures the host, API with TLS | in the network `moni-local` as `https://moni-agent:9810` |
+| `moni-agent-docker-socket-proxy-1` | the same for the agent | internal only |
 
-Auf Docker Desktop messen beide die Linux-VM von Docker, nicht den Mac selbst. Deshalb fehlen dort etwa
-Temperaturen; Moni zeigt das als Hinweis statt erfundener Werte.
+On Docker Desktop both measure Docker's Linux VM, not the Mac itself. That is why temperatures, for example, are
+missing there; Moni shows a notice instead of made-up values.
 
-Unterschiede zur echten Installation stehen in den zwei Override-Dateien in diesem Ordner: Das Host-Dateisystem wird
-ohne `rslave` eingebunden (kennt Docker Desktop nicht), und beide Stacks hängen zusätzlich am Netz `moni-lokal`,
-damit der Manager den Agent per Namen erreicht. Auf echten Servern liegen Manager und Agent auf verschiedenen
-Rechnern, der Manager erreicht den Agent dann über dessen Adresse.
+The differences from a real installation are in the two override files in this folder: the host file system is
+mounted without `rslave` (Docker Desktop does not support it), and both stacks are also attached to the network
+`moni-local` so the manager reaches the agent by name. On real servers manager and agent run on different machines,
+and the manager reaches the agent through its address.
 
-## Einmal vorbereiten
+## One-time preparation
 
-Alle Befehle im Hauptordner des Repositorys ausführen.
+Run all commands in the main folder of the repository.
 
 ```
-docker network create moni-lokal
+docker network create moni-local
 ```
 
-`local/.env` (nicht im Git) enthält einen eigenen Master-Schlüssel nur für diese Umgebung und `DOCKER_GID=0`
-(Docker Desktop). Neu anlegen, falls sie fehlt:
+`local/.env` (not in Git) contains a master key just for this setup and `DOCKER_GID=0` (Docker Desktop). Create it if
+it is missing:
 
 ```
 umask 077
 printf 'MONI_SECRET_KEY=%s\nDOCKER_GID=0\n' "$(docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate | tail -n1)" > local/.env
 ```
 
-Damit die Befehle kurz bleiben, zwei Hilfsfunktionen für die aktuelle Shell:
+To keep the commands short, two helper functions for the current shell:
 
 ```
 manager() { docker compose --env-file local/.env -f compose.manager.yaml -f local/compose.manager.local.yaml "$@"; }
 agent()   { docker compose --env-file local/.env -f compose.agent.yaml -f local/compose.agent.local.yaml "$@"; }
 ```
 
-## Starten und stoppen
+If you used this setup before 3.0, the network was called `moni-lokal`: create `moni-local` once as above.
+
+## Start and stop
 
 ```
 manager up -d
 agent up -d
 ```
 
-Status: `manager ps`, `agent ps`. Logs: `manager logs -f moni-manager`. Stoppen ohne Datenverlust: `manager stop`,
-`agent stop`. Alles löschen (Daten, Kopplung, Benutzer): `manager down -v` und `agent down -v`.
+Status: `manager ps`, `agent ps`. Logs: `manager logs -f moni-manager`. Stop without data loss: `manager stop`,
+`agent stop`. Delete everything (data, pairing, users): `manager down -v` and `agent down -v`.
 
-## 1. Ersteinrichtung
+## 1. Initial setup
 
-Der Manager schreibt beim ersten Start ein einmaliges Setup-Token ins Log:
+On the first start the manager writes a one-time setup token to the log:
 
 ```
 manager logs moni-manager | grep -o 'setup token [A-Za-z0-9_-]*' | tail -n1
 ```
 
-Ein einfaches `grep -i setup` träfe auch jede Browser-Anfrage an `/api/v1/setup` im Zugriffslog. Das Token ist ein
-Einmal-Geheimnis: nicht weitergeben, es gilt, bis der erste Admin angelegt ist.
+A plain `grep -i setup` would also match every browser request to `/api/v1/setup` in the access log. The token is a
+one-time secret: do not pass it on; it is valid until the first admin has been created.
 
-<https://localhost:8443> öffnen. Der Browser warnt, weil das Zertifikat von Monis eigener CA stammt; für den Test
-bestätigen. Setup-Token, E-Mail, Name und Passwort eingeben, dann 2FA mit einer Authenticator-App einrichten und die
-Wiederherstellungscodes sichern.
+Open <https://localhost:8443>. The browser warns because the certificate comes from Moni's own CA; confirm for the
+test. Enter the setup token, email, name and password, then set up 2FA with an authenticator app and keep the recovery
+codes safe.
 
-## 2. Agent koppeln
+## 2. Pair the agent
 
-Der ungekoppelte Agent schreibt seinen Kopplungscode ins Log:
+The unpaired agent writes its pairing code to the log:
 
 ```
 agent logs moni-agent | grep -o 'moni-pair-v1:[A-Za-z0-9_:-]*' | tail -n1
 ```
 
-In der Oberfläche **Verwaltung → Server → Server koppeln**: Name frei wählen, URL `https://moni-agent:9810`, den Code
-`moni-pair-v1:…` einfügen. Was dabei passiert: Der Manager prüft den Fingerabdruck im Code gegen das vorläufige
-Zertifikat des Agents, der Agent erzeugt einen privaten Schlüssel (der den Agent nie verlässt) und eine
-Zertifikatsanfrage, die CA des Managers signiert sie. Ab dann spricht der Manager nur noch per mTLS mit dem Agent.
-Mehr dazu in [Kopplung](../docs/pairing.md).
+In the interface go to **Administration → Servers → Pair server**: choose any name, URL `https://moni-agent:9810`,
+paste the code `moni-pair-v1:…`. What happens: the manager checks the fingerprint in the code against the agent's
+temporary certificate, the agent creates a private key (which never leaves the agent) and a certificate signing
+request, and the manager's CA signs it. From then on the manager talks to the agent only over mTLS. More in
+[Pairing](../docs/pairing.md).
 
-Nach etwa 15 Sekunden erscheinen die ersten Werte in der Übersicht.
+After about 15 seconds the first values appear in the overview.
 
-## 3. Alarm ausprobieren
+## 3. Try an alert
 
-Die Standardregel „Server nicht erreichbar“ gilt für alle Server. Agent anhalten:
+The default rule "Server unreachable" applies to all servers. Stop the agent:
 
 ```
 agent stop moni-agent
 ```
 
-Nach einigen Abrufen steht der Alarm unter **Alarme → Offen**. Wieder starten mit `agent start moni-agent`: Der Alarm
-wird behoben, und der Agent liefert ohne neue Kopplung weiter Daten. Einen Webhook- oder E-Mail-Kanal legen Sie unter
-**Alarme → Kanäle** an, mit „Testnachricht senden“ lässt er sich prüfen.
+After a few polls the alert shows up under **Alerts → Open**. Start it again with `agent start moni-agent`: the alert
+is resolved, and the agent keeps delivering data without a new pairing. Create a webhook or email channel under
+**Alerts → Channels**; check it with "Send test message".
 
-## 4. API und Kennzahlen
+## 4. API and metrics
 
-Unter **Verwaltung → API-Tokens** ein Token mit Scope `read` erzeugen, dann zum Beispiel:
+Create a token with scope `read` under **Administration → API tokens**, then for example:
 
 ```
 curl -sk -H "Authorization: Bearer <TOKEN>" https://localhost:8443/api/v1/servers
 curl -sk -H "Authorization: Bearer <TOKEN>" https://localhost:8443/api/v1/metrics
 ```
 
-Die interaktive API-Doku liegt unter <https://localhost:8443/api/v1/docs>.
+The interactive API documentation is at <https://localhost:8443/api/v1/docs>.
 
-## Aufräumen
+## Cleaning up
 
 ```
 manager down -v
 agent down -v
-docker network rm moni-lokal
+docker network rm moni-local
 rm local/.env
 ```

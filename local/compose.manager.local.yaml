@@ -1,19 +1,19 @@
-# Override für eine lokale Testumgebung mit Docker Desktop (macOS/Windows), nur zum Ausprobieren.
-# Nutzung: siehe local/README.md. Produktiv immer nur compose.manager.yaml verwenden.
+# Override for a local test setup with Docker Desktop (macOS/Windows), for trying things out only.
+# Usage: see local/README.md. In production always use compose.manager.yaml alone.
 services:
   moni-manager:
     volumes: !override
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
-      # Docker Desktop kennt keine rslave-Propagation; ohne sie sieht der Manager nur das Root-Dateisystem der Docker-VM.
+      # Docker Desktop has no rslave propagation; without it the manager only sees the root file system of the Docker VM.
       - /:/host/root:ro
       - /etc/hostname:/host/etc/hostname:ro
       - moni-manager-data:/data
     networks:
       - default
       - socket-proxy
-      - moni-lokal
+      - moni-local
 
 networks:
-  moni-lokal:
+  moni-local:
     external: true

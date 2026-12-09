@@ -1,8 +1,40 @@
 # Changelog
 
-Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen folgen
-[Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
-`backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[Semantic Versioning](https://semver.org/). The top versioned section must match the version in
+`backend/moni/__init__.py` (`scripts/ci/check_version.py`).
+
+Entries before 3.0.0 are in German.
+
+## 3.0.0 – unreleased
+
+Moni is now English throughout: user interface, API error texts, notifications, logs, scripts and documentation.
+One migration (database version 9). Back up before the update; Moni also creates a copy before the migration
+(`moni.db.bak-v8-…`). There is no way back to 2.x without that backup. Details and tables for mail filters:
+[Upgrade](docs/upgrade.md#from-22x-to-300).
+
+### Breaking changes
+
+- API: `PUT /api/v1/account/darstellung` with the field `darstellung` (`auto`/`hell`/`dunkel`) is replaced by
+  `PUT /api/v1/account/appearance` with the field `appearance` (`auto`/`light`/`dark`); the session user carries
+  `appearance`. The stored choice is migrated.
+- API: all error texts (`detail`) are English. Clients that compare texts should evaluate the new stable field `code`
+  ([error codes](docs/api.md#error-codes)).
+- Notifications: email subjects and webhook `text` are English (`[WARNING]`, `[CRITICAL]`, "fired", "resolved",
+  "severity changed", "still active", "test message").
+- Default alert rules get English names (webhook field `rule`), only where name and metric are unchanged and the new
+  name is free. The alert history keeps the old names.
+- Log messages are English, e.g. "setup token" and "Agent paired".
+- Repository: `docs/alarme.md`, `betrieb.md`, `kopplung.md` are now `alerts.md`, `operations.md`, `pairing.md`;
+  `lokal/` is now `local/` with `compose.*.local.yaml` and the network `moni-local`.
+
+### Added
+
+- Problem details carry a stable error `code`.
+
+### Changed
+
+- Numbers and dates follow the browser's locale.
 
 ## [2.2.0] – 2026-12-09
 

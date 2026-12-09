@@ -18,5 +18,5 @@ frontend/test-results/
 frontend/playwright-report/
 .trivy-scan.*
 
-# Local test setup (local/README.md); also covers an old lokal/.env after the rename
+# Local test setup (local/README.md); also covers the .env of the folder before its rename
 **/.env

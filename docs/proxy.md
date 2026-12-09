@@ -1,53 +1,53 @@
-# Betrieb hinter einem Reverse-Proxy
+# Running behind a reverse proxy
 
-Standardmäßig spricht Moni selbst TLS und braucht keinen Proxy. Ein Proxy (Traefik, Caddy, nginx, Cloudflare
-Tunnel) ist optional, etwa für eine echte Domain mit Zertifikat von Let's Encrypt oder wenn auf dem Agent-Host
-kein Port geöffnet werden soll.
+By default Moni speaks TLS itself and needs no proxy. A proxy (Traefik, Caddy, nginx, Cloudflare Tunnel) is optional,
+for example for a real domain with a certificate from Let's Encrypt or when no port should be opened on the agent
+host.
 
-## `MONI_TLS=off` und `MONI_TRUSTED_PROXIES`
+## `MONI_TLS=off` and `MONI_TRUSTED_PROXIES`
 
-Mit `MONI_TLS=off` liefert die Rolle HTTP, und der Proxy davor schließt TLS ab:
+With `MONI_TLS=off` the role serves HTTP, and the proxy in front terminates TLS:
 
 ```
 MONI_TLS=off
 MONI_TRUSTED_PROXIES=203.0.113.10,198.51.100.0/24
 ```
 
-`MONI_TRUSTED_PROXIES` sind die Adressen (IPs oder CIDRs, kommagetrennt), von denen Moni `X-Forwarded-For`
-auswertet. Sie sorgen dafür, dass Sperre nach Fehlversuchen und Rate-Limit pro echtem Client wirken. Tragen Sie
-nur Proxys ein, die Sie kontrollieren. Welche Adresse der Proxy aus Sicht von Moni hat, sehen Sie im
-Zugriffslog (`./scripts/logs.sh manager`).
+`MONI_TRUSTED_PROXIES` are the addresses (IPs or CIDRs, comma-separated) from which Moni evaluates
+`X-Forwarded-For`. They make the lockout after failed attempts and the rate limit apply per real client. Only enter
+proxies you control. Which address the proxy has from Moni's point of view is shown in the access log
+(`./scripts/logs.sh manager`).
 
-**Pflicht im Proxy-Modus:** Ohne `MONI_TRUSTED_PROXIES` sieht Moni nur die Adresse des Proxys, alle Besucher teilen
-sich dann eine IP. Ein Angreifer kann mit wenigen falschen Anmeldungen die Anmeldung für alle sperren, auch für Sie.
-Moni warnt deshalb beim Start, wenn `MONI_TLS=off` ohne `MONI_TRUSTED_PROXIES` gesetzt ist.
+**Required in proxy mode:** without `MONI_TRUSTED_PROXIES` Moni only sees the proxy's address, and all visitors then
+share one IP. An attacker can lock the sign-in for everyone, you included, with a few wrong sign-ins. Moni therefore
+warns at startup if `MONI_TLS=off` is set without `MONI_TRUSTED_PROXIES`.
 
-**Warnung:** Bei `MONI_TLS=on` wird `MONI_TRUSTED_PROXIES` ignoriert; Moni schreibt dazu eine Warnung ins Log.
-Wer einen Proxy vorschaltet, muss `MONI_TLS=off` setzen.
+**Warning:** with `MONI_TLS=on`, `MONI_TRUSTED_PROXIES` is ignored; Moni writes a warning to the log. If you put a proxy
+in front, you must set `MONI_TLS=off`.
 
-Folgen von `MONI_TLS=off`:
+Consequences of `MONI_TLS=off`:
 
-- **Manager:** nginx im Container lauscht auf HTTP. Compose veröffentlicht das auf Host-Port **8080**
-  (`${MONI_MANAGER_BIND:-127.0.0.1}:8080`). Der Proxy leitet dorthin. Der Manager läuft weiter mit
-  `MONI_MANAGER_BIND=127.0.0.1`, wenn der Proxy auf demselben Host läuft; sonst binden Sie ihn an die Adresse, die der Proxy erreicht, und
-  sperren den Port per Firewall für alle anderen. Das Session-Cookie ist immer `Secure`, die Anmeldung im Browser braucht also
-  HTTPS am Proxy.
-- **Agent:** lauscht auf Port 9810 per HTTP (`${MONI_AGENT_BIND:-127.0.0.1}:9810`). Es gibt kein mTLS und keine
-  Kopplung; der Manager nutzt den [Token-Modus](pairing.md#token-modus-agent-ohne-mtls). Die Routen für
-  Kopplung und Tokens am Agent entfallen (siehe [API](api.md)), Tokens legen Sie per CLI an.
-- Ohne mTLS ist die Verbindung schwächer abgesichert als im Standard; die Oberfläche zeigt je Server die Art der Kopplung.
+- **Manager:** nginx in the container listens on HTTP. Compose publishes it on host port **8080**
+  (`${MONI_MANAGER_BIND:-127.0.0.1}:8080`). The proxy forwards there. The manager keeps running with
+  `MONI_MANAGER_BIND=127.0.0.1` if the proxy runs on the same host; otherwise bind it to the address the proxy reaches
+  and block the port in the firewall for everyone else. The session cookie is always `Secure`, so signing in in the
+  browser needs HTTPS at the proxy.
+- **Agent:** listens on port 9810 over HTTP (`${MONI_AGENT_BIND:-127.0.0.1}:9810`). There is no mTLS and no pairing;
+  the manager uses [token mode](pairing.md#token-mode-agent-without-mtls). The agent's routes for pairing and tokens
+  are missing (see [API](api.md)); create tokens with the CLI.
+- Without mTLS the connection is less protected than by default; the interface shows the kind of pairing per server.
 
-## Feste Zertifikatspfade im Manager (TLS an)
+## Fixed certificate paths in the manager (TLS on)
 
-Mit `MONI_TLS=on` terminiert nginx im Manager-Image selbst. Er nutzt `/data/tls/https.crt` und
-`/data/tls/https.key` (aus der Manager-CA, Namen aus `MONI_MANAGER_HOSTNAMES`). Die Pfade sind fest; ein eigenes
-Zertifikat (z. B. von Let's Encrypt) wird nicht eingebunden. Wollen Sie eines, terminieren Sie TLS im Proxy
-und setzen `MONI_TLS=off`.
+With `MONI_TLS=on` nginx in the manager image terminates TLS itself. It uses `/data/tls/https.crt` and
+`/data/tls/https.key` (from the manager CA, names from `MONI_MANAGER_HOSTNAMES`). The paths are fixed; an own
+certificate (e.g. from Let's Encrypt) is not mounted. If you want one, terminate TLS in the proxy and set
+`MONI_TLS=off`.
 
-## Beispiel Traefik (Manager)
+## Example: Traefik (manager)
 
-Traefik läuft hier außerhalb des Compose-Stacks und erreicht den Manager über HTTP auf Port 8080. Dynamische Konfiguration
-(File-Provider), `<MANAGER-ADRESSE>` ist die Adresse, auf die `MONI_MANAGER_BIND` zeigt:
+Here Traefik runs outside the Compose stack and reaches the manager over HTTP on port 8080. Dynamic configuration
+(file provider), `<MANAGER-ADDRESS>` is the address `MONI_MANAGER_BIND` points to:
 
 ```yaml
 http:
@@ -62,34 +62,34 @@ http:
     moni:
       loadBalancer:
         servers:
-          - url: http://<MANAGER-ADRESSE>:8080
+          - url: http://<MANAGER-ADDRESS>:8080
 ```
 
-und in `.env` des Managers `MONI_TLS=off`, `MONI_TRUSTED_PROXIES=<Adresse von Traefik>`. Traefik setzt
-`X-Forwarded-For` und `X-Forwarded-Proto` von sich aus.
+and in the manager's `.env` `MONI_TLS=off`, `MONI_TRUSTED_PROXIES=<address of Traefik>`. Traefik sets
+`X-Forwarded-For` and `X-Forwarded-Proto` on its own.
 
-## Beispiel Cloudflare Tunnel (Agent ohne offenen Port)
+## Example: Cloudflare Tunnel (agent without an open port)
 
-Der Agent muss keinen Port ins Internet öffnen: Der Tunnel (`cloudflared`) baut die Verbindung nach außen auf.
-Der Agent bleibt auf `127.0.0.1:9810` (Standard von `MONI_AGENT_BIND`) und läuft mit
+The agent does not need to open a port to the internet: the tunnel (`cloudflared`) builds the connection outward.
+The agent stays on `127.0.0.1:9810` (default of `MONI_AGENT_BIND`) and runs with
 
 ```
 MONI_TLS=off
 MONI_TRUSTED_PROXIES=127.0.0.1
 ```
 
-**Wichtig:** Der Agent sieht `cloudflared` nicht als `127.0.0.1`. Mit einem veröffentlichten Port (`127.0.0.1:9810:9810`)
-kommt die Verbindung im Container über das Gateway des Docker-Netzes an (z. B. `172.18.0.1`). Tragen Sie in
-`MONI_TRUSTED_PROXIES` diese Adresse ein, sonst werden `X-Forwarded-For` und `X-Forwarded-Proto` ignoriert. Die Adresse
-finden Sie so:
+**Important:** the agent does not see `cloudflared` as `127.0.0.1`. With a published port (`127.0.0.1:9810:9810`) the
+connection arrives in the container through the gateway of the Docker network (e.g. `172.18.0.1`). Enter this address
+in `MONI_TRUSTED_PROXIES`, otherwise `X-Forwarded-For` and `X-Forwarded-Proto` are ignored. Find the address like
+this:
 
 ```
 docker network inspect moni-agent_default -f '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Ersetzen Sie `127.0.0.1` oben durch diesen Wert (bei Standard-Compose-Netzen meist `172.x.0.1`).
+Replace `127.0.0.1` above with this value (with default Compose networks usually `172.x.0.1`).
 
-`cloudflared` auf demselben Host zeigt mit einem Ingress-Eintrag auf den Agent:
+`cloudflared` on the same host points to the agent with an ingress entry:
 
 ```yaml
 ingress:
@@ -98,25 +98,24 @@ ingress:
   - service: http_status:404
 ```
 
-Die Proxy-Adresse, die der Agent sieht, hängt davon ab, wie `cloudflared` läuft (auf dem Host, im Container).
-Prüfen Sie sie im Log und passen Sie `MONI_TRUSTED_PROXIES` an. Schützen Sie den Hostnamen zusätzlich mit
-Cloudflare Access (Service-Token). Der Manager sendet dessen Zugangsdaten als zusätzliche Header, siehe
-[Token-Modus](pairing.md#token-modus-agent-ohne-mtls). So sind zwei Hürden aktiv: Access plus das Moni-Token.
+The proxy address the agent sees depends on how `cloudflared` runs (on the host, in a container). Check it in the log
+and adjust `MONI_TRUSTED_PROXIES`. Also protect the host name with Cloudflare Access (service token). The manager
+sends its credentials as additional headers, see [token mode](pairing.md#token-mode-agent-without-mtls). That way two
+hurdles are active: Access plus the Moni token.
 
-## OIDC braucht eine echte Domain
+## OIDC needs a real domain
 
-Die OIDC-Anmeldung (Google, Microsoft, Keycloak, Authentik und andere) leitet den Browser zurück an eine feste
-Adresse des Managers. Dafür braucht der Manager eine echte Domain mit gültigem HTTPS-Zertifikat, also
-einen Proxy wie oben. Die öffentliche Adresse muss mit `https://` beginnen und ohne Pfad sein. Tragen Sie sie in der Verwaltung
-unter **Anmeldung, Öffentliche URL des Managers** ein, daraus entsteht die Redirect-URI jedes Anbieters; Benutzer
-legt ein Admin vorher mit ihrer E-Mail-Adresse an, Konten entstehen nicht automatisch.
+OIDC sign-in (Google, Microsoft, Keycloak, Authentik and others) redirects the browser back to a fixed address of the
+manager. For that the manager needs a real domain with a valid HTTPS certificate, so a proxy as above. The public
+address must start with `https://` and have no path. Enter it in the administration under **Single sign-on, Public
+URL of the manager**; the redirect URI of every provider is derived from it. An admin creates users with their email
+address beforehand; accounts are not created automatically.
 
-Beim Anlegen eines OIDC-Kontos wählt der Admin den **Anmeldeanbieter**. Nur über diesen Anbieter kann sich das Konto
-zum ersten Mal anmelden und wird dann an dessen Identität gebunden. Ein anderer eingerichteter Anbieter, der dieselbe
-E-Mail-Adresse bestätigt, kommt nicht hinein (im Audit-Protokoll `oidc.failure` mit `wrong_provider`). Konten, die vor
-Moni 2.1 angelegt und noch nie angemeldet wurden, haben keinen festen Anbieter: Legen Sie sie bei mehreren Anbietern
-neu an.
+When creating an OIDC account the admin chooses the **SSO provider**. Only through this provider can the account sign
+in for the first time, and it is then bound to that identity. Another configured provider that confirms the same email
+address does not get in (in the audit log `oidc.failure` with `wrong_provider`). Accounts created before Moni 2.1 that
+have never signed in have no fixed provider: with several providers, create them again.
 
-**Zwei-Faktor-Anmeldung:** OIDC-Konten melden sich ohne Moni-TOTP an. Den zweiten Faktor verlangt der Anbieter, nicht
-Moni. Erzwingen Sie MFA deshalb beim Anbieter (z. B. per Richtlinie in Microsoft Entra, Google Workspace oder Keycloak),
-sonst schützt nur dessen Passwort den Zugang.
+**Two-factor authentication:** OIDC accounts sign in without Moni TOTP. The provider requires the second factor, not
+Moni. Enforce MFA at the provider (e.g. with a policy in Microsoft Entra, Google Workspace or Keycloak), otherwise only
+its password protects access.
