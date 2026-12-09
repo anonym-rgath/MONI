@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from typing import Annotated
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr, StringConstraints
 
 from moni import __version__
@@ -16,7 +16,7 @@ from moni.agent import prometheus
 from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
 from moni.collect.host import read_hostname
-from moni.errors import problem
+from moni.errors import ApiProblem, problem
 from moni.manager import db, pairing, selfmetrics, tsdb
 from moni.metrics_model import flatten
 from moni.manager.pairing import PairingError
@@ -134,7 +134,7 @@ def _out(conn, s: Server, detail: bool = False) -> dict:
 def _get(store: ServerStore, server_id: int) -> Server:
     s = store.get(server_id)
     if s is None:
-        raise HTTPException(404, "Server not found")
+        raise ApiProblem(404, "server_not_found", "Server not found")
     return s
 
 
@@ -155,7 +155,7 @@ def ready(request: Request):
         ok = request.app.state.poller.alive()
     except (sqlite3.Error, OSError):
         ok = False
-    return {"status": "ready"} if ok else problem(503, "Not ready yet")
+    return {"status": "ready"} if ok else problem(503, "Not ready yet", code="not_ready")
 
 
 @router.get("/metrics", dependencies=[read])
@@ -191,7 +191,7 @@ def list_servers(request: Request):
 @router.post("/servers", status_code=201)
 def create_server(request: Request, body: NewServer, p: Principal = admin):
     if (body.token is None) == (body.pairing_code is None) or (body.pairing_code is not None and body.headers is not None):
-        raise HTTPException(422, "Specify either token or pairing_code")
+        raise ApiProblem(422, "token_or_pairing_code", "Specify either token or pairing_code")
     with _store(request) as (conn, store):  # no open transaction during pairing
         try:
             if body.token is None:
@@ -202,9 +202,9 @@ def create_server(request: Request, body: NewServer, p: Principal = admin):
             else:
                 s = store.add(body.name, body.url, body.token, body.headers)
         except ValueError as e:
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
         except PairingError as e:
-            raise HTTPException(e.status, e.message) from None
+            raise ApiProblem(e.status, "pairing_failed", e.message) from None
         audit.record(conn, p.actor, "server.added", target=s.name, ip=client_ip(request),
                      details={"url": s.url, "security": s.security, "header_names": s.header_names})
         return _out(conn, s)
@@ -220,7 +220,7 @@ def get_server(request: Request, server_id: ServerId):
 def patch_server(request: Request, server_id: ServerId, body: Patch, p: Principal = admin):
     with _store(request) as (conn, store):
         if not store.set_enabled(server_id, body.enabled):
-            raise HTTPException(404, "Server not found")
+            raise ApiProblem(404, "server_not_found", "Server not found")
         s = _get(store, server_id)
         audit.record(conn, p.actor, "server.updated", target=s.name, ip=client_ip(request), details={"enabled": body.enabled})
         return _out(conn, s)
@@ -233,11 +233,11 @@ def delete_server(request: Request, server_id: ServerId, p: Principal = admin):
         try:
             found = store.delete(server_id)
         except ValueError as e:
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
         if found:
             audit.record(conn, p.actor, "server.removed", target=old.name, ip=client_ip(request))
     if not found:
-        raise HTTPException(404, "Server not found")
+        raise ApiProblem(404, "server_not_found", "Server not found")
     return Response(status_code=204)
 
 
@@ -247,7 +247,7 @@ def snapshot(request: Request, server_id: ServerId):
         _get(store, server_id)
         snap = conn.execute("SELECT last_snapshot FROM servers WHERE id=?", (server_id,)).fetchone()[0]
     if snap is None:
-        raise HTTPException(404, "No snapshot yet")
+        raise ApiProblem(404, "no_snapshot", "No snapshot yet")
     return Response(snap, media_type="application/json")
 
 
@@ -265,19 +265,19 @@ def history(request: Request, server_id: ServerId, metric: str, from_: str | Non
         end = parse_iso(to) if to else utcnow()
         start = parse_iso(from_) if from_ else end - timedelta(hours=1)
     except (ValueError, OverflowError):
-        raise HTTPException(422, "Parameters from/to must be ISO 8601 timestamps with time zone") from None
+        raise ApiProblem(422, "invalid_time", "Parameters from/to must be ISO 8601 timestamps with time zone") from None
     labels = {}
     for item in label:
         k, sep, v = item.partition(":")
         if not sep:
-            raise HTTPException(422, "Parameter label must have the form key:value")
+            raise ApiProblem(422, "invalid_label", "Parameter label must have the form key:value")
         labels[k] = v
     with _store(request) as (conn, store):
         _get(store, server_id)
         try:
             return tsdb.query(conn, server_id, metric, int(start.timestamp()), int(end.timestamp()), resolution, labels or None)
         except ValueError as e:
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
 
 
 # --- Agent tokens via the manager (D9): only for mTLS servers, never tokens in the log or audit ----------------------
@@ -290,13 +290,13 @@ def _agent(request: Request, server_id: int) -> tuple[Server, AgentClient]:
     with _store(request) as (_, store):  # close the connection again before the network call
         s = _get(store, server_id)
     if s.security != "mtls":
-        raise HTTPException(422, "Only for paired servers")
+        raise ApiProblem(422, "paired_only", "Only for paired servers")
     try:
         ctx = request.app.state.pki.client_context()
     except (SecretError, OSError, ValueError):
         ctx = None
     if ctx is None:
-        raise HTTPException(500, "Manager certificates not readable")
+        raise ApiProblem(500, "manager_certificates_unreadable", "Manager certificates not readable")
     return s, AgentClient(s.url, "", {}, request.app.state.settings.poll_timeout_seconds, ssl_context=ctx)
 
 
@@ -305,7 +305,7 @@ def _agent_token(t, extra: tuple[str, ...] = ()) -> dict:
     keys = _AGENT_TOKEN_FIELDS + extra
     if not isinstance(t, dict) or not isinstance(t.get("id"), str) or \
             not all(t.get(k) is None or isinstance(t.get(k), str) for k in keys):
-        raise HTTPException(502, _UNREACHABLE)
+        raise ApiProblem(502, "agent_unreachable", _UNREACHABLE)
     return {k: t.get(k) for k in keys}
 
 
@@ -313,7 +313,7 @@ def _call(fn):
     try:
         return fn()
     except AgentError:  # the agent's text stays internal: it can contain response details
-        raise HTTPException(502, _UNREACHABLE) from None
+        raise ApiProblem(502, "agent_unreachable", _UNREACHABLE) from None
 
 
 @router.get("/servers/{server_id}/agent-tokens")
@@ -327,7 +327,7 @@ def create_agent_token(request: Request, server_id: ServerId, body: NewAgentToke
     s, client = _agent(request, server_id)
     out = _agent_token(_call(lambda: client.post("/api/v1/tokens", body.model_dump(exclude_none=True))), ("token",))
     if not isinstance(out["token"], str):
-        raise HTTPException(502, _UNREACHABLE)
+        raise ApiProblem(502, "agent_unreachable", _UNREACHABLE)
     with _store(request) as (conn, _):
         audit.record(conn, p.actor, "agent_token.created", target=s.name, ip=client_ip(request),
                      details={"token_id": out["id"]})
@@ -343,9 +343,9 @@ def revoke_agent_token(request: Request, server_id: ServerId, token_id: AgentTok
     except AgentError as e:  # the agent's text stays internal
         failed = e
     if failed and failed.status == 404:
-        raise HTTPException(404, "Agent token not found")
+        raise ApiProblem(404, "agent_token_not_found", "Agent token not found")
     if failed:
-        raise HTTPException(502, _UNREACHABLE)
+        raise ApiProblem(502, "agent_unreachable", _UNREACHABLE)
     with _store(request) as (conn, _):
         audit.record(conn, p.actor, "agent_token.revoked", target=s.name, ip=client_ip(request),
                      details={"token_id": token_id})

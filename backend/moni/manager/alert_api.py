@@ -10,13 +10,14 @@ import time
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
 
 from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
 from moni.auth.users import Conflict
+from moni.errors import ApiProblem
 from moni.manager import alert_channels as ch
 from moni.manager import alert_rules, alerting, db
 from moni.manager.api import ServerId, _get, _out, _store
@@ -104,7 +105,9 @@ def _channel_out(c: ch.Channel) -> dict:
 
 
 def _fail(e: Exception):
-    raise HTTPException(409 if isinstance(e, Conflict) else 422, str(e)) from None
+    if isinstance(e, Conflict):
+        raise ApiProblem(409, "conflict", str(e)) from None
+    raise ApiProblem(422, "invalid_input", str(e)) from None
 
 
 # --- open alerts and history ------------------------------------------------------------------------------------------
@@ -165,13 +168,13 @@ _EVAL_FIELDS = ("metric", "func", "window_seconds", "op", "warning", "critical",
 def update_rule(request: Request, rule_id: Id, body: RulePatch, p: Principal = admin):
     patch = _given(body)
     if not patch:
-        raise HTTPException(422, "Specify at least one field")
+        raise ApiProblem(422, "no_fields", "Specify at least one field")
     with db.request_conn(request) as conn:
         store = alert_rules.RuleStore(conn)
         with store.transaction():  # read, resolve, change and audit together or not at all (P5-R17)
             old = store.get(rule_id)
             if old is None:
-                raise HTTPException(404, "Rule not found")
+                raise ApiProblem(404, "rule_not_found", "Rule not found")
             cur = {k: v for k, v in _rule_out(old).items() if k not in ("id", "created_at", "updated_at")}
             merged = {**cur, **patch}  # threshold order is checked against the merged values
             try:
@@ -200,7 +203,7 @@ def delete_rule(request: Request, rule_id: Id, p: Principal = admin):
         with store.transaction():  # history, deletion and audit together or not at all (P5-R9)
             old = store.get(rule_id)
             if old is None:
-                raise HTTPException(404, "Rule not found")
+                raise ApiProblem(404, "rule_not_found", "Rule not found")
             alerting.drop_rule(conn, rule_id, int(time.time()))
             store.delete(rule_id)
             audit.record(conn, p.actor, "rule.deleted", target=old.name, ip=client_ip(request))
@@ -234,14 +237,14 @@ def create_channel(request: Request, body: NewChannel, p: Principal = admin):
 def update_channel(request: Request, channel_id: Id, body: ChannelPatch, p: Principal = admin):
     patch = _given(body)
     if not patch:
-        raise HTTPException(422, "Specify at least one field")
+        raise ApiProblem(422, "no_fields", "Specify at least one field")
     with db.request_conn(request) as conn:
         try:
             c = _channels(request, conn).update(channel_id, patch)
         except (ValueError, Conflict) as e:
             _fail(e)
         if c is None:
-            raise HTTPException(404, "Channel not found")
+            raise ApiProblem(404, "channel_not_found", "Channel not found")
         audit.record(conn, p.actor, "channel.updated", target=c.name, ip=client_ip(request), details=sorted(patch))
         return _channel_out(c)
 
@@ -252,7 +255,7 @@ def delete_channel(request: Request, channel_id: Id, p: Principal = admin):
         store = _channels(request, conn)
         old = store.get(channel_id)
         if old is None or not store.delete(channel_id):
-            raise HTTPException(404, "Channel not found")
+            raise ApiProblem(404, "channel_not_found", "Channel not found")
         audit.record(conn, p.actor, "channel.deleted", target=old.name, ip=client_ip(request))
     return Response(status_code=204)
 
@@ -279,10 +282,10 @@ def test_channel(request: Request, channel_id: Id, p: Principal = admin):
             log.error("Channel secret not readable (%s)", type(e).__name__)
             c, broken = None, conn.execute("SELECT name FROM alert_channels WHERE id=?", (channel_id,)).fetchone()
         if c is None and broken is None:
-            raise HTTPException(404, "Channel not found")
+            raise ApiProblem(404, "channel_not_found", "Channel not found")
         cname = c.name if c else broken["name"]
         if _throttled(channel_id):
-            raise HTTPException(429, "Too many test attempts, please wait a minute",
+            raise ApiProblem(429, "rate_limited", "Too many test attempts, please wait a minute",
                                 headers={"Retry-After": str(TEST_WINDOW)})
         name = (conn.execute("SELECT name FROM servers WHERE is_local=1").fetchone() or ["moni"])[0]
         try:
@@ -316,9 +319,9 @@ def mute(request: Request, server_id: ServerId, body: MuteBody, p: Principal = a
     try:
         until = parse_iso(body.until)
     except (ValueError, OverflowError):
-        raise HTTPException(422, "Time must be an ISO 8601 timestamp with time zone") from None
+        raise ApiProblem(422, "invalid_time", "Time must be an ISO 8601 timestamp with time zone") from None
     if not now < until.timestamp() <= now + MUTE_MAX:
-        raise HTTPException(422, "Mute must be in the future and last at most 30 days")
+        raise ApiProblem(422, "invalid_mute", "Mute must be in the future and last at most 30 days")
     with _store(request) as (conn, store):
         s = _get(store, server_id)
         store.set_muted(server_id, int(until.timestamp()))

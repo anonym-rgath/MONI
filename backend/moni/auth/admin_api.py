@@ -6,9 +6,10 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints
 
+from ..errors import ApiProblem
 from ..manager import db
 from ..timeutil import iso, utcnow
 from . import audit, oidc
@@ -69,13 +70,13 @@ def _ts(t: int) -> str:
 def _need(users: UserStore, user_id: int) -> User:
     u = users.get(user_id)
     if u is None:
-        raise HTTPException(404, "User not found")
+        raise ApiProblem(404, "user_not_found", "User not found")
     return u
 
 
 def _local(u: User) -> None:
     if u.kind != "local":
-        raise HTTPException(422, "Only possible for local accounts")
+        raise ApiProblem(422, "local_account_only", "Only possible for local accounts")
 
 
 @router.get("/users", dependencies=[admin])
@@ -103,9 +104,9 @@ def create_user(request: Request, body: NewUser, p: Principal = Depends(require_
                     users.start_enrollment(u.id, now)
                     u = users.get(u.id)
         except Conflict as e:
-            raise HTTPException(409, str(e)) from None
+            raise ApiProblem(409, "conflict", str(e)) from None
         except ValueError as e:  # rule texts never name the password
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
         audit.record(conn, p.actor, "user.created", target=u.email, ip=client_ip(request),
                      details={"role": u.role, "kind": u.kind, **({"provider": body.oidc_provider} if iss else {})}, now=now)
         return _user_out(u, now)
@@ -115,7 +116,7 @@ def create_user(request: Request, body: NewUser, p: Principal = Depends(require_
 def update_user(request: Request, user_id: UserId, body: UserPatch, p: Principal = Depends(require_scope("admin"))):
     changes = {k: getattr(body, k) for k in body.model_fields_set}
     if not changes:
-        raise HTTPException(422, "Specify at least one field")
+        raise ApiProblem(422, "no_fields", "Specify at least one field")
     now = int(time.time())
     with db.request_conn(request) as conn:
         users = UserStore(conn, request.app.state.box)
@@ -123,11 +124,11 @@ def update_user(request: Request, user_id: UserId, body: UserPatch, p: Principal
             try:
                 u = users.update(user_id, **changes)
             except Conflict as e:
-                raise HTTPException(409, str(e)) from None
+                raise ApiProblem(409, "conflict", str(e)) from None
             except ValueError as e:
-                raise HTTPException(422, str(e)) from None
+                raise ApiProblem(422, "invalid_input", str(e)) from None
             if u is None:
-                raise HTTPException(404, "User not found")
+                raise ApiProblem(404, "user_not_found", "User not found")
             if changes.get("disabled"):
                 SessionStore(conn, request.app.state.settings).delete_for_user(user_id)
             audit.record(conn, p.actor, "user.updated", target=u.email, ip=client_ip(request), details=changes, now=now)
@@ -142,7 +143,7 @@ def delete_user(request: Request, user_id: UserId, p: Principal = Depends(requir
         try:
             users.delete(user_id)
         except Conflict as e:
-            raise HTTPException(409, str(e)) from None
+            raise ApiProblem(409, "conflict", str(e)) from None
         audit.record(conn, p.actor, "user.deleted", target=u.email, ip=client_ip(request))
     return Response(status_code=204)
 
@@ -156,7 +157,7 @@ def reset_password(request: Request, user_id: UserId, body: PasswordBody, p: Pri
         try:
             pw_hash = users.prepare_password(user_id, body.password)  # before the write lock
         except ValueError as e:
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
         with users._tx(immediate=True):  # password, sessions and audit together or not at all
             users.store_password(user_id, pw_hash)
             users.start_enrollment(user_id, int(time.time()))  # only takes effect while the account has no 2FA
@@ -221,7 +222,7 @@ def create_token(request: Request, body: NewToken, p: Principal = Depends(requir
 @router.delete("/tokens/{token_id}", status_code=204)
 def revoke_token(request: Request, token_id: Annotated[str, Path(max_length=64)], p: Principal = Depends(require_scope("admin"))):
     if not request.app.state.tokens.revoke(token_id):
-        raise HTTPException(404, "Token not found")
+        raise ApiProblem(404, "token_not_found", "Token not found")
     with db.request_conn(request) as conn:
         audit.record(conn, p.actor, "token.revoked", target=token_id, ip=client_ip(request))
     return Response(status_code=204)

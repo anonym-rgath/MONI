@@ -7,12 +7,13 @@ import time
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints
 
 from moni.auth.deps import manager_cert, require_manager
 from moni.auth.throttle import throttle_key
 from moni.auth.tokens import NewToken  # without scope (§6.3: always read on the agent); manager/api.py uses it with scope
+from moni.errors import ApiProblem
 from moni.timeutil import utcnow
 
 log = logging.getLogger("moni.agent")
@@ -38,17 +39,17 @@ async def _pairing(request: Request) -> bool:
     tls = request.app.state.tls
     if tls.paired:
         if _HDR in request.headers and not manager_cert(request):
-            raise HTTPException(409, "Agent is already paired")
+            raise ApiProblem(409, "agent_already_paired", "Agent is already paired")
         require_manager()(request)
         return False
     now, key = int(time.time()), throttle_key(request)
     throttle = request.app.state.pairing_throttle
     wait = throttle.retry_after(key, now)
     if wait is not None:
-        raise HTTPException(429, "Too many failed attempts, please try again later", headers={"Retry-After": str(wait)})
+        raise ApiProblem(429, "rate_limited", "Too many failed attempts, please try again later", headers={"Retry-After": str(wait)})
     if not tls.check_token(request.headers.get(_HDR)):
         throttle.fail(key, now)
-        raise HTTPException(401, "Invalid pairing token")
+        raise ApiProblem(401, "pairing_token_invalid", "Invalid pairing token")
     return True
 
 
@@ -65,11 +66,11 @@ async def tls_csr(request: Request, _: bool = Depends(_pairing)):
 async def tls_cert(request: Request, body: CertBody, pairing: bool = Depends(_pairing)):
     tls = request.app.state.tls
     if not pairing and _norm(body.ca) != _norm((tls.dir / "ca.pem").read_text()):  # no CA rotation (D1)
-        raise HTTPException(422, _MISMATCH)
+        raise ApiProblem(422, "certificate_mismatch", _MISMATCH)
     try:
         tls.install(body.certificate.encode(), body.ca.encode(), utcnow())  # UnicodeEncodeError is a ValueError
     except ValueError:
-        raise HTTPException(422, _MISMATCH) from None
+        raise ApiProblem(422, "certificate_mismatch", _MISMATCH) from None
     log.info("Agent paired" if pairing else "Agent certificate renewed")
     return Response(status_code=204)
 
@@ -93,5 +94,5 @@ def create_token(request: Request, body: NewToken):
 @router.delete("/tokens/{token_id}", status_code=204, dependencies=[manager])
 def revoke_token(request: Request, token_id: Annotated[str, Path(max_length=64)]):
     if not request.app.state.tokens.revoke(token_id):
-        raise HTTPException(404, "Token not found")
+        raise ApiProblem(404, "token_not_found", "Token not found")
     return Response(status_code=204)

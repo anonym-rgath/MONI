@@ -235,3 +235,8 @@ def test_malformed_json_under_limit_without_token(agent_client):
     # FastAPI parses JSON before the dependencies: broken JSON yields 422 before authentication (cost capped by the limit)
     r = agent_client.post("/api/v1/tls/cert", content=b"{broken", headers={"Content-Type": "application/json"})
     assert r.status_code == 422
+
+
+def test_problem_has_code_pairing_token(agent_client, pairing_token):
+    body = agent_client.post("/api/v1/tls/csr", headers={"X-Moni-Pairing-Token": "wrong"}).json()
+    assert (body["code"], body["detail"]) == ("pairing_token_invalid", "Invalid pairing token")

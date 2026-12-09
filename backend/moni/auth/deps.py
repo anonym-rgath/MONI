@@ -7,9 +7,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives.asymmetric import ec
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from .. import pki
+from ..errors import ApiProblem
 from ..manager import db
 from ..timeutil import utcnow
 from .sessions import COOKIE, Session, SessionStore
@@ -64,14 +65,14 @@ _MANAGER = Principal("read", "manager", None)
 def _bearer(request: Request):
     parts = request.headers.get("authorization", "").split(" ")
     if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1]:
-        raise HTTPException(401, "Token missing or invalid", headers=_UNAUTH)
+        raise ApiProblem(401, "token_invalid", "Token missing or invalid", headers=_UNAUTH)
     try:
         tok = request.app.state.tokens.verify(parts[1])
     except Exception as e:  # never details or tokens to the outside
         log.error("Token check failed (%s)", type(e).__name__)
-        raise HTTPException(500, "Internal error") from None
+        raise ApiProblem(500, "internal_error", "Internal error") from None
     if tok is None:
-        raise HTTPException(401, "Token missing or invalid", headers=_UNAUTH)
+        raise ApiProblem(401, "token_invalid", "Token missing or invalid", headers=_UNAUTH)
     return tok
 
 
@@ -84,10 +85,10 @@ def _session(request: Request, stages: tuple[str, ...]) -> tuple[Session, User]:
             s = SessionStore(conn, request.app.state.settings).get(plain, int(time.time()))
             user = UserStore(conn, request.app.state.box).get(s.user_id) if s else None
     if s is None or s.stage not in stages or user is None or user.disabled:
-        raise HTTPException(401, "Not signed in", headers=_UNAUTH)
+        raise ApiProblem(401, "not_signed_in", "Not signed in", headers=_UNAUTH)
     if request.method not in _SAFE and not hmac.compare_digest(
             request.headers.get("x-csrf-token", "").encode(), s.csrf.encode()):
-        raise HTTPException(403, "CSRF token missing or invalid")
+        raise ApiProblem(403, "csrf_invalid", "CSRF token missing or invalid")
     return s, user
 
 
@@ -107,14 +108,14 @@ def require_scope(scope: str) -> Callable[[Request], Principal]:
                 with db.request_conn(request) as conn:  # N7: a disabled or deleted creator locks the token immediately
                     owner = UserStore(conn, request.app.state.box).get(tok.created_by)
                 if owner is None or owner.disabled:
-                    raise HTTPException(401, "Token missing or invalid", headers=_UNAUTH)
+                    raise ApiProblem(401, "token_invalid", "Token missing or invalid", headers=_UNAUTH)
             if RANK.get(tok.scope, 0) < RANK[scope]:
-                raise HTTPException(403, "Token lacks the required scope")
+                raise ApiProblem(403, "scope_missing", "Token lacks the required scope")
             return Principal(tok.scope, f"token:{tok.id}", None)
         s, user = _session(request, ("full",))
         have = "admin" if user.role == "admin" else "read"
         if RANK[have] < RANK[scope]:
-            raise HTTPException(403, "Permission denied")
+            raise ApiProblem(403, "permission_denied", "Permission denied")
         return Principal(have, f"user:{user.email}", user.id, s)
     return dep
 
@@ -125,7 +126,7 @@ def require_manager() -> Callable[[Request], Principal]:
         if manager_cert(request):
             return _MANAGER
         _bearer(request)  # without or with an invalid token: 401
-        raise HTTPException(403, "Only for the manager")
+        raise ApiProblem(403, "manager_only", "Only for the manager")
     return dep
 
 

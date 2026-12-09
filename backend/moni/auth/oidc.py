@@ -21,10 +21,11 @@ from contextlib import contextmanager
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints, field_validator
 
+from ..errors import ApiProblem
 from ..manager import db
 from ..manager.poller import _OPENER  # no proxy from the environment, no redirects (like P2-R6)
 from ..secretbox import SecretBox, SecretError
@@ -423,18 +424,18 @@ def list_providers(request: Request, principal: Principal = admin):
 @router.put("/providers/{pid}")
 def put_provider(request: Request, pid: ProviderId, body: ProviderBody, principal: Principal = admin):
     if body.issuer.rstrip("/").lower() == _MS_CONSUMERS_ALIAS:  # alias: tokens carry the GUID issuer
-        raise HTTPException(422, _CONSUMER_HINT)
+        raise ApiProblem(422, "oidc_consumer_issuer", _CONSUMER_HINT)
     try:
         _discover(body.issuer, time.time(), fresh=True)
     except _Hint as e:
-        raise HTTPException(422, str(e)) from None
+        raise ApiProblem(422, "invalid_input", str(e)) from None
     except OidcError:
-        raise HTTPException(422, _UNREACHABLE) from None
+        raise ApiProblem(422, "provider_unreachable", _UNREACHABLE) from None
     with db.request_conn(request) as conn:
         try:
             save_provider(conn, request.app.state.box, pid, **body.model_dump())
         except ValueError as e:  # texts never name the secret
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
         audit.record(conn, principal.actor, "oidc.config_changed", target=pid, ip=client_ip(request),
                      details={"provider": pid})
         return _provider_out(_find(_stored(conn), pid))
@@ -444,7 +445,7 @@ def put_provider(request: Request, pid: ProviderId, body: ProviderBody, principa
 def remove_provider(request: Request, pid: ProviderId, principal: Principal = admin):
     with db.request_conn(request) as conn:
         if not delete_provider(conn, pid):
-            raise HTTPException(404, _NOT_FOUND)
+            raise ApiProblem(404, "provider_not_found", _NOT_FOUND)
         audit.record(conn, principal.actor, "oidc.config_changed", target=pid, ip=client_ip(request),
                      details={"provider": pid, "deleted": True})
     return Response(status_code=204)
@@ -457,7 +458,7 @@ def start(request: Request, provider: str | None = None):
         cfg = _stored(conn)
     p = _find(cfg, provider)
     if p is None:
-        raise HTTPException(404, _NOT_FOUND)
+        raise ApiProblem(404, "provider_not_found", _NOT_FOUND)
     try:
         ep = _discover(p["issuer"], now)["authorization_endpoint"]
     except OidcError:

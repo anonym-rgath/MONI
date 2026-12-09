@@ -9,9 +9,10 @@ import sqlite3
 import time
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints
 
+from ..errors import ApiProblem
 from ..manager import db
 from . import audit, passwords
 from .deps import Principal, client_ip, require_scope, require_stage
@@ -62,7 +63,7 @@ class PasswordBody(_Body):
 def _throttle(request: Request, now: int) -> None:
     wait = request.app.state.throttle.retry_after(throttle_key(request), now)
     if wait is not None:
-        raise HTTPException(429, "Too many failed attempts, please try again later", headers={"Retry-After": str(wait)})
+        raise ApiProblem(429, "rate_limited", "Too many failed attempts, please try again later", headers={"Retry-After": str(wait)})
 
 
 def _set_cookie(response: Response, plain: str) -> None:
@@ -89,7 +90,7 @@ def _factor_failed(request: Request, conn: sqlite3.Connection, user: User, sessi
         audit.record(conn, _actor(user), "login.locked", target=user.email, ip=ip, now=now)
     if locked or already_locked:
         SessionStore(conn, request.app.state.settings).delete(session.id_hash)
-    raise HTTPException(401, _FAILED)
+    raise ApiProblem(401, "sign_in_failed", _FAILED)
 
 
 def _check_factor(request, conn, user, session, now, action, ok) -> None:
@@ -111,17 +112,17 @@ def _email_or_none(raw: str) -> str | None:
 def _no_reenrol(session: Session, user: User) -> None:
     """P3-R3: an old enroll session must not replace an active TOTP without a second factor."""
     if session.stage == "enroll" and user.totp_enabled:
-        raise HTTPException(401, _FAILED)
+        raise ApiProblem(401, "sign_in_failed", _FAILED)
 
 
 def _browser(principal: Principal) -> None:
     if principal.session is None:
-        raise HTTPException(400, "Only possible when signed in through the browser")
+        raise ApiProblem(400, "browser_session_only", "Only possible when signed in through the browser")
 
 
 def _local(user: User) -> None:
     if user.kind != "local":
-        raise HTTPException(400, "Only possible for local accounts")
+        raise ApiProblem(400, "local_account_only", "Only possible for local accounts")
 
 
 @router.get("/setup")
@@ -137,23 +138,23 @@ def setup(request: Request, response: Response, body: SetupBody):
     now = int(time.time())
     expected = request.app.state.setup_hash
     if expected is None:
-        raise HTTPException(409, "Initial setup is already complete")
+        raise ApiProblem(409, "setup_complete", "Initial setup is already complete")
     _throttle(request, now)
     if not hmac.compare_digest(hashlib.sha256(body.setup_token.encode("utf-8", "surrogatepass")).digest(), expected):
         request.app.state.throttle.fail(throttle_key(request), now)
-        raise HTTPException(403, "Setup token is invalid")
+        raise ApiProblem(403, "setup_token_invalid", "Setup token is invalid")
     ip = client_ip(request)
     with db.request_conn(request) as conn:
         users = UserStore(conn, request.app.state.box)
         try:
             with users._tx(immediate=True):  # count and create atomically: concurrent setups yield exactly one admin
                 if users.count():
-                    raise HTTPException(409, "Initial setup is already complete")
+                    raise ApiProblem(409, "setup_complete", "Initial setup is already complete")
                 user = users.create(body.email, body.name, "admin", "local", body.password, now)
                 _, plain = SessionStore(conn, request.app.state.settings).create(user.id, "enroll", now, ip)
                 audit.record(conn, "setup", "setup.admin_created", target=user.email, ip=ip, now=now)
         except (ValueError, Conflict) as e:  # texts never name the password
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
     request.app.state.setup_hash = None
     _set_cookie(response, plain)
     return {"stage": "enroll"}
@@ -188,11 +189,11 @@ def login(request: Request, response: Response, body: LoginBody):
             audit.record(conn, actor, "login.failure", target=target, ip=ip, now=now)
             if locked:
                 audit.record(conn, actor, "login.locked", target=target, ip=ip, now=now)
-            raise HTTPException(401, _FAILED)
+            raise ApiProblem(401, "sign_in_failed", _FAILED)
         if users.enroll_expired(user, now):  # N8: same response as a wrong password, reason only in the audit
             request.app.state.throttle.fail(throttle_key(request), now)
             audit.record(conn, _actor(user), "login.enroll_expired", target=user.email, ip=ip, now=now)
-            raise HTTPException(401, _FAILED)
+            raise ApiProblem(401, "sign_in_failed", _FAILED)
         stage = "mfa" if user.totp_enabled else "enroll"  # reset counters only after the second factor
         _, plain = SessionStore(conn, request.app.state.settings).create(user.id, stage, now, ip)
     _set_cookie(response, plain)
@@ -252,7 +253,7 @@ def totp_confirm(request: Request, response: Response, body: CodeBody, auth=Depe
         codes = users.confirm_totp(user.id, body.code, now)
         if codes is None:  # a typo during setup does not count toward the account lock, only toward IP throttling
             request.app.state.throttle.fail(throttle_key(request), now)
-            raise HTTPException(401, _FAILED)
+            raise ApiProblem(401, "sign_in_failed", _FAILED)
         audit.record(conn, _actor(user), "totp.enabled", target=user.email, ip=ip, now=now)
         if session.stage == "enroll":
             sessions = SessionStore(conn, request.app.state.settings)
@@ -286,7 +287,7 @@ def logout(request: Request, auth=Depends(require_stage("mfa", "enroll", "full")
 def _account(request: Request, principal: Principal, conn: sqlite3.Connection) -> User:
     user = UserStore(conn, request.app.state.box).get(principal.user_id)
     if user is None:
-        raise HTTPException(401, "Not signed in")
+        raise ApiProblem(401, "not_signed_in", "Not signed in")
     _local(user)
     return user
 
@@ -304,7 +305,7 @@ def change_password(request: Request, body: PasswordBody, principal: Principal =
         try:
             pw_hash = users.prepare_password(user.id, body.new_password)  # before the write lock
         except ValueError as e:  # rule texts never name the password
-            raise HTTPException(422, str(e)) from None
+            raise ApiProblem(422, "invalid_input", str(e)) from None
         with users._tx(immediate=True):  # password, sessions and audit together or not at all
             users.store_password(user.id, pw_hash)
             SessionStore(conn, request.app.state.settings).delete_for_user(user.id, keep=principal.session.id_hash)

@@ -16,7 +16,8 @@ from moni.auth.users import UserStore
 from moni.manager import db
 
 SETUP = {"email": "admin@example.org", "name": "Admin", "password": "Ein-sicheres-Passwort-1"}
-FAIL = {"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "Sign-in failed"}
+FAIL = {"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "Sign-in failed",
+        "code": "sign_in_failed"}
 NEW_PW = "Brand-new-password-42"
 
 
@@ -586,3 +587,11 @@ def test_darstellung_am_konto(mgr_client, mgr_app, make_user, login_cookie):
     assert mgr_client.put(url, json={"darstellung": "dunkel"}, headers={"X-CSRF-Token": csrf}).status_code == 204
     use(mgr_client, b)  # applies to the account, so also in the other session
     assert mgr_client.get("/api/v1/auth/session").json()["user"]["darstellung"] == "dunkel"
+
+
+def test_problem_has_code(mgr_client, make_user):
+    u = make_user("viewer")
+    assert login(mgr_client, u.email, "wrong-wrong-wrong-1").json()["code"] == "sign_in_failed"
+    assert mgr_client.post("/api/v1/auth/login", json={}).json()["code"] == "invalid_parameters"
+    r = mgr_client.get("/api/v1/does-not-exist")
+    assert r.status_code == 404 and "code" not in r.json()  # FastAPI's own errors carry no code

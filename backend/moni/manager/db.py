@@ -5,7 +5,9 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from fastapi import Request
+
+from moni.errors import ApiProblem
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
@@ -57,7 +59,7 @@ def request_conn(request: Request):
     except sqlite3.OperationalError as e:  # poller cycle or CLI holds the write lock longer than busy_timeout
         if "locked" not in str(e) and "busy" not in str(e):
             raise
-        raise HTTPException(503, "Database is busy right now, please try again",
+        raise ApiProblem(503, "database_busy", "Database is busy right now, please try again",
                             headers={"Retry-After": "5"}) from None
 
 

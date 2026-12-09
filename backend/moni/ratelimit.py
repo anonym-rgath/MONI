@@ -36,5 +36,5 @@ class RateLimitMiddleware:
         retry = self._check(client[0] if client else "unknown")
         if retry is None:
             return await self.app(scope, receive, send)
-        resp = problem(429, "Too many requests", headers={"Retry-After": str(retry)})
+        resp = problem(429, "Too many requests", code="rate_limited", headers={"Retry-After": str(retry)})
         await resp(scope, receive, send)
