@@ -22,6 +22,10 @@ nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öf
 
 - Übersicht: Der Diagramm-Umschalter bietet CPU/RAM/Speicher/Netzwerk, dazu die neue Kennzahl „Netzwerk“.
 
+### Sicherheit
+
+- Images ziehen glibc (`libc6`, `libc-bin`) aus dem Debian-Update (CVE-2026-136270).
+
 ### Hinweis
 
 - Agents auf 2.1 liefern die neuen Werte nicht; sie erscheinen als „keine Daten“ bzw. „nicht verfügbar“, alles andere funktioniert weiter.

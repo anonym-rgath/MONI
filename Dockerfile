@@ -14,9 +14,10 @@ FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916
 
 WORKDIR /app
 
-# Fixes aus Debian-Updates, die noch nicht im Basis-Image liegen (zlib1g, libzstd1: CVE-2026-124851; OpenSSL: CVE-2026-107494);
+# Fixes aus Debian-Updates, die noch nicht im Basis-Image liegen (zlib1g, libzstd1: CVE-2026-124851; OpenSSL: CVE-2026-107494;
+# glibc: CVE-2026-136270);
 # entfällt mit einem neueren Digest
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy \
+RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
 
 # pip und setuptools werden zur Laufzeit nicht gebraucht; ohne sie entfallen ihre mitgelieferten Abhängigkeiten (Trivy)
@@ -53,6 +54,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     nginx \
     supervisor \
     curl \
+    libc6 \
+    libc-bin \
     zlib1g \
     libzstd1 \
     libssl3t64 \
