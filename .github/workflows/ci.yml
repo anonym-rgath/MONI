@@ -275,9 +275,9 @@ jobs:
           python3 scripts/ci/pair_smoke.py https://127.0.0.1:8443 "$CODE" https://moni-agent:9810 "$RUNNER_TEMP/ci-recovery"
           sleep 5
           agent logs moni-agent > agent.log
-          grep -qF "Agent gekoppelt" agent.log
-          # Das Kopplungs-Token wird nach der Kopplung nicht erneut geloggt (Zeilen nach "Agent gekoppelt")
-          awk '/Agent gekoppelt/{f=1} f' agent.log > after-pairing.log
+          grep -qF "Agent paired" agent.log
+          # Das Kopplungs-Token wird nach der Kopplung nicht erneut geloggt (Zeilen nach "Agent paired")
+          awk '/Agent paired/{f=1} f' agent.log > after-pairing.log
           if grep -qF "moni-pair-v1:" after-pairing.log; then echo "FAIL: Kopplungscode nach der Kopplung im Log"; exit 1; fi
           # Auch nach einem Neustart des gekoppelten Agents wird der Code nicht erneut geloggt (nur neue Logzeilen prüfen)
           LINES_BEFORE=$(wc -l < agent.log)
