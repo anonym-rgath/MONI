@@ -204,7 +204,9 @@ def create_server(request: Request, body: NewServer, p: Principal = admin):
         except ValueError as e:
             raise ApiProblem(422, "invalid_input", str(e)) from None
         except PairingError as e:
-            raise ApiProblem(e.status, "pairing_failed", e.message) from None
+            # 401 = the agent rejected the pairing token: same code as the agent itself, so the UI keeps the session
+            code = "pairing_token_invalid" if e.status == 401 else "pairing_failed"
+            raise ApiProblem(e.status, code, e.message) from None
         audit.record(conn, p.actor, "server.added", target=s.name, ip=client_ip(request),
                      details={"url": s.url, "security": s.security, "header_names": s.header_names})
         return _out(conn, s)

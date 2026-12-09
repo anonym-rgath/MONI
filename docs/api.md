@@ -86,8 +86,8 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `not_signed_in` | 401 | Not signed in |
 | `oidc_consumer_issuer` | 422 | Microsoft: tenant-specific issuer URL required |
 | `paired_only` | 422 | Paired servers only |
-| `pairing_failed` | 409/500/502 | Pairing failed (`detail` names the reason) |
-| `pairing_token_invalid` | 401 | Pairing token invalid |
+| `pairing_failed` | 409/500/502/504 | Pairing failed (`detail` names the reason) |
+| `pairing_token_invalid` | 401 | Pairing token invalid (agent and `POST /api/v1/servers`) |
 | `permission_denied` | 403 | Role not sufficient |
 | `provider_not_found` | 404 | SSO provider unknown |
 | `provider_unreachable` | 422 | SSO provider unreachable |
