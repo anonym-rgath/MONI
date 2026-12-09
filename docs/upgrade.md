@@ -30,6 +30,20 @@ version because clients and receivers that compare texts break. Coming from 2.1.
   were English before and stay unchanged.
 - **Logs:** log messages are English. Searches for German phrases (e.g. for the setup token) must be adapted.
 
+### Addresses in the interface
+
+The pages have English addresses, for example `/admin/roles` instead of `/verwaltung/rollen`. Old addresses from
+bookmarks and links redirect to the new page, including the query parameters (`abgelaufen` → `expired`, `weiter` →
+`next`, `koppeln` → `pair`, `abmeldung` → `signout`). Unknown addresses lead to the overview as before.
+
+| Up to 2.2.x | From 3.0.0 |
+|---|---|
+| `/verwaltung/server`, `benutzer`, `rollen`, `tokens`, `audit`, `anmeldung` | `/admin/servers`, `users`, `roles`, `tokens`, `audit`, `sso` |
+| `/alarme`, `/alarme/verlauf`, `regeln`, `kanaele` | `/alerts`, `/alerts/history`, `rules`, `channels` |
+| `/konto`, `/konto/sicherheit`, `einstellungen` | `/account`, `/account/security`, `settings` |
+| `/server/<id>/container`, `dateisysteme`, `netzwerk`, `alarme` | `/server/<id>/containers`, `file-systems`, `network`, `alerts` |
+| `/einrichtung`, `/einrichtung/zwei-faktor`, `/login/zweiter-faktor` | `/setup`, `/setup/two-factor`, `/login/second-factor` |
+
 ### Email subjects and event words
 
 Adjust mail filters that match on the subject or the text:
