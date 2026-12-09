@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import type { Session } from '../api/typen'
+import type { Session } from '../api/types'
 
 export const BASIS = '/api/v1'
 

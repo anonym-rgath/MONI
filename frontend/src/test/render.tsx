@@ -4,9 +4,9 @@ import { useState, type ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { api, type ApiFehler } from '../api/client'
 import { Routen } from '../App'
-import { SitzungProvider } from '../auth/Sitzung'
-import { FokusNachWechsel } from '../ui/FokusNachWechsel'
-import { DarstellungProvider } from '../ui/Darstellung'
+import { SitzungProvider } from '../auth/Session'
+import { FokusNachWechsel } from '../ui/FocusOnNavigate'
+import { DarstellungProvider } from '../ui/Appearance'
 
 function Ort() {
   const { pathname, search } = useLocation()

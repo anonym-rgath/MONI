@@ -1,4 +1,4 @@
-import type { Alarm, Kanal, Regel, Server, Session, Snapshot } from '../api/typen'
+import type { Alarm, Kanal, Regel, Server, Session, Snapshot } from '../api/types'
 
 const benutzer = { id: 1, email: 'robin@example.test', name: 'Robin', kind: 'local', totp_enabled: true } as const
 

@@ -1,7 +1,7 @@
 import { toDataURL } from 'qrcode'
 import { useEffect, useState } from 'react'
-import { t } from '../texte/en'
-import { Hinweis } from './Hinweis'
+import { t } from '../strings/en'
+import { Hinweis } from './Notice'
 
 // QR-Code (nur als data:-Bild im Speicher) und Secret zum Abtippen; gemeinsam für die Ersteinrichtung und das Wechseln im Konto.
 export function QrSecret({ secret, uri }: { secret: string; uri: string }) {
