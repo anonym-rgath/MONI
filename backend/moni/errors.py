@@ -1,4 +1,4 @@
-"""RFC 9457 Problem Details fuer alle Fehlerantworten."""
+"""RFC 9457 problem details for all error responses."""
 import logging
 from http import HTTPStatus
 
@@ -16,7 +16,7 @@ def problem(status: int, detail: str, title: str | None = None, headers: dict | 
         try:
             title = HTTPStatus(status).phrase
         except ValueError:
-            title = "Fehler"
+            title = "Error"
     return JSONResponse({"type": "about:blank", "title": title, "status": status, "detail": detail},
                         status_code=status, media_type=PROBLEM, headers=headers)
 
@@ -29,9 +29,9 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError):
         fields = sorted({str(e["loc"][-1]) for e in exc.errors() if e.get("loc")})
-        return problem(422, "Ungültige oder fehlende Parameter: " + ", ".join(fields))
+        return problem(422, "Invalid or missing parameters: " + ", ".join(fields))
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception):
-        log.error("Unbehandelter Fehler (%s) bei %s", type(exc).__name__, request.url.path)
-        return problem(500, "Interner Fehler")
+        log.error("Unhandled error (%s) at %s", type(exc).__name__, request.url.path)
+        return problem(500, "Internal error")

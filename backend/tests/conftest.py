@@ -1,13 +1,13 @@
 import os
 import sys
 
-# backend/ in den Importpfad legen, damit `import moni` funktioniert,
-# egal von wo pytest gestartet wird.
+# put backend/ on the import path so `import moni` works,
+# no matter where pytest is started from.
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-# --- gemeinsame Fixtures fuer API-Tests -----------------------------------
+# --- shared fixtures for API tests -----------------------------------------
 from datetime import datetime, timezone  # noqa: E402
 
 import pytest  # noqa: E402
@@ -55,7 +55,7 @@ def auth(_token_pair):
 @pytest.fixture
 def collector(settings):
     from moni.collector import Collector
-    return Collector(settings, client=object())  # nicht gestartet
+    return Collector(settings, client=object())  # not started
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ def measured(collector, monkeypatch):
 
 
 @pytest.fixture
-def client(settings, collector, token):  # token: stellt sicher, dass `auth` und die Token-Datei zusammenpassen
+def client(settings, collector, token):  # token: makes sure `auth` and the token file match
     from fastapi.testclient import TestClient
     from moni.app import create_app
     return TestClient(create_app(settings, collector))
@@ -75,7 +75,7 @@ def client(settings, collector, token):  # token: stellt sicher, dass `auth` und
 
 @pytest.fixture
 def agent_tls_server(tmp_path):
-    """Echter Agent mit TLS (ungekoppelt) in einem Thread, gebaut wie in __main__; mit Hilfsroute /_test/peer."""
+    """Real agent with TLS (unpaired) in a thread, built as in __main__; with the helper route /_test/peer."""
     import socket
     import threading
     import time
@@ -95,7 +95,7 @@ def agent_tls_server(tmp_path):
                            "MONI_PORT": str(port), "MONI_RATE_LIMIT_PER_MINUTE": "10000"})
     state = TlsState(tmp_path)
     state.ensure(utcnow())
-    server = build_agent_server(s, state, collector=Collector(s, client=object()))  # Collector nicht gestartet
+    server = build_agent_server(s, state, collector=Collector(s, client=object()))  # collector not started
     app = server.config.app
 
     @app.get("/_test/peer")
@@ -121,7 +121,7 @@ def agent_tls_server(tmp_path):
 
 @pytest.fixture
 def manager_pki(tmp_path):
-    """Manager-CA und Client-Zertifikat in eigenem Verzeichnis (agent_tls_server nutzt tmp_path/tls)."""
+    """Manager CA and client certificate in their own directory (agent_tls_server uses tmp_path/tls)."""
     from moni.manager.ca import ManagerPki
     from moni.secretbox import SecretBox, generate_key
     from moni.timeutil import utcnow
@@ -133,7 +133,7 @@ def manager_pki(tmp_path):
 
 
 def code_at(secret, t):
-    """TOTP-Code (6 Stellen, 30 s, SHA-1) für ein Base32-Secret zum Zeitpunkt t; für alle Auth-Tests."""
+    """TOTP code (6 digits, 30 s, SHA-1) for a base32 secret at time t; for all auth tests."""
     import base64
 
     from cryptography.hazmat.primitives.hashes import SHA1
@@ -142,12 +142,12 @@ def code_at(secret, t):
     return TOTP(key, 6, SHA1(), 30, enforce_key_length=False).generate(t).decode()
 
 
-# --- Manager-Fixtures (Benutzer, Sessions) ----------------------------------
+# --- manager fixtures (users, sessions) -------------------------------------
 TEST_PASSWORD = "Test-Passwort-123"
 
 
 class Dummy:
-    """Ersatz für Collector/Poller: wird nicht gestartet."""
+    """Stand-in for Collector/Poller: is not started."""
 
     def start(self):
         pass
@@ -179,7 +179,7 @@ def mgr_app(mgr_settings):
 @pytest.fixture
 def mgr_client(mgr_app):
     from fastapi.testclient import TestClient
-    return TestClient(mgr_app, base_url="https://testserver")  # sonst schickt der Client Secure-Cookies nicht mit
+    return TestClient(mgr_app, base_url="https://testserver")  # otherwise the client does not send secure cookies
 
 
 @pytest.fixture

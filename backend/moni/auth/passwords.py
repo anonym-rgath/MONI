@@ -4,7 +4,7 @@ import threading
 from cryptography.exceptions import InvalidKey
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
-# OWASP-Mindestwerte für Argon2id (P3-D1); reicht auch für den Pi
+# OWASP minimum values for Argon2id (P3-D1); good enough for the Pi too
 _MEMORY_KIB, _ITERATIONS, _LANES = 19456, 2, 1
 MIN_LEN, MAX_LEN = 12, 256
 
@@ -18,7 +18,7 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, phc: str) -> bool:
-    """Wirft nie: kaputte oder fremde Hashes gelten als falsches Passwort."""
+    """Never raises: broken or foreign hashes count as a wrong password."""
     if not isinstance(phc, str) or not phc.startswith("$argon2id$"):
         return False
     try:
@@ -29,7 +29,7 @@ def verify_password(password: str, phc: str) -> bool:
 
 
 def dummy_verify(password: str) -> None:
-    """Gleicher Zeitaufwand für unbekannte Konten wie für echte Prüfungen."""
+    """Same time cost for unknown accounts as for real checks."""
     global _dummy
     with _dummy_lock:
         if _dummy is None:
@@ -40,11 +40,11 @@ def dummy_verify(password: str) -> None:
 def check_policy(password: str, email: str) -> None:
     try:
         password.encode()
-    except UnicodeEncodeError:  # lone surrogate aus JSON; die Original-Exception würde das Zeichen nennen
-        raise ValueError("Passwort enthält ungültige Zeichen") from None
+    except UnicodeEncodeError:  # lone surrogate from JSON; the original exception would name the character
+        raise ValueError("Password contains invalid characters") from None
     if len(password) < MIN_LEN:
-        raise ValueError(f"Passwort muss mindestens {MIN_LEN} Zeichen lang sein")
+        raise ValueError(f"Password must be at least {MIN_LEN} characters long")
     if len(password) > MAX_LEN:
-        raise ValueError(f"Passwort darf höchstens {MAX_LEN} Zeichen lang sein")
+        raise ValueError(f"Password must be at most {MAX_LEN} characters long")
     if password.casefold() == email.casefold():
-        raise ValueError("Passwort darf nicht der E-Mail-Adresse entsprechen")
+        raise ValueError("Password must not match the email address")

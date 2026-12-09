@@ -90,8 +90,8 @@ def test_delete_and_purge_expired(sessions, user_id):
     a, pa = sessions.create(user_id, "full", 0, None)
     sessions.delete(a.id_hash)
     assert sessions.get(pa, 1) is None
-    sessions.create(user_id, "full", 0, None)      # abgelaufen bei 4000
-    sessions.create(user_id, "mfa", 3900, None)    # noch gültig bei 4000
+    sessions.create(user_id, "full", 0, None)      # expired at 4000
+    sessions.create(user_id, "mfa", 3900, None)    # still valid at 4000
     sessions.create(user_id, "full", 3900, None)
     assert sessions.purge_expired(4000) == 1 and _count(sessions) == 2
 

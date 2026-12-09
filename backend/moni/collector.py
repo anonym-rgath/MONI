@@ -1,4 +1,4 @@
-"""Sammler: Rohmessung, reine Ableitung (derive) und Ringpuffer."""
+"""Collector: raw measurement, pure derivation (derive) and ring buffer."""
 import logging
 import threading
 from collections import deque
@@ -43,14 +43,14 @@ def _rate(prev: int | None, cur: int | None, elapsed: float) -> float | None:
 
 
 def derive(prev: dict | None, cur: dict) -> dict:
-    """Reine Funktion: baut aus zwei Rohmessungen den Snapshot (Vertrag für alle Pakete)."""
+    """Pure function: builds the snapshot from two raw measurements (contract for all packages)."""
     elapsed = (cur["taken_at"] - prev["taken_at"]).total_seconds() if prev else 0
     h = cur["host"]
     warnings = list(cur["warnings"])
 
     usage = hostmod.cpu_percent(prev["cpu_times"], cur["cpu_times"]) if prev else None
     if prev is None:
-        warnings.append("CPU-Last noch nicht berechenbar")
+        warnings.append("CPU load cannot be computed yet")
 
     prev_net = (prev or {}).get("net") or {}
     network = None
@@ -73,12 +73,12 @@ def derive(prev: dict | None, cur: dict) -> dict:
         out["tx_bytes_per_second"] = _rate(before["tx_bytes"], c["tx_bytes"], elapsed) if before else None
         containers.append(out)
 
-    for ok, text in ((h["memory"]["available"], "Host-Speicher nicht lesbar"),
-                     (h["filesystems"] is not None, "Dateisysteme nicht lesbar"),
-                     (cur["net"] is not None, "Netzwerk nicht lesbar"),
-                     (h["tcp"] is not None, "TCP-Verbindungen nicht lesbar"),
-                     (h["load"]["available"], "Load Average nicht lesbar"),
-                     (h["temperature"]["available"], "Temperatur nicht lesbar")):
+    for ok, text in ((h["memory"]["available"], "Host memory not readable"),
+                     (h["filesystems"] is not None, "File systems not readable"),
+                     (cur["net"] is not None, "Network not readable"),
+                     (h["tcp"] is not None, "TCP connections not readable"),
+                     (h["load"]["available"], "Load average not readable"),
+                     (h["temperature"]["available"], "Temperature not readable")):
         if not ok:
             warnings.append(text)
 
@@ -112,7 +112,7 @@ class Collector:
         snap = derive(self._prev_raw, cur)
         self._prev_raw = cur
         with self._lock:
-            self._buffer.append((cur["taken_at"].replace(microsecond=0), snap))  # wie der emittierte Zeitstempel
+            self._buffer.append((cur["taken_at"].replace(microsecond=0), snap))  # like the emitted timestamp
         return snap
 
     def latest(self) -> dict | None:
@@ -128,8 +128,8 @@ class Collector:
     def _run_one_cycle(self) -> None:
         try:
             self.collect_once()
-        except Exception:  # Sicherheitsnetz: der Sammel-Thread darf nie sterben
-            log.exception("Messzyklus fehlgeschlagen")
+        except Exception:  # safety net: the collector thread must never die
+            log.exception("Measurement cycle failed")
 
     def _loop(self) -> None:
         while True:

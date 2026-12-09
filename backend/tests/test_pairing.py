@@ -1,4 +1,4 @@
-"""Kopplung Manager → Agent per Code, Fingerabdruck-Pinning und CSR (D2), gegen einen echten TLS-Agent."""
+"""Pairing manager → agent via code, fingerprint pinning and CSR (D2), against a real TLS agent."""
 import json
 import logging
 from datetime import datetime, timezone
@@ -27,7 +27,7 @@ TOK = "B" * 43
 
 @pytest.fixture
 def spy(agent_tls_server, monkeypatch):
-    """Zählt jede Kopplungsanfrage, die die App des Agents erreicht (erste Prüfung in _pairing) und jede CSR."""
+    """Counts every pairing request that reaches the agent's app (first check in _pairing) and every CSR."""
     hits = []
     throttle, state = agent_tls_server.app.state.pairing_throttle, agent_tls_server.state
     real_retry, real_csr = throttle.retry_after, state.new_csr
@@ -54,10 +54,10 @@ def test_parse_code_valid():
 def test_parse_code_invalid(code):
     with pytest.raises(ValueError) as e:
         pairing.parse_code(code)
-    assert str(e.value) == "Kopplungscode ist ungültig" and e.value.__context__ is None
+    assert str(e.value) == "Pairing code is invalid" and e.value.__context__ is None
 
 
-# --- pair gegen echten Agent --------------------------------------------------
+# --- pair against a real agent ------------------------------------------------
 
 def test_pair_end_to_end_against_real_tls_agent(agent_tls_server, manager_pki):
     exp = pairing.pair(agent_tls_server.url, agent_tls_server.code, manager_pki, NOW, 5)
@@ -70,54 +70,54 @@ def test_pair_end_to_end_against_real_tls_agent(agent_tls_server, manager_pki):
 
 def test_pair_aborts_on_wrong_fingerprint_before_sending_token(agent_tls_server, manager_pki, spy):
     code = agent_tls_server.code.replace(agent_tls_server.fp, "A" * 43)
-    with pytest.raises(PairingError, match="Fingerabdruck") as e:
+    with pytest.raises(PairingError, match="fingerprint") as e:
         pairing.pair(agent_tls_server.url, code, manager_pki, NOW, 5)
-    assert e.value.message == "Fingerabdruck des Agents passt nicht zum Kopplungscode" and e.value.status == 502
+    assert e.value.message == "Agent fingerprint does not match the pairing code" and e.value.status == 502
     assert e.value.__context__ is None
-    assert spy == []  # Agent hat keine Anfrage gesehen
+    assert spy == []  # the agent saw no request
     assert not agent_tls_server.state.paired
-    pairing.pair(agent_tls_server.url, agent_tls_server.code, manager_pki, NOW, 5)  # Token ist noch gültig
+    pairing.pair(agent_tls_server.url, agent_tls_server.code, manager_pki, NOW, 5)  # the token is still valid
     assert spy == ["request", "csr", "request"]
 
 
 def test_pair_wrong_token_401_and_second_pair_409(agent_tls_server, manager_pki, spy):
     with pytest.raises(PairingError) as e:
         pairing.pair(agent_tls_server.url, _code_with(agent_tls_server, token=TOK), manager_pki, NOW, 5)
-    assert (e.value.status, e.value.message) == (401, "Kopplungs-Token ungültig") and e.value.__context__ is None
+    assert (e.value.status, e.value.message) == (401, "Invalid pairing token") and e.value.__context__ is None
     assert TOK not in repr(e.value) and spy == ["request"]
     pairing.pair(agent_tls_server.url, agent_tls_server.code, manager_pki, NOW, 5)
-    # gekoppelt: neues Zertifikat, also passenden Fingerabdruck einsetzen, damit die Anfrage den Agent erreicht
+    # paired: new certificate, so use the matching fingerprint so the request reaches the agent
     new_fp = pki.fingerprint(pki.load_cert((agent_tls_server.state.dir / "cert.pem").read_bytes()))
     with pytest.raises(PairingError) as e:
         pairing.pair(agent_tls_server.url, _code_with(agent_tls_server, fp=new_fp), manager_pki, NOW, 5)
-    assert (e.value.status, e.value.message) == (409, "Agent ist bereits gekoppelt")
+    assert (e.value.status, e.value.message) == (409, "Agent is already paired")
 
 
 def test_pair_no_reconnect_after_connection_close(agent_tls_server, manager_pki, spy, monkeypatch):
-    """Schließt der Agent nach /tls/csr die Verbindung, gibt es keine neue, ungeprüfte Verbindung für /tls/cert."""
+    """If the agent closes the connection after /tls/csr, there is no new, unchecked connection for /tls/cert."""
     import http.client
     real_begin, real_connect, connects = http.client.HTTPResponse.begin, http.client.HTTPSConnection.connect, []
 
     def begin(self):
         real_begin(self)
-        self.will_close = True  # wie "Connection: close" vom Agent
+        self.will_close = True  # like "Connection: close" from the agent
 
     monkeypatch.setattr(http.client.HTTPResponse, "begin", begin)
     monkeypatch.setattr(http.client.HTTPSConnection, "connect", lambda self: connects.append(1) or real_connect(self))
     with pytest.raises(PairingError) as e:
         pairing.pair(agent_tls_server.url, agent_tls_server.code, manager_pki, NOW, 5)
-    assert (e.value.status, e.value.message) == (502, "Agent nicht erreichbar") and e.value.__context__ is None
-    assert spy == ["request", "csr"] and connects == [1]  # /tls/cert hat keinen Peer erreicht, kein zweiter Handshake
+    assert (e.value.status, e.value.message) == (502, "Agent unreachable") and e.value.__context__ is None
+    assert spy == ["request", "csr"] and connects == [1]  # /tls/cert reached no peer, no second handshake
     assert not agent_tls_server.state.paired
 
 
 def test_pair_unreachable_agent(manager_pki):
     import socket
     with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))  # gebunden, aber kein listen
+        s.bind(("127.0.0.1", 0))  # bound, but no listen
         with pytest.raises(PairingError) as e:
             pairing.pair(f"https://127.0.0.1:{s.getsockname()[1]}", f"moni-pair-v1:{FP}:{TOK}", manager_pki, NOW, 0.5)
-    assert (e.value.status, e.value.message) == (502, "Agent nicht erreichbar") and e.value.__context__ is None
+    assert (e.value.status, e.value.message) == (502, "Agent unreachable") and e.value.__context__ is None
 
 
 def test_mtls_server_uses_no_bearer_and_checks_hostname(agent_tls_server, manager_pki):
@@ -130,13 +130,13 @@ def test_mtls_server_uses_no_bearer_and_checks_hostname(agent_tls_server, manage
     ctx = manager_pki.client_context()
     assert AgentClient(agent_tls_server.url, "", {}, 5, ssl_context=ctx).get("/_test/auth") == {"authorization": None}
     port = urlsplit(agent_tls_server.url).port
-    with pytest.raises(AgentError) as e:  # SAN ist 127.0.0.1, nicht localhost
+    with pytest.raises(AgentError) as e:  # the SAN is 127.0.0.1, not localhost
         AgentClient(f"https://localhost:{port}", "", {}, 5, ssl_context=ctx).get("/api/v1/info")
-    assert (e.value.message, e.value.fatal) == ("TLS-Prüfung des Agents fehlgeschlagen", True)
+    assert (e.value.message, e.value.fatal) == ("Agent TLS verification failed", True)
     assert e.value.__context__ is None
-    with pytest.raises(AgentError) as e:  # Token-Modus mit https: System-Vertrauensspeicher kennt die Moni-CA nicht
+    with pytest.raises(AgentError) as e:  # token mode with https: the system trust store does not know the Moni CA
         AgentClient(agent_tls_server.url, "t", {}, 5).get("/api/v1/info")
-    assert (e.value.message, e.value.fatal) == ("TLS-Prüfung des Agents fehlgeschlagen", True)
+    assert (e.value.message, e.value.fatal) == ("Agent TLS verification failed", True)
 
 
 # --- API ----------------------------------------------------------------------
@@ -167,7 +167,7 @@ def _audit(api):
 
 def test_api_add_by_pairing_code_and_by_token(api, agent_tls_server, caplog):
     caplog.set_level(logging.DEBUG)
-    code = _code_with(agent_tls_server, url=agent_tls_server.url)  # URL steckt im Code
+    code = _code_with(agent_tls_server, url=agent_tls_server.url)  # the URL is in the code
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": code})
     assert r.status_code == 201, r.text
     d = r.json()
@@ -175,17 +175,17 @@ def test_api_add_by_pairing_code_and_by_token(api, agent_tls_server, caplog):
     exp = datetime.fromisoformat(d["cert_not_after"])
     assert exp.tzinfo is not None and exp > datetime.now(timezone.utc)
     assert agent_tls_server.state.paired
-    r = api.post("/api/v1/servers", json={"name": "sau", "url": "https://sau.example", "token": "geheim-t"})
+    r = api.post("/api/v1/servers", json={"name": "sau", "url": "https://sau.example", "token": "s3cr3t-t"})
     assert r.status_code == 201 and r.json()["security"] == "token" and r.json()["cert_not_after"] is None
-    assert "Server sau ohne mTLS angelegt (schwächere Variante, nur hinter vertrauenswürdigem Proxy)" in [
+    assert "Server sau added without mTLS (weaker variant, only behind a trusted proxy)" in [
         rec.getMessage() for rec in caplog.records if rec.levelno == logging.WARNING]
-    assert "Server pi ohne mTLS" not in caplog.text
+    assert "Server pi added without mTLS" not in caplog.text
     assert _audit(api) == [{"url": agent_tls_server.url, "security": "mtls", "header_names": []},
                            {"url": "https://sau.example", "security": "token", "header_names": []}]
     listed = api.get("/api/v1/servers").text
     secret = code.split(":")[2]
     for text in (listed, caplog.text, json.dumps(_audit(api))):
-        assert secret not in text and "geheim-t" not in text
+        assert secret not in text and "s3cr3t-t" not in text
 
 
 def test_api_pairing_with_url_in_body(api, agent_tls_server):
@@ -199,7 +199,7 @@ def test_api_pairing_url_compare_ignores_trailing_slash(api, agent_tls_server): 
     assert r.status_code == 201, r.text
 
 
-_EITHER = "Entweder token oder pairing_code angeben"
+_EITHER = "Specify either token or pairing_code"
 
 
 @pytest.mark.parametrize("make,detail", [
@@ -207,16 +207,16 @@ _EITHER = "Entweder token oder pairing_code angeben"
     (lambda s: {"name": "x", "url": s.url}, _EITHER),
     (lambda s: {"name": "x", "pairing_code": s.code, "url": s.url, "headers": {"A": "b"}}, _EITHER),
     (lambda s: {"name": "x", "pairing_code": s.code + ":https://other.example:1", "url": s.url},
-     "URL im Kopplungscode passt nicht"),
-    (lambda s: {"name": "x", "pairing_code": s.code}, "URL fehlt"),
+     "URL in the pairing code does not match"),
+    (lambda s: {"name": "x", "pairing_code": s.code}, "URL missing"),
     (lambda s: {"name": "x", "pairing_code": s.code, "url": s.url + "/moni"},
-     "URL darf für gekoppelte Server keinen Pfad haben"),
-    (lambda s: {"name": "x", "pairing_code": s.code + ":" + s.url + "/a/"}, "URL darf für gekoppelte Server keinen Pfad haben"),
-    (lambda s: {"name": "x", "pairing_code": s.code, "url": "http://127.0.0.1:1"}, "mTLS braucht eine https://-URL"),
-    (lambda s: {"name": "x", "pairing_code": s.code + ":http://127.0.0.1:1"}, "mTLS braucht eine https://-URL"),
-    (lambda s: {"name": "x", "pairing_code": "kaputt", "url": s.url}, "Kopplungscode ist ungültig"),
-    (lambda s: {"name": "", "pairing_code": s.code, "url": s.url}, "Name muss 1 bis 64 Zeichen lang sein"),
-    (lambda s: {"name": "x", "token": "t"}, "URL fehlt"),
+     "URL must not have a path for paired servers"),
+    (lambda s: {"name": "x", "pairing_code": s.code + ":" + s.url + "/a/"}, "URL must not have a path for paired servers"),
+    (lambda s: {"name": "x", "pairing_code": s.code, "url": "http://127.0.0.1:1"}, "mTLS requires an https:// URL"),
+    (lambda s: {"name": "x", "pairing_code": s.code + ":http://127.0.0.1:1"}, "mTLS requires an https:// URL"),
+    (lambda s: {"name": "x", "pairing_code": "broken", "url": s.url}, "Pairing code is invalid"),
+    (lambda s: {"name": "", "pairing_code": s.code, "url": s.url}, "Name must be 1 to 64 characters long"),
+    (lambda s: {"name": "x", "token": "t"}, "URL missing"),
 ])
 def test_api_body_shapes(api, agent_tls_server, spy, make, detail):
     r = api.post("/api/v1/servers", json=make(agent_tls_server))
@@ -238,41 +238,41 @@ def test_api_rejects_bad_pairing_fields(api, body):
 def test_api_pairing_errors_map_to_status(api, agent_tls_server, spy):
     bad_fp = agent_tls_server.code.replace(agent_tls_server.fp, FP)
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": bad_fp, "url": agent_tls_server.url})
-    assert (r.status_code, r.json()["detail"]) == (502, "Fingerabdruck des Agents passt nicht zum Kopplungscode")
+    assert (r.status_code, r.json()["detail"]) == (502, "Agent fingerprint does not match the pairing code")
     assert spy == []
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": _code_with(agent_tls_server, token=TOK),
                                           "url": agent_tls_server.url})
-    assert (r.status_code, r.json()["detail"]) == (401, "Kopplungs-Token ungültig") and TOK not in r.text
+    assert (r.status_code, r.json()["detail"]) == (401, "Invalid pairing token") and TOK not in r.text
     assert api.get("/api/v1/servers").json() == [] and _audit(api) == []
 
 
 def test_api_pairing_refuses_taken_name_before_contacting_agent(api, agent_tls_server, spy):
     assert api.post("/api/v1/servers", json={"name": "pi", "url": "https://a", "token": "t"}).status_code == 201
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": agent_tls_server.code, "url": agent_tls_server.url})
-    assert (r.status_code, r.json()["detail"]) == (422, "Name ist bereits vergeben") and spy == []
+    assert (r.status_code, r.json()["detail"]) == (422, "Name is already taken") and spy == []
 
 
-# --- lokale Fehler und Kontrollabruf (P4-R4c/d) --------------------------------
+# --- local errors and control request (P4-R4c/d) -------------------------------
 
 def test_unreadable_manager_keys_fail_before_contacting_agent(api, agent_tls_server, manager_pki, spy):
-    (manager_pki.dir / "ca.key.enc").write_text("kaputt")
+    (manager_pki.dir / "ca.key.enc").write_text("broken")
     with pytest.raises(PairingError) as e:
         pairing.pair(agent_tls_server.url, agent_tls_server.code, manager_pki, NOW, 5)
-    assert (e.value.status, e.value.message) == (500, "Manager-Zertifikate nicht lesbar") and e.value.__context__ is None
+    assert (e.value.status, e.value.message) == (500, "Manager certificates not readable") and e.value.__context__ is None
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": agent_tls_server.code, "url": agent_tls_server.url})
-    assert (r.status_code, r.json()["detail"]) == (500, "Manager-Zertifikate nicht lesbar")
+    assert (r.status_code, r.json()["detail"]) == (500, "Manager certificates not readable")
     assert spy == [] and not agent_tls_server.state.paired
 
 
-_PAIRED_BUT = ("Agent wurde gekoppelt, antwortet aber nicht wie erwartet – am Agent 'python -m moni.cli pair reset' "
-               "ausführen und neu koppeln")
+_PAIRED_BUT = ("Agent was paired but does not respond as expected – run 'python -m moni.cli pair reset' "
+               "on the agent and pair again")
 
 
 @pytest.mark.parametrize("answer,reason", [
-    (AgentError("TLS-Prüfung des Agents fehlgeschlagen", fatal=True), "TLS-Prüfung des Agents fehlgeschlagen"),
-    (AgentError("Agent lehnt Token ab", fatal=True), "TLS-Prüfung des Agents fehlgeschlagen"),
-    (AgentError("Agent antwortet mit HTTP 500"), "Agent nicht erreichbar"),
-    ({"paired": False}, "Agent bestätigt die Kopplung nicht"),
+    (AgentError("Agent TLS verification failed", fatal=True), "Agent TLS verification failed"),
+    (AgentError("Agent rejects the token", fatal=True), "Agent TLS verification failed"),
+    (AgentError("Agent responds with HTTP 500"), "Agent unreachable"),
+    ({"paired": False}, "Agent does not confirm the pairing"),
 ])
 def test_failed_control_call_after_pairing_hints_reset(api, agent_tls_server, monkeypatch, caplog, answer, reason):
     class Control:
@@ -287,11 +287,11 @@ def test_failed_control_call_after_pairing_hints_reset(api, agent_tls_server, mo
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": agent_tls_server.code, "url": agent_tls_server.url})
     assert (r.status_code, r.json()["detail"]) == (502, _PAIRED_BUT)
     assert agent_tls_server.state.paired and api.get("/api/v1/servers").json() == []
-    assert f"Kontrollabruf nach der Kopplung fehlgeschlagen: {reason}" in [
+    assert f"Control request after pairing failed: {reason}" in [
         rec.getMessage() for rec in caplog.records if rec.levelname == "WARNING"]
 
 
-# --- Agent-Tokens über den Manager (D9) ---------------------------------------
+# --- agent tokens via the manager (D9) ----------------------------------------
 
 def _pair_via_api(api, agent):
     r = api.post("/api/v1/servers", json={"name": "pi", "pairing_code": agent.code, "url": agent.url})
@@ -318,7 +318,7 @@ def test_agent_tokens_via_manager(api, agent_tls_server, caplog):
     plain = d["token"]
     assert set(d) == {"id", "name", "scope", "created_at", "expires_at", "token"}
     assert (d["name"], d["scope"]) == ("grafana", "read") and d["expires_at"] and plain.startswith(f"moni_{d['id']}_")
-    assert agent_tls_server.app.state.tokens.verify(plain).id == d["id"]  # gilt am Agent
+    assert agent_tls_server.app.state.tokens.verify(plain).id == d["id"]  # valid on the agent
     listed = api.get(f"/api/v1/servers/{sid}/agent-tokens")
     assert listed.status_code == 200
     mine = [t for t in listed.json() if t["id"] not in before]
@@ -341,11 +341,11 @@ def test_agent_token_routes_validate_and_map_agent_errors(api, agent_tls_server,
     for bad_id in ("ABCDEF12", "abc", "abcdef123", "abcdefg1"):
         assert api.delete(f"{base}/{bad_id}").status_code == 422, bad_id
     assert api.get("/api/v1/servers/999/agent-tokens").status_code == 404
-    r = api.delete(f"{base}/0000abcd")  # am Agent unbekannt
-    assert (r.status_code, r.json()["detail"]) == (404, "Agent-Token nicht gefunden")
+    r = api.delete(f"{base}/0000abcd")  # unknown on the agent
+    assert (r.status_code, r.json()["detail"]) == (404, "Agent token not found")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        closed_port = s.getsockname()[1]  # nach dem Schließen: Verbindung wird sofort abgelehnt
+        closed_port = s.getsockname()[1]  # after closing: the connection is refused immediately
     conn = db.connect(api.app.state.settings.db_path)
     try:
         gone = ServerStore(conn, api.app.state.box).add_mtls("weg", f"https://127.0.0.1:{closed_port}", NOW_TS).id
@@ -353,7 +353,7 @@ def test_agent_token_routes_validate_and_map_agent_errors(api, agent_tls_server,
         conn.close()
     for method, path, body in (("GET", "", None), ("POST", "", {"name": "x"}), ("DELETE", "/0000abcd", None)):
         r = api.request(method, f"/api/v1/servers/{gone}/agent-tokens{path}", json=body)
-        assert (r.status_code, r.json()["detail"]) == (502, "Agent nicht erreichbar"), method
+        assert (r.status_code, r.json()["detail"]) == (502, "Agent unreachable"), method
     assert _token_audit(api) == []
     read_tok = api.app.state.tokens.create("r", "read")[1]
     r = api.get(base, headers={"Authorization": f"Bearer {read_tok}"})
@@ -365,12 +365,12 @@ def test_agent_tokens_rejected_for_token_servers(api, spy):
     base = f"/api/v1/servers/{sid}/agent-tokens"
     for method, path, body in (("GET", "", None), ("POST", "", {"name": "x"}), ("DELETE", "/0000abcd", None)):
         r = api.request(method, base + path, json=body)
-        assert (r.status_code, r.json()["detail"]) == (422, "Nur für gekoppelte Server"), method
+        assert (r.status_code, r.json()["detail"]) == (422, "Only for paired servers"), method
     assert spy == [] and _token_audit(api) == []
 
 
 def test_pairing_total_deadline(agent_tls_server, manager_pki, monkeypatch):
-    """Jeder Schritt bleibt knapp unter dem Socket-Timeout, zusammen überschreiten sie die Gesamtfrist (3 x Timeout)."""
+    """Each step stays just below the socket timeout, together they exceed the overall deadline (3 x timeout)."""
     t = [0.0]
     monkeypatch.setattr(pairing, "_clock", lambda: t[0])
     real_post = pairing._post
@@ -389,7 +389,7 @@ def test_agent_token_404_via_status(api, agent_tls_server, monkeypatch):
     sid = _pair_via_api(api, agent_tls_server)
 
     def gone(self, path):
-        raise AgentError("beliebiger Text", status=404)
+        raise AgentError("arbitrary text", status=404)
     monkeypatch.setattr(AgentClient, "delete", gone)
     r = api.delete(f"/api/v1/servers/{sid}/agent-tokens/0000abcd")
-    assert (r.status_code, r.json()["detail"]) == (404, "Agent-Token nicht gefunden")
+    assert (r.status_code, r.json()["detail"]) == (404, "Agent token not found")

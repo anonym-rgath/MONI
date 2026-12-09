@@ -1,4 +1,4 @@
-"""Manager-CA und Client-Zertifikat (D1, D4, D11)."""
+"""Manager CA and client certificate (D1, D4, D11)."""
 import ssl
 import stat
 from datetime import timedelta
@@ -66,9 +66,9 @@ def test_client_cert_renewed_from_60_days_and_context_rebuilt(mp, tmp_path):
     ctx = mp.client_context()
     assert mp.client_context() is ctx
     before = _files(d)
-    mp.ensure(NOW + timedelta(days=304))  # noch 61 Tage
+    mp.ensure(NOW + timedelta(days=304))  # 61 days left
     assert _files(d) == before and mp.client_context() is ctx
-    mp.ensure(NOW + timedelta(days=306))  # noch 59 Tage
+    mp.ensure(NOW + timedelta(days=306))  # 59 days left
     after = _files(d)
     assert after["client.crt"] != before["client.crt"] and after["client.key.enc"] != before["client.key.enc"]
     assert after["ca.crt"] == before["ca.crt"] and after["ca.key.enc"] == before["ca.key.enc"]
@@ -95,8 +95,8 @@ def test_half_ca_is_refused_not_replaced(mp, tmp_path, key, missing):  # P4-R5
     before = _files(tmp_path / "tls")
     with pytest.raises(RuntimeError) as e:
         ManagerPki(tmp_path, SecretBox(key)).ensure(NOW)
-    assert str(e.value) == ("CA-Dateien unvollständig (ca.crt oder ca.key.enc fehlt) – Sicherung zurückspielen oder "
-                            "beide löschen, um eine neue CA zu erzeugen (alle Kopplungen gehen verloren)")
+    assert str(e.value) == ("CA files incomplete (ca.crt or ca.key.enc missing) – restore the backup or "
+                            "delete both to create a new CA (all pairings are lost)")
     assert _files(tmp_path / "tls") == before
 
 
@@ -128,14 +128,14 @@ def test_https_cert_sans_and_renewal(mp, tmp_path):
     assert _mode(d / "https.crt") == 0o600 and _mode(d / "https.key") == 0o600
     cert = _https(d)
     cert.verify_directly_issued_by(pki.load_cert(mp.ca_pem))
-    assert pki.matches_key(cert, pki.load_key((d / "https.key").read_bytes()))  # Klartext für nginx (D4)
+    assert pki.matches_key(cert, pki.load_key((d / "https.key").read_bytes()))  # plaintext for nginx (D4)
     assert _sans(cert) == list(HOSTS)
     assert pki.has_eku(cert, "server") and not pki.has_eku(cert, "client")
     assert pki.common_name(cert) != "moni-manager" and 396 < pki.days_left(cert, NOW) <= 397
     before = _files(d)
     assert mp.ensure_https(HOSTS, NOW) is False and _files(d) == before
-    assert mp.ensure_https(HOSTS, NOW + timedelta(days=366)) is False and _files(d) == before  # noch 31 Tage
-    assert mp.ensure_https(HOSTS, NOW + timedelta(days=368)) is True  # noch 29 Tage
+    assert mp.ensure_https(HOSTS, NOW + timedelta(days=366)) is False and _files(d) == before  # 31 days left
+    assert mp.ensure_https(HOSTS, NOW + timedelta(days=368)) is True  # 29 days left
     renewed = _files(d)
     assert renewed["https.crt"] != before["https.crt"] and renewed["https.key"] != before["https.key"]
     assert 396 < pki.days_left(_https(d), NOW + timedelta(days=368)) <= 397
@@ -146,13 +146,13 @@ def test_https_cert_sans_and_renewal(mp, tmp_path):
 def test_https_cert_renewed_on_hostname_change_or_damage(mp, tmp_path):
     d = tmp_path / "tls"
     assert mp.ensure_https(HOSTS, NOW) is True
-    assert mp.ensure_https(("neu.example.org", "localhost"), NOW) is True
-    assert _sans(_https(d)) == ["neu.example.org", "localhost"]
-    (d / "https.key").write_bytes(pki.key_pem(pki.new_key()))  # Schlüssel passt nicht mehr zum Zertifikat
-    assert mp.ensure_https(("neu.example.org", "localhost"), NOW) is True
+    assert mp.ensure_https(("new.example.org", "localhost"), NOW) is True
+    assert _sans(_https(d)) == ["new.example.org", "localhost"]
+    (d / "https.key").write_bytes(pki.key_pem(pki.new_key()))  # the key no longer matches the certificate
+    assert mp.ensure_https(("new.example.org", "localhost"), NOW) is True
     (d / "https.crt").unlink()
-    assert mp.ensure_https(("neu.example.org", "localhost"), NOW) is True
-    assert mp.ensure_https(("neu.example.org", "localhost"), NOW) is False
+    assert mp.ensure_https(("new.example.org", "localhost"), NOW) is True
+    assert mp.ensure_https(("new.example.org", "localhost"), NOW) is False
 
 
 def test_sign_agent_uses_host_not_csr(mp):
@@ -166,7 +166,7 @@ def test_sign_agent_uses_host_not_csr(mp):
     with pytest.raises(ValueError):
         mp.sign_agent(csr, "bad host!", NOW)
     with pytest.raises(ValueError):
-        mp.sign_agent(b"kein csr", "127.0.0.1", NOW)
+        mp.sign_agent(b"no csr", "127.0.0.1", NOW)
 
 
 def test_prepare_reencrypt_commit_and_abort(mp, tmp_path, key):
@@ -186,7 +186,7 @@ def test_prepare_reencrypt_commit_and_abort(mp, tmp_path, key):
     assert set(after) == set(before) and after["ca.crt"] == before["ca.crt"]
     assert after["ca.key.enc"] != before["ca.key.enc"] and after["client.key.enc"] != before["client.key.enc"]
     only_new = ManagerPki(tmp_path, SecretBox(new))
-    only_new.ensure(NOW)  # entschlüsselt beide Schlüssel nur mit dem neuen Schlüssel
+    only_new.ensure(NOW)  # decrypts both keys with the new key only
     assert only_new.client_context() is not None
 
 
@@ -198,7 +198,7 @@ def test_prepare_reencrypt_failure_leaves_no_tmp(mp, tmp_path):
 
 
 def test_ca_crt_public(mgr_client, mgr_app, mgr_settings):
-    r = mgr_client.get("/api/v1/ca.crt")  # ohne Anmeldung (D11)
+    r = mgr_client.get("/api/v1/ca.crt")  # without sign-in (D11)
     assert r.status_code == 200 and r.headers["content-type"] == "application/x-pem-file"
     assert r.content == mgr_app.state.pki.ca_pem == (mgr_settings.db_path.parent / "tls" / "ca.crt").read_bytes()
     assert b"PRIVATE" not in r.content

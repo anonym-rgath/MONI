@@ -40,7 +40,7 @@ M = "moni_host_cpu_usage_percent"
 
 def test_write_is_idempotent(conn, sid):
     assert tsdb.write_snapshots(conn, sid, [snap(T, 10.0), snap(T + 15, 20.0)]) == T + 15
-    tsdb.write_snapshots(conn, sid, [snap(T + 15, 99.0)])  # Doppelt -> ignoriert
+    tsdb.write_snapshots(conn, sid, [snap(T + 15, 99.0)])  # duplicate -> ignored
     r = tsdb.query(conn, sid, M, T, T + 60, "raw")
     assert r["series"][0]["points"] == [["2026-11-04T12:00:00Z", 10.0], ["2026-11-04T12:00:15Z", 20.0]]
 
@@ -62,10 +62,10 @@ def test_write_duplicate_labels_first_wins(conn, sid):
 
 def test_rollup_only_complete_buckets(conn, sid):
     tsdb.write_snapshots(conn, sid, [snap(T + i * 15, v) for i, v in enumerate([10.0, 20.0, 30.0, 40.0, 50.0])])
-    tsdb.rollup(conn, now=T + 70)  # Minute T ist abgeschlossen, Minute T+60 nicht
+    tsdb.rollup(conn, now=T + 70)  # minute T is complete, minute T+60 is not
     r = tsdb.query(conn, sid, M, T, T + 120, "1m")
     assert r["series"][0]["points"] == [["2026-11-04T12:00:00Z", 10.0, 25.0, 40.0]]
-    tsdb.rollup(conn, now=T + 3600 + 5)  # Stunde T abgeschlossen
+    tsdb.rollup(conn, now=T + 3600 + 5)  # hour T complete
     h = tsdb.query(conn, sid, M, T, T + 7200, "1h")
     assert h["series"][0]["points"] == [["2026-11-04T12:00:00Z", 10.0, 30.0, 50.0]]
 
@@ -73,14 +73,14 @@ def test_rollup_only_complete_buckets(conn, sid):
 def test_rollup_late_point_updates_bucket(conn, sid):
     tsdb.write_snapshots(conn, sid, [snap(T, 10.0)])
     tsdb.rollup(conn, now=T + 3600 + 5)
-    tsdb.write_snapshots(conn, sid, [snap(T + 30, 30.0)])  # Nachzügler
+    tsdb.write_snapshots(conn, sid, [snap(T + 30, 30.0)])  # straggler
     tsdb.rollup(conn, now=T + 3600 + 10)
     assert tsdb.query(conn, sid, M, T, T + 60, "1m")["series"][0]["points"] == [["2026-11-04T12:00:00Z", 10.0, 20.0, 30.0]]
     assert tsdb.query(conn, sid, M, T, T + 3600, "1h")["series"][0]["points"] == [["2026-11-04T12:00:00Z", 10.0, 20.0, 30.0]]
 
 
 def test_hour_avg_is_count_weighted(conn, sid):
-    # Minute 0: 3 Punkte (avg 10), Minute 1: 1 Punkt (50) -> gewichtet 20, nicht 30
+    # minute 0: 3 points (avg 10), minute 1: 1 point (50) -> weighted 20, not 30
     tsdb.write_snapshots(conn, sid, [snap(T, 10.0), snap(T + 15, 10.0), snap(T + 30, 10.0), snap(T + 60, 50.0)])
     tsdb.rollup(conn, now=T + 3600 + 5)
     assert tsdb.query(conn, sid, M, T, T + 60, "1h")["series"][0]["points"] == [["2026-11-04T12:00:00Z", 10.0, 20.0, 50.0]]
@@ -123,9 +123,9 @@ def _count(conn, table, sid_):
 def test_backfill_after_long_outage_is_rolled_up(conn, sid):
     tsdb.write_snapshots(conn, sid, [snap(T, 1.0)])
     tsdb.rollup(conn, now=T + 120)
-    for now in range(T + 420, T + 110 * 60 + 300, 300):  # Ausfall: Verdichtung läuft leer weiter
+    for now in range(T + 420, T + 110 * 60 + 300, 300):  # outage: downsampling keeps running empty
         tsdb.rollup(conn, now=now)
-    tsdb.write_snapshots(conn, sid, [snap(T + 60 * i, float(i)) for i in range(1, 111)])  # Rückfüllung
+    tsdb.write_snapshots(conn, sid, [snap(T + 60 * i, float(i)) for i in range(1, 111)])  # backfill
     tsdb.rollup(conn, now=T + 7200 + 5)
     assert _count(conn, "samples_1m", sid) == 111
     h = conn.execute("SELECT h.ts, h.count FROM samples_1h h JOIN series x ON x.id=h.series_id WHERE x.name=? ORDER BY h.ts", (M,)).fetchall()
@@ -144,17 +144,17 @@ def test_rollup_and_prune_use_no_table_scan(conn, sid, settings):
 def test_auto_falls_back_to_coarser_resolution(conn, sid, settings):
     tsdb.write_snapshots(conn, sid, [snap(T, 5.0)])
     tsdb.rollup(conn, now=T + 120)
-    tsdb.prune(conn, now=T + 3 * 86400, settings=settings)  # Rohdaten weg, Minutenwerte da
+    tsdb.prune(conn, now=T + 3 * 86400, settings=settings)  # raw data gone, minute values there
     r = tsdb.query(conn, sid, M, T - 100, T + 3600, "auto")
     assert r["resolution"] == "1m" and r["series"][0]["points"] == [["2026-11-04T12:00:00Z", 5.0, 5.0, 5.0]]
 
 
 def test_auto_falls_back_to_finer_resolution_right_after_install(conn, sid):
-    tsdb.write_snapshots(conn, sid, [snap(T + 60 * i, float(i)) for i in range(3)])  # nur Rohdaten, noch nicht verdichtet
-    r = tsdb.query(conn, sid, M, T - 86400 + 200, T + 200, "auto")  # 24 Std. -> 1m ist leer
+    tsdb.write_snapshots(conn, sid, [snap(T + 60 * i, float(i)) for i in range(3)])  # raw data only, not downsampled yet
+    r = tsdb.query(conn, sid, M, T - 86400 + 200, T + 200, "auto")  # 24 h -> 1m is empty
     assert r["resolution"] == "raw" and len(r["series"][0]["points"]) == 3
-    tsdb.rollup(conn, now=T + 300)  # Minutenwerte da, Stundenwerte noch nicht
-    r = tsdb.query(conn, sid, M, T - 30 * 86400 + 200, T + 200, "auto")  # 30 Tage -> 1h leer, nächst feinere zuerst
+    tsdb.rollup(conn, now=T + 300)  # minute values there, hour values not yet
+    r = tsdb.query(conn, sid, M, T - 30 * 86400 + 200, T + 200, "auto")  # 30 days -> 1h empty, next finer first
     assert r["resolution"] == "1m"
 
 

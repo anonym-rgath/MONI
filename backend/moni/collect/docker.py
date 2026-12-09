@@ -1,4 +1,4 @@
-"""Rein lesende Docker-Messung über die Engine-API (Socket-Proxy). Rohwerte in Bytes."""
+"""Read-only Docker measurement via the Engine API (socket proxy). Raw values in bytes."""
 import http.client
 import json
 import logging
@@ -15,7 +15,7 @@ from moni.timeutil import parse_iso, utcnow
 log = logging.getLogger(__name__)
 
 HEALTH_VALUES = frozenset({"healthy", "unhealthy", "starting", "none"})
-NO_LIMIT = 10**14  # Docker meldet "kein Limit" teils als riesigen Wert
+NO_LIMIT = 10**14  # Docker sometimes reports "no limit" as a huge value
 
 
 class DockerClient:
@@ -42,8 +42,8 @@ class DockerClient:
                 if len(parts) >= 2 and parts[1] == b"200":
                     return json.loads(body)
                 log.warning("Docker API Status: %s", head.split(b"\r\n", 1)[0].decode("latin-1"))
-        except (OSError, ValueError, http.client.HTTPException) as e:  # Socket-, Timeout-, JSON-, HTTP-Fehler
-            log.warning("Docker API Fehler: %s", e)
+        except (OSError, ValueError, http.client.HTTPException) as e:  # socket, timeout, JSON, HTTP errors
+            log.warning("Docker API error: %s", e)
         return None
 
 
@@ -55,7 +55,7 @@ def _health(value: Any) -> str:
 
 def _cpu_percent(stats: dict) -> float | None:
     cpu, pre = stats.get("cpu_stats", {}), stats.get("precpu_stats", {})
-    if not pre.get("system_cpu_usage"):  # one-shot: kein Vorwert, nur Mittelwert seit Start
+    if not pre.get("system_cpu_usage"):  # one-shot: no previous value, only the average since start
         return None
     cpu_usage = cpu.get("cpu_usage", {})
     cpu_delta = cpu_usage.get("total_usage", 0) - pre.get("cpu_usage", {}).get("total_usage", 0)
@@ -69,7 +69,7 @@ def _cpu_percent(stats: dict) -> float | None:
 def _uptime(started_at: Any) -> int | None:
     if not isinstance(started_at, str) or started_at.startswith("0001-"):
         return None
-    try:  # Docker liefert Nanosekunden; parse_iso kennt nur Mikrosekunden
+    try:  # Docker returns nanoseconds; parse_iso only knows microseconds
         started = parse_iso(re.sub(r"\.\d+", "", started_at))
     except ValueError:
         return None
@@ -88,7 +88,7 @@ def _memory(stats: dict, host_total_mem_bytes: int | None) -> tuple[int | None, 
             usage -= inactive
     limit = mem.get("limit") or 0
     if limit == 0 or limit > NO_LIMIT:
-        limit = host_total_mem_bytes or None  # ohne eigenes Limit darf der Container den Host nutzen
+        limit = host_total_mem_bytes or None  # without its own limit the container may use the host's memory
     if usage is None:
         return None, None, None
     return usage, limit, round(usage / limit * 100, 1) if limit else None
@@ -119,7 +119,7 @@ def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int |
         m["cpu_percent"] = _cpu_percent(stats)
         m["memory_usage_bytes"], m["memory_limit_bytes"], m["memory_percent"] = _memory(stats, host_total_mem_bytes)
         nets = (stats.get("networks") or {}).values()
-        if nets:  # ohne networks (z. B. Host-Netzwerk) bleibt es unbekannt
+        if nets:  # without networks (e.g. host network) it stays unknown
             m["rx_bytes"] = sum(n.get("rx_bytes", 0) for n in nets)
             m["tx_bytes"] = sum(n.get("tx_bytes", 0) for n in nets)
 
@@ -131,22 +131,22 @@ def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int |
         m["uptime_seconds"] = _uptime(st.get("StartedAt"))
         mode = (inspect.get("HostConfig") or {}).get("NetworkMode") or ""
         pid = st.get("Pid")
-        # Host-/geteilter Namensraum zählt schon beim Host bzw. beim anderen Container
+        # host/shared namespace is already counted for the host or the other container
         if isinstance(pid, int) and pid > 0 and mode != "host" and not mode.startswith("container:"):
             m["tcp"] = hostmod.read_tcp_states(proc, pid)
-    elif m["health"] == "none":  # Inspect fehlgeschlagen und Liste ohne Health: nicht "none" behaupten
+    elif m["health"] == "none":  # inspect failed and the list has no health: do not claim "none"
         m["health"] = "unknown"
     return m
 
 
 def collect_containers(client: DockerClient, settings: Settings,
                        host_total_mem_bytes: int | None) -> tuple[list[dict], dict, list[str]]:
-    """Wirft nie: Fehler einzelner Container werden geloggt, der Rest bleibt erhalten."""
+    """Never raises: errors of single containers are logged, the rest is kept."""
     status = {"reachable": False, "container_count": 0, "running_count": 0, "stats_available_count": 0,
               "health": {"healthy": 0, "unhealthy": 0, "starting": 0, "none": 0}}
     data = client.get("/containers/json?all=true", settings.docker_stats_timeout)
     if not isinstance(data, list):
-        return [], status, ["Docker API nicht erreichbar"]
+        return [], status, ["Docker API unreachable"]
     status["reachable"] = True
 
     containers: list[dict] = []
@@ -156,8 +156,8 @@ def collect_containers(client: DockerClient, settings: Settings,
                 return container_metrics(client, c, host_total_mem_bytes,
                                          settings.docker_stats_timeout, settings.docker_inspect_timeout,
                                          settings.host_proc)
-            except Exception as e:  # ein defekter Container darf die Messung nicht kippen
-                log.warning("Container-Messung fehlgeschlagen: %s", e)
+            except Exception as e:  # one broken container must not break the measurement
+                log.warning("Container measurement failed: %s", e)
                 return None
         with ThreadPoolExecutor(max_workers=max(1, min(settings.max_docker_workers, len(data)))) as ex:
             containers = [m for m in ex.map(work, data) if m is not None]
@@ -172,7 +172,7 @@ def collect_containers(client: DockerClient, settings: Settings,
 
     warnings = []
     if status["stats_available_count"] < status["running_count"]:
-        warnings.append("Docker-Stats teilweise nicht verfügbar")
+        warnings.append("Docker stats partly unavailable")
     if status["health"]["unhealthy"]:
-        warnings.append("Mindestens ein Container ist unhealthy")
+        warnings.append("At least one container is unhealthy")
     return containers, status, warnings

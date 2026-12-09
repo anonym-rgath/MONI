@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.hashes import SHA1
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 
 PERIOD = 30
-_CODE_RE = re.compile(r"[0-9]{6}")  # nicht isdigit: das ließe auch arabische Ziffern zu
+_CODE_RE = re.compile(r"[0-9]{6}")  # not isdigit: that would also allow Arabic-Indic digits
 _ALPHABET = "abcdefghijklmnopqrstuvwxyz234567"
 
 
@@ -22,7 +22,7 @@ def provisioning_uri(secret: str, email: str) -> str:
 
 
 def match_step(secret: str, code: str, now: float, last_step: int | None) -> int | None:
-    """Zeitschritt (now // 30 ±1), zu dem der Code passt und der noch nicht verbraucht ist, sonst None."""
+    """Time step (now // 30 ±1) the code matches and that is not used up yet, otherwise None."""
     code = "".join(code.split())
     if not _CODE_RE.fullmatch(code):
         return None
@@ -36,7 +36,7 @@ def match_step(secret: str, code: str, now: float, last_step: int | None) -> int
 
 
 def new_recovery_codes() -> list[str]:
-    # 10 Zeichen aus 32 = 50 Bit je Code
+    # 10 characters out of 32 = 50 bits per code
     codes: set[str] = set()
     while len(codes) < 10:
         c = "".join(secrets.choice(_ALPHABET) for _ in range(10))

@@ -1,4 +1,4 @@
-"""Drosselung fehlgeschlagener Anmeldungen pro IP (D8), nur im Speicher."""
+"""Throttling of failed sign-ins per IP (D8), in memory only."""
 import ipaddress
 import threading
 
@@ -13,7 +13,7 @@ class LoginThrottle:
     def __init__(self, max_failures: int = 20, window: int = 900):
         self._max = max_failures
         self._window = window
-        self._hits: dict[str, list[int]] = {}  # IP -> Zeitpunkte der Fehlversuche; Reihenfolge = letzter Fehlversuch
+        self._hits: dict[str, list[int]] = {}  # IP -> times of failed attempts; order = last failed attempt
         self._lock = threading.Lock()
 
     def _recent(self, hits: list[int], now: int) -> list[int]:
@@ -24,12 +24,12 @@ class LoginThrottle:
             hits = self._recent(self._hits.get(ip, []), now)
         if len(hits) < self._max:
             return None
-        return max(1, hits[-self._max] + self._window - now)  # bis der älteste zählende Fehlversuch abläuft
+        return max(1, hits[-self._max] + self._window - now)  # until the oldest counting failed attempt expires
 
     def fail(self, ip: str, now: int) -> None:
         with self._lock:
-            hits = [*self._recent(self._hits.pop(ip, []), now), now][-self._max:]  # mehr zählt nie
-            # zuerst abgelaufene Einträge (stehen vorn), dann die ältesten verwerfen
+            hits = [*self._recent(self._hits.pop(ip, []), now), now][-self._max:]  # never counts more
+            # first expired entries (they are at the front), then drop the oldest
             while self._hits and now - self._hits[next(iter(self._hits))][-1] >= self._window:
                 del self._hits[next(iter(self._hits))]
             while len(self._hits) >= MAX_IPS:
@@ -38,7 +38,7 @@ class LoginThrottle:
 
 
 def throttle_key(request: Request) -> str:
-    """IP für die Drosselung; IPv6 auf das /64-Präfix gekürzt (P3-R2), sonst wechselt ein Angreifer einfach die Adresse."""
+    """IP for throttling; IPv6 shortened to the /64 prefix (P3-R2), otherwise an attacker simply changes the address."""
     ip = client_ip(request) or ""
     try:
         a = ipaddress.ip_address(ip)

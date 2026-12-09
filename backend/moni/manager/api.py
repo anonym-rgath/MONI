@@ -1,4 +1,4 @@
-"""Manager-API v1: Serverliste, Verwaltung (admin) und Verlaufsabfrage. Nie Token- oder Header-Werte ausgeben."""
+"""Manager API v1: server list, administration (admin) and history queries. Never output token or header values."""
 import json
 import logging
 import math
@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr, StringConstraints
 
 from moni import __version__
-from moni.agent.pairing_api import NewToken as NewAgentToken  # gleiche Prüfung wie am Agent, extra=forbid
+from moni.agent.pairing_api import NewToken as NewAgentToken  # same validation as on the agent, extra=forbid
 from moni.agent import prometheus
 from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
@@ -28,13 +28,13 @@ from moni.timeutil import iso, parse_iso, utcnow
 log = logging.getLogger("moni.manager.api")
 router = APIRouter(prefix="/api/v1")
 ServerId = Annotated[int, Path(ge=1, le=2**63 - 1)]
-AgentTokenId = Annotated[str, Path(pattern=r"^[0-9a-f]{8}$")]  # Format der Ids im TokenStore des Agents
+AgentTokenId = Annotated[str, Path(pattern=r"^[0-9a-f]{8}$")]  # format of the IDs in the agent's TokenStore
 read = Depends(require_scope("read"))
 admin = Depends(require_scope("admin"))
 
 
 class NewServer(BaseModel):
-    """Entweder Token-Modus {name, url, token, headers?} oder mTLS {name, pairing_code, url?}."""
+    """Either token mode {name, url, token, headers?} or mTLS {name, pairing_code, url?}."""
     model_config = ConfigDict(extra="forbid")
     name: str
     url: str | None = None
@@ -57,8 +57,8 @@ def _store(request: Request):
 def _json(s: str | None):
     try:
         return json.loads(s) if s else None
-    except (ValueError, RecursionError):  # gespeicherter Agent-Inhalt darf die Liste nie lahmlegen
-        log.warning("Gespeicherter JSON-Text ist nicht lesbar")
+    except (ValueError, RecursionError):  # stored agent content must never cripple the list
+        log.warning("Stored JSON text is not readable")
         return None
 
 
@@ -66,7 +66,7 @@ _INFO_STR = ("version", "role", "api_version", "hostname", "tls")
 
 
 def _clean_info(info) -> dict | None:
-    """Nur bekannte Felder mit einfachen JSON-Typen (Agent-Daten sind nicht vertrauenswürdig, NaN/inf fallen raus)."""
+    """Only known fields with simple JSON types (agent data is not trustworthy, NaN/inf are dropped)."""
     if not isinstance(info, dict):
         return None
     out = {k: info[k] for k in _INFO_STR if isinstance(info.get(k), str)}
@@ -83,13 +83,13 @@ def _round(v) -> float | None:
 
 
 def _summary(snap) -> dict | None:
-    """Kennzahlen für die Übersicht (D10); ein unbrauchbarer Snapshot ergibt null, nie einen Fehler."""
+    """Figures for the overview (D10); an unusable snapshot yields null, never an error."""
     if not isinstance(snap, dict):
         return None
     try:
         samples = flatten(snap)
     except (AttributeError, TypeError, ValueError, KeyError, OverflowError):
-        log.warning("Snapshot für die Kennzahlen nicht lesbar")
+        log.warning("Snapshot for the figures not readable")
         return None
 
     def vals(name):
@@ -98,13 +98,13 @@ def _summary(snap) -> dict | None:
     temps = [x.value for x in vals("moni_host_temperature_celsius")]
     fs = max(vals("moni_filesystem_usage_percent"), key=lambda x: x.value, default=None)
     up = vals("moni_container_up")
-    try:  # Raten sind keine Metriken; ein 2.1-Agent liefert sie nicht
+    try:  # rates are not metrics; a 2.1 agent does not deliver them
         nets = [x["rx_bytes_per_second"] + x["tx_bytes_per_second"] for x in snap["host"]["network"]
                 if all(isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) and x[k] >= 0
                        for k in ("rx_bytes_per_second", "tx_bytes_per_second"))]
-        total = sum(nets)  # shortcut: summiert alle Schnittstellen, Bond/VLAN/Tunnel zählen doppelt; bei Bedarf nur hauptInterface je Server
+        total = sum(nets)  # shortcut: sums all interfaces, bond/VLAN/tunnel count twice; if needed only the main interface per server
         net = _round(total) if nets and math.isfinite(total) else None
-    except (AttributeError, TypeError, KeyError, OverflowError):  # OverflowError: riesige Ganzzahlen
+    except (AttributeError, TypeError, KeyError, OverflowError):  # OverflowError: huge integers
         net = None
     return {"cpu_percent": _round(one("moni_host_cpu_usage_percent")),
             "memory_percent": _round(one("moni_host_memory_usage_percent")),
@@ -134,7 +134,7 @@ def _out(conn, s: Server, detail: bool = False) -> dict:
 def _get(store: ServerStore, server_id: int) -> Server:
     s = store.get(server_id)
     if s is None:
-        raise HTTPException(404, "Server nicht gefunden")
+        raise HTTPException(404, "Server not found")
     return s
 
 
@@ -145,7 +145,7 @@ def health():
 
 @router.get("/ready")
 def ready(request: Request):
-    """Öffentlich, daher ohne Details: Datenbank antwortet und der Poller-Thread lebt (D7)."""
+    """Public, therefore without details: the database responds and the poller thread is alive (D7)."""
     try:
         conn = db.connect(request.app.state.settings.db_path)
         try:
@@ -155,7 +155,7 @@ def ready(request: Request):
         ok = request.app.state.poller.alive()
     except (sqlite3.Error, OSError):
         ok = False
-    return {"status": "ready"} if ok else problem(503, "Noch nicht bereit")
+    return {"status": "ready"} if ok else problem(503, "Not ready yet")
 
 
 @router.get("/metrics", dependencies=[read])
@@ -178,7 +178,7 @@ def info(request: Request):
 
 @router.get("/ca.crt")
 def ca_crt(request: Request):
-    """Ohne Anmeldung (D11): Fremdsysteme prüfen damit Agent-Zertifikate. Kein Geheimnis."""
+    """Without sign-in (D11): external systems use it to verify agent certificates. No secret."""
     return Response(request.app.state.pki.ca_pem, media_type="application/x-pem-file")
 
 
@@ -191,14 +191,14 @@ def list_servers(request: Request):
 @router.post("/servers", status_code=201)
 def create_server(request: Request, body: NewServer, p: Principal = admin):
     if (body.token is None) == (body.pairing_code is None) or (body.pairing_code is not None and body.headers is not None):
-        raise HTTPException(422, "Entweder token oder pairing_code angeben")
-    with _store(request) as (conn, store):  # keine offene Transaktion während der Kopplung
+        raise HTTPException(422, "Specify either token or pairing_code")
+    with _store(request) as (conn, store):  # no open transaction during pairing
         try:
             if body.token is None:
                 s = pairing.add_server(store, request.app.state.pki, body.name, body.pairing_code, body.url, utcnow(),
                                        request.app.state.settings.poll_timeout_seconds)
             elif not body.url:
-                raise ValueError("URL fehlt")
+                raise ValueError("URL missing")
             else:
                 s = store.add(body.name, body.url, body.token, body.headers)
         except ValueError as e:
@@ -220,7 +220,7 @@ def get_server(request: Request, server_id: ServerId):
 def patch_server(request: Request, server_id: ServerId, body: Patch, p: Principal = admin):
     with _store(request) as (conn, store):
         if not store.set_enabled(server_id, body.enabled):
-            raise HTTPException(404, "Server nicht gefunden")
+            raise HTTPException(404, "Server not found")
         s = _get(store, server_id)
         audit.record(conn, p.actor, "server.updated", target=s.name, ip=client_ip(request), details={"enabled": body.enabled})
         return _out(conn, s)
@@ -237,7 +237,7 @@ def delete_server(request: Request, server_id: ServerId, p: Principal = admin):
         if found:
             audit.record(conn, p.actor, "server.removed", target=old.name, ip=client_ip(request))
     if not found:
-        raise HTTPException(404, "Server nicht gefunden")
+        raise HTTPException(404, "Server not found")
     return Response(status_code=204)
 
 
@@ -247,7 +247,7 @@ def snapshot(request: Request, server_id: ServerId):
         _get(store, server_id)
         snap = conn.execute("SELECT last_snapshot FROM servers WHERE id=?", (server_id,)).fetchone()[0]
     if snap is None:
-        raise HTTPException(404, "Noch kein Snapshot")
+        raise HTTPException(404, "No snapshot yet")
     return Response(snap, media_type="application/json")
 
 
@@ -265,12 +265,12 @@ def history(request: Request, server_id: ServerId, metric: str, from_: str | Non
         end = parse_iso(to) if to else utcnow()
         start = parse_iso(from_) if from_ else end - timedelta(hours=1)
     except (ValueError, OverflowError):
-        raise HTTPException(422, "Parameter from/to müssen ISO-8601-Zeitstempel mit Zeitzone sein") from None
+        raise HTTPException(422, "Parameters from/to must be ISO 8601 timestamps with time zone") from None
     labels = {}
     for item in label:
         k, sep, v = item.partition(":")
         if not sep:
-            raise HTTPException(422, "Parameter label muss die Form key:value haben")
+            raise HTTPException(422, "Parameter label must have the form key:value")
         labels[k] = v
     with _store(request) as (conn, store):
         _get(store, server_id)
@@ -280,28 +280,28 @@ def history(request: Request, server_id: ServerId, metric: str, from_: str | Non
             raise HTTPException(422, str(e)) from None
 
 
-# --- Agent-Tokens über den Manager (D9): nur für mTLS-Server, nie Token im Log oder Audit ----------------------------
+# --- Agent tokens via the manager (D9): only for mTLS servers, never tokens in the log or audit ----------------------
 
 _AGENT_TOKEN_FIELDS = ("id", "name", "scope", "created_at", "expires_at")
-_UNREACHABLE = "Agent nicht erreichbar"
+_UNREACHABLE = "Agent unreachable"
 
 
 def _agent(request: Request, server_id: int) -> tuple[Server, AgentClient]:
-    with _store(request) as (_, store):  # Verbindung vor dem Netzwerkaufruf wieder schließen
+    with _store(request) as (_, store):  # close the connection again before the network call
         s = _get(store, server_id)
     if s.security != "mtls":
-        raise HTTPException(422, "Nur für gekoppelte Server")
+        raise HTTPException(422, "Only for paired servers")
     try:
         ctx = request.app.state.pki.client_context()
     except (SecretError, OSError, ValueError):
         ctx = None
     if ctx is None:
-        raise HTTPException(500, "Manager-Zertifikate nicht lesbar")
+        raise HTTPException(500, "Manager certificates not readable")
     return s, AgentClient(s.url, "", {}, request.app.state.settings.poll_timeout_seconds, ssl_context=ctx)
 
 
 def _agent_token(t, extra: tuple[str, ...] = ()) -> dict:
-    """Antwort des Agents ist nicht vertrauenswürdig: nur bekannte Felder mit Text oder null."""
+    """The agent's response is not trustworthy: only known fields with text or null."""
     keys = _AGENT_TOKEN_FIELDS + extra
     if not isinstance(t, dict) or not isinstance(t.get("id"), str) or \
             not all(t.get(k) is None or isinstance(t.get(k), str) for k in keys):
@@ -312,7 +312,7 @@ def _agent_token(t, extra: tuple[str, ...] = ()) -> dict:
 def _call(fn):
     try:
         return fn()
-    except AgentError:  # Text des Agents bleibt intern: er kann Antwortdetails enthalten
+    except AgentError:  # the agent's text stays internal: it can contain response details
         raise HTTPException(502, _UNREACHABLE) from None
 
 
@@ -331,7 +331,7 @@ def create_agent_token(request: Request, server_id: ServerId, body: NewAgentToke
     with _store(request) as (conn, _):
         audit.record(conn, p.actor, "agent_token.created", target=s.name, ip=client_ip(request),
                      details={"token_id": out["id"]})
-    return out  # Klartext nur in dieser Antwort
+    return out  # plaintext only in this response
 
 
 @router.delete("/servers/{server_id}/agent-tokens/{token_id}", status_code=204)
@@ -340,10 +340,10 @@ def revoke_agent_token(request: Request, server_id: ServerId, token_id: AgentTok
     failed = None
     try:
         client.delete(f"/api/v1/tokens/{token_id}")
-    except AgentError as e:  # Text des Agents bleibt intern
+    except AgentError as e:  # the agent's text stays internal
         failed = e
     if failed and failed.status == 404:
-        raise HTTPException(404, "Agent-Token nicht gefunden")
+        raise HTTPException(404, "Agent token not found")
     if failed:
         raise HTTPException(502, _UNREACHABLE)
     with _store(request) as (conn, _):

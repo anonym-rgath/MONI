@@ -21,11 +21,11 @@ log = logging.getLogger(__name__)
 
 SCOPES = frozenset({"read", "admin"})
 _ID_RE = re.compile(r"[0-9a-f]{8}")
-_TOUCH = timedelta(hours=1)  # „zuletzt benutzt“ stundengenau: sonst schriebe jede Anfrage (Prometheus alle 15 s) die Datei
+_TOUCH = timedelta(hours=1)  # "last used" to the hour: otherwise every request (Prometheus every 15 s) would write the file
 
 
 class NewToken(BaseModel):
-    """Eingabe für neue Tokens; Manager-API erweitert um scope, der Agent nimmt sie unverändert (immer read)."""
+    """Input for new tokens; the manager API adds scope, the agent takes it unchanged (always read)."""
     model_config = ConfigDict(extra="forbid")
     name: Annotated[StrictStr, StringConstraints(min_length=1, max_length=64)]
     expires_days: StrictInt | None = Field(None, ge=1, le=3650)
@@ -34,7 +34,7 @@ class NewToken(BaseModel):
     @classmethod
     def _visible(cls, v: str) -> str:
         if not v.isprintable() or not v.strip():
-            raise ValueError("Name muss sichtbare Zeichen enthalten")
+            raise ValueError("Name must contain visible characters")
         return v
 
 
@@ -46,7 +46,7 @@ class Token:
     created_at: str
     expires_at: str | None
     hash: str
-    created_by: int | None = None  # N7: Benutzer-ID; None = CLI oder vor 2.1 angelegt
+    created_by: int | None = None  # N7: user ID; None = CLI or created before 2.1
     last_used_at: str | None = None
 
 
@@ -55,20 +55,20 @@ def _hash(plaintext: str) -> str:
 
 
 class TokenStore:
-    """Liest tokens.json bei jedem Aufruf neu (kein Cache), damit CLI-Änderungen sofort greifen."""
+    """Re-reads tokens.json on every call (no cache), so CLI changes take effect immediately."""
 
     def __init__(self, path: Path):
         self.path = Path(path)
 
     def _load(self) -> list[Token]:
-        # wirft RuntimeError bei kaputter Datei; fehlende Datei = leer
+        # raises RuntimeError for a broken file; a missing file = empty
         try:
             raw = self.path.read_text()
         except FileNotFoundError:
             return []
         except OSError as e:
-            log.error("Token-Datei %s nicht lesbar: %s", self.path, e.strerror)
-            raise RuntimeError(f"Token-Datei nicht lesbar: {e.strerror}") from None
+            log.error("Token file %s not readable: %s", self.path, e.strerror)
+            raise RuntimeError(f"Token file not readable: {e.strerror}") from None
         except UnicodeDecodeError:
             raw = None
         try:
@@ -85,11 +85,11 @@ class TokenStore:
                     raise TypeError
                 for ts in (t.expires_at, t.last_used_at):
                     if ts is not None:
-                        parse_iso(ts)  # ValueError/TypeError bei Unsinn
+                        parse_iso(ts)  # ValueError/TypeError on garbage
             return tokens
         except (ValueError, KeyError, TypeError):
-            log.error("Token-Datei %s ist beschädigt", self.path)
-            raise RuntimeError(f"Token-Datei {self.path} ist beschädigt") from None
+            log.error("Token file %s is corrupt", self.path)
+            raise RuntimeError(f"Token file {self.path} is corrupt") from None
 
     def _save(self, tokens: list[Token]) -> None:
         data = json.dumps({"version": 1, "tokens": [asdict(t) for t in tokens]}, indent=2)
@@ -97,7 +97,7 @@ class TokenStore:
 
     @contextmanager
     def _lock(self):
-        # Sidecar-Lock: schützt Lesen-Ändern-Schreiben über Prozesse hinweg
+        # sidecar lock: protects read-modify-write across processes
         fd = os.open(self.path.with_name(self.path.name + ".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
@@ -108,7 +108,7 @@ class TokenStore:
     def create(self, name: str, scope: str = "read", expires_at: datetime | None = None,
                created_by: int | None = None) -> tuple[Token, str]:
         if scope not in SCOPES:
-            raise ValueError(f"Unbekannter Scope: {scope!r}")
+            raise ValueError(f"Unknown scope: {scope!r}")
         tid = secrets.token_hex(4)
         plain = f"moni_{tid}_{secrets.token_urlsafe(32)}"
         tok = Token(tid, name, scope, iso(utcnow()), iso(expires_at) if expires_at else None, _hash(plain), created_by)
@@ -139,8 +139,8 @@ class TokenStore:
         try:
             with self._lock():
                 self._save([replace(t, last_used_at=iso(now)) if t.id == token_id else t for t in self._load()])
-        except (OSError, RuntimeError) as e:  # Anmeldung geht vor: ohne Schreibrecht bleibt nur der Zeitstempel alt
-            log.warning("Token-Nutzung nicht gespeichert (%s)", type(e).__name__)
+        except (OSError, RuntimeError) as e:  # sign-in comes first: without write access only the timestamp stays old
+            log.warning("Token usage not saved (%s)", type(e).__name__)
 
     def list(self) -> list[Token]:
         try:

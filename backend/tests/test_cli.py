@@ -15,7 +15,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("MONI_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("MONI_SECRET_KEY", generate_key())
     monkeypatch.setenv("MONI_ROLE", "manager")
-    monkeypatch.setattr("moni.manager.nginx.CONF_PATH", tmp_path / "nginx" / "moni.conf")  # nie das echte /tmp
+    monkeypatch.setattr("moni.manager.nginx.CONF_PATH", tmp_path / "nginx" / "moni.conf")  # never the real /tmp
     return tmp_path
 
 
@@ -34,16 +34,16 @@ def test_cli_server_add_list_remove(env, capsys):
 
 
 def test_cli_token_strips_one_newline_and_stdin(env, monkeypatch):
-    assert add(env, tok="tok-abc\n\n") == 2  # zweiter Zeilenumbruch bleibt -> ungültig
+    assert add(env, tok="tok-abc\n\n") == 2  # second line break stays -> invalid
     monkeypatch.setattr("sys.stdin", io.StringIO("tok-stdin\n"))
     assert cli.main(["server", "add", "--name", "b", "--url", "https://b.example", "--token-file", "-"]) == 0
 
 
 def test_cli_errors(env, capsys, monkeypatch):
-    assert add(env, "--header", "kaputt") == 2
+    assert add(env, "--header", "broken") == 2
     assert add(env, "--header", "Authorization=x") == 2
     assert cli.main(["server", "add", "--name", "s", "--url", "https://a", "--token-file", str(env / "fehlt")]) == 2
-    assert capsys.readouterr().err.count("Fehler") == 3
+    assert capsys.readouterr().err.count("Error") == 3
     monkeypatch.delenv("MONI_SECRET_KEY")
     assert cli.main(["server", "list"]) == 2
 
@@ -56,7 +56,7 @@ def test_cli_rejects_token_argument(env):
 def test_cli_secret_reencrypt(env, capsys):
     assert add(env) == 0
     assert cli.main(["secret", "reencrypt"]) == 0
-    assert capsys.readouterr().out.splitlines()[-1] == "Neu verschlüsselt: 1"
+    assert capsys.readouterr().out.splitlines()[-1] == "Re-encrypted: 1"
 
 
 def test_cli_secret_reencrypt_counts_users_and_is_atomic(env, capsys, monkeypatch):
@@ -71,7 +71,7 @@ def test_cli_secret_reencrypt_counts_users_and_is_atomic(env, capsys, monkeypatc
     u.begin_totp(uid)
     assert cli.main(["secret", "reencrypt"]) == 0
     assert capsys.readouterr().out.strip().endswith("2")
-    # Nutzer-Secret mit fremdem Schlüssel: Rotation scheitert, auch der Server bleibt unverändert
+    # user secret with a foreign key: rotation fails, the server stays unchanged too
     UserStore(conn, SecretBox(generate_key())).begin_totp(uid)
     before = [tuple(r) for r in conn.execute("SELECT token_enc, headers_enc FROM servers")]
     assert cli.main(["secret", "reencrypt"]) == 2
@@ -131,7 +131,7 @@ def test_cli_user_list_and_unknown_email(env, capsys):
     assert "a@b.de" in capsys.readouterr().out
     for cmd in (["reset-2fa"], ["unlock"], ["reset-password", "--password-file", "-"]):
         assert cli.main(["user", cmd[0], "no@x.de", *cmd[1:]]) == 1
-        assert capsys.readouterr().err.strip() == "Kein Benutzer mit der E-Mail no@x.de."
+        assert capsys.readouterr().err.strip() == "No user with the email no@x.de."
 
 
 def test_cli_reset_2fa_and_unlock_audited(env, capsys):
@@ -148,7 +148,7 @@ def test_cli_reset_2fa_and_unlock_audited(env, capsys):
     assert cli.main(["user", "unlock", "A@B.de"]) == 0
     assert cli.main(["user", "reset-2fa", "a@b.de"]) == 0
     assert users.get(u.id).locked_until is None and not users.get(u.id).totp_enabled
-    assert users.get(u.id).enroll_until > time.time()  # N8: neue Einrichtungsfrist
+    assert users.get(u.id).enroll_until > time.time()  # N8: new enrollment deadline
     assert conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
     conn.close()
     es = _audit_rows(env)
@@ -157,10 +157,10 @@ def test_cli_reset_2fa_and_unlock_audited(env, capsys):
 
 def test_cli_reset_password_from_stdin(env, capsys, monkeypatch):
     u = _mk_user(env)
-    monkeypatch.setattr("sys.stdin", io.StringIO("kurz\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("short\n"))
     assert cli.main(["user", "reset-password", "a@b.de", "--password-file", "-"]) == 2
     err = capsys.readouterr().err
-    assert err.startswith("Fehler: ") and "kurz" not in err
+    assert err.startswith("Error: ") and "short" not in err
     monkeypatch.setattr("sys.stdin", io.StringIO("Ein-ganz-neues-Passwort\n"))
     assert cli.main(["user", "reset-password", "a@b.de", "--password-file", "-"]) == 0
     conn = db.connect(env / "moni.db")
@@ -200,7 +200,7 @@ def test_cli_reset_password_rejects_argument(env):
         cli.main(["user", "reset-password", "a@b.de", "--password", "x"])
 
 
-# --- Paket 4: TLS und Kopplung ------------------------------------------------
+# --- package 4: TLS and pairing ---------------------------------------------
 
 def test_cli_tls_init_creates_and_keeps_ca(env, capsys, monkeypatch):
     import stat
@@ -223,7 +223,7 @@ def test_cli_tls_init_creates_and_keeps_ca(env, capsys, monkeypatch):
     assert cli.main(["tls", "init"]) == 0
     assert {f.name: f.read_bytes() for f in tls.iterdir()} == before
     assert "PRIVATE" not in capsys.readouterr().out
-    monkeypatch.setenv("MONI_MANAGER_HOSTNAMES", "neu.example.org")  # geänderte Hostnamen: neues HTTPS-Zertifikat
+    monkeypatch.setenv("MONI_MANAGER_HOSTNAMES", "new.example.org")  # changed host names: new HTTPS certificate
     assert cli.main(["tls", "init"]) == 0
     assert (tls / "https.crt").read_bytes() != before["https.crt"] and (tls / "ca.crt").read_bytes() == before["ca.crt"]
 
@@ -251,16 +251,16 @@ def test_cli_server_add_needs_exactly_one_secret_source(env, capsys):
         cli.main(["server", "add", "--name", "a", "--url", "https://a", "--token-file", str(env / "tok"),
                   "--pairing-code-file", str(env / "tok")])
     assert cli.main(["server", "add", "--name", "a", "--token-file", str(env / "tok")]) == 2
-    assert "URL fehlt" in capsys.readouterr().err
+    assert "URL missing" in capsys.readouterr().err
 
 
 def test_cli_server_add_by_pairing_code(env, agent_tls_server, monkeypatch, capsys, caplog):
     mgr = env / "mgr"
     mgr.mkdir()
-    monkeypatch.setenv("MONI_DATA_DIR", str(mgr))  # agent_tls_server nutzt env/tls
-    (env / "bad").write_text("kaputt\n")
+    monkeypatch.setenv("MONI_DATA_DIR", str(mgr))  # agent_tls_server uses env/tls
+    (env / "bad").write_text("broken\n")
     assert cli.main(["server", "add", "--name", "pi", "--url", agent_tls_server.url, "--pairing-code-file", str(env / "bad")]) == 2
-    assert "Kopplungscode ist ungültig" in capsys.readouterr().err
+    assert "Pairing code is invalid" in capsys.readouterr().err
     monkeypatch.setattr("sys.stdin", io.StringIO(agent_tls_server.code + "\n"))
     assert cli.main(["server", "add", "--name", "pi", "--url", agent_tls_server.url, "--pairing-code-file", "-"]) == 0
     assert agent_tls_server.state.paired
@@ -272,10 +272,10 @@ def test_cli_server_add_by_pairing_code(env, agent_tls_server, monkeypatch, caps
                                                                        "header_names": []}
     token = agent_tls_server.code.split(":")[2]
     assert token not in out + caplog.text + str(es)
-    # zweiter Versuch: Fingerabdruck passt nicht mehr (neues Zertifikat) -> fester Text, kein Eintrag
+    # second attempt: the fingerprint no longer matches (new certificate) -> fixed text, no entry
     (env / "code").write_text(agent_tls_server.code)
     assert cli.main(["server", "add", "--name", "pi2", "--url", agent_tls_server.url, "--pairing-code-file", str(env / "code")]) == 2
-    assert "Fingerabdruck des Agents passt nicht zum Kopplungscode" in capsys.readouterr().err
+    assert "Agent fingerprint does not match the pairing code" in capsys.readouterr().err
 
 
 def _tls_files(env):
@@ -290,7 +290,7 @@ def test_reencrypt_rotates_tls_keys_atomically(env, capsys, monkeypatch):
     uid = _mk_user(env).id
     new = generate_key()
     monkeypatch.setenv("MONI_SECRET_KEY", f"{new},{old}")
-    # simulierter DB-Fehler: Nutzer-Secret mit fremdem Schlüssel, Rotation in der Transaktion scheitert
+    # simulated DB error: user secret with a foreign key, rotation fails within the transaction
     conn = db.connect(env / "moni.db")
     UserStore(conn, SecretBox(generate_key())).begin_totp(uid)
     conn.close()
@@ -298,7 +298,7 @@ def test_reencrypt_rotates_tls_keys_atomically(env, capsys, monkeypatch):
     capsys.readouterr()
     assert cli.main(["secret", "reencrypt"]) == 2
     assert _tls_files(env) == before and not list((env / "tls").glob("*.tmp"))
-    # ohne den kaputten Eintrag: Server, TLS-Schlüssel (2) neu verschlüsselt
+    # without the broken entry: server, TLS keys (2) re-encrypted
     conn = db.connect(env / "moni.db")
     conn.execute("UPDATE users SET totp_pending_enc=NULL")
     conn.commit()
@@ -308,7 +308,7 @@ def test_reencrypt_rotates_tls_keys_atomically(env, capsys, monkeypatch):
     after = _tls_files(env)
     assert after["ca.crt"] == before["ca.crt"] and after["ca.key.enc"] != before["ca.key.enc"]
     assert after["client.key.enc"] != before["client.key.enc"] and not list((env / "tls").glob("*.tmp"))
-    ManagerPki(env, SecretBox(new)).ensure(utcnow())  # nur noch mit dem neuen Schlüssel lesbar
+    ManagerPki(env, SecretBox(new)).ensure(utcnow())  # readable only with the new key now
 
 
 def test_reencrypt_db_error_aborts_tls_files(env, monkeypatch, capsys):
@@ -334,14 +334,14 @@ def test_token_create_audit_failure_no_orphan(env, monkeypatch, capsys):
     monkeypatch.setattr("moni.auth.audit.record", boom)
     assert cli.main(["token", "create", "--name", "g"]) == 1
     cap = capsys.readouterr()
-    assert "Traceback" not in cap.err and cap.err.startswith("Fehler: ") and "moni_" not in cap.out + cap.err
+    assert "Traceback" not in cap.err and cap.err.startswith("Error: ") and "moni_" not in cap.out + cap.err
     assert TokenStore(env / "tokens.json").list() == []
 
 
 def test_user_group_refused_in_agent_role(env, monkeypatch, capsys):
     monkeypatch.setenv("MONI_ROLE", "agent")
     assert cli.main(["user", "list"]) == 2
-    assert "nur in der Manager-Rolle" in capsys.readouterr().err
+    assert "only in the manager role" in capsys.readouterr().err
     assert not (env / "moni.db").exists()
 
 
@@ -363,7 +363,7 @@ def test_argon2_outside_write_lock(env, monkeypatch):
     assert order == ["hash", "begin"]
 
 
-@pytest.mark.parametrize("exc", [sqlite3.OperationalError("locked"), OSError("disk"), RuntimeError("x"), ValueError("kaputt")])
+@pytest.mark.parametrize("exc", [sqlite3.OperationalError("locked"), OSError("disk"), RuntimeError("x"), ValueError("broken")])
 def test_token_create_audit_failure_any_error_no_orphan(env, monkeypatch, capsys, exc):
     def boom(*a, **k):
         raise exc
@@ -382,7 +382,7 @@ def test_token_create_audit_and_revoke_failure_names_id(env, monkeypatch, capsys
     assert cli.main(["token", "create", "--name", "g"]) == 1
     cap = capsys.readouterr()
     tid = TokenStore(env / "tokens.json").list()[0].id
-    assert f"Token {tid} konnte nicht widerrufen werden" in cap.err and "moni_" not in cap.out + cap.err
+    assert f"token {tid} could not be revoked" in cap.err and "moni_" not in cap.out + cap.err
     assert cap.out == ""
 
 
@@ -396,5 +396,5 @@ def test_token_revoke_audit_failure(env, monkeypatch, capsys):
     monkeypatch.setattr("moni.auth.audit.record", boom)
     assert cli.main(["token", "revoke", tid]) == 1
     cap = capsys.readouterr()
-    assert "Traceback" not in cap.err and "Audit-Eintrag fehlt" in cap.err
+    assert "Traceback" not in cap.err and "audit entry is missing" in cap.err
     assert TokenStore(env / "tokens.json").list() == []

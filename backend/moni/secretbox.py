@@ -1,6 +1,6 @@
 from cryptography.fernet import Fernet, MultiFernet
 
-_BAD_KEY = "MONI_SECRET_KEY ist ungültig (erwartet Fernet-Schlüssel, ggf. kommagetrennt)"
+_BAD_KEY = "MONI_SECRET_KEY is invalid (expected a Fernet key, optionally comma-separated)"
 
 
 class SecretError(Exception):
@@ -12,12 +12,12 @@ def generate_key() -> str:
 
 
 class SecretBox:
-    """Erster Schlüssel verschlüsselt, alle entschlüsseln (Rotation)."""
+    """The first key encrypts, all keys decrypt (rotation)."""
 
     def __init__(self, key_spec: str):
         try:
             self._f = MultiFernet([Fernet(k.strip()) for k in key_spec.split(",")])
-        except Exception:  # Fehlermeldungen der Bibliothek könnten den Schlüssel enthalten
+        except Exception:  # library error messages could contain the key
             raise ValueError(_BAD_KEY) from None
 
     def encrypt(self, plaintext: str) -> str:
@@ -25,21 +25,21 @@ class SecretBox:
             data = plaintext.encode()
         except Exception:
             data = None
-        if data is None:  # außerhalb von except: sonst hängt die Ausnahme mit dem Klartext als __context__ dran
-            raise ValueError("Geheimnis kann nicht gespeichert werden") from None
+        if data is None:  # outside of except: otherwise the exception carries the plaintext as __context__
+            raise ValueError("Secret cannot be stored") from None
         return self._f.encrypt(data).decode()
 
     def decrypt(self, token: str) -> str:
         try:
             text = self._f.decrypt(token.encode()).decode()
-        except Exception:  # InvalidToken, falscher Typ, kaputtes UTF-8
+        except Exception:  # InvalidToken, wrong type, broken UTF-8
             text = None
-        if text is None:  # außerhalb von except: __context__ bleibt leer
-            raise SecretError("Geheimnis nicht entschlüsselbar") from None
+        if text is None:  # outside of except: __context__ stays empty
+            raise SecretError("Secret cannot be decrypted") from None
         return text
 
     def rotate(self, token: str) -> str:
         try:
             return self._f.rotate(token.encode()).decode()
         except Exception:
-            raise SecretError("Geheimnis nicht entschlüsselbar") from None
+            raise SecretError("Secret cannot be decrypted") from None

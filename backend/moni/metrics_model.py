@@ -1,41 +1,41 @@
-"""Gemeinsames Metrik-Modell: Snapshot -> Zahlenreihen mit Labels (Agent-/metrics und Manager-Speicher)."""
+"""Shared metric model: snapshot -> number series with labels (agent /metrics and manager storage)."""
 from dataclasses import dataclass
 
 from moni.timeutil import parse_iso
 
 HELP = {
-    "moni_host_cpu_usage_percent": "CPU-Auslastung des Hosts in Prozent",
-    "moni_host_load1": "Load Average 1 Minute", "moni_host_load5": "Load Average 5 Minuten",
-    "moni_host_load15": "Load Average 15 Minuten",
-    "moni_host_memory_total_bytes": "Gesamter Arbeitsspeicher in Bytes",
-    "moni_host_memory_used_bytes": "Belegter Arbeitsspeicher in Bytes",
-    "moni_host_memory_usage_percent": "Arbeitsspeicher-Auslastung in Prozent",
-    "moni_host_swap_used_bytes": "Belegter Swap in Bytes",
-    "moni_host_uptime_seconds": "Laufzeit des Hosts in Sekunden",
-    "moni_host_processes": "Anzahl Prozesse auf dem Host",
-    "moni_host_temperature_celsius": "Temperatur je Zone in Grad Celsius",
-    "moni_filesystem_size_bytes": "Größe des Dateisystems in Bytes",
-    "moni_filesystem_used_bytes": "Belegter Platz des Dateisystems in Bytes",
-    "moni_filesystem_usage_percent": "Auslastung des Dateisystems in Prozent",
-    "moni_network_receive_bytes": "Empfangene Bytes je Schnittstelle (kumulativ)",
-    "moni_network_transmit_bytes": "Gesendete Bytes je Schnittstelle (kumulativ)",
-    "moni_network_receive_packets": "Empfangene Pakete je Schnittstelle (kumulativ)",
-    "moni_network_transmit_packets": "Gesendete Pakete je Schnittstelle (kumulativ)",
-    "moni_network_receive_errors": "Empfangsfehler je Schnittstelle (kumulativ)",
-    "moni_network_transmit_errors": "Sendefehler je Schnittstelle (kumulativ)",
-    "moni_network_receive_drops": "Beim Empfang verworfene Pakete je Schnittstelle (kumulativ)",
-    "moni_network_transmit_drops": "Beim Senden verworfene Pakete je Schnittstelle (kumulativ)",
-    "moni_container_network_receive_bytes": "Vom Container empfangene Bytes (kumulativ)",
-    "moni_container_network_transmit_bytes": "Vom Container gesendete Bytes (kumulativ)",
-    "moni_tcp_connections": "TCP-Verbindungen des Hosts je Zustand",
-    "moni_container_tcp_connections": "TCP-Verbindungen des Containers je Zustand",
-    "moni_container_up": "1, wenn der Container läuft",
-    "moni_container_cpu_usage_percent": "CPU-Auslastung des Containers in Prozent",
-    "moni_container_memory_usage_bytes": "Speichernutzung des Containers in Bytes",
-    "moni_container_restarts": "Anzahl Neustarts des Containers",
-    "moni_container_healthy": "1, wenn der Healthcheck des Containers gesund meldet",
-    "moni_docker_up": "1, wenn die Docker-API erreichbar ist",
-    "moni_snapshot_timestamp_seconds": "Zeitpunkt des Snapshots (Unix-Sekunden)",
+    "moni_host_cpu_usage_percent": "Host CPU usage in percent",
+    "moni_host_load1": "Load average 1 minute", "moni_host_load5": "Load average 5 minutes",
+    "moni_host_load15": "Load average 15 minutes",
+    "moni_host_memory_total_bytes": "Total memory in bytes",
+    "moni_host_memory_used_bytes": "Used memory in bytes",
+    "moni_host_memory_usage_percent": "Memory usage in percent",
+    "moni_host_swap_used_bytes": "Used swap in bytes",
+    "moni_host_uptime_seconds": "Host uptime in seconds",
+    "moni_host_processes": "Number of processes on the host",
+    "moni_host_temperature_celsius": "Temperature per zone in degrees Celsius",
+    "moni_filesystem_size_bytes": "File system size in bytes",
+    "moni_filesystem_used_bytes": "Used file system space in bytes",
+    "moni_filesystem_usage_percent": "File system usage in percent",
+    "moni_network_receive_bytes": "Received bytes per interface (cumulative)",
+    "moni_network_transmit_bytes": "Transmitted bytes per interface (cumulative)",
+    "moni_network_receive_packets": "Received packets per interface (cumulative)",
+    "moni_network_transmit_packets": "Transmitted packets per interface (cumulative)",
+    "moni_network_receive_errors": "Receive errors per interface (cumulative)",
+    "moni_network_transmit_errors": "Transmit errors per interface (cumulative)",
+    "moni_network_receive_drops": "Packets dropped on receive per interface (cumulative)",
+    "moni_network_transmit_drops": "Packets dropped on transmit per interface (cumulative)",
+    "moni_container_network_receive_bytes": "Bytes received by the container (cumulative)",
+    "moni_container_network_transmit_bytes": "Bytes transmitted by the container (cumulative)",
+    "moni_tcp_connections": "Host TCP connections per state",
+    "moni_container_tcp_connections": "Container TCP connections per state",
+    "moni_container_up": "1 if the container is running",
+    "moni_container_cpu_usage_percent": "Container CPU usage in percent",
+    "moni_container_memory_usage_bytes": "Container memory usage in bytes",
+    "moni_container_restarts": "Number of container restarts",
+    "moni_container_healthy": "1 if the container health check reports healthy",
+    "moni_docker_up": "1 if the Docker API is reachable",
+    "moni_snapshot_timestamp_seconds": "Snapshot time (Unix seconds)",
 }
 
 
@@ -47,11 +47,11 @@ class Sample:
 
 
 def flatten(snapshot: dict) -> list[Sample]:
-    """Toleriert fehlende Bloecke; None/nicht-numerische Werte entfallen, Booleans werden 1/0."""
+    """Tolerates missing blocks; None/non-numeric values are dropped, booleans become 1/0."""
     out: list[Sample] = []
 
     def add(metric, value, /, **labels):
-        if not isinstance(value, (int, float)):  # None, fehlend oder unbrauchbar
+        if not isinstance(value, (int, float)):  # None, missing or unusable
             return
         out.append(Sample(metric, tuple((k, str(v)) for k, v in labels.items()), int(value) if isinstance(value, bool) else value))
 

@@ -1,4 +1,4 @@
-"""Body-Grenze am Agent: nichts über 64 KiB wird gelesen oder gepuffert."""
+"""Body limit on the agent: nothing above 64 KiB is read or buffered."""
 import asyncio
 import json
 
@@ -8,7 +8,7 @@ from moni.bodylimit import MAX_BODY, BodyLimitMiddleware
 
 
 def _run(app, method="POST", headers=(), chunks=None):
-    """Ruft die Middleware mit einer Anfrage auf; chunks=None heißt endloser Strom aus 32-KiB-Stücken."""
+    """Calls the middleware with a request; chunks=None means an endless stream of 32 KiB pieces."""
     sent, received = [], []
 
     async def receive():
@@ -40,8 +40,8 @@ def _reader(calls):
 def test_oversized_content_length_is_413_without_reading():
     calls = []
     status, body, received = _run(_reader(calls), headers=[(b"content-length", str(MAX_BODY + 1).encode())])
-    assert status == 413 and json.loads(body)["detail"] == "Anfrage zu groß"
-    assert calls == [] and received == []  # weder App aufgerufen noch Body gelesen
+    assert status == 413 and json.loads(body)["detail"] == "Request too large"
+    assert calls == [] and received == []  # neither app called nor body read
 
 
 def test_garbage_content_length_is_413():
@@ -50,9 +50,9 @@ def test_garbage_content_length_is_413():
 
 
 def test_stream_is_cut_after_limit():
-    status, body, received = _run(_reader([]))  # ohne Content-Length, endlos
-    assert status == 413 and json.loads(body)["detail"] == "Anfrage zu groß"
-    assert len(received) == MAX_BODY // 32768 + 1  # ein Stück über der Grenze, dann Schluss
+    status, body, received = _run(_reader([]))  # without Content-Length, endless
+    assert status == 413 and json.loads(body)["detail"] == "Request too large"
+    assert len(received) == MAX_BODY // 32768 + 1  # one piece over the limit, then stop
 
 
 def test_body_at_limit_passes():

@@ -69,7 +69,7 @@ def test_record_failure_in_outer_rolled_back_transaction(store):
     s = store.add("a", "https://a", "t")
     store._conn.execute("BEGIN")
     store.record_failure(s.id, 1, "x", fatal=True)
-    assert store._conn.in_transaction  # nicht selbst committed
+    assert store._conn.in_transaction  # not committed by itself
     store._conn.rollback()
     g = store.get(s.id)
     assert g.failures == 0 and g.status == "unknown"
@@ -139,14 +139,14 @@ def test_reencrypt_all_rolls_back_on_foreign_key(store):
 
 @pytest.mark.parametrize("url", ["https://a/?x=1", "https://a#frag", "https://a/pfad?", "https://a/#"])
 def test_add_rejects_query_and_fragment(store, url):  # Final 6
-    with pytest.raises(ValueError, match="Query oder Fragment"):
+    with pytest.raises(ValueError, match="query or fragment"):
         store.add("x", url, "t")
 
 
 @pytest.mark.parametrize("name", ["Content-Length", "transfer-encoding", "CONNECTION", "Upgrade", "Proxy-Authorization",
                                   "TE", "Trailer", "Keep-Alive"])
 def test_add_rejects_framing_headers(store, name):  # Final 7
-    with pytest.raises(ValueError, match="nicht erlaubt"):
+    with pytest.raises(ValueError, match="not allowed"):
         store.add("x", "https://a", "t", {name: "1"})
     assert store.list() == []
 
@@ -157,16 +157,16 @@ def test_add_mtls(store):
     raw = store._conn.execute("SELECT token_enc, headers_enc FROM servers WHERE id=?", (s.id,)).fetchone()
     assert tuple(raw) == (None, None)
     with pytest.raises(ValueError):
-        store.credentials(s.id)  # mTLS-Server haben keine Zugangsdaten
+        store.credentials(s.id)  # mTLS servers have no credentials
     assert store.reencrypt_all() == 0
     t = store.add("sau", "https://sau.example", "t")
     assert (t.security, t.cert_not_after) == ("token", None)
 
 
 @pytest.mark.parametrize("name,url,msg", [
-    ("x", "http://pi.example", "mTLS braucht eine https://-URL"), ("x", "ftp://pi", "URL muss"),
-    ("", "https://pi", "Name muss"), ("x", "https://u:p@pi", "Zugangsdaten"), ("x", "https://pi?x", "Query"),
-    ("x", "https://bad_host!", "Hostname"),
+    ("x", "http://pi.example", "mTLS requires an https:// URL"), ("x", "ftp://pi", "URL must"),
+    ("", "https://pi", "Name must"), ("x", "https://u:p@pi", "credentials"), ("x", "https://pi?x", "query"),
+    ("x", "https://bad_host!", "host name"),
 ])
 def test_add_mtls_validation(store, name, url, msg):
     with pytest.raises(ValueError, match=msg):
@@ -178,9 +178,9 @@ def test_add_mtls_validation(store, name, url, msg):
 
 def test_check_mtls_refuses_taken_name(store):
     store.add("pi", "https://a", "t")
-    with pytest.raises(ValueError, match="bereits vergeben"):
+    with pytest.raises(ValueError, match="already taken"):
         store.check_mtls("pi", "https://pi")
-    with pytest.raises(ValueError, match="bereits vergeben"):
+    with pytest.raises(ValueError, match="already taken"):
         store.add_mtls("pi", "https://pi", 1)
 
 

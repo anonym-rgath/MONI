@@ -14,7 +14,7 @@ def test_throttle_sliding_window():
     t = LoginThrottle(max_failures=2, window=100)
     t.fail("ip", 0)
     t.fail("ip", 50)
-    assert t.retry_after("ip", 60) == 40  # erst wenn der Fehlversuch von t=0 abläuft
+    assert t.retry_after("ip", 60) == 40  # only when the failed attempt from t=0 expires
     assert t.retry_after("ip", 100) is None
 
 
@@ -23,7 +23,7 @@ def test_throttle_bounded():
     for i in range(10_001):
         t.fail(f"10.0.{i // 256}.{i % 256}", 0)
     assert len(t._hits) <= 10_000
-    assert "10.0.0.0" not in t._hits and "10.0.39.16" in t._hits  # älteste zuerst verworfen
+    assert "10.0.0.0" not in t._hits and "10.0.39.16" in t._hits  # oldest dropped first
 
 
 def test_throttle_overflow_drops_expired_first():

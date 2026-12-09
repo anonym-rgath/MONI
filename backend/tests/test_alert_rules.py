@@ -54,24 +54,24 @@ def test_migration_seeds_default_rules(conn):
 
 
 @pytest.mark.parametrize("patch,msg", [
-    ({"metric": "erfunden"}, "Unbekannte Metrik"),
-    ({"warning": None, "critical": None}, "Mindestens eine Schwelle"),
-    ({"func": "value", "window_seconds": 60}, "Fenster"),
-    ({"func": "increase", "window_seconds": None}, "Fenster"),
-    ({"func": "increase", "window_seconds": 59}, "Fenster"),
-    ({"func": "increase", "window_seconds": 86401}, "Fenster"),
-    ({"func": "median"}, "Unbekannte Funktion median"),
+    ({"metric": "invented"}, "Unknown metric"),
+    ({"warning": None, "critical": None}, "at least one threshold"),
+    ({"func": "value", "window_seconds": 60}, "Window"),
+    ({"func": "increase", "window_seconds": None}, "Window"),
+    ({"func": "increase", "window_seconds": 59}, "Window"),
+    ({"func": "increase", "window_seconds": 86401}, "Window"),
+    ({"func": "median"}, "Unknown function median"),
     ({"key_labels": ["cpu\n"]}, "Labels"), ({"label_filter": {"cpu\n": "x"}}, "Labels"),
-    ({"label_filter": {k: "x" for k in "abcdef"}}, "Label-Filter"), ({"label_filter": {"a": "x" * 129}}, "Label-Filter"),
-    ({"op": "!="}, "Vergleich"),
-    ({"op": ">", "warning": 90, "critical": 80}, "Warnschwelle"),
-    ({"op": "<", "warning": 1, "critical": 2}, "Warnschwelle"),
-    ({"op": ">", "warning": 80, "critical": 80}, "Warnschwelle"),
-    ({"warning": float("nan")}, "endliche"), ({"critical": float("inf")}, "endliche"), ({"warning": True}, "endliche"),
+    ({"label_filter": {k: "x" for k in "abcdef"}}, "Label filter"), ({"label_filter": {"a": "x" * 129}}, "Label filter"),
+    ({"op": "!="}, "Comparison"),
+    ({"op": ">", "warning": 90, "critical": 80}, "Warning threshold"),
+    ({"op": "<", "warning": 1, "critical": 2}, "Warning threshold"),
+    ({"op": ">", "warning": 80, "critical": 80}, "Warning threshold"),
+    ({"warning": float("nan")}, "finite"), ({"critical": float("inf")}, "finite"), ({"warning": True}, "finite"),
     ({"key_labels": ["Name!"]}, "Labels"), ({"key_labels": list("abcdef")}, "Labels"),
     ({"label_filter": {"Bad": "x"}}, "Labels"), ({"label_filter": {"a": 1}}, "Labels"),
-    ({"for_seconds": -1}, "Dauer"), ({"for_seconds": 86401}, "Dauer"),
-    ({"name": ""}, "Name muss"), ({"name": "x" * 65}, "Name muss"), ({"name": 5}, "Name muss"),
+    ({"for_seconds": -1}, "Duration"), ({"for_seconds": 86401}, "Duration"),
+    ({"name": ""}, "Name must"), ({"name": "x" * 65}, "Name must"), ({"name": 5}, "Name must"),
 ])
 def test_validate_rejects(patch, msg):
     with pytest.raises(ValueError, match=msg) as e:
@@ -93,7 +93,7 @@ def test_crud_and_unique_name(conn):
     r = st.create(_data(key_labels=["mountpoint"], label_filter={"mountpoint": "/"}), 100)
     assert isinstance(r, Rule) and r.created_at == r.updated_at == 100 and r.label_filter == {"mountpoint": "/"}
     assert st.get(r.id) == r and not conn.in_transaction
-    with pytest.raises(Conflict, match="Regelname ist bereits vergeben") as e:
+    with pytest.raises(Conflict, match="Rule name is already taken") as e:
         st.create(_data(), 101)
     assert e.value.__context__ is None
     u = st.update(r.id, _data(name="R2", enabled=False, critical=95), 200)
@@ -133,9 +133,9 @@ def test_transaction_is_public_and_commits(conn):
 def test_non_unique_integrity_error_propagates(conn):
     st = RuleStore(conn)
     r = st.create(_data(), 1)
-    conn.execute("CREATE TRIGGER no_ins BEFORE INSERT ON alert_rules BEGIN SELECT RAISE(ABORT, 'kaputt'); END")
-    conn.execute("CREATE TRIGGER no_upd BEFORE UPDATE ON alert_rules BEGIN SELECT RAISE(ABORT, 'kaputt'); END")
+    conn.execute("CREATE TRIGGER no_ins BEFORE INSERT ON alert_rules BEGIN SELECT RAISE(ABORT, 'broken'); END")
+    conn.execute("CREATE TRIGGER no_upd BEFORE UPDATE ON alert_rules BEGIN SELECT RAISE(ABORT, 'broken'); END")
     for call in (lambda: st.create(_data(name="N"), 2), lambda: st.update(r.id, _data(name="M"), 2)):
-        with pytest.raises(sqlite3.IntegrityError, match="kaputt"):  # kein Conflict, wird weitergereicht
+        with pytest.raises(sqlite3.IntegrityError, match="broken"):  # no Conflict, passed through
             call()
     assert not conn.in_transaction

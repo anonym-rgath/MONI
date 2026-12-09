@@ -35,7 +35,7 @@ def test_broken_anchor_fails(tmp_path, capsys):
 
 
 def test_links_in_code_are_ignored(tmp_path):
-    root = _repo(tmp_path, "```\n[a](kaputt.md)\n```\n`[b](kaputt2.md)`\n")
+    root = _repo(tmp_path, "```\n[a](broken.md)\n```\n`[b](broken2.md)`\n")
     assert check_docs.main(root) == 0
 
 

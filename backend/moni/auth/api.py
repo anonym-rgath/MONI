@@ -1,6 +1,6 @@
-"""Anmelde-API des Managers: Ersteinrichtung, Login mit Pflicht-2FA, TOTP, Logout, eigenes Konto.
+"""Sign-in API of the manager: initial setup, login with mandatory 2FA, TOTP, logout, own account.
 
-Nie Passwörter, Codes, Secrets, Cookies oder CSRF-Werte in Logs, Audit-Details oder Fehlermeldungen.
+Never passwords, codes, secrets, cookies or CSRF values in logs, audit details or error messages.
 """
 import hashlib
 import hmac
@@ -20,8 +20,8 @@ from .throttle import throttle_key
 from .users import Conflict, User, UserStore, normalize_email
 
 router = APIRouter(prefix="/api/v1")
-Str = Annotated[StrictStr, StringConstraints(max_length=1024)]  # Grenze schützt Argon2 vor Riesen-Bodies
-_FAILED = "Anmeldung fehlgeschlagen"
+Str = Annotated[StrictStr, StringConstraints(max_length=1024)]  # limit protects Argon2 from huge bodies
+_FAILED = "Sign-in failed"
 _TOTP_CODE = re.compile(r"[0-9]{6}")
 _COOKIE_ATTRS = {"path": "/", "secure": True, "httponly": True, "samesite": "strict"}
 
@@ -62,7 +62,7 @@ class PasswordBody(_Body):
 def _throttle(request: Request, now: int) -> None:
     wait = request.app.state.throttle.retry_after(throttle_key(request), now)
     if wait is not None:
-        raise HTTPException(429, "Zu viele Fehlversuche, bitte später erneut versuchen", headers={"Retry-After": str(wait)})
+        raise HTTPException(429, "Too many failed attempts, please try again later", headers={"Retry-After": str(wait)})
 
 
 def _set_cookie(response: Response, plain: str) -> None:
@@ -74,13 +74,13 @@ def _actor(user: User) -> str:
 
 
 def _is_totp(code: str | None) -> bool:
-    """Nur ein TOTP-Code, damit ein Wiederherstellungscode hier nicht verbraucht wird."""
+    """Only a TOTP code, so a recovery code is not used up here."""
     return code is not None and _TOTP_CODE.fullmatch("".join(code.split())) is not None
 
 
 def _factor_failed(request: Request, conn: sqlite3.Connection, user: User, session: Session, now: int, action: str,
                    already_locked: bool = False):
-    """Fehlversuch mit zweitem Faktor oder Passwort bei bestehender Session: zählt zur Sperre (D8), bei Sperre Session weg."""
+    """Failed attempt with second factor or password in an existing session: counts toward the lock (D8), on lock the session is gone."""
     ip = client_ip(request)
     request.app.state.throttle.fail(throttle_key(request), now)
     locked = not already_locked and UserStore(conn, request.app.state.box).register_failure(user.id, now)
@@ -93,7 +93,7 @@ def _factor_failed(request: Request, conn: sqlite3.Connection, user: User, sessi
 
 
 def _check_factor(request, conn, user, session, now, action, ok) -> None:
-    """Gesperrte Konten prüfen keinen Faktor mehr; sonst ginge das Raten während der Sperre weiter."""
+    """Locked accounts no longer check any factor; otherwise guessing would continue during the lock."""
     if UserStore.is_locked(user, now):
         _factor_failed(request, conn, user, session, now, action, already_locked=True)
     if not ok():
@@ -101,7 +101,7 @@ def _check_factor(request, conn, user, session, now, action, ok) -> None:
 
 
 def _email_or_none(raw: str) -> str | None:
-    """Nur eine gültige E-Mail ins Audit; sonst könnte dort ein ins falsche Feld getipptes Passwort landen."""
+    """Only a valid email goes into the audit; otherwise a password typed into the wrong field could end up there."""
     try:
         return normalize_email(raw)
     except ValueError:
@@ -109,19 +109,19 @@ def _email_or_none(raw: str) -> str | None:
 
 
 def _no_reenrol(session: Session, user: User) -> None:
-    """P3-R3: eine alte Enroll-Session darf ein aktives TOTP nicht ohne zweiten Faktor ersetzen."""
+    """P3-R3: an old enroll session must not replace an active TOTP without a second factor."""
     if session.stage == "enroll" and user.totp_enabled:
         raise HTTPException(401, _FAILED)
 
 
 def _browser(principal: Principal) -> None:
     if principal.session is None:
-        raise HTTPException(400, "Nur mit Anmeldung im Browser möglich")
+        raise HTTPException(400, "Only possible when signed in through the browser")
 
 
 def _local(user: User) -> None:
     if user.kind != "local":
-        raise HTTPException(400, "Nur für lokale Konten möglich")
+        raise HTTPException(400, "Only possible for local accounts")
 
 
 @router.get("/setup")
@@ -137,22 +137,22 @@ def setup(request: Request, response: Response, body: SetupBody):
     now = int(time.time())
     expected = request.app.state.setup_hash
     if expected is None:
-        raise HTTPException(409, "Ersteinrichtung ist bereits abgeschlossen")
+        raise HTTPException(409, "Initial setup is already complete")
     _throttle(request, now)
     if not hmac.compare_digest(hashlib.sha256(body.setup_token.encode("utf-8", "surrogatepass")).digest(), expected):
         request.app.state.throttle.fail(throttle_key(request), now)
-        raise HTTPException(403, "Setup-Token ist ungültig")
+        raise HTTPException(403, "Setup token is invalid")
     ip = client_ip(request)
     with db.request_conn(request) as conn:
         users = UserStore(conn, request.app.state.box)
         try:
-            with users._tx(immediate=True):  # Zählen und Anlegen atomar: gleichzeitige Setups ergeben genau einen Admin
+            with users._tx(immediate=True):  # count and create atomically: concurrent setups yield exactly one admin
                 if users.count():
-                    raise HTTPException(409, "Ersteinrichtung ist bereits abgeschlossen")
+                    raise HTTPException(409, "Initial setup is already complete")
                 user = users.create(body.email, body.name, "admin", "local", body.password, now)
                 _, plain = SessionStore(conn, request.app.state.settings).create(user.id, "enroll", now, ip)
                 audit.record(conn, "setup", "setup.admin_created", target=user.email, ip=ip, now=now)
-        except (ValueError, Conflict) as e:  # Texte nennen nie das Passwort
+        except (ValueError, Conflict) as e:  # texts never name the password
             raise HTTPException(422, str(e)) from None
     request.app.state.setup_hash = None
     _set_cookie(response, plain)
@@ -167,12 +167,12 @@ def login(request: Request, response: Response, body: LoginBody):
     with db.request_conn(request) as conn:
         users = UserStore(conn, request.app.state.box)
         user = users.by_email(body.email)
-        # M2: Konten mit 2FA zählen falsche Passwörter je Konto und IP, nie für das ganze Konto: Wer nur die E-Mail kennt,
-        # sperrt sonst den echten Benutzer aus. Der zweite Faktor und Konten ohne 2FA behalten die Kontosperre.
+        # M2: accounts with 2FA count wrong passwords per account and IP, never for the whole account: whoever only knows
+        # the email would otherwise lock out the real user. The second factor and accounts without 2FA keep the account lock.
         pair = f"{throttle_key(request)}|{user.id}" if user is not None and user.totp_enabled else None
         pair_blocked = pair is not None and request.app.state.pair_throttle.retry_after(pair, now) is not None
         if user is None or user.kind != "local" or user.disabled or users.is_locked(user, now) or pair_blocked:
-            passwords.dummy_verify(body.password)  # gleiche Antwortzeit wie eine echte Prüfung (D8)
+            passwords.dummy_verify(body.password)  # same response time as a real check (D8)
             ok = locked = False
         else:
             ok = users.check_password(user.id, body.password)
@@ -183,17 +183,17 @@ def login(request: Request, response: Response, body: LoginBody):
                 locked = users.register_failure(user.id, now)
         if not ok:
             request.app.state.throttle.fail(throttle_key(request), now)
-            actor = _actor(user) if user else "anonym"
+            actor = _actor(user) if user else "anonymous"
             target = user.email if user else _email_or_none(body.email)
             audit.record(conn, actor, "login.failure", target=target, ip=ip, now=now)
             if locked:
                 audit.record(conn, actor, "login.locked", target=target, ip=ip, now=now)
             raise HTTPException(401, _FAILED)
-        if users.enroll_expired(user, now):  # N8: gleiche Antwort wie ein falsches Passwort, Grund nur im Audit
+        if users.enroll_expired(user, now):  # N8: same response as a wrong password, reason only in the audit
             request.app.state.throttle.fail(throttle_key(request), now)
             audit.record(conn, _actor(user), "login.enroll_expired", target=user.email, ip=ip, now=now)
             raise HTTPException(401, _FAILED)
-        stage = "mfa" if user.totp_enabled else "enroll"  # Zähler erst nach dem zweiten Faktor zurücksetzen
+        stage = "mfa" if user.totp_enabled else "enroll"  # reset counters only after the second factor
         _, plain = SessionStore(conn, request.app.state.settings).create(user.id, stage, now, ip)
     _set_cookie(response, plain)
     return {"stage": stage}
@@ -243,21 +243,21 @@ def totp_setup(request: Request, body: TotpSetupBody, auth=Depends(require_stage
 @router.post("/auth/totp/confirm")
 def totp_confirm(request: Request, response: Response, body: CodeBody, auth=Depends(require_stage("enroll", "full"))):
     session, user = auth
-    _no_reenrol(session, user)  # user kommt frisch aus der DB (deps), gilt also auch nach Aktivierung durch eine andere Session
+    _no_reenrol(session, user)  # user comes fresh from the DB (deps), so this also holds after activation by another session
     now = int(time.time())
     _throttle(request, now)
     ip = client_ip(request)
     with db.request_conn(request) as conn:
         users = UserStore(conn, request.app.state.box)
         codes = users.confirm_totp(user.id, body.code, now)
-        if codes is None:  # Tippfehler beim Einrichten zählt nicht zur Kontosperre, nur zur IP-Drosselung
+        if codes is None:  # a typo during setup does not count toward the account lock, only toward IP throttling
             request.app.state.throttle.fail(throttle_key(request), now)
             raise HTTPException(401, _FAILED)
         audit.record(conn, _actor(user), "totp.enabled", target=user.email, ip=ip, now=now)
         if session.stage == "enroll":
             sessions = SessionStore(conn, request.app.state.settings)
             new, plain = sessions.rotate(session, "full", now, ip)
-            sessions.delete_for_user(user.id, keep=new.id_hash, pre_auth_only=True)  # andere mfa/enroll-Sessions (P3-R3)
+            sessions.delete_for_user(user.id, keep=new.id_hash, pre_auth_only=True)  # other mfa/enroll sessions (P3-R3)
             users.register_success(user.id, now)
             audit.record(conn, _actor(user), "login.success", target=user.email, ip=ip, details={"method": "enroll"}, now=now)
             _set_cookie(response, plain)
@@ -286,7 +286,7 @@ def logout(request: Request, auth=Depends(require_stage("mfa", "enroll", "full")
 def _account(request: Request, principal: Principal, conn: sqlite3.Connection) -> User:
     user = UserStore(conn, request.app.state.box).get(principal.user_id)
     if user is None:
-        raise HTTPException(401, "Nicht angemeldet")
+        raise HTTPException(401, "Not signed in")
     _local(user)
     return user
 
@@ -302,10 +302,10 @@ def change_password(request: Request, body: PasswordBody, principal: Principal =
         _check_factor(request, conn, user, principal.session, now, "password.failure",
                       lambda: users.check_password(user.id, body.current_password))
         try:
-            pw_hash = users.prepare_password(user.id, body.new_password)  # vor dem Schreib-Lock
-        except ValueError as e:  # Regeltexte nennen nie das Passwort
+            pw_hash = users.prepare_password(user.id, body.new_password)  # before the write lock
+        except ValueError as e:  # rule texts never name the password
             raise HTTPException(422, str(e)) from None
-        with users._tx(immediate=True):  # Passwort, Sessions und Audit gemeinsam oder gar nicht
+        with users._tx(immediate=True):  # password, sessions and audit together or not at all
             users.store_password(user.id, pw_hash)
             SessionStore(conn, request.app.state.settings).delete_for_user(user.id, keep=principal.session.id_hash)
             audit.record(conn, _actor(user), "password.changed", target=user.email, ip=client_ip(request), now=now)
@@ -314,7 +314,7 @@ def change_password(request: Request, body: PasswordBody, principal: Principal =
 
 @router.put("/account/darstellung", status_code=204)
 def set_darstellung(request: Request, body: DarstellungBody, principal: Principal = Depends(require_scope("read"))):
-    _browser(principal)  # Komfortwert, auch für OIDC-Konten; kein Audit-Eintrag
+    _browser(principal)  # convenience value, also for OIDC accounts; no audit entry
     with db.request_conn(request) as conn:
         UserStore(conn, request.app.state.box).set_darstellung(principal.user_id, body.darstellung)
     return Response(status_code=204)

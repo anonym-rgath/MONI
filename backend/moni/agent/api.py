@@ -8,7 +8,7 @@ from moni.errors import problem
 from moni.timeutil import parse_iso
 
 router = APIRouter(prefix="/api/v1")
-metrics_router = APIRouter()  # bewusst ohne /api/v1-Präfix
+metrics_router = APIRouter()  # deliberately without the /api/v1 prefix
 read = Depends(require_scope("read"))
 
 
@@ -20,7 +20,7 @@ def health():
 @router.get("/ready")
 def ready(request: Request):
     if request.app.state.collector.latest() is None:
-        return problem(503, "Noch nicht bereit")
+        return problem(503, "Not ready yet")
     return {"status": "ready"}
 
 
@@ -37,7 +37,7 @@ def info(request: Request):
 def snapshot(request: Request):
     snap = request.app.state.collector.latest()
     if snap is None:
-        raise HTTPException(503, "Noch keine Messung vorhanden")
+        raise HTTPException(503, "No measurement available yet")
     return snap
 
 
@@ -46,7 +46,7 @@ def history(request: Request, since: str = Query(...)):
     try:
         t = parse_iso(since)
     except ValueError:
-        raise HTTPException(422, "Parameter since muss ein ISO-8601-Zeitstempel mit Zeitzone sein") from None
+        raise HTTPException(422, "Parameter since must be an ISO 8601 timestamp with time zone") from None
     points, oldest = request.app.state.collector.history(t)
     return {"points": points, "oldest": oldest}
 
@@ -55,5 +55,5 @@ def history(request: Request, since: str = Query(...)):
 def metrics(request: Request):
     snap = request.app.state.collector.latest()
     if snap is None:
-        raise HTTPException(503, "Noch keine Messung vorhanden")
+        raise HTTPException(503, "No measurement available yet")
     return Response(prometheus.render(snap, "agent", __version__), media_type=prometheus.CONTENT_TYPE)

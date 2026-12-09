@@ -10,7 +10,7 @@ from moni.auth.sessions import COOKIE, SessionStore
 from moni.auth.users import UserStore
 from moni.manager import db
 
-LAST_ADMIN = "Der letzte aktive Admin kann nicht entfernt, herabgestuft oder deaktiviert werden"
+LAST_ADMIN = "The last active admin cannot be removed, demoted or disabled"
 
 
 def _client(app, user, login_cookie):
@@ -66,7 +66,7 @@ def test_viewer_cannot_see_admin_lists(viewer_client, path):
 def test_read_token_cannot_see_admin_lists(mgr_app, mgr_client, path):
     _, plain = mgr_app.state.tokens.create("r", "read")
     r = mgr_client.get(path, headers={"Authorization": f"Bearer {plain}"})
-    assert r.status_code == 403 and r.json()["detail"] == "Token hat nicht den nötigen Scope"
+    assert r.status_code == 403 and r.json()["detail"] == "Token lacks the required scope"
 
 
 def test_user_crud_and_audit(admin_client, csrf):
@@ -223,7 +223,7 @@ def test_token_records_creator_and_dies_with_disabled_creator(mgr_app, mgr_clien
     r = admin_client.post("/api/v1/tokens", json={"name": "skript", "scope": "admin"}, headers=csrf).json()
     assert r["created_by"] == admin_user.email and r["last_used_at"] is None
     bearer = {"Authorization": f"Bearer {r['token']}"}
-    # ein Token, das ein Token anlegt, erbt den Besitzer
+    # a token that creates a token inherits the owner
     child = mgr_client.post("/api/v1/tokens", json={"name": "kind"}, headers=bearer).json()
     assert child["created_by"] == admin_user.email
     other = make_user("admin")
@@ -238,7 +238,7 @@ def test_token_records_creator_and_dies_with_disabled_creator(mgr_app, mgr_clien
     assert mgr_client.get("/api/v1/servers", headers=b).status_code == 200
     assert admin_client.delete(f"/api/v1/users/{other.id}", headers=csrf).status_code == 204
     assert mgr_client.get("/api/v1/servers", headers=b).status_code == 401
-    # Tokens ohne Ersteller (CLI, vor 2.1) gelten weiter
+    # tokens without a creator (CLI, before 2.1) stay valid
     _, legacy = mgr_app.state.tokens.create("cli", "read")
     assert mgr_client.get("/api/v1/servers", headers={"Authorization": f"Bearer {legacy}"}).status_code == 200
 
@@ -265,7 +265,7 @@ def test_audit_paging_and_limits(mgr_app, admin_client):
 
 
 def test_server_changes_are_audited(mgr_app, admin_client, csrf):
-    body = {"name": "pi2", "url": "https://pi2.example", "token": "geheim-token", "headers": {"CF-Access-Client-Id": "id1"}}
+    body = {"name": "pi2", "url": "https://pi2.example", "token": "s3cr3t-token", "headers": {"CF-Access-Client-Id": "id1"}}
     sid = admin_client.post("/api/v1/servers", json=body, headers=csrf).json()["id"]
     assert admin_client.patch(f"/api/v1/servers/{sid}", json={"enabled": False}, headers=csrf).status_code == 200
     assert admin_client.delete(f"/api/v1/servers/{sid}", headers=csrf).status_code == 204
@@ -273,8 +273,8 @@ def test_server_changes_are_audited(mgr_app, admin_client, csrf):
     assert [e["action"] for e in es] == ["server.removed", "server.updated", "server.added"]
     assert es[2]["target"] == "pi2" and es[2]["details"] == {"url": "https://pi2.example", "security": "token", "header_names": ["CF-Access-Client-Id"]}
     assert es[1]["details"] == {"enabled": False} and es[2]["actor"].startswith("user:")
-    assert "geheim-token" not in str(es) and "id1" not in str(es)
-    # Bearer-Akteur
+    assert "s3cr3t-token" not in str(es) and "id1" not in str(es)
+    # bearer actor
     tok, plain = mgr_app.state.tokens.create("adm", "admin")
     h = {"Authorization": f"Bearer {plain}"}
     c = TestClient(mgr_app, base_url="https://testserver")

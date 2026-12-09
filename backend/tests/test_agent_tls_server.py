@@ -1,4 +1,4 @@
-"""Echter uvicorn-Server mit TLS, gebaut wie in __main__ (D3: hängt an uvicorn 0.48.0)."""
+"""Real uvicorn server with TLS, built like in __main__ (D3: depends on uvicorn 0.48.0)."""
 import base64
 import hashlib
 import http.client
@@ -35,7 +35,7 @@ def manager_ctx(ca, ca_pem):
 
 @pytest.fixture
 def foreign_ctx(ca_pem):
-    return pki.client_context(ca_pem, *_client_cert(pki.create_ca(utcnow())))  # vertraut dem Agent, Zertifikat von fremder CA
+    return pki.client_context(ca_pem, *_client_cert(pki.create_ca(utcnow())))  # trusts the agent, certificate from a foreign CA
 
 
 @pytest.fixture
@@ -66,7 +66,7 @@ def get(server, path, ctx):
 def _pinned_ctx():
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-    ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # Pinning-Fall: Fingerabdruck wird selbst verglichen
+    ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # pinning case: the fingerprint is compared by us
     return ctx
 
 
@@ -76,15 +76,15 @@ def test_peer_cert_reaches_app_only_with_manager_cert(agent_tls_server, ca, ca_p
     assert len(chain) == 1
     peer = pki.load_cert(chain[0].encode())
     assert pki.common_name(peer) == "moni-manager" and pki.has_eku(peer, "client")
-    assert get(agent_tls_server, "/_test/peer", plain_ctx) is None  # ohne Zertifikat: Handshake ok, keine Erweiterung
-    # fremde CA: Der Server bricht den Handshake ab. Unter TLS 1.3 merkt der Client das erst beim Lesen
-    # (SSLError oder Verbindungsabbruch, beides OSError), unter TLS 1.2 schon im Handshake.
+    assert get(agent_tls_server, "/_test/peer", plain_ctx) is None  # without certificate: handshake ok, no extension
+    # foreign CA: the server aborts the handshake. Under TLS 1.3 the client notices only when reading
+    # (SSLError or connection reset, both OSError), under TLS 1.2 already in the handshake.
     with pytest.raises(OSError):
         get(agent_tls_server, "/_test/peer", foreign_ctx)
     foreign_ctx.maximum_version = manager_ctx.maximum_version = ssl.TLSVersion.TLSv1_2
     with pytest.raises(ssl.SSLError):
         get(agent_tls_server, "/_test/peer", foreign_ctx)
-    assert get(agent_tls_server, "/_test/peer", manager_ctx)["client_cert_chain"]  # TLS 1.2 selbst geht
+    assert get(agent_tls_server, "/_test/peer", manager_ctx)["client_cert_chain"]  # TLS 1.2 itself works
     assert get(agent_tls_server, "/api/v1/health", plain_ctx) == {"status": "ok"}
 
 
@@ -97,8 +97,8 @@ def test_context_reload_after_install_affects_new_connections(agent_tls_server, 
     assert base64.urlsafe_b64encode(hashlib.sha256(der).digest()).rstrip(b"=").decode() == agent_tls_server.fp
     pinned_with_cert = _pinned_ctx()
     pki.load_chain_into(pinned_with_cert, *_client_cert(ca))
-    assert get(agent_tls_server, "/_test/peer", pinned_with_cert) is None  # ungekoppelt: keine Client-Zertifikate (D3)
-    with pytest.raises(ssl.SSLError):  # vorläufiges Zertifikat (selbstsigniert, SAN localhost) besteht keine CA-Prüfung
+    assert get(agent_tls_server, "/_test/peer", pinned_with_cert) is None  # unpaired: no client certificates (D3)
+    with pytest.raises(ssl.SSLError):  # provisional certificate (self-signed, SAN localhost) fails any CA check
         get(agent_tls_server, "/api/v1/health", pki.client_context(ca_pem))
     _pair(agent_tls_server, ca)
     assert agent_tls_server.state.context is ctx
@@ -122,4 +122,4 @@ def test_manager_cert_reaches_snapshot_on_real_server(agent_tls_server, ca, mana
     agent_tls_server.app.state.collector.collect_once()
     _pair(agent_tls_server, ca)
     assert _status(agent_tls_server, "/api/v1/snapshot", manager_ctx) == 200
-    assert _status(agent_tls_server, "/api/v1/snapshot", plain_ctx) == 401  # ohne Zertifikat und ohne Bearer
+    assert _status(agent_tls_server, "/api/v1/snapshot", plain_ctx) == 401  # without certificate and without bearer

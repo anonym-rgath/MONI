@@ -31,7 +31,7 @@ def test_ensure_creates_files_0600_and_code(tmp_path):
     assert fp == pki.fingerprint(cert) and len(token) == 43
     assert pki.common_name(cert) == "moni-agent" and pki.has_eku(cert, "server")
     assert st.cert_not_after == cert.not_valid_after_utc and 3649 < pki.days_left(cert, NOW) <= 3650
-    assert st.pairing_code("") == f"moni-pair-v1:{fp}:{token}"  # ohne MONI_PUBLIC_URL kein URL-Teil
+    assert st.pairing_code("") == f"moni-pair-v1:{fp}:{token}"  # without MONI_PUBLIC_URL no URL part
     assert not st.paired and st.context.verify_mode == ssl.CERT_NONE
     assert token not in repr(st)
 
@@ -42,7 +42,7 @@ def test_ensure_is_idempotent_and_code_stable(tmp_path):
     before, code = _files(tmp_path), st.pairing_code("")
     st.ensure(NOW + timedelta(days=1))
     assert _files(tmp_path) == before and st.pairing_code("") == code and st.context is ctx
-    other = TlsState(tmp_path); other.ensure(NOW)  # neuer Prozess
+    other = TlsState(tmp_path); other.ensure(NOW)  # new process
     assert other.pairing_code("") == code
 
 
@@ -50,7 +50,7 @@ def test_check_token(tmp_path):
     st = TlsState(tmp_path); st.ensure(NOW)
     token = st.pairing_code("").split(":")[2]
     assert st.check_token(token) and not st.check_token(token[:-1]) and not st.check_token("")
-    assert not st.check_token("ä" * 43)  # nicht-ASCII darf nicht werfen
+    assert not st.check_token("ä" * 43)  # non-ASCII must not raise
 
 
 def test_install_rejects_foreign_key_wrong_ca_wrong_eku(tmp_path):
@@ -60,28 +60,28 @@ def test_install_rejects_foreign_key_wrong_ca_wrong_eku(tmp_path):
     csr = st.new_csr()
     before, code = _files(tmp_path), st.pairing_code("")
     bad = [
-        (_issue(ca, pki.make_csr(pki.new_key(), "x")), ca_pem),  # fremder Schlüssel
+        (_issue(ca, pki.make_csr(pki.new_key(), "x")), ca_pem),  # foreign key
         (_issue(other_ca, csr), ca_pem),                         # andere CA
-        (_issue(ca, csr), pki.cert_pem(other_ca[1])),            # andere CA mitgeliefert
-        (_issue(ca, csr, usage="client"), ca_pem),               # falsches EKU
-        (b"kein pem", ca_pem),
-        (_issue(ca, csr), b"kein pem"),
+        (_issue(ca, csr), pki.cert_pem(other_ca[1])),            # other CA supplied
+        (_issue(ca, csr, usage="client"), ca_pem),               # wrong EKU
+        (b"no pem", ca_pem),
+        (_issue(ca, csr), b"no pem"),
     ]
     for cert, ca_bytes in bad:
-        with pytest.raises(ValueError, match="^Zertifikat passt nicht$"):
+        with pytest.raises(ValueError, match="^Certificate does not match$"):
             st.install(cert, ca_bytes, NOW)
-    with pytest.raises(ValueError, match="^Zertifikat passt nicht$"):
+    with pytest.raises(ValueError, match="^Certificate does not match$"):
         st.install(_issue(ca, csr), ca_pem, NOW + timedelta(days=91))  # abgelaufen
     assert _files(tmp_path) == before and not st.paired and st.pairing_code("") == code
     assert st.context.verify_mode == ssl.CERT_NONE
-    st.install(_issue(ca, csr), ca_pem, NOW)  # danach klappt es mit dem richtigen Zertifikat
+    st.install(_issue(ca, csr), ca_pem, NOW)  # afterwards it works with the right certificate
     assert st.paired
 
 
 def test_install_without_pending_key_fails(tmp_path):
     st = TlsState(tmp_path); st.ensure(NOW)
     ca = pki.create_ca(NOW)
-    with pytest.raises(ValueError, match="^Zertifikat passt nicht$"):
+    with pytest.raises(ValueError, match="^Certificate does not match$"):
         st.install(_issue(ca, pki.make_csr(pki.new_key(), "x")), pki.cert_pem(ca[1]), NOW)
 
 
@@ -99,7 +99,7 @@ def test_install_switches_context_to_cert_optional(tmp_path):
     assert all(oct(p.stat().st_mode & 0o777) == "0o600" for p in (tmp_path / "tls").iterdir())
     assert st.context is ctx and st.cert_not_after == pki.load_cert(cert).not_valid_after_utc
     assert not st.check_token(token)
-    again = TlsState(tmp_path); again.ensure(NOW)  # Neustart: gekoppelt bleibt gekoppelt
+    again = TlsState(tmp_path); again.ensure(NOW)  # restart: paired stays paired
     assert again.paired and again.context.verify_mode == ssl.CERT_OPTIONAL and again.pairing_code("") is None
 
 
@@ -115,14 +115,14 @@ def test_reset_creates_new_token_and_unpairs(tmp_path):
     assert (tmp_path / "tls" / "key.pem").read_bytes() != old_key
     _, fp, token, _ = code.split(":", 3)
     assert fp != old_code.split(":")[1] and token != old_code.split(":")[2] and st.check_token(token)
-    fresh = TlsState(tmp_path); fresh.ensure(NOW)  # nach dem Neustart
+    fresh = TlsState(tmp_path); fresh.ensure(NOW)  # after the restart
     assert fresh.pairing_code("https://agent.example") == code and fresh.context.verify_mode == ssl.CERT_NONE
 
 
 def test_settings_tls_values():
     assert Settings.from_env({}).tls == "on"
     assert Settings.from_env({"MONI_TLS": "off"}).tls == "off"
-    with pytest.raises(ValueError, match="^MONI_TLS muss on oder off sein$"):
+    with pytest.raises(ValueError, match="^MONI_TLS must be on or off$"):
         Settings.from_env({"MONI_TLS": "yes"})
     assert Settings.from_env({}).public_url == ""
 
@@ -139,7 +139,7 @@ def test_public_url_valid(v, exp):
                                "https://agent.example:0", "https://agent.example:", "https://bad_host", "https://",
                                "agent.example", "https://[abc]"])
 def test_public_url_invalid(v):
-    with pytest.raises(ValueError, match=r"^MONI_PUBLIC_URL muss https://host\[:port\] sein$"):
+    with pytest.raises(ValueError, match=r"^MONI_PUBLIC_URL must be https://host\[:port\]$"):
         Settings.from_env({"MONI_PUBLIC_URL": v})
 
 
@@ -154,34 +154,34 @@ def test_cli_pair_code_and_reset(tmp_path, monkeypatch, capsys):
     assert cli.main(["pair", "reset"]) == 0
     new, hint = capsys.readouterr().out.strip().splitlines()
     assert new != code and new.startswith("moni-pair-v1:")
-    assert hint == "Bitte den Agent neu starten: docker compose restart moni-agent"
+    assert hint == "Please restart the agent: docker compose restart moni-agent"
     assert cli.main(["pair", "code"]) == 0 and capsys.readouterr().out.strip() == new
     st = TlsState(tmp_path); st.ensure(NOW)
     ca = pki.create_ca(datetime.now(timezone.utc))
     st.install(pki.cert_pem(pki.issue(*ca, st.new_csr(), cn="moni-agent", sans=["agent.example"], usage="server",
                                       now=datetime.now(timezone.utc), days=90)), pki.cert_pem(ca[1]), datetime.now(timezone.utc))
     assert cli.main(["pair", "code"]) == 1
-    assert "Agent ist bereits gekoppelt." in capsys.readouterr().err
+    assert "Agent is already paired." in capsys.readouterr().err
     for env in ({"MONI_TLS": "off"}, {"MONI_ROLE": "manager", "MONI_SECRET_KEY": "x"}):
         for k, v in env.items():
             monkeypatch.setenv(k, v)
         for cmd in ("code", "reset"):
             assert cli.main(["pair", cmd]) == 2
-            assert capsys.readouterr().err.strip() == "Fehler: Kopplung gibt es nur beim Agent mit MONI_TLS=on."
+            assert capsys.readouterr().err.strip() == "Error: Pairing is only available on the agent with MONI_TLS=on."
         monkeypatch.setenv("MONI_TLS", "on")
 
 
 def test_create_app_logs_code_once_and_reports_paired(tmp_path, collector, monkeypatch, caplog):
     from fastapi.testclient import TestClient
     from moni.app import create_app
-    monkeypatch.setattr("moni.app.setup_logging", lambda: None)  # sonst entfernt basicConfig(force=True) caplog
+    monkeypatch.setattr("moni.app.setup_logging", lambda: None)  # otherwise basicConfig(force=True) removes caplog
     s = Settings.from_env({"MONI_DATA_DIR": str(tmp_path), "MONI_TLS": "on", "MONI_PUBLIC_URL": "https://a.example"})
     caplog.set_level("WARNING", "moni.app")
     app = create_app(s, collector)
     st = app.state.tls
     code = st.pairing_code("https://a.example")
-    logged = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and "Kopplungscode" in r.getMessage()]
-    assert logged == [f"Kopplungscode (einmalig verwenden): {code}"]
+    logged = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and "Pairing code" in r.getMessage()]
+    assert logged == [f"Pairing code (use once): {code}"]
     h = {"Authorization": f"Bearer {app.state.tokens.create('t', 'read')[1]}"}
     c = TestClient(app)
     assert c.get("/api/v1/info", headers=h).json()["paired"] is False
@@ -191,8 +191,8 @@ def test_create_app_logs_code_once_and_reports_paired(tmp_path, collector, monke
     assert c.get("/api/v1/info", headers=h).json()["paired"] is True
     caplog.clear()
     passed = TlsState(tmp_path); passed.ensure(NOW)
-    assert create_app(s, collector, tls_state=passed).state.tls is passed  # gekoppelt: kein Code im Log
-    assert not [r for r in caplog.records if "Kopplungscode" in r.getMessage()]
+    assert create_app(s, collector, tls_state=passed).state.tls is passed  # paired: no code in the log
+    assert not [r for r in caplog.records if "Pairing code" in r.getMessage()]
 
 
 def test_tls_off_has_no_state_and_is_unpaired(settings, collector, auth):
@@ -204,7 +204,7 @@ def test_tls_off_has_no_state_and_is_unpaired(settings, collector, auth):
 
 
 def _paired_dir(tmp_path):
-    """Agent im Zustand "CSR geholt": Schlüssel und Zertifikat der CA liegen bereit, install() läuft noch nicht."""
+    """Agent in state "CSR fetched": the CA's key and certificate are ready, install() is not running yet."""
     st = TlsState(tmp_path); st.ensure(NOW)
     ca = pki.create_ca(NOW)
     csr = st.new_csr()
@@ -253,7 +253,7 @@ def test_install_crash_before_ca_leaves_agent_unpaired_and_repairable(tmp_path, 
     assert fresh.paired is False and not (tmp_path / "tls" / "pending_key.pem").exists()
     cert = pki.load_cert(cert_pem)
     _, fp, token = fresh.pairing_code("").split(":")
-    assert fp == pki.fingerprint(cert) and fresh.check_token(token)  # Kopplungs-Token und Code zum aktuellen Zertifikat
-    cert2 = _issue(ca, fresh.new_csr())  # erneute Kopplung klappt
+    assert fp == pki.fingerprint(cert) and fresh.check_token(token)  # pairing token and code for the current certificate
+    cert2 = _issue(ca, fresh.new_csr())  # pairing again works
     fresh.install(cert2, ca_pem, NOW)
     assert fresh.paired is True

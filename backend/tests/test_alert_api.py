@@ -114,7 +114,7 @@ def test_test_send_reports_fixed_error(admin_client):
         httpd.shutdown()
         httpd.server_close()
     assert r.status_code == 200
-    assert r.json() == {"ok": False, "error": "Webhook antwortet mit HTTP 500"} and "INTERN" not in r.text
+    assert r.json() == {"ok": False, "error": "Webhook responds with HTTP 500"} and "INTERN" not in r.text
     ok = admin_client.get(f"{P}/audit").json()["entries"][0]
     assert (ok["action"], ok["details"]) == ("channel.tested", {"ok": False})
 
@@ -130,12 +130,12 @@ def test_test_send_success_and_unexpected_error(admin_client, monkeypatch, caplo
         httpd.server_close()
 
     def boom(*a):
-        raise RuntimeError("geheimer Text")
+        raise RuntimeError("secret text")
     monkeypatch.setattr(alert_api.ch, "deliver", boom)
     with caplog.at_level(logging.ERROR):
         r = admin_client.post(f"{P}/alert-channels/{cid}/test")
-    assert r.json() == {"ok": False, "error": "Versand fehlgeschlagen"}
-    assert "RuntimeError" in caplog.text and "geheimer" not in caplog.text
+    assert r.json() == {"ok": False, "error": "Delivery failed"}
+    assert "RuntimeError" in caplog.text and "secret text" not in caplog.text
     assert admin_client.post(f"{P}/alert-channels/999/test").status_code == 404
 
 
@@ -152,9 +152,9 @@ def test_mute_validation_and_audit(admin_client, server_id):
     for bad in (_iso(-timedelta(minutes=1)), _iso(timedelta(days=31)), "2999-01-01T00:00:00", "morgen"):
         assert admin_client.put(url, json={"until": bad}).status_code == 422, bad
     assert admin_client.put(f"{P}/servers/999999/mute", json={"until": _iso(timedelta(hours=1))}).status_code == 404
-    naive = (datetime.now() + timedelta(hours=1)).replace(microsecond=0).isoformat()  # in Reichweite, nur ohne Zone
+    naive = (datetime.now() + timedelta(hours=1)).replace(microsecond=0).isoformat()  # in range, just without a zone
     r = admin_client.put(url, json={"until": naive})
-    assert r.status_code == 422 and "Zeitzone" in r.json()["detail"]
+    assert r.status_code == 422 and "time zone" in r.json()["detail"]
     until = _iso(timedelta(hours=2))
     r = admin_client.put(url, json={"until": until})
     assert r.status_code == 200 and r.json()["muted_until"] == until and r.json()["id"] == server_id
@@ -166,16 +166,16 @@ def test_mute_validation_and_audit(admin_client, server_id):
     assert acts["server.muted"] == {"until": until} and "server.unmuted" in acts
 
 
-RULE = {"name": "Eigene Regel", "metric": "moni_host_cpu_usage_percent", "op": ">", "warning": 70, "critical": 90}
+RULE = {"name": "My rule", "metric": "moni_host_cpu_usage_percent", "op": ">", "warning": 70, "critical": 90}
 
 
 def test_rule_crud_audited_and_validation(admin_client, conn, server_id):
     r = admin_client.post(f"{P}/alert-rules", json=RULE)
-    assert r.status_code == 201 and r.json()["name"] == "Eigene Regel"
+    assert r.status_code == 201 and r.json()["name"] == "My rule"
     rid = r.json()["id"]
     assert admin_client.post(f"{P}/alert-rules", json=RULE).status_code == 409
     assert admin_client.post(f"{P}/alert-rules", json={**RULE, "name": "x", "metric": "nope"}).status_code == 422
-    # Schwellenreihenfolge wird gegen die zusammengeführten Werte geprüft
+    # threshold order is checked against the merged values
     assert admin_client.patch(f"{P}/alert-rules/{rid}", json={"warning": 95}).status_code == 422
     assert admin_client.patch(f"{P}/alert-rules/{rid}", json={}).status_code == 422
     assert admin_client.patch(f"{P}/alert-rules/999", json={"enabled": False}).status_code == 404
@@ -183,14 +183,14 @@ def test_rule_crud_audited_and_validation(admin_client, conn, server_id):
     assert r.status_code == 200 and r.json()["warning"] == 80 and r.json()["enabled"] is False
     assert r.json()["updated_at"].endswith("Z")
     assert any(x["id"] == rid for x in admin_client.get(f"{P}/alert-rules").json())
-    # offene Instanz: Löschen schreibt resolved in den Verlauf
+    # open instance: deleting writes resolved into the history
     conn.execute("INSERT INTO alert_instances (rule_id, server_id, key, state, severity, value, fired_at, last_notified) "
                  "VALUES (?,?,?,?,?,?,?,?)", (rid, server_id, "{}", "firing", "critical", 95, 100, 100))
     conn.commit()
     assert admin_client.delete(f"{P}/alert-rules/{rid}").status_code == 204
     assert admin_client.delete(f"{P}/alert-rules/{rid}").status_code == 404
     ev = conn.execute("SELECT event, reason, rule_name FROM alert_events").fetchall()
-    assert [tuple(e) for e in ev] == [("resolved", "regel gelöscht", "Eigene Regel")]
+    assert [tuple(e) for e in ev] == [("resolved", "rule deleted", "My rule")]
     acts = {e["action"]: e["details"] for e in admin_client.get(f"{P}/audit").json()["entries"]}
     assert acts["rule.updated"] == ["enabled", "warning"] and "rule.created" in acts and "rule.deleted" in acts
 
@@ -243,7 +243,7 @@ def test_settings_validation(admin_client):
 
 
 def _firing_rule(admin_client, conn, server_id):
-    """Eigene Regel (ohne Dauer) feuert auf pi und war benachrichtigt; Snapshot hält den Wert über der Schwelle."""
+    """Own rule (without duration) fires on pi and was notified; the snapshot keeps the value above the threshold."""
     rid = admin_client.post(f"{P}/alert-rules", json=RULE).json()["id"]
     now = int(time.time())
     snap = {"schema_version": 1, "timestamp": _iso(timedelta(0)), "host": {"cpu": {"usage_percent": 95}},
@@ -274,13 +274,13 @@ def test_rule_patch_resolves_once_in_patch_and_poll_race_does_not_refire(admin_c
     rid, now = _firing_rule(admin_client, conn, server_id)
     admin_client.post(f"{P}/alert-rules", json={**RULE, "name": "Andere"})
     assert admin_client.patch(f"{P}/alert-rules/{rid}", json={"warning": 95}).status_code == 422
-    # Namenskonflikt nach dem Auflösen: alles in einer Transaktion, also auch das Auflösen zurückgerollt
+    # name conflict after resolving: everything in one transaction, so the resolving is rolled back too
     assert admin_client.patch(f"{P}/alert-rules/{rid}", json={"name": "Andere", "critical": 92}).status_code == 409
     assert _rule_events(conn, rid) == [] and _instances(conn, rid) == [("firing", "critical")]
     assert admin_client.patch(f"{P}/alert-rules/{rid}", json={"critical": 92}).status_code == 200
-    assert _rule_events(conn, rid) == [("resolved", "regel geändert")]
+    assert _rule_events(conn, rid) == [("resolved", "rule changed")]
     assert _rule_outbox(conn, rid) == 0 and _instances(conn, rid) == []
-    for t in (now - 30, now - 15, now):  # now des Poll-Zyklus liegt vor updated_at
+    for t in (now - 30, now - 15, now):  # now of the poll cycle is before updated_at
         alerting.run(conn, t)
         conn.commit()
     assert [e[0] for e in _rule_events(conn, rid)] == ["resolved", "firing"]
@@ -293,7 +293,7 @@ def test_noop_and_name_only_patch_keep_firing_instance(admin_client, conn, serve
     rid, now = _firing_rule(admin_client, conn, server_id)
     conn.execute("UPDATE alert_rules SET updated_at=1 WHERE id=?", (rid,))
     conn.commit()
-    r = admin_client.patch(f"{P}/alert-rules/{rid}", json={"warning": 70, "critical": 90, "name": " Eigene Regel "})
+    r = admin_client.patch(f"{P}/alert-rules/{rid}", json={"warning": 70, "critical": 90, "name": " My rule "})
     assert r.status_code == 200 and r.json()["updated_at"] == "1970-01-01T00:00:01Z"
     r = admin_client.patch(f"{P}/alert-rules/{rid}", json={"name": "Umbenannt", "enabled": True})
     assert r.status_code == 200 and r.json()["name"] == "Umbenannt"
@@ -307,7 +307,7 @@ def test_noop_and_name_only_patch_keep_firing_instance(admin_client, conn, serve
 def test_rule_patch_server_id_drops_instances(admin_client, conn, server_id):  # P5-R17
     rid, now = _firing_rule(admin_client, conn, server_id)
     assert admin_client.patch(f"{P}/alert-rules/{rid}", json={"server_id": server_id}).status_code == 200
-    assert _rule_events(conn, rid) == [("resolved", "regel geändert")]
+    assert _rule_events(conn, rid) == [("resolved", "rule changed")]
     assert _rule_outbox(conn, rid) == 0 and _instances(conn, rid) == []
 
 
@@ -317,13 +317,13 @@ def test_test_send_with_broken_secret_returns_fixed_text(admin_client, conn, mgr
                                                            "url": "https://example.org/h"}).json()["id"]
     if damage == "key":
         enc = "kein-gueltiger-umschlag"
-    else:  # entschlüsselbar, aber kein JSON
-        enc = mgr_app.state.box.encrypt("kein json")
+    else:  # decryptable, but no JSON
+        enc = mgr_app.state.box.encrypt("no json")
     conn.execute("UPDATE alert_channels SET secret_enc=? WHERE id=?", (enc, cid))
     conn.commit()
     with caplog.at_level(logging.ERROR):
         r = admin_client.post(f"{P}/alert-channels/{cid}/test")
-    assert (r.status_code, r.json()) == (200, {"ok": False, "error": "Kanal-Geheimnis nicht entschlüsselbar"})
+    assert (r.status_code, r.json()) == (200, {"ok": False, "error": "Channel secret cannot be decrypted"})
     assert "SecretError" in caplog.text or "JSONDecodeError" in caplog.text
     last = admin_client.get(f"{P}/audit").json()["entries"][0]
     assert (last["action"], last["details"]) == ("channel.tested", {"ok": False})

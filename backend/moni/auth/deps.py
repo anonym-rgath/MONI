@@ -1,5 +1,5 @@
-"""Eine Anmeldung für alle Routen: Bearer-Token (Agent und Manager), Session-Cookie (nur Manager)
-oder Client-Zertifikat des Managers (nur gekoppelter Agent mit TLS, D3)."""
+"""One authentication for all routes: bearer token (agent and manager), session cookie (manager only)
+or the manager's client certificate (only a paired agent with TLS, D3)."""
 import hmac
 import logging
 import time
@@ -20,9 +20,9 @@ log = logging.getLogger("moni.auth")
 _UNAUTH = {"WWW-Authenticate": "Bearer"}
 _SAFE = ("GET", "HEAD", "OPTIONS")
 MANAGER_CN = "moni-manager"
-RANK = {"read": 1, "admin": 2}  # admin schließt read ein
+RANK = {"read": 1, "admin": 2}  # admin includes read
 if set(RANK) != SCOPES:
-    raise RuntimeError("RANK und tokens.SCOPES passen nicht zusammen")
+    raise RuntimeError("RANK and tokens.SCOPES do not match")
 
 
 @dataclass(frozen=True)
@@ -38,13 +38,13 @@ def client_ip(request: Request) -> str | None:
 
 
 def manager_cert(request: Request) -> bool:
-    """D3: Peer-Zertifikat mit EKU clientAuth, CN moni-manager, zeitlich gültig und von der gespeicherten CA signiert.
+    """D3: peer certificate with EKU clientAuth, CN moni-manager, valid in time and signed by the stored CA.
 
-    OpenSSL hat die Kette schon geprüft; das hier ist zusätzliche Absicherung. Jeder Fehler ergibt False.
+    OpenSSL has already checked the chain; this is an additional safeguard. Every error yields False.
     """
     if request.app.state.settings.role != "agent":
         return False
-    tls = getattr(request.app.state, "tls", None)  # nur in der Rolle agent mit MONI_TLS=on gesetzt
+    tls = getattr(request.app.state, "tls", None)  # only set in the agent role with MONI_TLS=on
     if tls is None or not tls.paired:
         return False
     try:
@@ -64,14 +64,14 @@ _MANAGER = Principal("read", "manager", None)
 def _bearer(request: Request):
     parts = request.headers.get("authorization", "").split(" ")
     if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1]:
-        raise HTTPException(401, "Token fehlt oder ist ungültig", headers=_UNAUTH)
+        raise HTTPException(401, "Token missing or invalid", headers=_UNAUTH)
     try:
         tok = request.app.state.tokens.verify(parts[1])
-    except Exception as e:  # nie Details oder Token nach aussen
-        log.error("Token-Prüfung fehlgeschlagen (%s)", type(e).__name__)
-        raise HTTPException(500, "Interner Fehler") from None
+    except Exception as e:  # never details or tokens to the outside
+        log.error("Token check failed (%s)", type(e).__name__)
+        raise HTTPException(500, "Internal error") from None
     if tok is None:
-        raise HTTPException(401, "Token fehlt oder ist ungültig", headers=_UNAUTH)
+        raise HTTPException(401, "Token missing or invalid", headers=_UNAUTH)
     return tok
 
 
@@ -79,58 +79,58 @@ def _session(request: Request, stages: tuple[str, ...]) -> tuple[Session, User]:
     plain = request.cookies.get(COOKIE)
     s = user = None
     if plain and request.app.state.settings.role == "manager":
-        # Rolle und Status bei jeder Anfrage frisch aus der DB, damit Herabstufen und Deaktivieren sofort wirken
+        # role and status fresh from the DB on every request, so demoting and disabling take effect immediately
         with db.request_conn(request) as conn:
             s = SessionStore(conn, request.app.state.settings).get(plain, int(time.time()))
             user = UserStore(conn, request.app.state.box).get(s.user_id) if s else None
     if s is None or s.stage not in stages or user is None or user.disabled:
-        raise HTTPException(401, "Nicht angemeldet", headers=_UNAUTH)
+        raise HTTPException(401, "Not signed in", headers=_UNAUTH)
     if request.method not in _SAFE and not hmac.compare_digest(
             request.headers.get("x-csrf-token", "").encode(), s.csrf.encode()):
-        raise HTTPException(403, "CSRF-Token fehlt oder ist ungültig")
+        raise HTTPException(403, "CSRF token missing or invalid")
     return s, user
 
 
 def require_scope(scope: str) -> Callable[[Request], Principal]:
     if scope not in RANK:
-        raise ValueError(f"Unbekannter Scope: {scope!r}")
+        raise ValueError(f"Unknown scope: {scope!r}")
 
     def dep(request: Request) -> Principal:
-        if scope == "read" and manager_cert(request):  # Zertifikat gewinnt vor einem Bearer-Token
+        if scope == "read" and manager_cert(request):  # the certificate wins over a bearer token
             return _MANAGER
-        # Nur das Schema Bearer schließt das Cookie aus, auch wenn das Token kaputt ist; andere Schemata (z. B. Basic
-        # vom Proxy davor) zählen nicht. Der Agent kennt nur Tokens.
+        # Only the Bearer scheme excludes the cookie, even if the token is broken; other schemes (e.g. Basic
+        # from a proxy in front) do not count. The agent only knows tokens.
         scheme = request.headers.get("authorization", "").split(" ", 1)[0]
         if scheme.lower() == "bearer" or request.app.state.settings.role != "manager":
             tok = _bearer(request)
             if tok.created_by is not None and request.app.state.settings.role == "manager":
-                with db.request_conn(request) as conn:  # N7: deaktivierter oder gelöschter Ersteller sperrt das Token sofort
+                with db.request_conn(request) as conn:  # N7: a disabled or deleted creator locks the token immediately
                     owner = UserStore(conn, request.app.state.box).get(tok.created_by)
                 if owner is None or owner.disabled:
-                    raise HTTPException(401, "Token fehlt oder ist ungültig", headers=_UNAUTH)
+                    raise HTTPException(401, "Token missing or invalid", headers=_UNAUTH)
             if RANK.get(tok.scope, 0) < RANK[scope]:
-                raise HTTPException(403, "Token hat nicht den nötigen Scope")
+                raise HTTPException(403, "Token lacks the required scope")
             return Principal(tok.scope, f"token:{tok.id}", None)
         s, user = _session(request, ("full",))
         have = "admin" if user.role == "admin" else "read"
         if RANK[have] < RANK[scope]:
-            raise HTTPException(403, "Keine Berechtigung")
+            raise HTTPException(403, "Permission denied")
         return Principal(have, f"user:{user.email}", user.id, s)
     return dep
 
 
 def require_manager() -> Callable[[Request], Principal]:
-    """Nur der per Zertifikat angemeldete Manager (D9); ein gültiges Token jeder Art ergibt 403."""
+    """Only the manager signed in by certificate (D9); a valid token of any kind yields 403."""
     def dep(request: Request) -> Principal:
         if manager_cert(request):
             return _MANAGER
-        _bearer(request)  # ohne oder mit ungültigem Token: 401
-        raise HTTPException(403, "Nur für den Manager")
+        _bearer(request)  # without or with an invalid token: 401
+        raise HTTPException(403, "Only for the manager")
     return dep
 
 
 def require_stage(*stages: str) -> Callable[[Request], tuple[Session, User]]:
-    """Nur Session-Cookie, für die Anmeldeschritte (z. B. "mfa", "enroll")."""
+    """Session cookie only, for the sign-in steps (e.g. "mfa", "enroll")."""
     def dep(request: Request) -> tuple[Session, User]:
         return _session(request, stages)
     return dep

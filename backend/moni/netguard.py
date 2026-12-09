@@ -1,8 +1,8 @@
-"""Ziele ausgehender Verbindungen des Managers (Agents, Webhooks, OIDC, SMTP), geprüft beim Verbinden (N5).
+"""Targets of the manager's outgoing connections (agents, webhooks, OIDC, SMTP), checked when connecting (N5).
 
-Geprüft wird jede aufgelöste Adresse direkt vor dem connect, damit auch ein Hostname, der auf eine gesperrte Adresse
-zeigt, nicht durchkommt. Link-Local und Cloud-Metadaten sind immer gesperrt; private Netze nur, wenn
-MONI_ALLOW_PRIVATE_TARGETS=0 (Agents laufen oft im Heimnetz, deshalb Standard erlaubt).
+Every resolved address is checked right before connect, so a host name that points to a blocked address
+does not get through either. Link-local and cloud metadata are always blocked; private networks only if
+MONI_ALLOW_PRIVATE_TARGETS=0 (agents often run in home networks, so allowed by default).
 """
 import http.client
 import ipaddress
@@ -13,25 +13,25 @@ import urllib.request
 log = logging.getLogger("moni.netguard")
 
 _ALWAYS = tuple(ipaddress.ip_network(n) for n in ("169.254.0.0/16", "fe80::/10", "fd00:ec2::254/128"))
-allow_private = True  # create_app setzt den Wert aus MONI_ALLOW_PRIVATE_TARGETS
+allow_private = True  # create_app sets the value from MONI_ALLOW_PRIVATE_TARGETS
 
 
 class Blocked(OSError):
-    """Ziel gesperrt; als OSError landet es in den bestehenden „nicht erreichbar“-Zweigen."""
+    """Target blocked; as an OSError it ends up in the existing "unreachable" branches."""
 
 
 def check(addr: str) -> None:
-    ip = ipaddress.ip_address(addr.split("%", 1)[0])  # IPv6-Zonen-ID
+    ip = ipaddress.ip_address(addr.split("%", 1)[0])  # IPv6 zone ID
     if ip.version == 6 and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
     if any(ip in n for n in _ALWAYS) or (not allow_private and not ip.is_global):
-        log.warning("Ausgehende Verbindung zu %s gesperrt (MONI_ALLOW_PRIVATE_TARGETS, Link-Local/Metadaten)", ip)
-        raise Blocked("Ziel gesperrt")
+        log.warning("Outgoing connection to %s blocked (MONI_ALLOW_PRIVATE_TARGETS, link-local/metadata)", ip)
+        raise Blocked("Target blocked")
 
 
 def create_connection(address, timeout, source_address=None):
-    """Wie socket.create_connection, aber nur zu erlaubten Adressen."""
-    err: OSError = OSError("keine Adresse")
+    """Like socket.create_connection, but only to allowed addresses."""
+    err: OSError = OSError("no address")
     for *_, sa in socket.getaddrinfo(address[0], address[1], type=socket.SOCK_STREAM):
         try:
             check(sa[0])
@@ -47,7 +47,7 @@ class _HTTPConnection(http.client.HTTPConnection):
         self._create_connection = create_connection
 
 
-class _HTTPSConnection(http.client.HTTPSConnection):  # TLS mit server_hostname=self.host wie bisher
+class _HTTPSConnection(http.client.HTTPSConnection):  # TLS with server_hostname=self.host as before
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._create_connection = create_connection

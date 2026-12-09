@@ -1,4 +1,4 @@
-"""uvicorn-h11 mit Peer-Zertifikat im Scope (ASGI-TLS-Erweiterung); hängt an uvicorn 0.48.0 (D3)."""
+"""uvicorn h11 with the peer certificate in the scope (ASGI TLS extension); tied to uvicorn 0.48.0 (D3)."""
 import ssl
 
 from uvicorn.protocols.http.h11_impl import H11Protocol

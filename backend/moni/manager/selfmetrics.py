@@ -1,4 +1,4 @@
-"""Eigenkennzahlen des Managers (D6): Werte im Speicher, Labels nur mit Servernamen."""
+"""Self metrics of the manager (D6): values in memory, labels only with server names."""
 import threading
 from pathlib import Path
 
@@ -21,7 +21,7 @@ class PollStats:
             self._entry(server)["seconds"] = seconds
 
     def fail(self, server: str) -> None:
-        """Zählt je Statusfehler genau einmal; wird nur aus Poller._fail gerufen."""
+        """Counts exactly once per status error; only called from Poller._fail."""
         with self._lock:
             self._entry(server)["errors"] += 1
 
@@ -51,15 +51,15 @@ def render(stats: dict, servers: list[Server], db_path: Path, version: str) -> s
 
     st = stats["servers"]
     lines = build_info("manager", version)
-    lines += per_server("moni_manager_server_up", "1, wenn der Server zuletzt erreichbar war", "gauge",
+    lines += per_server("moni_manager_server_up", "1 if the server was reachable last time", "gauge",
                         lambda s: int(s.status == "ok"))
-    lines += per_server("moni_manager_poll_duration_seconds", "Dauer des letzten Abrufs je Server", "gauge",
+    lines += per_server("moni_manager_poll_duration_seconds", "Duration of the last poll per server", "gauge",
                         lambda s: st.get(s.name, {}).get("seconds"))
-    lines += per_server("moni_manager_poll_errors_total", "Fehlgeschlagene Abrufe seit Prozessstart", "counter",
+    lines += per_server("moni_manager_poll_errors_total", "Failed polls since process start", "counter",
                         lambda s: st.get(s.name, {}).get("errors", 0))
     if stats["cycle"] is not None:
-        lines += family("moni_manager_poll_cycle_duration_seconds", "Dauer des letzten Abrufzyklus", "gauge",
+        lines += family("moni_manager_poll_cycle_duration_seconds", "Duration of the last poll cycle", "gauge",
                         [sample("moni_manager_poll_cycle_duration_seconds", [], stats["cycle"])])
-    lines += family("moni_manager_db_size_bytes", "Größe der Datenbankdatei samt WAL", "gauge",
+    lines += family("moni_manager_db_size_bytes", "Size of the database file including WAL", "gauge",
                     [sample("moni_manager_db_size_bytes", [], _db_size(db_path))])
     return "\n".join(lines) + "\n"

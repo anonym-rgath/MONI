@@ -19,8 +19,8 @@ def _generated(role: str) -> str:
 def test_openapi_matches_committed(role):
     committed = (REPO / "docs" / "api" / f"openapi-{role}.json").read_text(encoding="utf-8")
     assert _generated(role) == committed, (
-        f"Die API der Rolle {role} weicht von docs/api/openapi-{role}.json ab. Neu erzeugen (im Repo-Wurzelverzeichnis, "
-        f"mit PYTHONPATH=backend): python -m moni.cli openapi --role {role} > docs/api/openapi-{role}.json")
+        f"The API of role {role} differs from docs/api/openapi-{role}.json. Regenerate (in the repo root, "
+        f"with PYTHONPATH=backend): python -m moni.cli openapi --role {role} > docs/api/openapi-{role}.json")
 
 
 @pytest.mark.parametrize("role", ROLES)

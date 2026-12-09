@@ -19,7 +19,7 @@ def test_fresh_migrate(tmp_path):
     assert {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")} >= {
         "servers", "series", "samples_raw", "samples_1m", "samples_1h", "meta"}
     c.close()
-    assert not list(tmp_path.glob("moni.db.bak-*"))       # frische DB: keine Sicherung nötig
+    assert not list(tmp_path.glob("moni.db.bak-*"))       # fresh DB: no backup needed
 
 
 def test_migrate_is_idempotent(tmp_path):
@@ -37,7 +37,7 @@ def _bad_dir(tmp_path, monkeypatch, sql):
 
 def test_backup_before_upgrade_and_failed_migration_keeps_state(tmp_path, monkeypatch):
     p = tmp_path / "moni.db"; db.migrate(p)
-    _bad_dir(tmp_path, monkeypatch, "CREATE TABLE x (a INT); SELEC kaputt;")
+    _bad_dir(tmp_path, monkeypatch, "CREATE TABLE x (a INT); SELEC broken;")
     with pytest.raises(RuntimeError, match="Migration 9"):
         db.migrate(p)
     c = db.connect(p)
@@ -54,7 +54,7 @@ def test_backup_before_upgrade_and_failed_migration_keeps_state(tmp_path, monkey
 
 def test_crash_loop_creates_only_one_backup(tmp_path, monkeypatch):
     p = tmp_path / "moni.db"; db.migrate(p)
-    _bad_dir(tmp_path, monkeypatch, "SELEC kaputt;")
+    _bad_dir(tmp_path, monkeypatch, "SELEC broken;")
     for _ in range(2):
         with pytest.raises(RuntimeError, match="Migration 9"):
             db.migrate(p)
@@ -82,7 +82,7 @@ def test_table_rebuild_migration_keeps_child_rows(tmp_path, monkeypatch):
 def test_foreign_key_violation_rolls_back(tmp_path, monkeypatch):
     p = tmp_path / "moni.db"; db.migrate(p)
     _bad_dir(tmp_path, monkeypatch, "INSERT INTO series (server_id, name, labels) VALUES (99, 'a', '[]');")
-    with pytest.raises(RuntimeError, match="Fremdschlüssel"):
+    with pytest.raises(RuntimeError, match="Foreign key"):
         db.migrate(p)
     c = db.connect(p)
     assert c.execute("PRAGMA user_version").fetchone()[0] == 8
@@ -93,7 +93,7 @@ def test_foreign_key_violation_rolls_back(tmp_path, monkeypatch):
 def test_newer_db_version_is_refused(tmp_path):
     p = tmp_path / "moni.db"; db.migrate(p)
     c = sqlite3.connect(p); c.execute("PRAGMA user_version = 10"); c.close()
-    with pytest.raises(RuntimeError, match="neuer"):
+    with pytest.raises(RuntimeError, match="newer"):
         db.migrate(p)
     assert not list(tmp_path.glob("moni.db.bak-*"))
 
@@ -103,7 +103,7 @@ def test_statements_skip_stray_semicolons():
 
 
 def test_missing_data_dir_raises_german_error(tmp_path):
-    with pytest.raises(RuntimeError, match="Datenverzeichnis"):
+    with pytest.raises(RuntimeError, match="Data directory"):
         db.migrate(tmp_path / "fehlt" / "moni.db")
 
 
@@ -112,7 +112,7 @@ def test_concurrent_migrate_applies_once(tmp_path, monkeypatch):  # Final 3
     _bad_dir(tmp_path, monkeypatch, "CREATE TABLE x (a INT);")
     real = db._pending
 
-    def racing(current):  # die CLI migriert zwischen Versionsabfrage und Schritt
+    def racing(current):  # the CLI migrates between the version query and the step
         monkeypatch.setattr(db, "_pending", real)
         assert db.migrate(p) == 9
         return real(current)
@@ -202,12 +202,12 @@ def test_migration_0005_creates_index(tmp_path):
     c.close()
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="POSIX-Sperren verhalten sich nur unter Linux wie im Container")
+@pytest.mark.skipif(sys.platform != "linux", reason="POSIX locks behave like in the container only on Linux")
 def test_connect_keeps_locks_of_open_connections(tmp_path):
-    """Ein weiteres connect() im selben Prozess darf die Sperren offener Verbindungen nicht aufheben.
+    """Another connect() in the same process must not release the locks of open connections.
 
-    Sonst hält sich ein zweiter Prozess (CLI im laufenden Container) beim Schließen für den letzten Nutzer und löscht
-    -wal und -shm, während der Manager weiter schreibt: Die Datenbank wird beschädigt.
+    Otherwise a second process (CLI in the running container) considers itself the last user on close and deletes
+    -wal and -shm while the manager keeps writing: the database gets corrupted.
     """
     p = tmp_path / "moni.db"
     a = db.connect(p)
@@ -221,7 +221,7 @@ def test_connect_keeps_locks_of_open_connections(tmp_path):
 
 
 def test_connect_does_not_reopen_existing_db_file(tmp_path, monkeypatch):
-    """Kein eigenes os.open() auf eine vorhandene DB-Datei: dessen close() hebt alle POSIX-Sperren des Prozesses auf."""
+    """No own os.open() on an existing DB file: its close() releases all POSIX locks of the process."""
     p = tmp_path / "moni.db"
     db.connect(p).close()
     opened = []

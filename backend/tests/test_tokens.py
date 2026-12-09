@@ -23,7 +23,7 @@ def test_unknown_scope(tmp_path):
         TokenStore(tmp_path / "t.json").create("x", scope="root")
 
 def test_corrupt_file_fails_closed_and_is_not_overwritten(tmp_path):
-    p = tmp_path / "t.json"; p.write_text("{kaputt")
+    p = tmp_path / "t.json"; p.write_text("{broken")
     st = TokenStore(p)
     assert st.verify("moni_deadbeef_abc") is None
     assert st.list() == []
@@ -31,7 +31,7 @@ def test_corrupt_file_fails_closed_and_is_not_overwritten(tmp_path):
         st.create("x")
     with pytest.raises(RuntimeError):
         st.revoke("deadbeef")
-    assert p.read_text() == "{kaputt"
+    assert p.read_text() == "{broken"
 
 def test_missing_file_is_empty(tmp_path):
     assert TokenStore(tmp_path / "nope.json").list() == []
@@ -80,9 +80,9 @@ def test_unreadable_file_logs_error(tmp_path, caplog):
     p = tmp_path / "t.json"; p.write_text("{}"); p.chmod(0)
     try:
         if os.access(p, os.R_OK):
-            pytest.skip("läuft als root")
+            pytest.skip("running as root")
         assert TokenStore(p).verify("moni_deadbeef_abc") is None
-        assert "nicht lesbar" in caplog.text
+        assert "not readable" in caplog.text
     finally:
         p.chmod(0o600)
 
@@ -121,7 +121,7 @@ def test_last_used_written_at_most_hourly(tmp_path):
     s = TokenStore(tmp_path / "tokens.json")
     tok, plain = s.create("x")
     now = utcnow()
-    assert s.verify(plain, now).last_used_at is None  # das zurückgegebene Token ist der Stand vor der Nutzung
+    assert s.verify(plain, now).last_used_at is None  # the returned token is the state before use
     first = s.list()[0].last_used_at
     assert first is not None
     s.verify(plain, now + timedelta(minutes=30))

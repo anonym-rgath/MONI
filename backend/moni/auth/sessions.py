@@ -1,4 +1,4 @@
-"""Serverseitige Sessions (D4). In der DB liegt nur der SHA-256-Hash der Session-ID."""
+"""Server-side sessions (D4). The DB only holds the SHA-256 hash of the session ID."""
 import hashlib
 import secrets
 import sqlite3
@@ -34,7 +34,7 @@ class SessionStore:
 
     @contextmanager
     def _tx(self):
-        """Committet nur, wenn die Transaktion hier begonnen wurde (P2-R1)."""
+        """Commits only if the transaction was started here (P2-R1)."""
         if self._conn.in_transaction:
             yield
             return

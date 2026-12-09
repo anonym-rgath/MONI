@@ -1,4 +1,4 @@
-"""Rein lesende Host-Messung aus /proc, /sys und /etc. Jede Funktion wirft nie."""
+"""Read-only host measurement from /proc, /sys and /etc. No function ever raises."""
 import glob
 import logging
 import os
@@ -6,7 +6,7 @@ import socket
 
 log = logging.getLogger(__name__)
 
-# Schreibgeschützte Abbilder (squashfs, erofs) sind per Bauart voll und würden einen falschen Speicher-Alarm auslösen.
+# Read-only images (squashfs, erofs) are full by design and would trigger a false storage alert.
 PSEUDO_FS = frozenset({
     "proc", "sysfs", "tmpfs", "devtmpfs", "devpts", "overlay", "cgroup", "cgroup2",
     "mqueue", "nsfs", "squashfs", "erofs", "tracefs", "debugfs", "securityfs", "pstore", "bpf",
@@ -21,7 +21,7 @@ def _read(path: str) -> str | None:
         with open(path) as f:
             return f.read()
     except (OSError, ValueError) as e:
-        log.debug("Lesen von %s fehlgeschlagen: %s", path, e)
+        log.debug("Reading %s failed: %s", path, e)
         return None
 
 
@@ -37,7 +37,7 @@ def read_cpu_times(proc: str) -> tuple[int, int] | None:
             return None
         return v[3] + v[4], sum(v)
     except (AttributeError, IndexError, ValueError):
-        log.warning("%s/stat nicht lesbar", proc)
+        log.warning("%s/stat not readable", proc)
         return None
 
 
@@ -111,7 +111,7 @@ def read_process_count(proc: str) -> int | None:
     try:
         return sum(1 for n in os.listdir(proc) if n.isdigit())
     except OSError as e:
-        log.warning("Prozesse in %s nicht lesbar: %s", proc, e)
+        log.warning("Processes in %s not readable: %s", proc, e)
         return None
 
 
@@ -160,7 +160,7 @@ _TCP_STATES = {"01": "established", "0A": "listen", "06": "time_wait", "08": "cl
 
 
 def read_tcp_states(proc: str, pid: int | str) -> dict[str, int] | None:
-    """Zählt TCP-Verbindungen nach Zustand (tcp + tcp6); gelesen wird nur die Zustandsspalte, nie Adressen."""
+    """Counts TCP connections by state (tcp + tcp6); only the state column is read, never addresses."""
     out = dict.fromkeys(("established", "listen", "time_wait", "close_wait", "other"), 0)
     readable = False
     for name in ("tcp", "tcp6"):
@@ -194,7 +194,7 @@ def read_filesystems(proc: str, root: str) -> list[dict] | None:
         try:
             st = os.statvfs(os.path.join(root, mountpoint.lstrip("/")))
         except OSError as e:
-            log.debug("statvfs für %s fehlgeschlagen: %s", mountpoint, e)
+            log.debug("statvfs for %s failed: %s", mountpoint, e)
             continue
         seen_devices.add(device)
         total = st.f_blocks * st.f_frsize

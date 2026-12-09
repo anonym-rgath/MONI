@@ -48,40 +48,40 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
         try:
             db.migrate(settings.db_path)
         except RuntimeError:
-            raise  # db.migrate liefert bereits klare deutsche Meldungen
+            raise  # db.migrate already returns clear messages
         except (OSError, sqlite3.Error) as e:
-            raise RuntimeError(f"Datenbank konnte nicht vorbereitet werden: {e}") from None
-        box = SecretBox(settings.secret_key)  # ValueError ohne Schlüssel in der Meldung
+            raise RuntimeError(f"Database could not be prepared: {e}") from None
+        box = SecretBox(settings.secret_key)  # ValueError without the key in the message
         conn = db.connect(settings.db_path)
         name = read_hostname(settings.host_etc)
         try:
             if UserStore(conn, box).count() == 0:
                 tok = f"setup_{secrets.token_urlsafe(24)}"
-                # einzige erlaubte Ausnahme von „keine Geheimnisse im Log“ (D9); gespeichert wird nur der Hash
-                log.warning("Ersteinrichtung offen: Setup-Token %s – gilt, bis der erste Admin angelegt ist", tok)
+                # the only allowed exception to "no secrets in the log" (D9); only the hash is stored
+                log.warning("Initial setup open: setup token %s – valid until the first admin is created", tok)
                 setup_hash = hashlib.sha256(tok.encode()).digest()
             store = ServerStore(conn, box)
             store.ensure_local(name)
         except ValueError:
-            if not any(s.is_local for s in store.list()):  # erster Start: kein bisheriger Name, auf den man ausweichen kann
-                raise RuntimeError(f"Lokaler Servername '{name}' ist bereits durch einen Remote-Server belegt") from None
-            log.warning("Lokaler Servername '%s' ist bereits durch einen Remote-Server belegt; "
-                        "der lokale Server behält seinen bisherigen Namen", name)
+            if not any(s.is_local for s in store.list()):  # first start: no previous name to fall back to
+                raise RuntimeError(f"Local server name '{name}' is already taken by a remote server") from None
+            log.warning("Local server name '%s' is already taken by a remote server; "
+                        "the local server keeps its previous name", name)
         finally:
             conn.close()
         manager_pki = ManagerPki(Path(settings.data_dir), box)
         try:
             manager_pki.ensure(utcnow())
         except SecretError:
-            raise RuntimeError("TLS-Schlüssel des Managers nicht entschlüsselbar (MONI_SECRET_KEY geändert?)") from None
+            raise RuntimeError("Manager TLS key cannot be decrypted (MONI_SECRET_KEY changed?)") from None
         poller = poller or Poller(settings, box, collector, pki=manager_pki)
         notifier = notifier or Notifier(settings, box)
     elif settings.tls == "on":
         if tls_state is None:
             tls_state = TlsState(Path(settings.data_dir))
             tls_state.ensure(utcnow())
-        if not tls_state.paired:  # wie beim Setup-Token die einzige erlaubte Ausnahme vom Geheimnis-Verbot im Log (D2)
-            log.warning("Kopplungscode (einmalig verwenden): %s", tls_state.pairing_code(settings.public_url))
+        if not tls_state.paired:  # like the setup token, the only allowed exception to the no-secrets-in-log rule (D2)
+            log.warning("Pairing code (use once): %s", tls_state.pairing_code(settings.public_url))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -114,9 +114,9 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
     if manager:
         app.state.box, app.state.poller, app.state.pki = box, poller, manager_pki
         app.state.notifier = notifier
-        app.state.poll_stats = getattr(poller, "stats", None) or PollStats()  # Test-Attrappen haben keine
+        app.state.poll_stats = getattr(poller, "stats", None) or PollStats()  # test doubles have none
         app.state.setup_hash, app.state.throttle = setup_hash, LoginThrottle()
-        app.state.pair_throttle = LoginThrottle(max_failures=5, window=900)  # falsche Passwörter je Konto und IP (M2)
+        app.state.pair_throttle = LoginThrottle(max_failures=5, window=900)  # wrong passwords per account and IP (M2)
         app.state.oidc_flows = oidc.Flows()
         app.include_router(manager_router)
         app.include_router(alert_api.router)
@@ -129,9 +129,9 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
         if settings.tls == "on":
             app.state.pairing_throttle = LoginThrottle(max_failures=10, window=60)
             app.include_router(pairing_api.router)
-        app.add_middleware(BodyLimitMiddleware)  # kein nginx davor (Manager: client_max_body_size)
+        app.add_middleware(BodyLimitMiddleware)  # no nginx in front (manager: client_max_body_size)
     app.add_middleware(RateLimitMiddleware, per_minute=settings.rate_limit_per_minute)
-    if settings.cors_origins:  # zuletzt = aussen, damit auch 429 CORS-Header bekommt
+    if settings.cors_origins:  # last = outermost, so 429 also gets CORS headers
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET"],
                            allow_headers=["Authorization"])
     return app

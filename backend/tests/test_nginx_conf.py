@@ -13,7 +13,7 @@ def _s(**env):
 
 
 def _servers(conf: str) -> list[str]:
-    """Die `server { … }`-Blöcke auf oberster Ebene."""
+    """The top-level `server { … }` blocks."""
     out, depth, start = [], 0, None
     for m in re.finditer(r"[{}]", conf):
         if m.group() == "{":
@@ -35,7 +35,7 @@ def _location(conf: str, path: str) -> str:
 
 
 def test_render_tls_on_has_443_redirect_and_no_realip():
-    conf = nginx.render(_s(MONI_TLS="on", MONI_TRUSTED_PROXIES="10.0.0.0/8"))  # Proxys gelten nur bei tls=off
+    conf = nginx.render(_s(MONI_TLS="on", MONI_TRUSTED_PROXIES="10.0.0.0/8"))  # proxies only apply with tls=off
     main, reject, redirect = _servers(conf)
     assert "listen 443 ssl;" in main and "listen 80" not in main
     assert 'add_header Strict-Transport-Security "max-age=31536000" always;' in main
@@ -45,7 +45,7 @@ def test_render_tls_on_has_443_redirect_and_no_realip():
     assert "location /api {" in main and "location / {" in main
     assert [ln.strip() for ln in redirect.splitlines()[1:-1] if ln.strip() and "log" not in ln] == [
         "listen 80;", f"server_name {' '.join(_s().manager_hostnames)};",
-        "return 301 https://$host:8443$request_uri;"]  # Standard: veröffentlichter Port 8443 (D7)
+        "return 301 https://$host:8443$request_uri;"]  # default: published port 8443 (D7)
     assert [ln.strip() for ln in reject.splitlines()[1:-1] if ln.strip() and "log" not in ln] == [
         "listen 80 default_server;", "return 400;"]
     assert "real_ip" not in conf and "set_real_ip_from" not in conf
@@ -72,7 +72,7 @@ def test_render_tls_off_with_trusted_proxies_sets_realip():
     assert [ln for ln in lines if "real_ip" in ln] == [
         "set_real_ip_from 10.0.0.0/8;", "set_real_ip_from 192.168.1.10/32;", "set_real_ip_from fd00::/8;",
         "real_ip_header X-Forwarded-For;", "real_ip_recursive on;"]
-    # das Backend bekommt die von realip ermittelte Adresse, nie die vom Client gesendete Kette
+    # the backend gets the address determined by realip, never the chain sent by the client
     assert "proxy_set_header X-Forwarded-For $remote_addr;" in _location(conf, "/api")
 
 
@@ -90,9 +90,9 @@ def test_render_oidc_callback_error_log_crit(tls):
     assert block.replace("error_log /dev/stderr crit;", "").split() == _location(conf, "/api").split()
 
 
-# Aus dem bisherigen statischen nginx-Default im Dockerfile, 1:1
+# from the previous static nginx default in the Dockerfile, 1:1
 _KEPT = [
-    "# P3-R6: $uri statt $request, damit der OIDC-code (Query-String) nie im Zugriffslog landet",
+    "# P3-R6: $uri instead of $request, so the OIDC code (query string) never ends up in the access log",
     """log_format moni '$remote_addr [$time_iso8601] "$request_method $uri" $status $body_bytes_sent "$http_user_agent"';""",
     "server_name localhost;",
     "access_log /dev/stdout moni;",
@@ -127,7 +127,7 @@ def test_render_keeps_security_headers_and_log_format(tls):
     for line in _KEPT:
         assert line in lines, line
         assert line.startswith(("#", "log_format", *_HTTP_LEVEL)) or line in main, line
-    for line in _KEPT:  # auf http-Ebene, damit auch der Umleitungs-server sie erbt (schreibgeschütztes Dateisystem)
+    for line in _KEPT:  # at http level, so the redirect server inherits them too (read-only file system)
         if line.startswith(_HTTP_LEVEL):
             assert line + "\n" in conf.split("server {")[0], line
     assert [ln.strip() for ln in _location(conf, "/").splitlines() if ln.strip()] == _KEPT_ROOT

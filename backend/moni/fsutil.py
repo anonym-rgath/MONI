@@ -4,12 +4,12 @@ from pathlib import Path
 
 
 def write_temp(path: Path, data: bytes) -> Path:
-    """Temporäre Datei neben `path` mit 0600 schreiben und fsyncen; der Aufrufer setzt sie per os.replace ein."""
+    """Write a temporary file next to `path` with 0600 and fsync it; the caller puts it in place with os.replace."""
     tmp = path.with_name(f"{path.name}.{secrets.token_hex(4)}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "wb") as f:
-            os.fchmod(f.fileno(), 0o600)  # unabhängig von umask und Dateisystem
+            os.fchmod(f.fileno(), 0o600)  # independent of umask and file system
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
@@ -20,7 +20,7 @@ def write_temp(path: Path, data: bytes) -> Path:
 
 
 def write_private(path: Path, data: bytes) -> None:
-    """Atomar (tmp, fsync, replace) mit 0600 schreiben."""
+    """Write atomically (tmp, fsync, replace) with 0600."""
     tmp = write_temp(path, data)
     try:
         os.replace(tmp, path)

@@ -52,8 +52,8 @@ def test_notifier_lifespan_only_when_self_owned(settings):
 
 def test_bad_key_raises_without_key(settings):
     with pytest.raises(ValueError) as e:
-        create_app(_mgr(settings, "kaputt-geheim"))
-    assert "kaputt-geheim" not in str(e.value)
+        create_app(_mgr(settings, "broken-s3cr3t"))
+    assert "broken-s3cr3t" not in str(e.value)
 
 
 def test_self_owned_lifespan_starts_and_stops_threads(settings):
@@ -66,9 +66,9 @@ def test_self_owned_lifespan_starts_and_stops_threads(settings):
 
 def test_migrate_error_message_kept(settings, monkeypatch):
     def boom(_):
-        raise RuntimeError("Datenbank-Version 9 ist neuer als diese Moni-Version")
+        raise RuntimeError("Database version 9 is newer than this Moni version")
     monkeypatch.setattr("moni.app.db.migrate", boom)
-    with pytest.raises(RuntimeError, match="Datenbank-Version 9 ist neuer"):
+    with pytest.raises(RuntimeError, match="Database version 9 is newer"):
         create_app(_mgr(settings))
 
 
@@ -85,7 +85,7 @@ def test_local_name_clash_message(settings):
     import moni.app
     moni.app.read_hostname = lambda _: "pi"
     try:
-        with pytest.raises(RuntimeError, match="'pi' ist bereits"):
+        with pytest.raises(RuntimeError, match="'pi' is already taken"):
             create_app(s)
     finally:
         import moni.collect.host as h
@@ -100,12 +100,12 @@ def test_rate_limit_keyed_on_forwarded_client_when_trusted(settings):
                            "MONI_TRUST_LOCAL_PROXY": "1"})
     a = server_args(t)
     assert (a["host"], a["proxy_headers"], a["forwarded_allow_ips"]) == ("127.0.0.1", True, "127.0.0.1")
-    # P3-R6: nginx loggt im Manager (ohne Query-String), uvicorn nicht; der Agent behält sein Zugriffslog
+    # P3-R6: nginx logs in the manager (without query string), uvicorn does not; the agent keeps its access log
     assert a["access_log"] is False and server_args(settings)["access_log"] is True
 
 
 def test_agent_forwarded_ips_only_from_trusted():
-    """D8: Agent mit tls=off hinter einem Proxy; uvicorn 0.48 nimmt CIDRs an, Header gelten nur vom Proxy."""
+    """D8: agent with tls=off behind a proxy; uvicorn 0.48 accepts CIDRs, headers only count from the proxy."""
     from uvicorn.middleware.proxy_headers import _TrustedHosts
 
     from moni.__main__ import server_args
@@ -115,10 +115,10 @@ def test_agent_forwarded_ips_only_from_trusted():
     trusted = _TrustedHosts(a["forwarded_allow_ips"])
     assert all(ip in trusted for ip in ("10.1.2.3", "192.168.1.10", "fd00::1"))
     assert not any(ip in trusted for ip in ("11.0.0.1", "192.168.1.11", "127.0.0.1", "fe80::1"))
-    # ohne Liste oder mit TLS (Proxys gelten nur bei tls=off): keine Weiterleitungs-Header
+    # without a list or with TLS (proxies only apply with tls=off): no forwarding headers
     for env in ({"MONI_TLS": "off"}, {"MONI_TLS": "on", "MONI_TRUSTED_PROXIES": "10.0.0.0/8"}):
         assert server_args(Settings.from_env(env))["proxy_headers"] is False
-    # Manager: das Backend vertraut weiter nur nginx auf 127.0.0.1, auch mit Liste
+    # manager: the backend still trusts only nginx on 127.0.0.1, even with a list
     m = server_args(Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": generate_key(), "MONI_TLS": "off",
                                        "MONI_TRUSTED_PROXIES": "10.0.0.0/8", "MONI_TRUST_LOCAL_PROXY": "1"}))
     assert (m["proxy_headers"], m["forwarded_allow_ips"]) == (True, "127.0.0.1")
@@ -137,7 +137,7 @@ def test_renamed_host_clashing_with_remote_keeps_local_name(settings, monkeypatc
     st.add("neu", "https://a.example", "tok")
     c.close()
     monkeypatch.setattr("moni.app.read_hostname", lambda _: "neu")
-    monkeypatch.setattr("moni.app.setup_logging", lambda: None)  # sonst entfernt basicConfig(force=True) caplog
+    monkeypatch.setattr("moni.app.setup_logging", lambda: None)  # otherwise basicConfig(force=True) removes caplog
     app = create_app(s, collector=Dummy(), poller=Dummy())
     with TestClient(app) as tc:
         h = {"Authorization": f"Bearer {app.state.tokens.create('t', 'read')[1]}"}

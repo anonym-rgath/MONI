@@ -77,14 +77,14 @@ def test_metrics_missing_before_first_poll(mgr_app, mclient, mauth):
 
 
 def test_metrics_no_secrets(mgr_app, mclient, mauth):
-    store, (_, b) = _servers(mgr_app, "b", url="https://geheim.example.org", headers={"X-Auth": "wert"})
+    store, (_, b) = _servers(mgr_app, "b", url="https://s3cr3t.example.org", headers={"X-Auth": "value"})
     conn = db.connect(mgr_app.state.settings.db_path)
     try:
         ServerStore(conn, mgr_app.state.box).record_failure(b.id, 1, "Boom", fatal=True)
     finally:
         conn.close()
     t = mclient.get("/api/v1/metrics", headers=mauth).text
-    for s in ("geheim.example.org", "X-Auth", "Boom"):
+    for s in ("s3cr3t.example.org", "X-Auth", "Boom"):
         assert s not in t
 
 
@@ -103,7 +103,7 @@ def test_ready_manager_ok(mgr_app, mclient):
 def test_ready_manager_poller_dead(mgr_app, mclient):
     mgr_app.state.poller = types.SimpleNamespace(alive=lambda: False)
     r = mclient.get("/api/v1/ready")
-    assert r.status_code == 503 and r.json()["detail"] == "Noch nicht bereit"
+    assert r.status_code == 503 and r.json()["detail"] == "Not ready yet"
     assert r.headers["content-type"].startswith("application/problem+json")
 
 
@@ -113,7 +113,7 @@ def test_ready_agent_before_and_after_first_snapshot(client, collector, monkeypa
     from conftest import raw
     from moni import collector as cmod
     r = client.get("/api/v1/ready")
-    assert r.status_code == 503 and r.json()["detail"] == "Noch nicht bereit"
+    assert r.status_code == 503 and r.json()["detail"] == "Not ready yet"
     monkeypatch.setattr(cmod, "read_raw", lambda s, c: raw(datetime.now(timezone.utc)))
     collector.collect_once()
     r = client.get("/api/v1/ready")
