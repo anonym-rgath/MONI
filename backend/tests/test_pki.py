@@ -57,7 +57,7 @@ def _bad_csr(kind):
 @pytest.mark.parametrize("bad", ["rsa_csr", "tampered_signature", "garbage", "p384_csr"])
 def test_issue_rejects_bad_csr(bad):
     ca_key, ca = pki.create_ca(NOW)
-    with pytest.raises(ValueError, match="CSR ist ungültig") as ei:
+    with pytest.raises(ValueError, match="CSR is invalid") as ei:
         pki.issue(ca_key, ca, _bad_csr(bad), cn="a", sans=["localhost"], usage="server", now=NOW, days=1)
     assert ei.value.__context__ is None
 
@@ -76,12 +76,12 @@ def test_key_roundtrip_and_san_for_host():
     for h in ("10.0.0.5", "::1", "agent.example.org", "localhost"):
         assert pki.san_for_host(h) == [h]
     for h in ("", "a b", "-x", "x-", "a/b", "a" * 254, "[::1]"):
-        with pytest.raises(ValueError, match="Ungültiger Hostname"):
+        with pytest.raises(ValueError, match="Invalid host name"):
             pki.san_for_host(h)
 
 
 def _pump(*pairs):
-    # Schiebt Bytes zwischen zwei SSLObjects, bis beide fertig sind oder einer scheitert.
+    # moves bytes between two SSLObjects until both are done or one fails.
     (c, c_in, c_out), (s, s_in, s_out) = pairs
     done = {"c": False, "s": False}
     for _ in range(50):
@@ -128,13 +128,13 @@ def test_tls_roundtrip_mtls_in_memory(world):
     cert = s.getpeercert()
     assert dict(x[0] for x in cert["subject"])["commonName"] == "moni-manager"
     c.write(b"ping")
-    assert c.getpeercert()  # Client prüft Agent-Zertifikat
+    assert c.getpeercert()  # the client checks the agent certificate
 
-    # ohne Client-Zertifikat: Handshake klappt (CERT_OPTIONAL), kein Peer-Zertifikat
+    # without client certificate: the handshake works (CERT_OPTIONAL), no peer certificate
     c, s = _handshake(srv, pki.client_context(ca_pem), "127.0.0.1")
     assert not s.getpeercert()
 
-    # Client-Zertifikat einer fremden CA → Handshake-Fehler
+    # client certificate from a foreign CA → handshake error
     fk, fca = pki.create_ca(w["now"])
     k = pki.new_key()
     foreign = pki.issue(fk, fca, pki.make_csr(k, "x"), cn="moni-manager", sans=["m"], usage="client", now=w["now"], days=1)
@@ -190,7 +190,7 @@ def test_days_left_and_create_ca_constraints():
 
 
 def test_issued_cert_passes_strict_default_context(world):
-    # D11: Fremdsysteme prüfen mit ssl.create_default_context (VERIFY_X509_STRICT) gegen die Moni-CA
+    # D11: third-party systems check with ssl.create_default_context (VERIFY_X509_STRICT) against the Moni CA
     w = world
     ca_pem = pki.cert_pem(w["ca"])
     srv = pki.server_context(pki.cert_pem(w["agent"]), pki.key_pem(w["akey"]), None)

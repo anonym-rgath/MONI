@@ -1,7 +1,7 @@
-"""OIDC-Anmeldung des Managers (D3, D7): Authorization-Code-Flow mit PKCE, state und nonce.
+"""OIDC sign-in of the manager (D3, D7): authorization code flow with PKCE, state and nonce.
 
-Konten werden nie angelegt, nur vorher angelegte Konten mit kind="oidc" verknüpft.
-Nie Client-Secret, code, id_token oder access_token in Logs, Antworten, Audit oder Fehlermeldungen.
+Accounts are never created, only previously created accounts with kind="oidc" are linked.
+Never client secret, code, id_token or access_token in logs, responses, audit or error messages.
 """
 import base64
 import hashlib
@@ -21,12 +21,13 @@ from contextlib import contextmanager
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints, field_validator
 
+from ..errors import ApiProblem
 from ..manager import db
-from ..manager.poller import _OPENER  # kein Proxy aus der Umgebung, keine Weiterleitungen (wie P2-R6)
+from ..manager.poller import _OPENER  # no proxy from the environment, no redirects (like P2-R6)
 from ..secretbox import SecretBox, SecretError
 from . import audit
 from .api import _set_cookie
@@ -42,7 +43,7 @@ admin = Depends(require_scope("admin"))
 FLOW_COOKIE = "moni_oidc"
 FLOW_SECONDS = 600
 _FLOW_ATTRS = {"path": "/api/v1/auth/oidc", "secure": True, "httponly": True, "samesite": "lax"}
-_FAIL_URL = "/login?fehler=oidc"
+_FAIL_URL = "/login?error=oidc"
 _KEY = "oidc"
 _MAX_BYTES = 1024 * 1024
 _TIMEOUT = 10
@@ -50,19 +51,19 @@ _CACHE_SECONDS = 3600
 _LEEWAY = 60
 _ASYMMETRIC = {"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "EdDSA"}
 _ENDPOINTS = ("authorization_endpoint", "token_endpoint", "jwks_uri")
-_UNREACHABLE = "OIDC-Anbieter nicht erreichbar oder Konfiguration passt nicht"
+_UNREACHABLE = "OIDC provider unreachable or configuration does not match"
 _ID = re.compile(r"[a-z0-9-]{1,32}")
 _MAX_PROVIDERS = 10
-# Microsofts eigener Mandant für private Konten: dort kann kein fremder Mandant Adressen setzen (P3-R9)
+# Microsoft's own tenant for personal accounts: no foreign tenant can set addresses there (P3-R9)
 MS_CONSUMER_ISSUER = "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0"
 _MS_CONSUMERS_ALIAS = "https://login.microsoftonline.com/consumers/v2.0"
-_TENANT_HINT = ("Für Microsoft die mandantenspezifische Issuer-URL verwenden: "
-                "https://login.microsoftonline.com/<Mandanten-ID>/v2.0")
-_CONSUMER_HINT = f"Für private Microsoft-Konten als Issuer {MS_CONSUMER_ISSUER} eintragen"
+_TENANT_HINT = ("For Microsoft use the tenant-specific issuer URL: "
+                "https://login.microsoftonline.com/<tenant ID>/v2.0")
+_CONSUMER_HINT = f"For personal Microsoft accounts enter {MS_CONSUMER_ISSUER} as issuer"
 
 
 class OidcError(Exception):
-    """Fester deutscher Text ohne Token, Secret oder Antwortinhalt."""
+    """Fixed text without token, secret or response content."""
 
 
 class _UnknownKid(OidcError):
@@ -70,10 +71,10 @@ class _UnknownKid(OidcError):
 
 
 class _Hint(OidcError):
-    """Konfigurationshinweis für den Admin."""
+    """Configuration hint for the admin."""
 
 
-# --- HTTP (einzige Netzwerkstelle) -------------------------------------------
+# --- HTTP (the only network access) -------------------------------------------
 
 def _https(url) -> bool:
     if not isinstance(url, str):
@@ -87,7 +88,7 @@ def _https(url) -> bool:
 
 def _http(method: str, url: str, data: dict | None = None, headers: dict | None = None) -> dict:
     if not _https(url):
-        raise OidcError("OIDC-Adressen müssen mit https:// beginnen")
+        raise OidcError("OIDC addresses must start with https://")
     hdrs = {"Accept": "application/json", **(headers or {})}
     body = None
     if data is not None:
@@ -95,7 +96,7 @@ def _http(method: str, url: str, data: dict | None = None, headers: dict | None 
         hdrs["Content-Type"] = "application/x-www-form-urlencoded"
     req = urllib.request.Request(url, data=body, method=method, headers=hdrs)
     raw = None
-    deadline = time.monotonic() + _TIMEOUT  # Gesamtfrist: der urllib-Timeout gilt nur je Socket-Operation
+    deadline = time.monotonic() + _TIMEOUT  # overall deadline: the urllib timeout only applies per socket operation
     try:
         with _OPENER.open(req, timeout=_TIMEOUT) as resp:
             buf = bytearray()
@@ -104,9 +105,9 @@ def _http(method: str, url: str, data: dict | None = None, headers: dict | None 
                 if time.monotonic() > deadline:
                     raise TimeoutError
             raw = buf
-    except urllib.error.HTTPError as e:  # Nicht-2xx und jede Weiterleitung (_NoRedirect folgt nie)
+    except urllib.error.HTTPError as e:  # non-2xx and every redirect (_NoRedirect never follows)
         e.close()
-    except (OSError, http.client.HTTPException, ValueError):  # URLError, Timeout, Abbruch
+    except (OSError, http.client.HTTPException, ValueError):  # URLError, timeout, abort
         pass
     data_out = None
     if raw is not None and len(raw) <= _MAX_BYTES:
@@ -114,23 +115,23 @@ def _http(method: str, url: str, data: dict | None = None, headers: dict | None 
             data_out = json.loads(raw)
         except (ValueError, RecursionError):
             pass
-    if raw is None:  # außerhalb von except: kein __context__ mit Anfrage- oder Antwortdetails
-        raise OidcError("OIDC-Anbieter nicht erreichbar")
+    if raw is None:  # outside of except: no __context__ with request or response details
+        raise OidcError("OIDC provider unreachable")
     if not isinstance(data_out, dict):
-        raise OidcError("Ungültige Antwort vom OIDC-Anbieter")
+        raise OidcError("Invalid response from the OIDC provider")
     return data_out
 
 
 def _basic(client_id: str, client_secret: str) -> str:
-    """client_secret_basic nach RFC 6749 §2.3.1: beide Teile form-kodiert vor Base64."""
+    """client_secret_basic per RFC 6749 §2.3.1: both parts form-encoded before Base64."""
     q = urllib.parse.quote_plus
     return "Basic " + base64.b64encode(f"{q(client_id, safe='')}:{q(client_secret, safe='')}".encode()).decode()
 
 
-_cache: dict[str, tuple[float, dict]] = {}  # URL -> (abgerufen, Antwort); Discovery und JWKS
+_cache: dict[str, tuple[float, dict]] = {}  # URL -> (fetched, response); discovery and JWKS
 _cache_lock = threading.Lock()
 _FAIL_SECONDS = 30
-_failed: dict[str, tuple[float, str]] = {}  # URL -> (Zeitpunkt, Meldung): ein Ausfall wird kurz gemerkt, nicht bei jedem Login neu abgefragt
+_failed: dict[str, tuple[float, str]] = {}  # URL -> (time, message): an outage is remembered briefly, not queried again on every login
 
 
 def reset_caches() -> None:
@@ -161,7 +162,7 @@ def _fetch(url: str, now: float, fresh: bool = False) -> dict:
 
 def _discover(issuer: str, now: float, fresh: bool = False) -> dict:
     d = _fetch(issuer.rstrip("/") + "/.well-known/openid-configuration", now, fresh)
-    # /common und /organizations: mehrmandantenfähig, Ursache der „nOAuth“-Kontoübernahmen
+    # /common and /organizations: multi-tenant, cause of the "nOAuth" account takeovers
     if isinstance(d.get("issuer"), str) and "{tenantid}" in d["issuer"].lower():
         raise _Hint(_TENANT_HINT)
     if (d.get("issuer") != issuer or not all(_https(d.get(k)) for k in _ENDPOINTS)
@@ -175,14 +176,14 @@ def _discover(issuer: str, now: float, fresh: bool = False) -> dict:
 
 def _check_base(url: str) -> str:
     if not _https(url) or "?" in url or "#" in url or "@" in url or not url.isprintable() or " " in url:
-        raise ValueError("Adresse muss mit https:// beginnen und darf weder Query noch Fragment enthalten")
+        raise ValueError("Address must start with https:// and must contain neither query nor fragment")
     return url
 
 
 def _check_public_url(url: str) -> str:
-    """Nur https://host[:port]: ein Pfad würde den Cookie-Pfad von moni_oidc und die festen Rücksprungziele brechen."""
+    """Only https://host[:port]: a path would break the cookie path of moni_oidc and the fixed return targets."""
     if urllib.parse.urlsplit(_check_base(url)).path not in ("", "/"):
-        raise ValueError("public_url darf keinen Pfad enthalten")
+        raise ValueError("public_url must not contain a path")
     return url.rstrip("/")
 
 
@@ -193,7 +194,7 @@ def _stored(conn: sqlite3.Connection) -> dict:
 
 @contextmanager
 def _tx(conn: sqlite3.Connection):
-    """Lesen und Schreiben atomar; in der CLI-Transaktion von `secret reencrypt` nicht selbst committen."""
+    """Read and write atomically; do not commit within the CLI transaction of `secret reencrypt`."""
     if conn.in_transaction:
         yield
         return
@@ -211,7 +212,7 @@ def _find(cfg: dict, pid: str | None) -> dict | None:
 
 
 def set_public_url(conn: sqlite3.Connection, url: str) -> str:
-    """Ändert nur public_url; Secrets bleiben unberührt."""
+    """Changes only public_url; secrets stay untouched."""
     url = _check_public_url(url)
     with _tx(conn):
         _put(conn, {**_stored(conn), "public_url": url})
@@ -220,20 +221,20 @@ def set_public_url(conn: sqlite3.Connection, url: str) -> str:
 
 def save_provider(conn: sqlite3.Connection, box: SecretBox, pid: str, *, issuer: str, client_id: str,
                   client_secret: str | None, label: str | None) -> None:
-    """client_secret=None behält das gespeicherte Secret, nur beim selben Anbieter mit gleichem Issuer und Client-ID."""
+    """client_secret=None keeps the stored secret, only for the same provider with the same issuer and client ID."""
     if not _ID.fullmatch(pid):
-        raise ValueError("Ungültige Anbieter-ID")
+        raise ValueError("Invalid provider ID")
     _check_base(issuer)
     with _tx(conn):
         cfg = _stored(conn)
         if cfg["public_url"] is None:
-            raise ValueError("Zuerst public_url setzen")
+            raise ValueError("Set public_url first")
         old = _find(cfg, pid)
         if old is None and len(cfg["providers"]) >= _MAX_PROVIDERS:
-            raise ValueError(f"Höchstens {_MAX_PROVIDERS} Anmeldeanbieter")
-        # Secret nur behalten, wenn es an denselben Anbieter geht; sonst könnte ein neuer Issuer es abgreifen
+            raise ValueError(f"At most {_MAX_PROVIDERS} SSO providers")
+        # keep the secret only if it goes to the same provider; otherwise a new issuer could grab it
         if client_secret is None and (old is None or (old["issuer"], old["client_id"]) != (issuer, client_id)):
-            raise ValueError("Client-Secret fehlt")
+            raise ValueError("Client secret missing")
         enc = old["client_secret_enc"] if client_secret is None else box.encrypt(client_secret)
         new = {"id": pid, "issuer": issuer, "client_id": client_id, "client_secret_enc": enc, "label": label or pid}
         cfg["providers"] = [new if p is old else p for p in cfg["providers"]] if old else [*cfg["providers"], new]
@@ -251,13 +252,13 @@ def delete_provider(conn: sqlite3.Connection, pid: str) -> bool:
 
 
 def provider(conn: sqlite3.Connection, pid: str) -> dict | None:
-    """Anbieter ohne Secret, oder None."""
+    """Provider without secret, or None."""
     p = _find(_stored(conn), pid)
     return None if p is None else {k: v for k, v in p.items() if k != "client_secret_enc"}
 
 
 def load_provider(conn: sqlite3.Connection, box: SecretBox, pid: str) -> dict | None:
-    """Anbieter mit entschlüsseltem Secret und public_url, oder None."""
+    """Provider with decrypted secret and public_url, or None."""
     cfg = _stored(conn)
     p = _find(cfg, pid)
     if p is None:
@@ -277,16 +278,16 @@ def reencrypt(conn: sqlite3.Connection, box: SecretBox) -> int:
     return len(ps)
 
 
-# --- laufende Anmeldungen -----------------------------------------------------
+# --- running sign-ins ---------------------------------------------------------
 
 def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
 class Flows:
-    """state -> (nonce, PKCE-Verifier, Beginn, Anbieter); nur im Speicher, jeder state ist einmal verwendbar.
+    """state -> (nonce, PKCE verifier, start, provider); in memory only, every state can be used once.
 
-    Anbieter = (id, issuer, client_id) zum Zeitpunkt des Starts.
+    Provider = (id, issuer, client_id) at the time of the start.
     """
     MAX = 1000
 
@@ -299,7 +300,7 @@ class Flows:
         with self._lock:
             for s in [s for s, e in self._d.items() if now - e[2] >= FLOW_SECONDS]:
                 del self._d[s]
-            while len(self._d) >= self.MAX:  # älteste zuerst (Einfügereihenfolge)
+            while len(self._d) >= self.MAX:  # oldest first (insertion order)
                 del self._d[next(iter(self._d))]
             self._d[state] = (nonce, verifier, now, provider)
         return state, nonce, _b64(hashlib.sha256(verifier.encode()).digest())
@@ -322,7 +323,7 @@ def validate_id_token(id_token: str, *, issuer: str, client_id: str, nonce: str,
     try:
         header = jwt.get_unverified_header(id_token)
         alg, kid = header.get("alg"), header.get("kid")
-        if alg in allowed:  # vor der Schlüsselsuche: "none" und HS* kommen nie bis zum Schlüssel
+        if alg in allowed:  # before the key lookup: "none" and HS* never get to the key
             keys = [k for k in jwt.PyJWKSet.from_dict(jwks).keys if k.public_key_use != "enc"]
             match = [k for k in keys if k.key_id == kid] if kid is not None else keys if len(keys) == 1 else []
             if match:
@@ -332,10 +333,10 @@ def validate_id_token(id_token: str, *, issuer: str, client_id: str, nonce: str,
                 unknown_kid = True
     except (jwt.PyJWTError, ValueError, TypeError, KeyError, AttributeError):
         claims = None
-    if unknown_kid:  # außerhalb von except: kein __context__ mit Token-Inhalt
-        raise _UnknownKid("ID-Token ungültig")
+    if unknown_kid:  # outside of except: no __context__ with token content
+        raise _UnknownKid("ID token invalid")
     if claims is None or not _claims_ok(claims, client_id, nonce, now):
-        raise OidcError("ID-Token ungültig")
+        raise OidcError("ID token invalid")
     return claims
 
 
@@ -347,7 +348,7 @@ def _claims_ok(c: dict, client_id: str, nonce: str, now: float) -> bool:
         return False
     if (isinstance(aud, list) and len(aud) > 1 or "azp" in c) and c.get("azp") != client_id:
         return False
-    # PyJWT prüft gegen die Uhr; hier zusätzlich gegen `now` des Aufrufers
+    # PyJWT checks against the clock; here additionally against the caller's `now`
     return int(c["exp"]) > now - _LEEWAY and int(c["iat"]) <= now + _LEEWAY
 
 
@@ -355,7 +356,7 @@ def _claims_ok(c: dict, client_id: str, nonce: str, now: float) -> bool:
 
 Url = Annotated[StrictStr, StringConstraints(max_length=1024)]
 ProviderId = Annotated[str, Path(pattern=r"^[a-z0-9-]{1,32}$")]
-_NOT_FOUND = "Anmeldeanbieter nicht gefunden"
+_NOT_FOUND = "SSO provider not found"
 
 
 class PublicUrlBody(BaseModel):
@@ -384,7 +385,7 @@ class ProviderBody(BaseModel):
     @classmethod
     def _printable(cls, v: str | None) -> str | None:
         if v is not None and (not v.isprintable() or not v.strip()):
-            raise ValueError("Steuerzeichen sind nicht erlaubt, Text darf nicht leer sein")
+            raise ValueError("Control characters are not allowed, text must not be empty")
         return v
 
 
@@ -394,7 +395,7 @@ def _provider_out(p: dict) -> dict:
 
 
 def _redirect_uri(public_url: str, pid: str) -> str:
-    """Eigene Redirect-URI je Anbieter: Mix-up-Schutz nach RFC 9700 §4.4 (P3-R10)."""
+    """Own redirect URI per provider: mix-up protection per RFC 9700 §4.4 (P3-R10)."""
     return f"{public_url}/api/v1/auth/oidc/callback/{pid}"
 
 
@@ -422,19 +423,19 @@ def list_providers(request: Request, principal: Principal = admin):
 
 @router.put("/providers/{pid}")
 def put_provider(request: Request, pid: ProviderId, body: ProviderBody, principal: Principal = admin):
-    if body.issuer.rstrip("/").lower() == _MS_CONSUMERS_ALIAS:  # Alias: Tokens tragen den GUID-Issuer
-        raise HTTPException(422, _CONSUMER_HINT)
+    if body.issuer.rstrip("/").lower() == _MS_CONSUMERS_ALIAS:  # alias: tokens carry the GUID issuer
+        raise ApiProblem(422, "oidc_consumer_issuer", _CONSUMER_HINT)
     try:
         _discover(body.issuer, time.time(), fresh=True)
     except _Hint as e:
-        raise HTTPException(422, str(e)) from None
+        raise ApiProblem(422, "invalid_input", str(e)) from None
     except OidcError:
-        raise HTTPException(422, _UNREACHABLE) from None
+        raise ApiProblem(422, "provider_unreachable", _UNREACHABLE) from None
     with db.request_conn(request) as conn:
         try:
             save_provider(conn, request.app.state.box, pid, **body.model_dump())
-        except ValueError as e:  # Texte nennen nie das Secret
-            raise HTTPException(422, str(e)) from None
+        except ValueError as e:  # texts never name the secret
+            raise ApiProblem(422, "invalid_input", str(e)) from None
         audit.record(conn, principal.actor, "oidc.config_changed", target=pid, ip=client_ip(request),
                      details={"provider": pid})
         return _provider_out(_find(_stored(conn), pid))
@@ -444,7 +445,7 @@ def put_provider(request: Request, pid: ProviderId, body: ProviderBody, principa
 def remove_provider(request: Request, pid: ProviderId, principal: Principal = admin):
     with db.request_conn(request) as conn:
         if not delete_provider(conn, pid):
-            raise HTTPException(404, _NOT_FOUND)
+            raise ApiProblem(404, "provider_not_found", _NOT_FOUND)
         audit.record(conn, principal.actor, "oidc.config_changed", target=pid, ip=client_ip(request),
                      details={"provider": pid, "deleted": True})
     return Response(status_code=204)
@@ -457,11 +458,11 @@ def start(request: Request, provider: str | None = None):
         cfg = _stored(conn)
     p = _find(cfg, provider)
     if p is None:
-        raise HTTPException(404, _NOT_FOUND)
+        raise ApiProblem(404, "provider_not_found", _NOT_FOUND)
     try:
         ep = _discover(p["issuer"], now)["authorization_endpoint"]
     except OidcError:
-        log.warning("OIDC-Anbieter nicht erreichbar")
+        log.warning("OIDC provider unreachable")
         return RedirectResponse(_FAIL_URL, 303)
     state, nonce, challenge = request.app.state.oidc_flows.add(now, (p["id"], p["issuer"], p["client_id"]))
     query = urllib.parse.urlencode({"response_type": "code", "client_id": p["client_id"],
@@ -469,15 +470,15 @@ def start(request: Request, provider: str | None = None):
                                     "scope": "openid email profile", "state": state, "nonce": nonce,
                                     "code_challenge": challenge, "code_challenge_method": "S256"})
     response = RedirectResponse(ep + ("&" if "?" in ep else "?") + query, 302)
-    response.set_cookie(FLOW_COOKIE, state, max_age=FLOW_SECONDS, **_FLOW_ATTRS)  # Lax: kommt beim Rücksprung mit
+    response.set_cookie(FLOW_COOKIE, state, max_age=FLOW_SECONDS, **_FLOW_ATTRS)  # Lax: comes along on the return
     return response
 
 
 def _verify(request: Request, pid: str, now: int) -> tuple[dict | None, str | None]:
-    """Prüft den Rücksprung bis zum gültigen ID-Token: (claims, None) oder (None, Fehlercode)."""
+    """Checks the return up to a valid ID token: (claims, None) or (None, error code)."""
     app, q = request.app, request.query_params
     if app.state.throttle.retry_after(throttle_key(request), now) is not None:
-        return None, "drosselung"
+        return None, "throttled"
     state, cookie = q.get("state"), request.cookies.get(FLOW_COOKIE)
     if not state or not cookie or not hmac.compare_digest(state.encode("utf-8", "surrogatepass"),
                                                           cookie.encode("utf-8", "surrogatepass")):
@@ -486,16 +487,16 @@ def _verify(request: Request, pid: str, now: int) -> tuple[dict | None, str | No
     if flow is None:
         return None, "state"
     nonce, verifier, (flow_pid, flow_issuer, flow_client_id) = flow
-    if pid != flow_pid:  # Rücksprung an die Redirect-URI eines anderen Anbieters: Mix-up, kein Anbieter wird gefragt
+    if pid != flow_pid:  # return to the redirect URI of another provider: mix-up, no provider is asked
         return None, "state"
     if "error" in q:
-        return None, "anbieter"
+        return None, "provider"
     with db.request_conn(request) as conn:
         try:
             cfg = load_provider(conn, app.state.box, flow_pid)
         except SecretError:
             cfg = None
-    # inzwischen gelöscht, umkonfiguriert oder Secret nicht entschlüsselbar
+    # deleted meanwhile, reconfigured or secret cannot be decrypted
     if cfg is None or (cfg["issuer"], cfg["client_id"]) != (flow_issuer, flow_client_id):
         return None, "config"
     code = q.get("code")
@@ -509,7 +510,7 @@ def _verify(request: Request, pid: str, now: int) -> tuple[dict | None, str | No
             return None, "state"
     try:
         if not code:
-            raise OidcError("code fehlt")
+            raise OidcError("code missing")
         tokens = _http("POST", d["token_endpoint"],
                        data={"grant_type": "authorization_code", "code": code,
                              "redirect_uri": _redirect_uri(cfg["public_url"], flow_pid),
@@ -525,21 +526,21 @@ def _verify(request: Request, pid: str, now: int) -> tuple[dict | None, str | No
     try:
         try:
             return validate_id_token(id_token, jwks=_fetch(d["jwks_uri"], now), **args), None
-        except _UnknownKid:  # Schlüsselwechsel beim Anbieter: JWKS einmal frisch laden
+        except _UnknownKid:  # key rotation at the provider: load JWKS fresh once
             return validate_id_token(id_token, jwks=_fetch(d["jwks_uri"], now, fresh=True), **args), None
     except OidcError:
         return None, "id_token"
 
 
 def _email_trusted(c: dict) -> bool:
-    """D7 mit P3-R8/P3-R9: email_verified, Microsofts xms_edov oder Microsofts Mandant für private Konten."""
+    """D7 with P3-R8/P3-R9: email_verified, Microsoft's xms_edov or Microsoft's tenant for personal accounts."""
     if c.get("email_verified") is True or c.get("xms_edov") is True:
         return True
     return c.get("iss") == MS_CONSUMER_ISSUER and isinstance(c.get("email"), str) and bool(c["email"])
 
 
 def _account(users: UserStore, claims: dict) -> tuple[User | None, str | None, bool]:
-    """(Benutzer, None, neu verknüpft) oder (None, Fehlercode, False). Nie automatische Kontoanlage (D7)."""
+    """(user, None, newly linked) or (None, error code, False). Never automatic account creation (D7)."""
     user = users.by_oidc(claims["iss"], claims["sub"])
     bind = user is None
     if bind:
@@ -548,7 +549,7 @@ def _account(users: UserStore, claims: dict) -> tuple[User | None, str | None, b
         user = users.by_email(claims.get("email"))
         if user is None or user.oidc_bound:
             return None, "unknown_user", False
-        if user.oidc_iss is not None and user.oidc_iss != claims["iss"]:  # N2: nur der beim Anlegen festgelegte Anbieter
+        if user.oidc_iss is not None and user.oidc_iss != claims["iss"]:  # N2: only the provider set at creation
             return None, "wrong_provider", False
     if user.kind != "oidc":
         return None, "unknown_user", False
@@ -560,29 +561,29 @@ def _account(users: UserStore, claims: dict) -> tuple[User | None, str | None, b
 
 
 @router.get("/callback/{pid}")
-def callback(request: Request, pid: str):  # ohne Pattern: unpassende pid zählt als Fehlversuch (Drosselung, Audit)
+def callback(request: Request, pid: str):  # without pattern: a mismatched pid counts as a failed attempt (throttling, audit)
     now = int(time.time())
     ip = client_ip(request)
-    claims, grund = _verify(request, pid, now)
+    claims, reason = _verify(request, pid, now)
     plain = None
-    if grund == "drosselung":  # keine Audit-Zeile: sonst unbegrenzte DB-Schreibzugriffe ohne Anmeldung (D4)
+    if reason == "throttled":  # no audit row: otherwise unlimited DB writes without sign-in (D4)
         return _fail_response()
     with db.request_conn(request) as conn:
         if claims is not None:
             users = UserStore(conn, request.app.state.box)
             try:
-                with users._tx(immediate=True):  # Suche und Verknüpfung atomar
-                    user, grund, bound = _account(users, claims)
+                with users._tx(immediate=True):  # lookup and linking atomically
+                    user, reason, bound = _account(users, claims)
                     if user is not None:
                         _, plain = SessionStore(conn, request.app.state.settings).create(user.id, "full", now, ip)
                         users.register_success(user.id, now)
                         audit.record(conn, f"user:{user.email}", "oidc.login", target=user.email, ip=ip,
                                      details={"bound": True} if bound else None, now=now)
-            except Conflict:  # dieselbe Identität gleichzeitig an ein anderes Konto gebunden
-                grund = "unknown_user"
+            except Conflict:  # the same identity bound to another account at the same time
+                reason = "unknown_user"
         if plain is None:
             request.app.state.throttle.fail(throttle_key(request), now)
-            audit.record(conn, "anonym", "oidc.failure", ip=ip, details={"grund": grund}, now=now)
+            audit.record(conn, "anonymous", "oidc.failure", ip=ip, details={"reason": reason}, now=now)
     if not plain:
         return _fail_response()
     response = RedirectResponse("/", 303)

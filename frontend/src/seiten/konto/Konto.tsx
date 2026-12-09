@@ -18,8 +18,8 @@ import { ZweiFaktorKonto } from './ZweiFaktorKonto'
 
 const WAHLEN: { wahl: Wahl; text: 'rahmen.auto' | 'rahmen.hell' | 'rahmen.dunkel'; vorschau: string }[] = [
   { wahl: 'auto', text: 'rahmen.auto', vorschau: 'bg-linear-to-r from-vorschau-hell from-50% to-vorschau-dunkel to-50%' },
-  { wahl: 'hell', text: 'rahmen.hell', vorschau: 'bg-vorschau-hell' },
-  { wahl: 'dunkel', text: 'rahmen.dunkel', vorschau: 'bg-vorschau-dunkel' },
+  { wahl: 'light', text: 'rahmen.hell', vorschau: 'bg-vorschau-hell' },
+  { wahl: 'dark', text: 'rahmen.dunkel', vorschau: 'bg-vorschau-dunkel' },
 ]
 
 export function Konto() {
@@ -131,8 +131,8 @@ function Darstellung() {
     setzen(w)
     setMeldung(null)
     try {
-      await api.put('/account/darstellung', { darstellung: w })
-      qc.setQueryData<Session | null>(schluessel.sitzung, (s) => s && { ...s, user: { ...s.user, darstellung: w } })
+      await api.put('/account/appearance', { appearance: w })
+      qc.setQueryData<Session | null>(schluessel.sitzung, (s) => s && { ...s, user: { ...s.user, appearance: w } })
       setMeldung({ fehler: false, text: t('konto.darstellungGespeichert') })
     } catch (e) {
       setzen(vorher)

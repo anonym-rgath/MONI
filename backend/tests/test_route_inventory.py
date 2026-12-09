@@ -1,4 +1,4 @@
-"""Inventar aller schreibenden Routen: jede neue Route ist automatisch auf Rolle, CSRF und Anmeldung geprüft."""
+"""Inventory of all writing routes: every new route is automatically checked for role, CSRF and authentication."""
 import re
 
 import pytest
@@ -10,7 +10,7 @@ from conftest import TEST_PASSWORD
 from moni.auth.sessions import COOKIE
 
 WRITE = {"POST", "PUT", "PATCH", "DELETE"}
-# Vor der Anmeldung erreichbare Abläufe; jede Ausnahme steht hier ausdrücklich
+# flows reachable before sign-in; every exception is listed here explicitly
 PRE_AUTH = {
     ("POST", "/api/v1/setup"),
     ("POST", "/api/v1/auth/login"),
@@ -24,9 +24,9 @@ PRE_AUTH = {
 BODIES = {
     ("POST", "/api/v1/servers"): {"name": "a", "url": "https://a", "token": "t"},
     ("PATCH", "/api/v1/servers/{server_id}"): {"enabled": False},
-    ("POST", "/api/v1/account/password"): {"current_password": "falsch-falsch-1", "new_password": "Ganz-neues-Passwort-42"},
+    ("POST", "/api/v1/account/password"): {"current_password": "wrong-wrong-1", "new_password": "Brand-new-password-42"},
     ("POST", "/api/v1/account/recovery-codes"): {"code": "123456"},
-    ("POST", "/api/v1/users"): {"email": "neu@example.org", "role": "viewer", "password": TEST_PASSWORD},
+    ("POST", "/api/v1/users"): {"email": "new@example.org", "role": "viewer", "password": TEST_PASSWORD},
     ("PATCH", "/api/v1/users/{user_id}"): {"name": "x"},
     ("POST", "/api/v1/users/{user_id}/password"): {"password": "Ein-ganz-neues-Passwort"},
     ("POST", "/api/v1/tokens"): {"name": "t"},
@@ -39,22 +39,22 @@ BODIES = {
     ("PUT", "/api/v1/servers/{server_id}/mute"): {"until": "2999-01-01T00:00:00Z"},
     ("PUT", "/api/v1/alert-settings"): {"remind_minutes": 60},
 }
-NO_ROLE = "Keine Berechtigung"
-NO_CSRF = "CSRF-Token fehlt oder ist ungültig"
+NO_ROLE = "Permission denied"
+NO_CSRF = "CSRF token missing or invalid"
 
 
 def _walk(routes, prefix=""):
-    # Seit fastapi 0.137 ist app.routes ein Baum aus eingebundenen Routern (interne Klasse mit original_router).
-    # Unbekannte Knoten brechen laut ab, damit nach einem fastapi-Update keine Route still aus dem Inventar fällt.
+    # since fastapi 0.137 app.routes is a tree of included routers (internal class with original_router).
+    # unknown nodes fail loudly, so no route silently drops out of the inventory after a fastapi update.
     for r in routes:
         if isinstance(r, APIRoute):
             yield from ((m, prefix + r.path) for m in sorted(r.methods))
         elif hasattr(r, "original_router"):
             yield from _walk(r.original_router.routes, prefix + r.include_context.prefix)
         elif isinstance(r, Route) and r.include_in_schema is False:
-            continue  # /docs, /openapi.json und Co. von FastAPI selbst
+            continue  # /docs, /openapi.json and co. from FastAPI itself
         else:
-            raise AssertionError(f"Unbekannter Routentyp im Inventar: {r!r}")
+            raise AssertionError(f"Unknown route type in the inventory: {r!r}")
 
 
 def _routes(app):
@@ -63,7 +63,7 @@ def _routes(app):
 
 def test_inventory_matches_openapi(mgr_app):
     documented = {(m.upper(), p) for p, ops in mgr_app.openapi()["paths"].items() for m in ops}
-    assert documented <= set(_routes(mgr_app))  # das Inventar sieht mindestens alles, was dokumentiert ist
+    assert documented <= set(_routes(mgr_app))  # the inventory sees at least everything that is documented
 
 
 def _url(path):
@@ -71,7 +71,7 @@ def _url(path):
 
 
 def test_pre_auth_allowlist_is_current(mgr_app):
-    assert PRE_AUTH <= set(_routes(mgr_app))  # veraltete Ausnahmen fallen auf
+    assert PRE_AUTH <= set(_routes(mgr_app))  # outdated exceptions stand out
 
 
 @pytest.mark.parametrize("case", ["viewer_with_csrf", "admin_without_csrf", "anonymous"])
@@ -90,15 +90,15 @@ def test_every_write_route_checks_role_csrf_and_login(mgr_app, make_user, login_
         r = client.request(method, _url(path), json=BODIES.get((method, path)), headers=headers)
         got = (r.status_code, r.json().get("detail"))
         if case == "anonymous":
-            assert got == (401, "Nicht angemeldet"), (method, path)
+            assert got == (401, "Not signed in"), (method, path)
         elif case == "admin_without_csrf":
             assert got == (403, NO_CSRF), (method, path)
-        elif path.startswith("/api/v1/account/"):  # Konto-Routen gelten auch für Betrachter
+        elif path.startswith("/api/v1/account/"):  # account routes also apply to viewers
             assert r.status_code != 403, (method, path, got)
         else:
             assert got == (403, NO_ROLE), (method, path)
         checked.append((method, path))
-    assert len(checked) >= 16  # das Inventar greift wirklich
+    assert len(checked) >= 16  # the inventory really takes effect
 
 
 @pytest.mark.parametrize("path", ["/api/v1/users", "/api/v1/tokens", "/api/v1/audit", "/api/v1/auth/oidc/providers",
@@ -111,11 +111,11 @@ def test_viewer_cannot_read_admin_lists(mgr_client, make_user, login_cookie, pat
     assert (r.status_code, r.json()["detail"]) == (403, NO_ROLE)
 
 
-# Öffentliche Lese-Routen ohne Anmeldung; jede Ausnahme steht hier ausdrücklich
+# public read routes without sign-in; every exception is listed here explicitly
 PUBLIC_GET = {"/api/v1/health", "/api/v1/ready"}
 
 
 def test_public_ready_route_is_deliberate(mgr_app, mgr_client):
     assert ("GET", "/api/v1/ready") in _routes(mgr_app)
     assert mgr_client.get("/api/v1/ready").status_code != 401
-    assert mgr_client.get("/api/v1/metrics").status_code == 401  # Kennzahlen bleiben geschützt
+    assert mgr_client.get("/api/v1/metrics").status_code == 401  # metrics stay protected

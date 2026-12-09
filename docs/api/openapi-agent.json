@@ -37,7 +37,7 @@
       },
       "NewToken": {
         "additionalProperties": false,
-        "description": "Eingabe für neue Tokens; Manager-API erweitert um scope, der Agent nimmt sie unverändert (immer read).",
+        "description": "Input for new tokens; the manager API adds scope, the agent takes it unchanged (always read).",
         "properties": {
           "expires_days": {
             "anyOf": [

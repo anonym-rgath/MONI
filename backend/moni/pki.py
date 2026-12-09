@@ -1,4 +1,4 @@
-"""PKI-Bausteine: CA, Schlüssel, CSR, Ausstellen, Fingerabdrücke, SSL-Kontexte (EC P-256)."""
+"""PKI building blocks: CA, keys, CSR, issuing, fingerprints, SSL contexts (EC P-256)."""
 import base64
 import ipaddress
 import os
@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
-from moni.fsutil import write_private  # noqa: F401  (Re-Export)
+from moni.fsutil import write_private  # noqa: F401  (re-export)
 
 _HOST_RE = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
 _EKU = {"server": ExtendedKeyUsageOID.SERVER_AUTH, "client": ExtendedKeyUsageOID.CLIENT_AUTH}
@@ -51,7 +51,7 @@ def fingerprint(cert) -> str:
 
 
 def _builder(subject, issuer, pub, now, days, issuer_pub=None):
-    # SKI/AKI: Python >= 3.13 prüft strikt (VERIFY_X509_STRICT) und verlangt den AKI.
+    # SKI/AKI: Python >= 3.13 checks strictly (VERIFY_X509_STRICT) and requires the AKI.
     return (
         x509.CertificateBuilder()
         .subject_name(subject).issuer_name(issuer).public_key(pub)
@@ -115,10 +115,10 @@ def issue(ca_key, ca_cert, csr_pem: bytes, *, cn: str, sans: list[str],
           usage: Literal["server", "client"], now: datetime, days: int) -> x509.Certificate:
     csr = _load_csr(csr_pem)
     if not sans:
-        raise ValueError("SAN fehlt")
-    if csr is None:  # außerhalb von except, damit kein __context__ mitläuft
-        raise ValueError("CSR ist ungültig")
-    # Nur den öffentlichen Schlüssel aus der CSR übernehmen; Namen und Extensions sind fest.
+        raise ValueError("SAN missing")
+    if csr is None:  # outside of except, so no __context__ comes along
+        raise ValueError("CSR is invalid")
+    # Take only the public key from the CSR; names and extensions are fixed.
     return (
         _builder(_name(cn), ca_cert.subject, csr.public_key(), now, days, ca_key.public_key())
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
@@ -134,7 +134,7 @@ def san_for_host(host: str) -> list[str]:
         ipaddress.ip_address(host)
     except ValueError:
         if len(host) > 253 or not _HOST_RE.fullmatch(host):
-            raise ValueError("Ungültiger Hostname") from None
+            raise ValueError("Invalid host name") from None
     return [host]
 
 
@@ -160,14 +160,14 @@ def common_name(cert) -> str | None:
 
 
 def load_chain_into(ctx: ssl.SSLContext, cert_pem: bytes, key_pem: bytes) -> None:
-    """ssl kann nur aus Dateien laden: Schlüssel nur verschlüsselt und kurz auf die Platte (D4)."""
+    """ssl can only load from files: the key only encrypted and briefly on disk (D4)."""
     password = secrets.token_bytes(32)
     enc = load_key(key_pem).private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.BestAvailableEncryption(password))
     paths: list[str] = []
     try:
         for data in (cert_pem, enc):
-            fd, p = tempfile.mkstemp(dir=tempfile.gettempdir())  # mkstemp legt mit 0600 an
+            fd, p = tempfile.mkstemp(dir=tempfile.gettempdir())  # mkstemp creates with 0600
             paths.append(p)
             with os.fdopen(fd, "wb") as f:
                 f.write(data)
@@ -191,7 +191,7 @@ def client_context(ca_pem: bytes | None, cert_pem: bytes | None = None, key_pem:
     ctx = ssl.create_default_context(cadata=ca_pem.decode() if ca_pem else None)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     if (cert_pem is None) != (key_pem is None):
-        raise ValueError("Zertifikat und Schlüssel nur zusammen angeben")
+        raise ValueError("Specify certificate and key only together")
     if cert_pem is not None:
         load_chain_into(ctx, cert_pem, key_pem)
     return ctx

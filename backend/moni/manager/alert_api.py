@@ -1,6 +1,6 @@
-"""Alarm-API: offene Alarme, Verlauf, Regeln, Kanäle, Test-Versand, Stummschalten, Einstellungen.
+"""Alert API: open alerts, history, rules, channels, test delivery, muting, settings.
 
-Nie URL, Geheimnisse oder Antwortinhalte von Empfängern in Antworten, Audit oder Log.
+Never URLs, secrets or recipient response contents in responses, audit or log.
 """
 import dataclasses
 import json
@@ -10,13 +10,14 @@ import time
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
 
 from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
 from moni.auth.users import Conflict
+from moni.errors import ApiProblem
 from moni.manager import alert_channels as ch
 from moni.manager import alert_rules, alerting, db
 from moni.manager.api import ServerId, _get, _out, _store
@@ -30,7 +31,7 @@ admin = Depends(require_scope("admin"))
 Id = Annotated[int, Path(ge=1, le=2**63 - 1)]
 MUTE_MAX = 30 * 86400
 TEST_MAX, TEST_WINDOW = 6, 60
-_sends: dict[int, list[float]] = {}  # Kanal-Id -> Zeitpunkte der Testversuche (gleitendes Fenster, nur im Speicher)
+_sends: dict[int, list[float]] = {}  # channel ID -> times of test attempts (sliding window, in memory only)
 _sends_lock = threading.Lock()
 
 
@@ -46,7 +47,7 @@ Num = StrictInt | StrictFloat
 
 
 class RulePatch(_Body):
-    name: StrictStr = None  # type: ignore[assignment]  # fehlt = unverändert (PATCH) bzw. Standard (POST)
+    name: StrictStr = None  # type: ignore[assignment]  # missing = unchanged (PATCH) or default (POST)
     metric: StrictStr = None  # type: ignore[assignment]
     func: StrictStr = None  # type: ignore[assignment]
     window_seconds: StrictInt | None = None
@@ -104,10 +105,12 @@ def _channel_out(c: ch.Channel) -> dict:
 
 
 def _fail(e: Exception):
-    raise HTTPException(409 if isinstance(e, Conflict) else 422, str(e)) from None
+    if isinstance(e, Conflict):
+        raise ApiProblem(409, "conflict", str(e)) from None
+    raise ApiProblem(422, "invalid_input", str(e)) from None
 
 
-# --- offene Alarme und Verlauf ----------------------------------------------------------------------------------------
+# --- open alerts and history ------------------------------------------------------------------------------------------
 
 @router.get("/alerts", dependencies=[read])
 def list_alerts(request: Request):
@@ -165,24 +168,24 @@ _EVAL_FIELDS = ("metric", "func", "window_seconds", "op", "warning", "critical",
 def update_rule(request: Request, rule_id: Id, body: RulePatch, p: Principal = admin):
     patch = _given(body)
     if not patch:
-        raise HTTPException(422, "Mindestens ein Feld angeben")
+        raise ApiProblem(422, "no_fields", "Specify at least one field")
     with db.request_conn(request) as conn:
         store = alert_rules.RuleStore(conn)
-        with store.transaction():  # Lesen, Auflösen, Ändern und Audit gemeinsam oder gar nicht (P5-R17)
+        with store.transaction():  # read, resolve, change and audit together or not at all (P5-R17)
             old = store.get(rule_id)
             if old is None:
-                raise HTTPException(404, "Regel nicht gefunden")
+                raise ApiProblem(404, "rule_not_found", "Rule not found")
             cur = {k: v for k, v in _rule_out(old).items() if k not in ("id", "created_at", "updated_at")}
-            merged = {**cur, **patch}  # Schwellenreihenfolge wird gegen die zusammengeführten Werte geprüft
+            merged = {**cur, **patch}  # threshold order is checked against the merged values
             try:
                 v = alert_rules.validate(merged)
             except ValueError as e:
                 _fail(e)
             if v == cur:
-                return _rule_out(old)  # nichts geändert: kein updated_at, kein Audit
+                return _rule_out(old)  # nothing changed: no updated_at, no audit
             now = int(time.time())
             if any(v[k] != cur[k] for k in _EVAL_FIELDS):
-                alerting.drop_rule(conn, rule_id, now, reason="regel geändert")  # Verlauf mit altem Namen
+                alerting.drop_rule(conn, rule_id, now, reason="rule changed")  # history with the old name
             try:
                 r = store.update(rule_id, merged, now)
             except (ValueError, Conflict) as e:
@@ -197,17 +200,17 @@ def update_rule(request: Request, rule_id: Id, body: RulePatch, p: Principal = a
 def delete_rule(request: Request, rule_id: Id, p: Principal = admin):
     with db.request_conn(request) as conn:
         store = alert_rules.RuleStore(conn)
-        with store.transaction():  # Verlauf, Löschen und Audit gemeinsam oder gar nicht (P5-R9)
+        with store.transaction():  # history, deletion and audit together or not at all (P5-R9)
             old = store.get(rule_id)
             if old is None:
-                raise HTTPException(404, "Regel nicht gefunden")
+                raise ApiProblem(404, "rule_not_found", "Rule not found")
             alerting.drop_rule(conn, rule_id, int(time.time()))
             store.delete(rule_id)
             audit.record(conn, p.actor, "rule.deleted", target=old.name, ip=client_ip(request))
     return Response(status_code=204)
 
 
-# --- Kanäle -----------------------------------------------------------------------------------------------------------
+# --- channels ---------------------------------------------------------------------------------------------------------
 
 def _channels(request: Request, conn) -> ch.ChannelStore:
     return ch.ChannelStore(conn, request.app.state.box)
@@ -234,14 +237,14 @@ def create_channel(request: Request, body: NewChannel, p: Principal = admin):
 def update_channel(request: Request, channel_id: Id, body: ChannelPatch, p: Principal = admin):
     patch = _given(body)
     if not patch:
-        raise HTTPException(422, "Mindestens ein Feld angeben")
+        raise ApiProblem(422, "no_fields", "Specify at least one field")
     with db.request_conn(request) as conn:
         try:
             c = _channels(request, conn).update(channel_id, patch)
         except (ValueError, Conflict) as e:
             _fail(e)
         if c is None:
-            raise HTTPException(404, "Kanal nicht gefunden")
+            raise ApiProblem(404, "channel_not_found", "Channel not found")
         audit.record(conn, p.actor, "channel.updated", target=c.name, ip=client_ip(request), details=sorted(patch))
         return _channel_out(c)
 
@@ -252,7 +255,7 @@ def delete_channel(request: Request, channel_id: Id, p: Principal = admin):
         store = _channels(request, conn)
         old = store.get(channel_id)
         if old is None or not store.delete(channel_id):
-            raise HTTPException(404, "Kanal nicht gefunden")
+            raise ApiProblem(404, "channel_not_found", "Channel not found")
         audit.record(conn, p.actor, "channel.deleted", target=old.name, ip=client_ip(request))
     return Response(status_code=204)
 
@@ -264,7 +267,7 @@ def _throttled(channel_id: int) -> bool:
         if len(hits) >= TEST_MAX:
             _sends[channel_id] = hits
             return True
-        _sends[channel_id] = [*hits, now]  # der Versuch zählt vor dem Versand
+        _sends[channel_id] = [*hits, now]  # the attempt counts before delivery
         return False
 
 
@@ -275,14 +278,14 @@ def test_channel(request: Request, channel_id: Id, p: Principal = admin):
         try:
             c = store.get(channel_id)
             broken = None
-        except (SecretError, json.JSONDecodeError) as e:  # Geheimnis lässt sich nicht laden: Kanal gibt es trotzdem
-            log.error("Kanal-Geheimnis nicht lesbar (%s)", type(e).__name__)
+        except (SecretError, json.JSONDecodeError) as e:  # secret cannot be loaded: the channel exists anyway
+            log.error("Channel secret not readable (%s)", type(e).__name__)
             c, broken = None, conn.execute("SELECT name FROM alert_channels WHERE id=?", (channel_id,)).fetchone()
         if c is None and broken is None:
-            raise HTTPException(404, "Kanal nicht gefunden")
+            raise ApiProblem(404, "channel_not_found", "Channel not found")
         cname = c.name if c else broken["name"]
         if _throttled(channel_id):
-            raise HTTPException(429, "Zu viele Testversuche, bitte eine Minute warten",
+            raise ApiProblem(429, "rate_limited", "Too many test attempts, please wait a minute",
                                 headers={"Retry-After": str(TEST_WINDOW)})
         name = (conn.execute("SELECT name FROM servers WHERE is_local=1").fetchone() or ["moni"])[0]
         try:
@@ -290,25 +293,25 @@ def test_channel(request: Request, channel_id: Id, p: Principal = admin):
         except (SecretError, json.JSONDecodeError):
             secrets = None
         if conn.in_transaction:
-            conn.commit()  # kein Netzwerk unter offener Transaktion
+            conn.commit()  # no network under an open transaction
         event = {"event": "test", "severity": "warning", "rule_name": "Test", "server_name": name, "key": "{}",
                  "value": None, "threshold": None, "reason": None, "ts": int(time.time())}
         error = None
         if secrets is None:
-            error = "Kanal-Geheimnis nicht entschlüsselbar"
+            error = "Channel secret cannot be decrypted"
         else:
             try:
                 ch.deliver(c, secrets, event, name)
             except ch.SendError as e:
                 error = ch.error_text(e)
             except Exception as e:
-                log.error("Test-Versand fehlgeschlagen (%s)", type(e).__name__)
-                error = "Versand fehlgeschlagen"
+                log.error("Test delivery failed (%s)", type(e).__name__)
+                error = "Delivery failed"
         audit.record(conn, p.actor, "channel.tested", target=cname, ip=client_ip(request), details={"ok": error is None})
     return {"ok": error is None, "error": error}
 
 
-# --- Stummschalten und Einstellungen ----------------------------------------------------------------------------------
+# --- muting and settings ----------------------------------------------------------------------------------------------
 
 @router.put("/servers/{server_id}/mute")
 def mute(request: Request, server_id: ServerId, body: MuteBody, p: Principal = admin):
@@ -316,9 +319,9 @@ def mute(request: Request, server_id: ServerId, body: MuteBody, p: Principal = a
     try:
         until = parse_iso(body.until)
     except (ValueError, OverflowError):
-        raise HTTPException(422, "Zeitpunkt muss ein ISO-8601-Zeitstempel mit Zeitzone sein") from None
+        raise ApiProblem(422, "invalid_time", "Time must be an ISO 8601 timestamp with time zone") from None
     if not now < until.timestamp() <= now + MUTE_MAX:
-        raise HTTPException(422, "Stummschaltung muss in der Zukunft liegen und darf höchstens 30 Tage dauern")
+        raise ApiProblem(422, "invalid_mute", "Mute must be in the future and last at most 30 days")
     with _store(request) as (conn, store):
         s = _get(store, server_id)
         store.set_muted(server_id, int(until.timestamp()))

@@ -1,11 +1,11 @@
-"""nginx-Konfiguration des Manager-Images, beim Containerstart aus den Settings erzeugt (D7, D8)."""
+"""nginx configuration of the manager image, generated from the settings at container start (D7, D8)."""
 import ipaddress
 import re
 from pathlib import Path
 
 from moni.config import Settings
 
-CONF_PATH = Path("/tmp/moni-nginx/moni.conf")  # die Haupt-nginx.conf bindet /tmp/moni-nginx/*.conf ein (Dockerfile)
+CONF_PATH = Path("/tmp/moni-nginx/moni.conf")  # the main nginx.conf includes /tmp/moni-nginx/*.conf (Dockerfile)
 _CIDR = re.compile(r"[0-9A-Fa-f:.]+/[0-9]{1,3}")
 _HOST = re.compile(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 
@@ -41,7 +41,7 @@ microphone=(), payment=(), usb=()" always;
 """ + _PROXY + """\
     }
 
-    # Paket 3: bei einem Backend-Ausfall stünde die Anfrage samt OIDC-code im error_log
+    # package 3: on a backend outage the request including the OIDC code would end up in the error_log
     location /api/v1/auth/oidc/callback/ {
         error_log /dev/stderr crit;
 """ + _PROXY + """\
@@ -50,9 +50,9 @@ microphone=(), payment=(), usb=()" always;
 """
 
 _HEAD = """\
-# P3-R6: $uri statt $request, damit der OIDC-code (Query-String) nie im Zugriffslog landet
+# P3-R6: $uri instead of $request, so the OIDC code (query string) never ends up in the access log
 log_format moni '$remote_addr [$time_iso8601] "$request_method $uri" $status $body_bytes_sent "$http_user_agent"';
-# auf http-Ebene, damit jeder server sie erbt: das Dateisystem ist schreibgeschützt, nur /tmp ist beschreibbar
+# at http level, so every server inherits them: the file system is read-only, only /tmp is writable
 client_body_temp_path /tmp/nginx-client-body;
 proxy_temp_path /tmp/nginx-proxy;
 fastcgi_temp_path /tmp/nginx-fastcgi;
@@ -66,11 +66,11 @@ server {
     ssl_certificate /data/tls/https.crt;
     ssl_certificate_key /data/tls/https.key;
     ssl_protocols TLSv1.2 TLSv1.3;
-    # N1: ohne includeSubDomains, damit andere Dienste unter Unterdomänen nicht mitbetroffen sind
+    # N1: without includeSubDomains, so other services under subdomains are not affected
     add_header Strict-Transport-Security "max-age=31536000" always;
 """
 
-# N4: nur Namen aus dem Zertifikat werden umgeleitet; ein fremder Host-Header bekommt 400 statt einer Umleitung
+# N4: only names from the certificate are redirected; a foreign Host header gets 400 instead of a redirect
 _REDIRECT = """
 server {{
     listen 80 default_server;
@@ -91,22 +91,22 @@ def _server_name(name: str) -> str:
     try:
         ip = ipaddress.ip_address(name)
     except ValueError:
-        if not _HOST.fullmatch(name):  # schon in Settings geprüft; hier gegen jede Einschleusung in die Konfiguration
-            raise ValueError("Ungültiger Eintrag in MONI_MANAGER_HOSTNAMES") from None
+        if not _HOST.fullmatch(name):  # already checked in Settings; here against any injection into the configuration
+            raise ValueError("Invalid entry in MONI_MANAGER_HOSTNAMES") from None
         return name
     return f"[{ip}]" if ip.version == 6 else str(ip)
 
 
 def render(s: Settings) -> str:
     if s.tls == "on":
-        assert isinstance(s.https_port, int)  # gegen jede Einschleusung in die Konfiguration
+        assert isinstance(s.https_port, int)  # against any injection into the configuration
         names = " ".join(_server_name(n) for n in s.manager_hostnames)
         return _HEAD + _TLS + _BODY + _REDIRECT.format(names=names, port="" if s.https_port == 443 else f":{s.https_port}")
     realip = ""
-    if s.trusted_proxies:  # nur Anfragen von diesen Adressen dürfen $remote_addr per X-Forwarded-For ersetzen (D8)
+    if s.trusted_proxies:  # only requests from these addresses may replace $remote_addr via X-Forwarded-For (D8)
         for cidr in s.trusted_proxies:
-            if not _CIDR.fullmatch(cidr):  # schon in Settings geprüft; hier gegen jede Einschleusung in die Konfiguration
-                raise ValueError("Ungültiger Eintrag in MONI_TRUSTED_PROXIES")
+            if not _CIDR.fullmatch(cidr):  # already checked in Settings; here against any injection into the configuration
+                raise ValueError("Invalid entry in MONI_TRUSTED_PROXIES")
             realip += f"    set_real_ip_from {cidr};\n"
         realip += "    real_ip_header X-Forwarded-For;\n    real_ip_recursive on;\n"
     return _HEAD + "server {\n    listen 80;\n" + realip + _BODY

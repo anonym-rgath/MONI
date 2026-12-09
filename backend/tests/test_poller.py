@@ -28,7 +28,7 @@ def snap(ts, cpu=10.0, schema=1):
 
 
 class FakeAgents:
-    """Pro URL und Pfad ein Skript aus Antworten, AgentErrors oder Aufrufbaren."""
+    """One script of answers, AgentErrors or callables per URL and path."""
 
     def __init__(self):
         self.scripts: dict[str, dict[str, list]] = {}
@@ -70,7 +70,7 @@ class StubCollector:
 
 @pytest.fixture
 def settings(tmp_path):
-    # tls=off: die tägliche HTTPS-Prüfung (mit nginx -s reload) testen eigene Tests
+    # tls=off: the daily HTTPS check (with nginx -s reload) is tested by its own tests
     return Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": generate_key(), "MONI_DATA_DIR": str(tmp_path),
                               "MONI_TLS": "off"})
 
@@ -123,11 +123,11 @@ def add(servers, agents, name, script, **kw):
 
 
 def test_slow_agent_does_not_block_others(poller, servers, agents):  # Review Focus 1
-    both = threading.Barrier(2, timeout=3)  # nur bei paralleler Abfrage erreichen beide die Schranke
+    both = threading.Barrier(2, timeout=3)  # only with parallel polling do both reach the barrier
 
     def slow_fail():
         both.wait()
-        return AgentError("Agent nicht erreichbar")
+        return AgentError("Agent unreachable")
 
     def ok():
         both.wait()
@@ -137,12 +137,12 @@ def test_slow_agent_does_not_block_others(poller, servers, agents):  # Review Fo
     b = add(servers, agents, "b", {"/api/v1/snapshot": [ok]}, headers={"X-A": "v"})
     poller.poll_once(now=T)
     assert servers.get(b).status == "ok" and servers.get(a).failures == 1
-    assert servers.get(a).last_error == "Agent nicht erreichbar" and servers.get(a).status == "unknown"
+    assert servers.get(a).last_error == "Agent unreachable" and servers.get(a).status == "unknown"
     assert ("https://b.example.org", "tok-b", {"X-A": "v"}, 10.0) in agents.made
 
 
 def test_three_failures_unreachable_then_recovers(poller, servers, agents, conn):
-    a = add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent nicht erreichbar")] * 3 + [snap(T + 45)]})
+    a = add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent unreachable")] * 3 + [snap(T + 45)]})
     for i in range(3):
         poller.poll_once(now=T + 15 * i)
     assert servers.get(a).status == "unreachable" and servers.get(a).failures == 3
@@ -153,16 +153,16 @@ def test_three_failures_unreachable_then_recovers(poller, servers, agents, conn)
 
 
 def test_401_is_fatal_error(poller, servers, agents):
-    a = add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent lehnt Token ab", fatal=True)]})
+    a = add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent rejects the token", fatal=True)]})
     poller.poll_once(now=T)
-    assert servers.get(a).status == "error" and servers.get(a).last_error == "Agent lehnt Token ab"
+    assert servers.get(a).status == "error" and servers.get(a).last_error == "Agent rejects the token"
 
 
 def test_schema_mismatch_is_error(poller, servers, agents, conn):
     a = add(servers, agents, "a", {"/api/v1/snapshot": [snap(T, schema=2)]})
     poller.poll_once(now=T)
     g = servers.get(a)
-    assert g.status == "error" and g.last_error == "Snapshot-Schema 2 wird nicht unterstützt"
+    assert g.status == "error" and g.last_error == "Snapshot schema 2 is not supported"
     assert conn.execute("SELECT COUNT(*) FROM series").fetchone()[0] == 0
 
 
@@ -186,7 +186,7 @@ def test_short_gap_fetches_only_snapshot(poller, servers, agents):
     servers.record_success(a, T, T, "{}", None)
     poller.poll_once(now=T + 15)  # 15 <= 1 * 15 (P2-R8)
     assert [p for _, p, _ in agents.calls if p != "/api/v1/info"] == ["/api/v1/snapshot"]
-    poller.poll_once(now=T + 30)  # gleicher Snapshot, aber erst 15 s seit last_seen: kein Fehler
+    poller.poll_once(now=T + 30)  # same snapshot, but only 15 s since last_seen: no error
     g = servers.get(a)
     assert g.status == "ok" and g.failures == 0 and g.last_ts == T + 15 and g.last_seen == T + 15
 
@@ -195,10 +195,10 @@ def test_stuck_agent_becomes_unreachable_then_recovers(poller, servers, agents):
     a = add(servers, agents, "a", {"/api/v1/snapshot": [snap(T)] * 4 + [snap(T + 75)],
                                    "/api/v1/history": [{"points": []}] * 4})
     poller.poll_once(now=T)
-    for now in (T + 31, T + 46, T + 61):  # > 2 * 15 s seit last_seen ohne neue Daten
+    for now in (T + 31, T + 46, T + 61):  # > 2 * 15 s since last_seen without new data
         poller.poll_once(now=now)
     g = servers.get(a)
-    assert g.status == "unreachable" and g.failures == 3 and g.last_error == "Agent liefert keine neuen Daten"
+    assert g.status == "unreachable" and g.failures == 3 and g.last_error == "Agent delivers no new data"
     poller.poll_once(now=T + 76)
     assert servers.get(a).status == "ok" and servers.get(a).failures == 0
 
@@ -207,15 +207,15 @@ def test_never_answering_new_server_uses_created_at(poller, servers, agents, con
     a = add(servers, agents, "a", {"/api/v1/snapshot": [snap(T)]})
     conn.execute("UPDATE servers SET last_ts=?, created_at=? WHERE id=?", (T, T - 100, a))
     conn.commit()
-    poller.poll_once(now=T + 10)  # last_seen fehlt -> created_at zählt
-    assert servers.get(a).last_error == "Agent liefert keine neuen Daten"
+    poller.poll_once(now=T + 10)  # last_seen missing -> created_at counts
+    assert servers.get(a).last_error == "Agent delivers no new data"
 
 
 def test_wrong_secret_key_marks_only_that_server(poller, servers, agents, conn):  # Review Focus 3
     a = ServerStore(conn, SecretBox(generate_key())).add("a", "https://a.example.org", "tok-a").id
     b = add(servers, agents, "b", {"/api/v1/snapshot": [snap(T)]})
     poller.poll_once(now=T)
-    assert servers.get(a).status == "error" and servers.get(a).last_error == "Zugangsdaten nicht entschlüsselbar"
+    assert servers.get(a).status == "error" and servers.get(a).last_error == "Credentials cannot be decrypted"
     assert servers.get(b).status == "ok"
     assert [m[0] for m in agents.made] == ["https://b.example.org"]
 
@@ -227,8 +227,8 @@ def test_db_error_is_logged_and_thread_survives(poller, servers, agents, monkeyp
                         lambda *a: (_ for _ in ()).throw(sqlite3.OperationalError("database is locked")))
     poller._run_one_cycle()
     poller._run_one_cycle()
-    assert caplog.text.count("Abrufzyklus fehlgeschlagen") == 2
-    assert servers.get(a).status == "unknown" and servers.get(a).failures == 0  # ganzer Zyklus zurückgerollt
+    assert caplog.text.count("Poll cycle failed") == 2
+    assert servers.get(a).status == "unknown" and servers.get(a).failures == 0  # whole cycle rolled back
     assert not poller._conn.in_transaction
 
 
@@ -238,14 +238,14 @@ def test_bad_snapshot_rolls_back_only_that_server(poller, servers, agents, conn,
     real = tsdb.write_snapshots
 
     def write(c, sid, snaps):
-        real(c, sid, snaps)  # schreibt erst, damit der Savepoint wirklich etwas zurückrollen muss
+        real(c, sid, snaps)  # writes first, so the savepoint really has something to roll back
         if sid == a:
-            raise TypeError("kaputt")
+            raise TypeError("broken")
         return T
 
     monkeypatch.setattr(tsdb, "write_snapshots", write)
     poller.poll_once(now=T)
-    assert servers.get(a).status == "error" and servers.get(a).last_error == "Ungültige Antwort vom Agent"
+    assert servers.get(a).status == "error" and servers.get(a).last_error == "Invalid response from the agent"
     assert count_raw_points(conn, a, M) == 0
     assert servers.get(b).status == "ok" and count_raw_points(conn, b, M) == 1
 
@@ -257,7 +257,7 @@ def test_implausible_timestamps_dropped(poller, servers, agents, conn):  # P2-R4
     poller.poll_once(now=T)
     for sid in (a, b):
         g = servers.get(sid)
-        assert g.status == "unknown" and g.failures == 1 and g.last_error == "Zeitstempel des Agents unplausibel"
+        assert g.status == "unknown" and g.failures == 1 and g.last_error == "Agent timestamp implausible"
         assert count_raw_points(conn, sid, M) == 0
     assert servers.get(c).status == "ok"
 
@@ -271,11 +271,11 @@ def test_local_server_stored(poller, servers, conn, local_collector):
     assert g.status == "ok" and g.last_ts == T and g.last_seen == T + 5
     stored = conn.execute("SELECT last_snapshot FROM servers WHERE id=?", (loc.id,)).fetchone()[0]
     assert json.loads(stored) == before and local_collector.snap == before
-    poller.poll_once(now=T + 10)  # nicht neuer, erst 5 s -> nichts
+    poller.poll_once(now=T + 10)  # not newer, only 5 s -> nothing
     assert servers.get(loc.id).last_seen == T + 5 and servers.get(loc.id).failures == 0
-    poller.poll_once(now=T + 36)  # hängender lokaler Sammler (P2-R5)
+    poller.poll_once(now=T + 36)  # hanging local collector (P2-R5)
     g = servers.get(loc.id)
-    assert g.failures == 1 and g.last_error == "Lokale Messung liefert keine neuen Daten"
+    assert g.failures == 1 and g.last_error == "Local measurement delivers no new data"
     assert count_raw_points(conn, loc.id, M) == 1
 
 
@@ -309,14 +309,14 @@ def test_rollup_and_prune_every_300s(poller, servers, monkeypatch):
 
 
 def test_poll_cycle_runs_alerting_after_commit_before_certs(poller, servers, agents, conn, monkeypatch):
-    a = add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent lehnt Token ab", fatal=True)]})
+    a = add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent rejects the token", fatal=True)]})
     seen = []
     monkeypatch.setattr(poller, "_renew_certs", lambda now: seen.append(
         conn.execute("SELECT COUNT(*) FROM alert_events").fetchone()[0]))
     poller.poll_once(now=T)
     assert [(r["rule_name"], r["event"], r["server_id"]) for r in conn.execute("SELECT * FROM alert_events")] == \
-        [("Server nicht erreichbar", "firing", a)]
-    assert seen == [1] and not poller._conn.in_transaction  # schon committet, als _renew_certs lief
+        [("Server unreachable", "firing", a)]
+    assert seen == [1] and not poller._conn.in_transaction  # already committed when _renew_certs ran
 
 
 def test_alerting_error_does_not_break_poll_cycle(poller, servers, agents, conn, monkeypatch, caplog):
@@ -325,12 +325,12 @@ def test_alerting_error_does_not_break_poll_cycle(poller, servers, agents, conn,
     def boom(c, now):
         c.execute("INSERT INTO alert_events (ts, rule_name, server_name, key, event) VALUES (?, 'r', 's', '{}', "
                   "'firing')", (now,))
-        raise RuntimeError("geheimer Text")
+        raise RuntimeError("secret text")
     monkeypatch.setattr(alerting, "run", boom)
     with caplog.at_level("ERROR", logger="moni.poller"):
         poller.poll_once(now=T)
     assert servers.get(a).status == "ok" and count_raw_points(conn, a, M) == 1
-    assert "Alarmauswertung fehlgeschlagen (RuntimeError)" in caplog.text and "geheimer" not in caplog.text
+    assert "Alert evaluation failed (RuntimeError)" in caplog.text and "secret text" not in caplog.text
     assert conn.execute("SELECT COUNT(*) FROM alert_events").fetchone()[0] == 0 and not poller._conn.in_transaction
 
 
@@ -340,7 +340,7 @@ def test_alerting_lock_timeout_does_not_escape_poll_cycle(poller, servers, agent
     poller._conn = db.connect(settings.db_path)
     poller._conn.execute("PRAGMA busy_timeout=50")
 
-    class LockAfterWrite(threading.Event):  # sperrt zwischen Commit des Zyklus und _alerts
+    class LockAfterWrite(threading.Event):  # locks between the cycle's commit and _alerts
         def is_set(self):
             c = poller._conn
             if c.total_changes and not c.in_transaction and not other.in_transaction:
@@ -356,7 +356,7 @@ def test_alerting_lock_timeout_does_not_escape_poll_cycle(poller, servers, agent
         other.rollback()
         other.close()
     assert renewed == [T] and servers.get(a).status == "ok" and not poller._conn.in_transaction
-    assert "Alarmauswertung fehlgeschlagen (OperationalError)" in caplog.text and "Traceback" not in caplog.text
+    assert "Alert evaluation failed (OperationalError)" in caplog.text and "Traceback" not in caplog.text
 
 
 def test_maintenance_purges_sessions_and_old_audit(poller, conn, settings):  # D4/D10
@@ -365,7 +365,7 @@ def test_maintenance_purges_sessions_and_old_audit(poller, conn, settings):  # D
     conn.execute("INSERT INTO users (id, email, role, kind, created_at) VALUES (1, 'a@b.de', 'admin', 'local', ?)", (T,))
     conn.commit()
     st = SessionStore(conn, settings)
-    st.create(1, "full", T - 13 * 3600, None)           # älter als 12 h: abgelaufen
+    st.create(1, "full", T - 13 * 3600, None)           # older than 12 h: expired
     fresh, plain = st.create(1, "full", T - 10, None)
     audit.record(conn, "x", "alt", now=T - 366 * 86400)
     audit.record(conn, "x", "frisch", now=T - 86400)
@@ -384,7 +384,7 @@ def test_start_stop_thread(settings, box, servers):
     assert not first.is_alive()
 
 
-# --- AgentClient gegen echte HTTP-Server ------------------------------------
+# --- AgentClient against real HTTP servers --------------------------------
 
 class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -394,7 +394,7 @@ class _Handler(BaseHTTPRequestHandler):
         routes = {"/ok": (200, b'{"a": 1}'), "/redirect": (302, b""), "/broken": (200, b"{nope"),
                   "/list": (200, b"[1]"), "/big": (200, b'{"x": "' + b"a" * 2000 + b'"}'), "/fail": (500, b"secret body"),
                   "/forbidden": (403, b""), "/slow": None, "/empty": (204, b"")}
-        if self.path.startswith("/trickle/"):  # Kopf sofort, Rumpf 1 Byte je 0,2 s
+        if self.path.startswith("/trickle/"):  # headers right away, body 1 byte per 0.2 s
             self.send_response(200)
             self.send_header("Content-Length", "100")
             self.end_headers()
@@ -437,25 +437,25 @@ def http_url():
 
 
 @pytest.mark.parametrize("path,message,fatal", [
-    ("/redirect", "Agent antwortet mit HTTP 302", False),
-    ("/broken", "Ungültige Antwort vom Agent", False),
-    ("/list", "Ungültige Antwort vom Agent", False),
-    ("/big", "Ungültige Antwort vom Agent", False),
-    ("/fail", "Agent antwortet mit HTTP 500", False),
-    ("/forbidden", "Agent lehnt Token ab", True),
-    ("/slow", "Agent nicht erreichbar", False),
+    ("/redirect", "Agent responds with HTTP 302", False),
+    ("/broken", "Invalid response from the agent", False),
+    ("/list", "Invalid response from the agent", False),
+    ("/big", "Invalid response from the agent", False),
+    ("/fail", "Agent responds with HTTP 500", False),
+    ("/forbidden", "Agent rejects the token", True),
+    ("/slow", "Agent unreachable", False),
 ])
 def test_agent_client_errors(http_url, monkeypatch, path, message, fatal):
     monkeypatch.setattr(pmod, "_MAX_BYTES", 1000)
     with pytest.raises(AgentError) as e:
-        AgentClient(http_url, "geheim-token", {"X-A": "geheim-header"}, 0.3).get(path)
+        AgentClient(http_url, "secret-token", {"X-A": "secret-header"}, 0.3).get(path)
     assert e.value.message == message and e.value.fatal is fatal
-    assert e.value.__context__ is None and "geheim" not in repr(e.value) + str(e.value)
+    assert e.value.__context__ is None and "secret" not in repr(e.value) + str(e.value)
 
 
 def test_agent_client_sends_own_user_agent(http_url):
     from moni import __version__
-    # ohne eigenen User-Agent sperrt Cloudflare (Browser Integrity Check) den Abruf mit Fehler 1010
+    # without its own User-Agent, Cloudflare (Browser Integrity Check) blocks the poll with error 1010
     assert AgentClient(http_url, "t", {}, 2).get("/ua") == {"ua": f"moni/{__version__}"}
     assert AgentClient(http_url, "t", {"User-Agent": "eigener"}, 2).get("/ua") == {"ua": "eigener"}
 
@@ -464,10 +464,10 @@ def test_agent_client_ok_and_unreachable(http_url):
     assert AgentClient(http_url, "t", {}, 2).get("/ok", {"since": "x"}) == {"a": 1}
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]  # gebunden, aber kein listen -> abgelehnt oder Timeout
+        port = s.getsockname()[1]  # bound, but no listen -> refused or timeout
         with pytest.raises(AgentError) as e:
             AgentClient(f"http://127.0.0.1:{port}", "t", {}, 0.3).get("/ok")
-    assert e.value.message == "Agent nicht erreichbar"
+    assert e.value.message == "Agent unreachable"
 
 
 def test_agent_client_rejects_non_http_scheme():
@@ -475,7 +475,7 @@ def test_agent_client_rejects_non_http_scheme():
         AgentClient("file:///etc", "t", {}, 1).get("/passwd")
 
 
-def test_real_agent_roundtrip(tmp_path, monkeypatch):  # Integration über HTTP, Header kommt an
+def test_real_agent_roundtrip(tmp_path, monkeypatch):  # integration over HTTP, the header arrives
     import uvicorn
     from moni import collector as cmod
     from moni.app import create_app
@@ -506,12 +506,12 @@ def test_real_agent_roundtrip(tmp_path, monkeypatch):  # Integration über HTTP,
             time.sleep(0.02)
         assert server.started
         url = f"http://127.0.0.1:{sock.getsockname()[1]}/"
-        got = AgentClient(url, plain, {"X-Moni-Test": "hallo"}, 5).get("/api/v1/snapshot")
+        got = AgentClient(url, plain, {"X-Moni-Test": "hello"}, 5).get("/api/v1/snapshot")
         assert got == col.latest() and got["schema_version"] == 1
-        assert seen["x-moni-test"] == "hallo" and seen["authorization"] == f"Bearer {plain}"
+        assert seen["x-moni-test"] == "hello" and seen["authorization"] == f"Bearer {plain}"
         with pytest.raises(AgentError) as e:
-            AgentClient(url, "moni_00000000_falsch", {}, 5).get("/api/v1/snapshot")
-        assert e.value.fatal and e.value.message == "Agent lehnt Token ab"
+            AgentClient(url, "moni_00000000_wrong", {}, 5).get("/api/v1/snapshot")
+        assert e.value.fatal and e.value.message == "Agent rejects the token"
     finally:
         server.should_exit = True
         t.join(5)
@@ -528,7 +528,7 @@ def test_fetch_new_drops_known_and_duplicates(agents):
 
 def test_server_deleted_during_fetch_does_not_break_cycle(poller, servers, agents, settings, conn):
     def deleted():
-        c = db.connect(settings.db_path)  # Worker-Thread: eigene Verbindung, wie die spätere API
+        c = db.connect(settings.db_path)  # worker thread: own connection, like the later API
         try:
             with c:
                 c.execute("DELETE FROM servers WHERE name IN ('a', 'c')")
@@ -538,7 +538,7 @@ def test_server_deleted_during_fetch_does_not_break_cycle(poller, servers, agent
 
     a = add(servers, agents, "a", {"/api/v1/snapshot": [deleted]})
     b = add(servers, agents, "b", {"/api/v1/snapshot": [snap(T)]})
-    add(servers, agents, "c", {"/api/v1/snapshot": [AgentError("Agent nicht erreichbar")]})
+    add(servers, agents, "c", {"/api/v1/snapshot": [AgentError("Agent unreachable")]})
     poller.poll_once(now=T)
     assert servers.get(a) is None and servers.get(b).status == "ok" and count_raw_points(conn, b, M) == 1
 
@@ -547,7 +547,7 @@ def test_trickling_agent_hits_total_deadline_and_others_are_written(http_url, tm
     t0 = time.monotonic()
     with pytest.raises(AgentError) as e:
         AgentClient(http_url + "trickle", "t", {}, 1).get("/x")
-    assert e.value.message == "Agent nicht erreichbar" and time.monotonic() - t0 < 1.6
+    assert e.value.message == "Agent unreachable" and time.monotonic() - t0 < 1.6
     a = servers.add("a", http_url + "trickle", "t").id
     b = servers.add("b", http_url + "good", "t").id
     s = Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": "x", "MONI_DATA_DIR": str(tmp_path),
@@ -557,7 +557,7 @@ def test_trickling_agent_hits_total_deadline_and_others_are_written(http_url, tm
         p.poll_once(int(time.time()))
     finally:
         p.close()
-    assert servers.get(a).last_error == "Agent nicht erreichbar" and servers.get(b).status == "ok"
+    assert servers.get(a).last_error == "Agent unreachable" and servers.get(b).status == "ok"
 
 
 def test_hanging_fetch_does_not_block_cycle(settings, box, servers, agents, monkeypatch):  # Fix 1
@@ -575,22 +575,22 @@ def test_hanging_fetch_does_not_block_cycle(settings, box, servers, agents, monk
     finally:
         release.set()
         p.close()
-    assert servers.get(a).last_error == "Agent nicht erreichbar" and servers.get(b).status == "ok"
+    assert servers.get(a).last_error == "Agent unreachable" and servers.get(b).status == "ok"
 
 
 def test_failed_history_still_stores_snapshot(poller, servers, agents, conn, caplog):  # Fix 3
-    a = add(servers, agents, "a", {"/api/v1/history": [AgentError("Ungültige Antwort vom Agent")],
+    a = add(servers, agents, "a", {"/api/v1/history": [AgentError("Invalid response from the agent")],
                                    "/api/v1/snapshot": [snap(T + 300)]})
     servers.record_success(a, T, T, "{}", None)
     with caplog.at_level("INFO", logger="moni.poller"):
         poller.poll_once(now=T + 300)
     g = servers.get(a)
     assert g.status == "ok" and g.last_ts == T + 300 and count_raw_points(conn, a, M) == 1
-    assert "Lückenfüllung übersprungen" in caplog.text and "tok-a" not in caplog.text
+    assert "Gap filling skipped" in caplog.text and "tok-a" not in caplog.text
 
 
 def test_fatal_history_error_still_fatal(poller, servers, agents):
-    a = add(servers, agents, "a", {"/api/v1/history": [AgentError("Agent lehnt Token ab", fatal=True)]})
+    a = add(servers, agents, "a", {"/api/v1/history": [AgentError("Agent rejects the token", fatal=True)]})
     servers.record_success(a, T, T, "{}", None)
     poller.poll_once(now=T + 300)
     assert servers.get(a).status == "error"
@@ -600,17 +600,17 @@ def test_corrupt_credentials_row_marks_only_that_server(poller, servers, agents,
     a = add(servers, agents, "a", {})
     c = add(servers, agents, "c", {})
     b = add(servers, agents, "b", {"/api/v1/snapshot": [snap(T)]})
-    conn.execute("UPDATE servers SET headers_enc=? WHERE id=?", (box.encrypt("{kaputt"), a))
+    conn.execute("UPDATE servers SET headers_enc=? WHERE id=?", (box.encrypt("{broken"), a))
     conn.execute("UPDATE servers SET headers_enc=? WHERE id=?", (box.encrypt("[1]"), c))
     conn.commit()
     poller.poll_once(now=T)
     for sid in (a, c):
-        assert servers.get(sid).status == "error" and servers.get(sid).last_error == "Zugangsdaten nicht entschlüsselbar"
+        assert servers.get(sid).status == "error" and servers.get(sid).last_error == "Credentials cannot be decrypted"
     assert servers.get(b).status == "ok"
 
 
 def test_proxy_env_is_ignored(http_url):  # P2-R6
-    # Eigener Prozess: der Opener entsteht beim Import, die Umgebung muss also vorher gesetzt sein.
+    # own process: the opener is created at import, so the environment must be set before.
     import os
     import subprocess
     import sys
@@ -636,7 +636,7 @@ def test_stop_between_fetch_and_write_skips_writing(poller, servers, agents):
 def test_info_failure_not_retried_every_cycle(poller, servers, agents):
     a = add(servers, agents, "a", {"/api/v1/snapshot": [snap(T), snap(T + 15), snap(T + 300)],
                                    "/api/v1/history": [{"points": []}],
-                                   "/api/v1/info": [AgentError("Agent antwortet mit HTTP 404"), {"version": "x"}]})
+                                   "/api/v1/info": [AgentError("Agent responds with HTTP 404"), {"version": "x"}]})
     for now in (T, T + 15, T + 300):
         poller.poll_once(now=now)
     assert [p for _, p, _ in agents.calls].count("/api/v1/info") == 2
@@ -644,15 +644,15 @@ def test_info_failure_not_retried_every_cycle(poller, servers, agents):
 
 
 def test_warning_logged_only_on_status_change(poller, servers, agents, caplog):
-    add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent nicht erreichbar")] * 5})
+    add(servers, agents, "a", {"/api/v1/snapshot": [AgentError("Agent unreachable")] * 5})
     with caplog.at_level("DEBUG", logger="moni.poller"):
         for i in range(5):
             poller.poll_once(now=T + 15 * i)
-    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "moni.poller"]  # D5-Warnung beim Anlegen zählt nicht
-    assert warnings == ["Abruf von a fehlgeschlagen: Agent nicht erreichbar (Status unreachable)"]
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "moni.poller"]  # the D5 warning at creation does not count
+    assert warnings == ["Polling a failed: Agent unreachable (status unreachable)"]
 
 
-# --- Final-Review-Fixwelle --------------------------------------------------
+# --- final review fix wave --------------------------------------------------
 
 def test_extreme_values_do_not_stop_storage(poller, servers, agents, conn):  # Final 1a
     big = 1.7e308
@@ -675,15 +675,15 @@ def test_failed_maintenance_keeps_server_writes_and_retries(poller, servers, age
     with caplog.at_level("ERROR", logger="moni.poller"):
         poller.poll_once(now=T + 3600)
     assert servers.get(b).status == "ok" and count_raw_points(conn, b, M) == 1
-    assert "Verdichtung fehlgeschlagen" in caplog.text and poller._last_maintenance is None
+    assert "Downsampling failed" in caplog.text and poller._last_maintenance is None
     conn.execute("DELETE FROM samples_raw WHERE series_id=?", (sid,))
     conn.commit()
-    poller.poll_once(now=T + 3615)  # nächster Zyklus versucht es erneut
+    poller.poll_once(now=T + 3615)  # the next cycle tries again
     assert poller._last_maintenance == T + 3615 and not conn.in_transaction
 
 
 class ClockAgent:
-    """Agent mit 15-s-Takt: Punkte bei T, T+15, … bis zu `now`."""
+    """Agent with a 15 s tick: points at T, T+15, … up to `now`."""
 
     def __init__(self):
         self.now = T
@@ -701,7 +701,7 @@ def test_slow_poll_cycle_loses_no_remote_points(settings, box, servers, conn):  
     a = servers.add("a", "https://a.example.org", "t").id
     p = Poller(settings, box, StubCollector(), client_factory=lambda *x: agent)
     try:
-        for now in range(T, T + 301, 20):  # Abruf alle 20 s gegen einen 15-s-Agent
+        for now in range(T, T + 301, 20):  # poll every 20 s against a 15 s agent
             agent.now = now
             p.poll_once(now=now)
     finally:
@@ -733,7 +733,7 @@ def test_slow_poll_cycle_loses_no_local_points(settings, box, servers, conn, mon
 
 def test_more_servers_than_old_pool_all_contacted(poller, servers, agents):  # Final 4
     n = 12
-    together = threading.Barrier(n, timeout=3)  # nur erreichbar, wenn alle gleichzeitig laufen
+    together = threading.Barrier(n, timeout=3)  # only reachable if all run at the same time
 
     def ok():
         together.wait()
@@ -754,10 +754,10 @@ def test_nan_snapshot_keeps_previous_json(poller, servers, agents, conn, caplog)
     stored = conn.execute("SELECT last_snapshot FROM servers WHERE id=?", (a,)).fetchone()[0]
     assert json.loads(stored, parse_constant=lambda c: pytest.fail(c)) == snap(T)
     assert servers.get(a).last_ts == T + 15 and count_raw_points(conn, a, "moni_host_uptime_seconds") == 1
-    assert "nicht als JSON speicherbar" in caplog.text
+    assert "cannot be stored as JSON" in caplog.text
 
 
-# --- mTLS-Server (Paket 4) ----------------------------------------------------
+# --- mTLS servers (package 4) -------------------------------------------------
 
 class _Pki:
     def __init__(self, ctx=None, error=None):
@@ -788,12 +788,12 @@ def test_mtls_server_polled_with_client_context_and_no_token(settings, box, serv
     p.poll_once(now=T)
     p.close()
     assert ("https://pi.example", "", {}, ctx) in made
-    assert ("https://tok.example.org", "tok-tok", {}, None) in made  # Token-Server: kein Moni-Kontext
+    assert ("https://tok.example.org", "tok-tok", {}, None) in made  # token server: no Moni context
     assert servers.get(sid).status == "ok" and servers.get(tid).status == "ok"
 
 
-@pytest.mark.parametrize("pki", [None, _Pki(error=pmod.SecretError("Geheimnis nicht entschlüsselbar")),
-                                 _Pki(error=OSError("kaputt"))])
+@pytest.mark.parametrize("pki", [None, _Pki(error=pmod.SecretError("Secret cannot be decrypted")),
+                                 _Pki(error=OSError("broken"))])
 def test_mtls_server_without_usable_client_cert_is_error(settings, box, servers, agents, local_collector, pki):
     sid = servers.add_mtls("pi", "https://pi.example", T + 90 * 86400).id
     made = []
@@ -801,18 +801,18 @@ def test_mtls_server_without_usable_client_cert_is_error(settings, box, servers,
     p.poll_once(now=T)
     p.close()
     s = servers.get(sid)
-    assert made == [] and (s.status, s.last_error) == ("error", "Client-Zertifikat nicht verfügbar")
+    assert made == [] and (s.status, s.last_error) == ("error", "Client certificate not available")
 
 
-# --- AgentClient: POST/DELETE und TLS-Abbrüche (Task 5, P4-R4a) ---------------
+# --- AgentClient: POST/DELETE and TLS aborts (task 5, P4-R4a) ---------------
 
 def test_agent_client_post_and_delete(http_url):
-    c = AgentClient(http_url, "geheim-token", {}, 2)
+    c = AgentClient(http_url, "secret-token", {}, 2)
     assert c.post("/ok", {"x": 1}) == {"a": 1}
     assert c.post("/empty", {}) is None and c.delete("/empty") is None
-    for call, message in ((lambda: c.post("/redirect", {}), "Agent antwortet mit HTTP 302"),
-                          (lambda: c.delete("/fail"), "Agent antwortet mit HTTP 500"),
-                          (lambda: c.post("/broken", {}), "Ungültige Antwort vom Agent")):
+    for call, message in ((lambda: c.post("/redirect", {}), "Agent responds with HTTP 302"),
+                          (lambda: c.delete("/fail"), "Agent responds with HTTP 500"),
+                          (lambda: c.post("/broken", {}), "Invalid response from the agent")):
         with pytest.raises(AgentError) as e:
             call()
         assert (e.value.message, e.value.fatal, e.value.__context__) == (message, False, None)
@@ -821,18 +821,18 @@ def test_agent_client_post_and_delete(http_url):
 def test_agent_client_get_list_only_when_asked(http_url):
     c = AgentClient(http_url, "t", {}, 2)
     assert c.get("/list", expect=list) == [1]
-    with pytest.raises(AgentError, match="Ungültige Antwort"):
+    with pytest.raises(AgentError, match="Invalid response"):
         c.get("/list")
 
 
 @pytest.mark.parametrize("exc,message,fatal", [
-    (pmod.ssl.SSLEOFError(8, "EOF"), "Agent nicht erreichbar", False),
-    (pmod.ssl.SSLZeroReturnError(6, "zero"), "Agent nicht erreichbar", False),
-    (pmod.urllib.error.URLError(pmod.ssl.SSLEOFError(8, "EOF")), "Agent nicht erreichbar", False),
-    (pmod.urllib.error.URLError(pmod.ssl.SSLZeroReturnError(6, "zero")), "Agent nicht erreichbar", False),
-    (pmod.ssl.SSLCertVerificationError(1, "verify"), "TLS-Prüfung des Agents fehlgeschlagen", True),
-    (pmod.urllib.error.URLError(pmod.ssl.SSLCertVerificationError(1, "verify")), "TLS-Prüfung des Agents fehlgeschlagen", True),
-    (pmod.ssl.SSLError(1, "[SSL: TLSV1_ALERT_UNKNOWN_CA] alert"), "TLS-Prüfung des Agents fehlgeschlagen", True),
+    (pmod.ssl.SSLEOFError(8, "EOF"), "Agent unreachable", False),
+    (pmod.ssl.SSLZeroReturnError(6, "zero"), "Agent unreachable", False),
+    (pmod.urllib.error.URLError(pmod.ssl.SSLEOFError(8, "EOF")), "Agent unreachable", False),
+    (pmod.urllib.error.URLError(pmod.ssl.SSLZeroReturnError(6, "zero")), "Agent unreachable", False),
+    (pmod.ssl.SSLCertVerificationError(1, "verify"), "Agent TLS verification failed", True),
+    (pmod.urllib.error.URLError(pmod.ssl.SSLCertVerificationError(1, "verify")), "Agent TLS verification failed", True),
+    (pmod.ssl.SSLError(1, "[SSL: TLSV1_ALERT_UNKNOWN_CA] alert"), "Agent TLS verification failed", True),
 ])
 def test_tls_abort_is_unreachable_only_verification_is_fatal(exc, message, fatal):
     c = AgentClient("https://pi.example", "", {}, 1, ssl_context=pmod.pki.client_context(None))
@@ -846,7 +846,7 @@ def test_tls_abort_is_unreachable_only_verification_is_fatal(exc, message, fatal
         assert (e.value.message, e.value.fatal, e.value.__context__) == (message, fatal, None)
 
 
-# --- Zertifikatserneuerung gegen echten Agent (Task 5, D1) ---------------------
+# --- certificate renewal against a real agent (task 5, D1) -------------------
 
 def _at(ts):
     return datetime.fromtimestamp(ts, timezone.utc)
@@ -866,7 +866,7 @@ def clock():
 
 @pytest.fixture
 def paired_env(agent_tls_server, tmp_path, settings, box, servers, conn, monkeypatch):
-    """Gekoppelt vor 61 Tagen: das Agent-Zertifikat hat jetzt (echte Uhr, TLS) noch 29 Tage."""
+    """Paired 61 days ago: the agent certificate now has 29 days left (real clock, TLS)."""
     from types import SimpleNamespace
 
     from moni import collector as cmod
@@ -897,7 +897,7 @@ def test_renewal_when_30_days_left(paired_env, clock):
     assert paired_env.agent_state.cert_not_after.timestamp() == paired_env.server().cert_not_after
     assert paired_env.server().cert_not_after - clock.now > 89 * 86400 and paired_env.tried() is None
     assert paired_env.server().status == "ok" and paired_env.csrs == [1]
-    paired_env.poller.poll_once(clock.now + 15)  # neues Zertifikat: kein weiterer Versuch, Abruf klappt
+    paired_env.poller.poll_once(clock.now + 15)  # new certificate: no further attempt, polling works
     assert paired_env.csrs == [1] and paired_env.server().failures == 0
 
 
@@ -914,19 +914,19 @@ def test_renewal_failure_keeps_old_cert_and_retries_hourly(paired_env, clock, mo
 
     def broken():
         paired_env.csrs.append(1)
-        raise HTTPException(500, "geheimer-inhalt")
+        raise HTTPException(500, "secret-content")
     monkeypatch.setattr(paired_env.agent_state, "new_csr", broken)
     clock.set(paired_env.real)
     paired_env.poller.poll_once(clock.now)
     assert paired_env.csrs == [1] and paired_env.tried() == clock.now
     assert paired_env.server().cert_not_after == paired_env.cert_not_after
     assert paired_env.agent_state.cert_not_after.timestamp() == paired_env.cert_not_after
-    assert "Zertifikat für pi konnte nicht erneuert werden: Agent antwortet mit HTTP 500" in [
+    assert "Certificate for pi could not be renewed: Agent responds with HTTP 500" in [
         r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
-    assert "geheimer-inhalt" not in caplog.text
-    paired_env.poller.poll_once(clock.now + 1800)  # nach 30 min: kein Versuch
+    assert "secret-content" not in caplog.text
+    paired_env.poller.poll_once(clock.now + 1800)  # after 30 min: no attempt
     assert paired_env.csrs == [1] and paired_env.tried() == clock.now
-    paired_env.poller.poll_once(clock.now + 3660)  # nach 61 min: erneut
+    paired_env.poller.poll_once(clock.now + 3660)  # after 61 min: again
     assert paired_env.csrs == [1, 1] and paired_env.tried() == clock.now + 3660
 
 
@@ -934,7 +934,7 @@ def test_client_cert_renewed_without_restart(paired_env, clock):
     from moni import pki
     mp, real = paired_env.pki, paired_env.real
     (mp.dir / "client.crt").unlink()
-    mp.ensure(_at(real - 306 * 86400))  # Client-Zertifikat mit 59 Tagen Rest
+    mp.ensure(_at(real - 306 * 86400))  # client certificate with 59 days left
     old_crt, old_ctx = (mp.dir / "client.crt").read_bytes(), mp.client_context()
     assert 58 < pki.days_left(pki.load_cert(old_crt), _at(real)) < 60
     clock.set(real)
@@ -945,7 +945,7 @@ def test_client_cert_renewed_without_restart(paired_env, clock):
     new_ctx = mp.client_context()
     assert new_ctx is not old_ctx
     assert AgentClient(paired_env.agent.url, "", {}, 5, ssl_context=new_ctx).get("/api/v1/info")["paired"] is True
-    paired_env.poller.poll_once(clock.now + 15)  # derselbe Poller, ohne Neustart, mit neuem Kontext
+    paired_env.poller.poll_once(clock.now + 15)  # the same poller, without restart, with a new context
     assert paired_env.server().failures == 0 and paired_env.server().last_error is None
 
 
@@ -963,16 +963,16 @@ def test_expired_agent_cert_sets_status_error(paired_env, clock):
     st, real = paired_env.agent_state, paired_env.real
     csr = pki.make_csr(pki.load_key((st.dir / "key.pem").read_bytes()), "moni-agent")
     (st.dir / "cert.pem").write_bytes(paired_env.pki.sign_agent(csr, "127.0.0.1", _at(real - 100 * 86400)))
-    st._load()  # wie ein Agent, dessen Zertifikat seit 10 Tagen abgelaufen ist
+    st._load()  # like an agent whose certificate expired 10 days ago
     clock.set(real)
     paired_env.poller.poll_once(clock.now)
     s = paired_env.server()
-    assert (s.status, s.last_error) == ("error", "TLS-Prüfung des Agents fehlgeschlagen")
-    assert paired_env.csrs == [] and paired_env.tried() == clock.now  # Erneuerung scheitert ebenso an der TLS-Prüfung
+    assert (s.status, s.last_error) == ("error", "Agent TLS verification failed")
+    assert paired_env.csrs == [] and paired_env.tried() == clock.now  # renewal fails the TLS check as well
 
 
 def test_renewal_runs_after_cycle_commit(paired_env, clock, monkeypatch):
-    """Netzwerk nie bei gehaltener Schreibsperre: während der Erneuerung ist die DB frei."""
+    """Never network while the write lock is held: during renewal the DB is free."""
     from moni.manager import pairing
     seen = []
     real_renew = pairing.renew
@@ -986,11 +986,11 @@ def test_renewal_runs_after_cycle_commit(paired_env, clock, monkeypatch):
     assert seen == [False]
 
 
-# --- HTTPS-Zertifikat des Managers (D7) -------------------------------------------
+# --- manager HTTPS certificate (D7) ---------------------------------------------
 
 @pytest.fixture
 def https_env(tmp_path, monkeypatch):
-    """Manager mit tls=on, echter PKI und aufgezeichnetem `nginx -s reload`."""
+    """Manager with tls=on, real PKI and a recorded `nginx -s reload`."""
     import subprocess
     from types import SimpleNamespace
 
@@ -1005,7 +1005,7 @@ def https_env(tmp_path, monkeypatch):
 
     def run(cmd, **kw):
         runs.append((cmd, kw))
-        return subprocess.CompletedProcess(cmd, rc[0], stdout=b"geheime-ausgabe", stderr=b"geheime-ausgabe")
+        return subprocess.CompletedProcess(cmd, rc[0], stdout=b"secret-output", stderr=b"secret-output")
     monkeypatch.setattr(pmod.subprocess, "run", run)
     p = Poller(s, box, StubCollector(), pki=mp)
     yield SimpleNamespace(poller=p, pki=mp, runs=runs, rc=rc, crt=lambda: (tmp_path / "tls" / "https.crt").read_bytes())
@@ -1016,15 +1016,15 @@ _RELOAD = (["nginx", "-s", "reload"], {"timeout": 10, "check": False, "capture_o
 
 
 def test_https_checked_daily_and_nginx_reloaded_only_on_change(https_env):
-    https_env.pki.ensure_https(("moni.example.org", "localhost"), _at(T))  # wie `tls init` beim Start
+    https_env.pki.ensure_https(("moni.example.org", "localhost"), _at(T))  # like `tls init` at start
     first = https_env.crt()
     https_env.poller.poll_once(T)
-    assert https_env.runs == [] and https_env.crt() == first  # gültig: nichts zu tun
-    https_env.poller.poll_once(T + 368 * 86400)  # noch 29 Tage
+    assert https_env.runs == [] and https_env.crt() == first  # valid: nothing to do
+    https_env.poller.poll_once(T + 368 * 86400)  # 29 days left
     assert https_env.runs == [_RELOAD] and https_env.crt() != first
     second = https_env.crt()
-    https_env.poller.poll_once(T + 368 * 86400 + 86399)  # innerhalb von 24 h: keine Prüfung
-    https_env.poller.poll_once(T + 368 * 86400 + 86400)  # Prüfung, aber gültig
+    https_env.poller.poll_once(T + 368 * 86400 + 86399)  # within 24 h: no check
+    https_env.poller.poll_once(T + 368 * 86400 + 86400)  # check, but valid
     assert https_env.runs == [_RELOAD] and https_env.crt() == second
 
 
@@ -1034,16 +1034,16 @@ def test_https_check_skipped_more_than_daily(https_env, monkeypatch):
     for dt in (0, 15, 3600, 86399, 86400):
         https_env.poller.poll_once(T + dt)
     assert calls == [(("moni.example.org", "localhost"), T), (("moni.example.org", "localhost"), T + 86400)]
-    assert https_env.runs == []  # ensure_https lieferte nichts Wahres
+    assert https_env.runs == []  # ensure_https returned nothing true
 
 
 def test_nginx_reload_failure_logged_without_output(https_env, caplog):
     https_env.rc[0] = 1
-    https_env.poller.poll_once(T)  # noch kein Zertifikat: neu geschrieben, reload scheitert
+    https_env.poller.poll_once(T)  # no certificate yet: newly written, reload fails
     assert https_env.runs == [_RELOAD]
     assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING"] == [
-        "nginx -s reload fehlgeschlagen (Exit-Code 1)"]
-    assert "geheime-ausgabe" not in caplog.text
+        "nginx -s reload failed (exit code 1)"]
+    assert "secret-output" not in caplog.text
 
 
 def test_https_error_logged_and_cycle_continues(https_env, monkeypatch, caplog):
@@ -1053,24 +1053,24 @@ def test_https_error_logged_and_cycle_continues(https_env, monkeypatch, caplog):
         raise subprocess.TimeoutExpired(cmd, 10)
     monkeypatch.setattr(pmod.subprocess, "run", boom)
     https_env.poller.poll_once(T)
-    assert "nginx -s reload fehlgeschlagen (TimeoutExpired)" in caplog.text
+    assert "nginx -s reload failed (TimeoutExpired)" in caplog.text
     monkeypatch.setattr(https_env.pki, "ensure_https", lambda hosts, now: (_ for _ in ()).throw(OSError("x")))
     https_env.poller.poll_once(T + 86400)
-    assert "HTTPS-Zertifikat des Managers nicht erneuerbar (OSError)" in caplog.text
+    assert "Manager HTTPS certificate cannot be renewed (OSError)" in caplog.text
 
 
-def test_ca_half_state_logs_fixed_text(https_env, caplog):  # P4-R5 auch im laufenden Betrieb
+def test_ca_half_state_logs_fixed_text(https_env, caplog):  # P4-R5 also during operation
     (https_env.pki.dir / "ca.crt").unlink()
     https_env.poller.poll_once(T)
-    assert ("Client-Zertifikat des Managers nicht erneuerbar (CA-Dateien unvollständig (ca.crt oder ca.key.enc fehlt) "
-            "– Sicherung zurückspielen oder beide löschen, um eine neue CA zu erzeugen (alle Kopplungen gehen verloren))"
+    assert ("Manager client certificate cannot be renewed (CA files incomplete (ca.crt or ca.key.enc missing) "
+            "– restore the backup or delete both to create a new CA (all pairings are lost))"
             ) in [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
 
 
 def test_client_cert_error_other_than_runtime_logs_type_only(https_env, monkeypatch, caplog):
-    monkeypatch.setattr(https_env.pki, "ensure", lambda now: (_ for _ in ()).throw(OSError("/geheimer/pfad")))
+    monkeypatch.setattr(https_env.pki, "ensure", lambda now: (_ for _ in ()).throw(OSError("/secret/path")))
     https_env.poller.poll_once(T)
-    assert "Client-Zertifikat des Managers nicht erneuerbar (OSError)" in caplog.text and "geheimer" not in caplog.text
+    assert "Manager client certificate cannot be renewed (OSError)" in caplog.text and "secret/path" not in caplog.text
 
 
 def test_no_https_check_in_proxy_mode(settings, box, monkeypatch, tmp_path):
@@ -1086,7 +1086,7 @@ def test_no_https_check_in_proxy_mode(settings, box, monkeypatch, tmp_path):
 
 
 def test_renew_respects_stop(paired_env, servers, monkeypatch):
-    """_stop mitten in der Erneuerung: kein weiterer Agent-Aufruf."""
+    """_stop in the middle of renewal: no further agent call."""
     from moni.manager import pairing
     p = paired_env.poller
     p._conn = db.connect(p._settings.db_path)
@@ -1106,17 +1106,17 @@ def _errs(p, name):
     return p.stats.snapshot()["servers"][name]["errors"]
 
 
-def test_store_side_failure_counts_as_error(poller, servers, agents):  # Fix-Runde 1
+def test_store_side_failure_counts_as_error(poller, servers, agents):  # fix round 1
     a = add(servers, agents, "a", {"/api/v1/snapshot": [snap(T)]})
-    poller.poll_once(now=T + 10 * 3600)  # Zeitstempel unplausibel: Fehler entsteht erst beim Speichern
-    assert servers.get(a).last_error == "Zeitstempel des Agents unplausibel" and _errs(poller, "a") == 1
+    poller.poll_once(now=T + 10 * 3600)  # timestamp implausible: the error arises only when storing
+    assert servers.get(a).last_error == "Agent timestamp implausible" and _errs(poller, "a") == 1
     assert 'moni_manager_server_up{server="a"} 0' in selfmetrics.render(
         poller.stats.snapshot(), servers.list(), Path(poller._settings.db_path), "x")
 
 
-def test_local_failure_counts_as_error(poller, servers, local_collector):  # Fix-Runde 1
+def test_local_failure_counts_as_error(poller, servers, local_collector):  # fix round 1
     servers.ensure_local("lokal")
-    poller.poll_once(now=int(time.time()) + 1000)  # Sammler ohne Daten: "keine neuen Daten"
+    poller.poll_once(now=int(time.time()) + 1000)  # collector without data: "no new data"
     assert _errs(poller, "lokal") == 1
 
 
@@ -1131,7 +1131,7 @@ def test_hung_worker_counts_one_error_and_late_finish_changes_nothing(settings, 
         p.poll_once(now=T)
         before = p.stats.snapshot()["servers"]["a"]
         release.set()
-        time.sleep(0.5)  # Nachzügler läuft zu Ende
+        time.sleep(0.5)  # the straggler runs to completion
         assert before["errors"] == 1 and p.stats.snapshot()["servers"]["a"] == before
     finally:
         release.set()

@@ -1,4 +1,4 @@
-"""Benutzerverwaltung des Managers. Hashes und Secrets liegen nur in der DB, nie im User-Objekt."""
+"""User management of the manager. Hashes and secrets live only in the DB, never in the User object."""
 import re
 import sqlite3
 import time
@@ -10,9 +10,9 @@ from . import passwords, totp
 
 LOCK_AFTER = 5
 LOCK_SECONDS = 900
-ENROLL_SECONDS = 72 * 3600  # N8: so lange taugt ein vom Admin gesetztes Passwort ohne 2FA für die Anmeldung
-_LAST_ADMIN = "Der letzte aktive Admin kann nicht entfernt, herabgestuft oder deaktiviert werden"
-_EMAIL_TAKEN = "E-Mail-Adresse ist bereits vergeben"
+ENROLL_SECONDS = 72 * 3600  # N8: how long a password set by an admin works for sign-in without 2FA
+_LAST_ADMIN = "The last active admin cannot be removed, demoted or disabled"
+_EMAIL_TAKEN = "Email address is already taken"
 _TOTP_CODE = re.compile(r"[0-9]{6}")
 _ROLES, _KINDS = ("admin", "viewer"), ("local", "oidc")
 
@@ -35,35 +35,35 @@ class User:
     created_at: int
     last_login: int | None
     oidc_bound: bool
-    oidc_iss: str | None = None  # N2: vor der ersten Anmeldung der einzige erlaubte Anbieter; None = jeder (vor 2.1)
+    oidc_iss: str | None = None  # N2: before the first sign-in the only allowed provider; None = any (before 2.1)
     enroll_until: int | None = None
-    darstellung: str = "auto"
+    appearance: str = "auto"
 
 
 def _user(r: sqlite3.Row) -> User:
     return User(r["id"], r["email"], r["name"], r["role"], r["kind"], r["totp_enc"] is not None, bool(r["disabled"]),
                 r["failed_logins"], r["locked_until"], r["created_at"], r["last_login"], r["oidc_sub"] is not None,
-                r["oidc_iss"], r["enroll_until"], r["darstellung"])
+                r["oidc_iss"], r["enroll_until"], r["appearance"])
 
 
 def _email_shape(s: str) -> bool:
-    """lokal@domain.tld ohne Leerraum; linear statt Regex (CodeQL: Backtracking bei vielen Punkten)."""
+    """local@domain.tld without whitespace; linear instead of regex (CodeQL: backtracking with many dots)."""
     local, sep, domain = s.partition("@")
     return bool(sep and local and "@" not in domain and "." in domain[1:-1]
                 and not any(c.isspace() for c in s))
 
 
 def normalize_email(email: str) -> str:
-    # Steuerzeichen vor dem Trimmen prüfen, sonst verschwindet ein angehängtes "\n" stillschweigend
+    # check control characters before trimming, otherwise an appended "\n" silently disappears
     if (not isinstance(email, str) or any(not c.isprintable() for c in email) or len(email.strip()) > 254
             or not _email_shape(email.strip())):
-        raise ValueError("Ungültige E-Mail-Adresse")
+        raise ValueError("Invalid email address")
     return email.strip().lower()
 
 
 def _check_name(name) -> str:
     if not isinstance(name, str) or len(name) > 100 or any(not c.isprintable() for c in name):
-        raise ValueError("Name darf höchstens 100 Zeichen lang sein und keine Steuerzeichen enthalten")
+        raise ValueError("Name must be at most 100 characters long and contain no control characters")
     return name
 
 
@@ -74,7 +74,7 @@ class UserStore:
 
     @contextmanager
     def _tx(self, immediate: bool = False):
-        """Committet nur, wenn die Transaktion hier begonnen wurde (wie ServerStore, P2-R1)."""
+        """Commits only if the transaction was started here (like ServerStore, P2-R1)."""
         if self._conn.in_transaction:
             yield
             return
@@ -89,7 +89,7 @@ class UserStore:
     def _need(self, user_id: int) -> sqlite3.Row:
         r = self._row(user_id)
         if r is None:
-            raise ValueError("Benutzer nicht gefunden")
+            raise ValueError("User not found")
         return r
 
     def _require_other_admin(self, user_id: int) -> None:
@@ -101,15 +101,15 @@ class UserStore:
                oidc_iss: str | None = None) -> User:
         email, name = normalize_email(email), _check_name(name)
         if role not in _ROLES or kind not in _KINDS:
-            raise ValueError("Rolle oder Art des Kontos ist ungültig")
+            raise ValueError("Role or account kind is invalid")
         if kind == "oidc" and password is not None:
-            raise ValueError("OIDC-Konten haben kein Passwort")
+            raise ValueError("OIDC accounts have no password")
         if kind == "local" and oidc_iss is not None:
-            raise ValueError("Nur OIDC-Konten haben einen Anmeldeanbieter")
+            raise ValueError("Only OIDC accounts have an SSO provider")
         pw_hash = None
         if kind == "local":
             if password is None:
-                raise ValueError("Passwort fehlt")
+                raise ValueError("Password missing")
             passwords.check_policy(password, email)
             pw_hash = passwords.hash_password(password)
         try:
@@ -143,7 +143,7 @@ class UserStore:
         if name is not None:
             _check_name(name)
         if role is not None and role not in _ROLES:
-            raise ValueError("Rolle ist ungültig")
+            raise ValueError("Role is invalid")
         with self._tx(immediate=True):
             r = self._row(user_id)
             if r is None:
@@ -156,9 +156,9 @@ class UserStore:
                                (r["name"] if name is None else name, new_role, new_disabled, user_id))
         return self.get(user_id)
 
-    def set_darstellung(self, user_id: int, darstellung: str) -> None:
+    def set_appearance(self, user_id: int, appearance: str) -> None:
         with self._tx():
-            self._conn.execute("UPDATE users SET darstellung=? WHERE id=?", (darstellung, user_id))
+            self._conn.execute("UPDATE users SET appearance=? WHERE id=?", (appearance, user_id))
 
     def delete(self, user_id: int) -> bool:
         with self._tx(immediate=True):
@@ -171,10 +171,10 @@ class UserStore:
             return True
 
     def prepare_password(self, user_id: int, password: str) -> str:
-        """Prüft und hasht (Argon2 ist teuer): vor dem Schreib-Lock aufrufen, Ergebnis an `store_password` geben."""
+        """Checks and hashes (Argon2 is expensive): call before the write lock, pass the result to `store_password`."""
         r = self._need(user_id)
         if r["kind"] != "local":
-            raise ValueError("OIDC-Konten haben kein Passwort")
+            raise ValueError("OIDC accounts have no password")
         passwords.check_policy(password, r["email"])
         return passwords.hash_password(password)
 
@@ -189,10 +189,10 @@ class UserStore:
         r = self._row(user_id)
         if r is None or r["password_hash"] is None:
             return False
-        return passwords.verify_password(password, r["password_hash"])  # wirft nie, auch nicht bei Surrogaten
+        return passwords.verify_password(password, r["password_hash"])  # never raises, not even for surrogates
 
     def start_enrollment(self, user_id: int, now: int) -> None:
-        """Nach Anlegen oder Reset durch einen Admin: ohne 2FA nur bis now + ENROLL_SECONDS anmeldbar."""
+        """After creation or reset by an admin: without 2FA sign-in only possible until now + ENROLL_SECONDS."""
         with self._tx():
             self._conn.execute("UPDATE users SET enroll_until=? WHERE id=?", (now + ENROLL_SECONDS, user_id))
 
@@ -270,7 +270,7 @@ class UserStore:
     def regenerate_recovery_codes(self, user_id: int) -> list[str]:
         with self._tx(immediate=True):
             if self._need(user_id)["totp_enc"] is None:
-                raise ValueError("Zwei-Faktor-Anmeldung ist nicht aktiv")
+                raise ValueError("Two-factor authentication is not active")
             return self._store_codes(user_id)
 
     def reset_totp(self, user_id: int) -> None:
@@ -287,9 +287,9 @@ class UserStore:
             with self._tx():
                 n = self._conn.execute("UPDATE users SET oidc_iss=?, oidc_sub=? WHERE id=?", (iss, sub, user_id)).rowcount
         except sqlite3.IntegrityError:
-            raise Conflict("OIDC-Identität ist bereits einem Konto zugeordnet") from None
+            raise Conflict("OIDC identity is already linked to an account") from None
         if not n:
-            raise ValueError("Benutzer nicht gefunden")
+            raise ValueError("User not found")
 
     def reencrypt_all(self) -> int:
         n = 0

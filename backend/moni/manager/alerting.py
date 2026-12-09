@@ -1,7 +1,7 @@
-"""Alarmauswertung je Poller-Zyklus: Werte bestimmen, Zustandsautomat anwenden, Verlauf und Outbox schreiben.
+"""Alert evaluation per poller cycle: determine values, apply the state machine, write history and outbox.
 
-run, drop_rule und prune öffnen keine Transaktion und committen nie: der Aufrufer hält BEGIN IMMEDIATE.
-Kein Netzwerk; den Versand übernimmt der Notifier aus alert_outbox.
+run, drop_rule and prune open no transaction and never commit: the caller holds BEGIN IMMEDIATE.
+No network; the notifier takes over delivery from alert_outbox.
 """
 import json
 import logging
@@ -23,7 +23,7 @@ OUTBOX_KEEP = 30 * 86400
 
 @contextmanager
 def _tx(conn: sqlite3.Connection):
-    """Committet nur, wenn die Transaktion hier begonnen wurde; sonst entscheidet der Aufrufer (P2-R1)."""
+    """Commits only if the transaction was started here; otherwise the caller decides (P2-R1)."""
     if conn.in_transaction:
         yield
         return
@@ -38,8 +38,8 @@ def settings(conn: sqlite3.Connection) -> dict:
         m = json.loads(r[0]).get("remind_minutes", _REMIND_DEFAULT) if r else _REMIND_DEFAULT
         if not (isinstance(m, int) and not isinstance(m, bool) and 0 <= m <= _REMIND_MAX):
             raise ValueError
-    except (ValueError, AttributeError):  # nur per Handarbeit in der DB erreichbar: nicht die Auswertung stoppen
-        log.warning("meta.alerting ist ungültig, Standardwerte werden verwendet")
+    except (ValueError, AttributeError):  # only reachable by hand in the DB: do not stop the evaluation
+        log.warning("meta.alerting is invalid, defaults are used")
         m = _REMIND_DEFAULT
     return {"remind_minutes": m}
 
@@ -47,7 +47,7 @@ def settings(conn: sqlite3.Connection) -> dict:
 def save_settings(conn: sqlite3.Connection, remind_minutes) -> dict:
     if not (isinstance(remind_minutes, int) and not isinstance(remind_minutes, bool)
             and 0 <= remind_minutes <= _REMIND_MAX):
-        raise ValueError("Erinnerung muss zwischen 0 und 10080 Minuten liegen")
+        raise ValueError("Reminder must be between 0 and 10080 minutes")
     value = {"remind_minutes": remind_minutes}
     with _tx(conn):
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('alerting', ?)", (json.dumps(value),))
@@ -64,7 +64,7 @@ def _event(conn, now: int, rule_id, rule_name, server_id, server_name, key, even
 
 
 def _queue(conn, event_id: int, severity: str, channels, now: int, prior=frozenset()) -> None:
-    for c in channels:  # D9, dazu Kanäle, die diesen Vorfall schon bekamen (P5-R18)
+    for c in channels:  # D9, plus channels that already got this incident (P5-R18)
         if c["id"] in prior or _RANK[severity] >= _RANK[c["min_severity"]]:
             conn.execute("INSERT INTO alert_outbox (event_id, channel_id, status, attempts, next_try, created_at) "
                          "VALUES (?, ?, 'pending', 0, ?, ?)", (event_id, c["id"], now, now))
@@ -85,7 +85,7 @@ _INSTANCES = ("SELECT i.*, r.name AS rule_name, s.name AS server_name, s.muted_u
 
 
 def _drop(conn, r: sqlite3.Row, reason: str, now: int) -> int:
-    """Instanz ohne Benachrichtigung entfernen (D11); firing hinterlässt ein resolved im Verlauf."""
+    """Remove an instance without notification (D11); firing leaves a resolved in the history."""
     conn.execute("DELETE FROM alert_instances WHERE rule_id=? AND server_id=? AND key=?",
                  (r["rule_id"], r["server_id"], r["key"]))
     if r["state"] != "firing":
@@ -95,9 +95,9 @@ def _drop(conn, r: sqlite3.Row, reason: str, now: int) -> int:
     return 1
 
 
-def drop_rule(conn: sqlite3.Connection, rule_id: int, now: int, reason: str = "regel gelöscht") -> int:
-    """Vor RuleStore.delete bzw. vor einer auswertungsrelevanten Änderung (P5-R17) in derselben Transaktion aufrufen:
-    die FK-Kaskade löscht sonst ohne Verlauf."""
+def drop_rule(conn: sqlite3.Connection, rule_id: int, now: int, reason: str = "rule deleted") -> int:
+    """Call before RuleStore.delete or before a change relevant to evaluation (P5-R17) in the same transaction:
+    otherwise the FK cascade deletes without history."""
     rows = conn.execute(_INSTANCES + " WHERE i.rule_id=?", (rule_id,)).fetchall()
     return sum(_drop(conn, r, reason, now) for r in rows)
 
@@ -111,14 +111,14 @@ def _increase(conn, rule: Rule, server_id: int, now: int) -> dict[str, float]:
             continue
         pts = conn.execute("SELECT ts, value FROM samples_raw WHERE series_id=? AND ts BETWEEN ? AND ? ORDER BY ts",
                            (sid, now - rule.window_seconds, now)).fetchall()
-        if pts:  # ohne Punkte im Fenster entfällt die Serie (D10)
+        if pts:  # without points in the window the series drops out (D10)
             k = instance_key(lab, rule.key_labels)
             out[k] = out.get(k, 0.0) + increase([tuple(p) for p in pts])
     return out
 
 
 def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, snaps: dict) -> dict[str, float] | None:
-    """D2; None heißt eingefroren."""
+    """D2; None means frozen."""
     if rule.metric == "moni_server_up":
         if srv["status"] == "unknown":
             return None
@@ -127,7 +127,7 @@ def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, snaps: dict) -> dict[s
         return None
     if rule.func == "increase":
         return _increase(conn, rule, srv["id"], now)
-    if srv["id"] not in snaps:  # einmal je Server parsen, nicht je Regel
+    if srv["id"] not in snaps:  # parse once per server, not per rule
         snaps[srv["id"]] = flatten(json.loads(srv["last_snapshot"]))
     return values_for(rule, snaps[srv["id"]])
 
@@ -135,11 +135,11 @@ def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, snaps: dict) -> dict[s
 def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transition, now: int, muted: bool,
            channels) -> int:
     inst, event = t.instance, t.event
-    if muted and event == "reminder":  # P5-R2: im Mute verworfen
+    if muted and event == "reminder":  # P5-R2: discarded while muted
         event = None
     if not muted and event in (None, "changed") and inst is not None and inst.state == "firing" \
             and inst.last_notified is None:
-        event = "firing"  # D5: nach dem Mute nachholen (auch statt eines changed, das nie gemeldet würde)
+        event = "firing"  # D5: catch up after the mute (also instead of a changed that would never be reported)
     n = 0
     if event is not None:
         eid = _event(conn, now, rule.id, rule.name, srv["id"], srv["name"], t.key, event, t.severity, t.value,
@@ -152,7 +152,7 @@ def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transiti
                     "SELECT DISTINCT o.channel_id FROM alert_outbox o JOIN alert_events e ON e.id=o.event_id "
                     "WHERE e.rule_id=? AND e.server_id=? AND e.key=? AND e.id >= "
                     "(SELECT MAX(id) FROM alert_events WHERE rule_id=? AND server_id=? AND key=? AND event='firing' "
-                    "AND id<?)",  # Anker ist die Ereignis-ID: robust gegen rückwärts springende Uhren
+                    "AND id<?)",  # the anchor is the event ID: robust against clocks jumping backwards
                     (rule.id, srv["id"], t.key, rule.id, srv["id"], t.key, eid)))
             _queue(conn, eid, t.severity, channels, now, prior)
             if inst is not None and inst.state == "firing":
@@ -170,7 +170,7 @@ def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transiti
 
 
 def run(conn: sqlite3.Connection, now: int) -> int:
-    """Wertet alle aktiven Regeln aus; liefert die Anzahl neuer Ereignisse."""
+    """Evaluates all active rules; returns the number of new events."""
     remind = settings(conn)["remind_minutes"] * 60
     rules = RuleStore(conn).list()
     by_id = {r.id: r for r in rules}
@@ -182,9 +182,9 @@ def run(conn: sqlite3.Connection, now: int) -> int:
     for r in conn.execute(_INSTANCES).fetchall():  # D11
         rule = by_id[r["rule_id"]]
         enabled = rule.enabled and r["server_enabled"]
-        changed = rule.server_id not in (None, r["server_id"])  # Regeländerungen löst der PATCH auf (P5-R17)
+        changed = rule.server_id not in (None, r["server_id"])  # rule changes are resolved by the PATCH (P5-R17)
         if not enabled or changed:
-            n += _drop(conn, r, "deaktiviert" if not enabled else "regel geändert", now)
+            n += _drop(conn, r, "disabled" if not enabled else "rule changed", now)
             continue
         current.setdefault((r["rule_id"], r["server_id"]), {})[r["key"]] = _instance(r)
     for rule in rules:

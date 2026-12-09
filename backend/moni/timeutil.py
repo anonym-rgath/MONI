@@ -10,7 +10,7 @@ def iso(dt: datetime) -> str:
 
 
 def parse_iso(s: str) -> datetime:
-    dt = datetime.fromisoformat(s)  # wirft ValueError bei Unsinn
+    dt = datetime.fromisoformat(s)  # raises ValueError on garbage
     if dt.tzinfo is None:
-        raise ValueError("Zeitstempel ohne Zeitzone")
+        raise ValueError("Timestamp without time zone")
     return dt.astimezone(timezone.utc)

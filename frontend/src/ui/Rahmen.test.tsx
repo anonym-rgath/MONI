@@ -35,7 +35,7 @@ describe('Darstellung', () => {
     await user.click(screen.getByRole('radio', { name: 'Dunkel' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(screen.getByRole('radio', { name: 'Dunkel' })).toBeChecked()
-    expect(localStorage.getItem('moni.darstellung')).toBe('dunkel')
+    expect(localStorage.getItem('moni.appearance')).toBe('dark')
   })
 
   test('Auto folgt einem Wechsel der Systemeinstellung', async () => {
@@ -51,11 +51,11 @@ describe('Darstellung', () => {
 
   test('Klick auf Auto speichert auto', async () => {
     const user = userEvent.setup()
-    localStorage.setItem('moni.darstellung', 'hell')
+    localStorage.setItem('moni.appearance', 'light')
     await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
     expect(screen.getByRole('radio', { name: 'Hell' })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: 'Auto' }))
-    expect(localStorage.getItem('moni.darstellung')).toBe('auto')
+    expect(localStorage.getItem('moni.appearance')).toBe('auto')
     expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
   })
 
@@ -73,7 +73,7 @@ describe('Darstellung', () => {
 
   test('gespeicherte Wahl hat Vorrang vor dem System', async () => {
     mockMatchMedia({ light: true })
-    localStorage.setItem('moni.darstellung', 'dunkel')
+    localStorage.setItem('moni.appearance', 'dark')
     await zeigeRahmen(sitzungAdmin, undefined, '/konto/einstellungen')
     expect(document.documentElement.dataset.theme).toBe('dark')
   })

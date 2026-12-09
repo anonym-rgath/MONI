@@ -20,7 +20,7 @@ def test_audit_record_and_page(conn):
     assert [e["target"] for e in page] == ["u4", "u3"]
     assert [e["target"] for e in audit.entries(conn, limit=2, before=page[-1]["id"])] == ["u2", "u1"]
     assert page[0]["ts"].endswith("Z") and page[0]["ts"].startswith("1970-01-01T00:00:04")
-    assert not conn.in_transaction  # ohne äußere Transaktion wurde committet
+    assert not conn.in_transaction  # without an outer transaction it was committed
 
 
 def test_audit_details_roundtrip_and_none(conn):

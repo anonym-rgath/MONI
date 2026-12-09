@@ -1,4 +1,4 @@
-"""Festes 60-s-Fenster pro Client-IP, im Speicher."""
+"""Fixed 60 s window per client IP, in memory."""
 import threading
 import time
 
@@ -14,14 +14,14 @@ class RateLimitMiddleware:
         self.app, self.per_minute, self.exempt = app, per_minute, exempt
         self._lock = threading.Lock()
         self._win = -1
-        self._hits: dict[str, tuple[int, int]] = {}  # ip -> (fenster, anzahl)
+        self._hits: dict[str, tuple[int, int]] = {}  # ip -> (window, count)
 
     def _check(self, ip: str) -> int | None:
-        """None = erlaubt, sonst Sekunden bis Fensterende."""
+        """None = allowed, otherwise seconds until the window ends."""
         now = time.time()
         win = int(now // WINDOW)
         with self._lock:
-            if win != self._win:  # Fensterwechsel: alles verwerfen, Speicher bleibt begrenzt
+            if win != self._win:  # window changed: drop everything, memory stays bounded
                 self._win, self._hits = win, {}
             w, n = self._hits.get(ip, (win, 0))
             if n >= self.per_minute:
@@ -36,5 +36,5 @@ class RateLimitMiddleware:
         retry = self._check(client[0] if client else "unknown")
         if retry is None:
             return await self.app(scope, receive, send)
-        resp = problem(429, "Zu viele Anfragen", headers={"Retry-After": str(retry)})
+        resp = problem(429, "Too many requests", code="rate_limited", headers={"Retry-After": str(retry)})
         await resp(scope, receive, send)

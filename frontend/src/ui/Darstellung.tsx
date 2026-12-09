@@ -1,8 +1,8 @@
 import { createContext, use, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 
-export type Wahl = 'auto' | 'hell' | 'dunkel'
-const SCHLUESSEL = 'moni.darstellung' // einziger Eintrag im localStorage (D5)
-const WAHLEN: readonly Wahl[] = ['auto', 'hell', 'dunkel']
+export type Wahl = 'auto' | 'light' | 'dark'
+const SCHLUESSEL = 'moni.appearance' // einziger Eintrag im localStorage (D5)
+const WAHLEN: readonly Wahl[] = ['auto', 'light', 'dark']
 const HELL = '(prefers-color-scheme: light)'
 
 function lesen(): Wahl {
@@ -28,7 +28,7 @@ export function DarstellungProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', bei)
   }, [])
 
-  const hell = wahl === 'auto' ? systemHell : wahl === 'hell'
+  const hell = wahl === 'auto' ? systemHell : wahl === 'light'
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = hell ? 'light' : 'dark'
   }, [hell])

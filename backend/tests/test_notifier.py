@@ -50,7 +50,7 @@ def ok_deliver(calls):
 
 
 def failing(channel, secrets, event, manager_name):
-    raise SendError("Webhook nicht erreichbar")
+    raise SendError("Webhook unreachable")
 
 
 def test_success_marks_sent_and_never_resends(conn, settings, box):
@@ -81,12 +81,12 @@ def test_retry_schedule_and_final_failure(conn, settings, box, caplog):
         n.run_once(now)
         r = row(conn)
         assert r["next_try"] == expected_next and r["status"] == "pending"
-    assert n.run_once(1259) == 0  # noch nicht fällig
+    assert n.run_once(1259) == 0  # not due yet
     with caplog.at_level(logging.WARNING, logger="moni.notifier"):
         n.run_once(4860)
     r = row(conn)
-    assert r["status"] == "failed" and r["attempts"] == 5 and r["last_error"] == "Webhook nicht erreichbar"
-    assert "Benachrichtigung über hook endgültig fehlgeschlagen" in caplog.text
+    assert r["status"] == "failed" and r["attempts"] == 5 and r["last_error"] == "Webhook unreachable"
+    assert "Notification via hook permanently failed" in caplog.text
     assert n.run_once(10**6) == 0
 
 
@@ -98,7 +98,7 @@ def test_no_db_transaction_during_delivery(conn, settings, box):
         other = db.connect(settings.db_path)
         try:
             other.execute("PRAGMA busy_timeout=100")
-            other.execute("BEGIN IMMEDIATE")  # wirft bei gehaltener Schreibsperre
+            other.execute("BEGIN IMMEDIATE")  # raises while the write lock is held
             other.rollback()
             seen.append(True)
         finally:
@@ -119,16 +119,16 @@ def test_error_texts_only_fixed(conn, settings, box, caplog):
     add(conn, box)
 
     def boom(*a):
-        raise RuntimeError("geheim https://h.example.org/x")
+        raise RuntimeError("s3cr3t https://h.example.org/x")
 
     with caplog.at_level(logging.DEBUG):
         Notifier(settings, box, boom).run_once(0)
-    assert row(conn)["last_error"] == "Versand fehlgeschlagen"
-    assert "geheim" not in caplog.text and "h.example.org" not in caplog.text and "RuntimeError" in caplog.text
+    assert row(conn)["last_error"] == "Delivery failed"
+    assert "s3cr3t" not in caplog.text and "h.example.org" not in caplog.text and "RuntimeError" in caplog.text
     conn.execute("UPDATE alert_outbox SET status='pending', next_try=0, attempts=0")
     conn.commit()
     Notifier(settings, box, failing).run_once(0)
-    assert row(conn)["last_error"] == "Webhook nicht erreichbar"
+    assert row(conn)["last_error"] == "Webhook unreachable"
 
 
 def test_disabled_channel_marks_failed_without_delivery(conn, settings, box):
@@ -136,7 +136,7 @@ def test_disabled_channel_marks_failed_without_delivery(conn, settings, box):
     calls = []
     Notifier(settings, box, ok_deliver(calls)).run_once(0)
     r = row(conn)
-    assert calls == [] and r["status"] == "failed" and r["last_error"] == "Kanal deaktiviert"
+    assert calls == [] and r["status"] == "failed" and r["last_error"] == "Channel disabled"
 
 
 def test_undecryptable_secret_counts_as_failed_attempt(conn, settings, box):
@@ -144,7 +144,7 @@ def test_undecryptable_secret_counts_as_failed_attempt(conn, settings, box):
     calls = []
     Notifier(settings, SecretBox(generate_key()), ok_deliver(calls)).run_once(0)
     r = row(conn)
-    assert calls == [] and r["attempts"] == 1 and r["last_error"] == "Kanal-Geheimnis nicht entschlüsselbar"
+    assert calls == [] and r["attempts"] == 1 and r["last_error"] == "Channel secret cannot be decrypted"
     assert r["next_try"] == 60
 
 
@@ -229,14 +229,14 @@ def test_delivered_but_unsaved_is_saved_next_run_without_resend(conn, settings, 
 
 
 def test_broken_channel_does_not_block_others(conn, settings, box, caplog):
-    add(conn, box, name="kaputt")
-    conn.execute("UPDATE alert_channels SET secret_enc=? WHERE id=1", (box.encrypt("kein json"),))
+    add(conn, box, name="broken")
+    conn.execute("UPDATE alert_channels SET secret_enc=? WHERE id=1", (box.encrypt("no json"),))
     add(conn, box, name="gut")
     calls = []
     Notifier(settings, box, ok_deliver(calls)).run_once(0)
     rows = [dict(r) for r in conn.execute("SELECT * FROM alert_outbox ORDER BY id")]
     assert [c[0] for c in calls] == ["gut"]
-    assert rows[0]["status"] == "pending" and rows[0]["attempts"] == 1 and rows[0]["last_error"] == "Versand fehlgeschlagen"
+    assert rows[0]["status"] == "pending" and rows[0]["attempts"] == 1 and rows[0]["last_error"] == "Delivery failed"
     assert rows[1]["status"] == "sent"
 
 
@@ -250,7 +250,7 @@ def test_next_try_per_item(conn, settings, box, monkeypatch):
 
     def slow_fail(channel, secrets, event, manager_name):
         clock[0] += 100  # jeder Versuch dauert 100 s
-        raise SendError("Webhook nicht erreichbar")
+        raise SendError("Webhook unreachable")
 
     Notifier(settings, box, slow_fail).run_once(1000)
     assert [r[0] for r in conn.execute("SELECT next_try FROM alert_outbox ORDER BY id")] == [1160, 1260]

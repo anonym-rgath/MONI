@@ -1,4 +1,4 @@
-"""Zeitreihen-Speicher des Managers: Schreiben, Verdichten, Aufbewahren, Abfragen. Commit liegt beim Aufrufer."""
+"""Time series storage of the manager: writing, downsampling, retention, queries. Commit is up to the caller."""
 import json
 import logging
 import math
@@ -12,7 +12,7 @@ from ..timeutil import iso, parse_iso
 
 log = logging.getLogger(__name__)
 
-_LOOKBACK = 600  # Nachzügler im normalen Zyklus; größere Rückfüllung senkt die Wasserzeichen in write_snapshots
+_LOOKBACK = 600  # stragglers in the normal cycle; a larger backfill lowers the watermarks in write_snapshots
 _TABLES = {"raw": "samples_raw", "1m": "samples_1m", "1h": "samples_1h"}
 
 
@@ -27,14 +27,14 @@ def write_snapshots(conn: sqlite3.Connection, server_id: int, snapshots: list[di
         try:
             ts = int(parse_iso(snap["timestamp"]).timestamp())
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
-            log.warning("Snapshot ohne gültigen Zeitstempel übersprungen (Server %s)", server_id)
+            log.warning("Snapshot without a valid timestamp skipped (server %s)", server_id)
             continue
         for s in flatten(snap):
             try:
                 value = float(s.value)
             except OverflowError:
                 continue
-            # > 2**63: kein plausibler Messwert; Summen in der Verdichtung könnten sonst zu ±inf/NaN überlaufen
+            # > 2**63: no plausible measurement; sums in downsampling could otherwise overflow to ±inf/NaN
             if s.name == "moni_snapshot_timestamp_seconds" or not math.isfinite(value) or abs(value) > 2 ** 63:
                 continue
             key = (s.name, _labels_json(s.labels))
@@ -46,7 +46,7 @@ def write_snapshots(conn: sqlite3.Connection, server_id: int, snapshots: list[di
                          (ids[key], ts, value))
         newest = ts if newest is None else max(newest, ts)
         oldest = ts if oldest is None else min(oldest, ts)
-    if oldest is not None:  # Rückfüllung hinter dem Wasserzeichen: betroffene Buckets neu verdichten
+    if oldest is not None:  # backfill behind the watermark: downsample affected buckets again
         for key, size in (("rollup_1m_until", 60), ("rollup_1h_until", 3600)):
             conn.execute("UPDATE meta SET value = min(CAST(value AS INTEGER), ?) WHERE key=?", (oldest // size * size, key))
     return newest
@@ -64,7 +64,7 @@ _ROLLUPS = (
 
 
 def _rollup_sql(size: int, src: str, dst: str, agg: str) -> str:
-    # Über series treiben: Bereichszugriff per Primärschlüssel statt Vollscan (kein Index auf ts allein)
+    # drive via series: range access by primary key instead of a full scan (no index on ts alone)
     return (f"INSERT OR REPLACE INTO {dst} (series_id, ts, min, avg, max, count) "
             f"SELECT r.series_id, r.ts / {size} * {size}, {agg} FROM series s CROSS JOIN {src} r "
             f"ON r.series_id = s.id AND r.ts >= ? AND r.ts < ? GROUP BY r.series_id, r.ts / {size}")
@@ -76,7 +76,7 @@ def _prune_sql(table: str) -> str:
 
 def rollup(conn: sqlite3.Connection, now: int) -> None:
     for key, size, src, dst, agg in _ROLLUPS:
-        limit = now // size * size  # nur abgeschlossene Buckets
+        limit = now // size * size  # only completed buckets
         since = max(_until(conn, key) - _LOOKBACK, 0) // size * size
         conn.execute(_rollup_sql(size, src, dst, agg), (since, limit))
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, str(limit)))
@@ -102,7 +102,7 @@ def pick_resolution(start: int, end: int) -> str:
 
 
 def _finite(v):
-    return v if v is None or math.isfinite(v) else None  # JSON kennt kein inf/NaN
+    return v if v is None or math.isfinite(v) else None  # JSON knows no inf/NaN
 
 
 def _query(conn, server_id, metric, start, end, res, labels) -> dict:
@@ -124,15 +124,15 @@ def _query(conn, server_id, metric, start, end, res, labels) -> dict:
 def query(conn: sqlite3.Connection, server_id: int, metric: str, start: int, end: int,
           resolution: str = "auto", labels: dict[str, str] | None = None) -> dict:
     if start > end:
-        raise ValueError("Beginn liegt nach dem Ende des Zeitraums")
+        raise ValueError("Start is after the end of the time range")
     if resolution not in ("auto", *_TABLES):
-        raise ValueError("Unbekannte Auflösung (erlaubt: auto, raw, 1m, 1h)")
+        raise ValueError("Unknown resolution (allowed: auto, raw, 1m, 1h)")
     if resolution != "auto":
         return _query(conn, server_id, metric, start, end, resolution, labels)
     order = list(_TABLES)
     i = order.index(pick_resolution(start, end))
     first = None
-    # leer -> erst gröber (Rohdaten sind evtl. schon verdichtet), dann feiner (kurz nach Installation noch nicht verdichtet)
+    # empty -> coarser first (raw data may already be downsampled), then finer (shortly after installation not yet downsampled)
     for res in [order[i], *order[i + 1:], *reversed(order[:i])]:
         r = _query(conn, server_id, metric, start, end, res, labels)
         first = first or r

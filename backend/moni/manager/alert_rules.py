@@ -1,4 +1,4 @@
-"""Alarmregeln: Validierung und Speicher. Die Auswertung steht in alerting.py."""
+"""Alert rules: validation and storage. Evaluation lives in alerting.py."""
 import json
 import math
 import re
@@ -49,43 +49,43 @@ def _num(v) -> bool:
 
 
 def validate(data: dict) -> dict:
-    """Prüft und normalisiert eine Regel (ohne id und Zeitstempel). Wirft ValueError mit deutschem Text."""
+    """Checks and normalizes a rule (without id and timestamps). Raises ValueError with a fixed text."""
     name = data.get("name")
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 64 or any(not c.isprintable() for c in name):
-        raise ValueError("Name muss 1 bis 64 Zeichen lang sein")
+        raise ValueError("Name must be 1 to 64 characters long")
     if data.get("metric") not in KNOWN_METRICS:
-        raise ValueError("Unbekannte Metrik")
+        raise ValueError("Unknown metric")
     op = data.get("op")
     if op not in _OPS:
-        raise ValueError("Vergleich muss >, >=, < oder <= sein")
+        raise ValueError("Comparison must be >, >=, < or <=")
     func, window = data.get("func", "value"), data.get("window_seconds")
     if func not in ("value", "increase"):
-        raise ValueError(f"Unbekannte Funktion {func}" if isinstance(func, str) and len(func) <= 32 else "Unbekannte Funktion")
+        raise ValueError(f"Unknown function {func}" if isinstance(func, str) and len(func) <= 32 else "Unknown function")
     if (func == "increase") != (window is not None) \
             or (window is not None and not (_int(window) and 60 <= window <= 86400)):
-        raise ValueError("Fenster nur bei increase (60 bis 86400 Sekunden)")
+        raise ValueError("Window only with increase (60 to 86400 seconds)")
     warn, crit = data.get("warning"), data.get("critical")
     if warn is None and crit is None:
-        raise ValueError("Mindestens eine Schwelle angeben")
+        raise ValueError("Specify at least one threshold")
     if any(v is not None and not _num(v) for v in (warn, crit)):
-        raise ValueError("Schwellen müssen endliche Zahlen sein")
+        raise ValueError("Thresholds must be finite numbers")
     if warn is not None and crit is not None and not (warn < crit if op in (">", ">=") else warn > crit):
-        raise ValueError("Warnschwelle muss vor der kritischen Schwelle liegen")
+        raise ValueError("Warning threshold must come before the critical threshold")
     for_s = data.get("for_seconds", 0)
     if not _int(for_s) or not 0 <= for_s <= 86400:
-        raise ValueError("Dauer muss zwischen 0 und 86400 Sekunden liegen")
+        raise ValueError("Duration must be between 0 and 86400 seconds")
     keys, filt = data.get("key_labels", []), data.get("label_filter", {})
     if not isinstance(keys, (list, tuple)) or not isinstance(filt, dict):
-        raise ValueError("Labels: höchstens 5, nur [a-z_]+")
+        raise ValueError("Labels: at most 5, only [a-z_]+")
     keys = list(dict.fromkeys(keys))
     if len(filt) > 5 or any(isinstance(v, str) and len(v) > 128 for v in filt.values()):
-        raise ValueError("Label-Filter: höchstens 5 Einträge, Werte bis 128 Zeichen")
+        raise ValueError("Label filter: at most 5 entries, values up to 128 characters")
     if len(keys) > 5 or not all(isinstance(k, str) and _LABEL.fullmatch(k) for k in (*keys, *filt)) \
             or not all(isinstance(v, str) for v in filt.values()):
-        raise ValueError("Labels: höchstens 5, nur [a-z_]+")
+        raise ValueError("Labels: at most 5, only [a-z_]+")
     sid = data.get("server_id")
     if sid is not None and not _int(sid):
-        raise ValueError("Server ist ungültig")
+        raise ValueError("Server is invalid")
     return {"name": name.strip(), "metric": data["metric"], "func": func, "window_seconds": window, "op": op,
             "warning": warn, "critical": crit, "for_seconds": for_s, "key_labels": keys, "label_filter": dict(filt),
             "require_prior_ok": bool(data.get("require_prior_ok", False)), "server_id": sid,
@@ -98,7 +98,7 @@ class RuleStore:
 
     @contextmanager
     def transaction(self):
-        """Committet nur, wenn die Transaktion hier begonnen wurde; sonst entscheidet der Aufrufer."""
+        """Commits only if the transaction was started here; otherwise the caller decides."""
         if self._conn.in_transaction:
             yield
             return
@@ -115,7 +115,7 @@ class RuleStore:
 
     def _check_server(self, sid) -> None:
         if sid is not None and not self._conn.execute("SELECT 1 FROM servers WHERE id=?", (sid,)).fetchone():
-            raise ValueError("Server existiert nicht")
+            raise ValueError("Server does not exist")
 
     @staticmethod
     def _values(v: dict) -> tuple:
@@ -141,7 +141,7 @@ class RuleStore:
                 raise
             dup = True
         if dup:
-            raise Conflict("Regelname ist bereits vergeben")
+            raise Conflict("Rule name is already taken")
         return self.get(cur.lastrowid)
 
     def update(self, rule_id: int, data: dict, now: int) -> Rule | None:
@@ -157,7 +157,7 @@ class RuleStore:
                 raise
             dup = True
         if dup:
-            raise Conflict("Regelname ist bereits vergeben")
+            raise Conflict("Rule name is already taken")
         return self.get(rule_id) if cur.rowcount else None
 
     def delete(self, rule_id: int) -> bool:

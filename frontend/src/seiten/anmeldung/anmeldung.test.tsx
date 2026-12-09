@@ -110,8 +110,8 @@ describe('Login', () => {
     expect(screen.queryByRole('link', { name: /anmelden/ })).not.toBeInTheDocument()
   })
 
-  test('fehler=oidc und abgelaufen=1 zeigen ihre Hinweise', async () => {
-    const { unmount } = zeigeApp('/login?fehler=oidc')
+  test('error=oidc und abgelaufen=1 zeigen ihre Hinweise', async () => {
+    const { unmount } = zeigeApp('/login?error=oidc')
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Anmeldung über den Anbieter ist fehlgeschlagen. Versuche es erneut oder melde dich mit Passwort an.')
     unmount()
     zeigeApp('/login?abgelaufen=1')
@@ -147,7 +147,7 @@ describe('Login', () => {
 
   test('Anmeldeseite hat keine axe-Verstöße', async () => {
     server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [{ id: 'google', label: 'Google' }] })))
-    const { container } = zeigeApp('/login?fehler=oidc')
+    const { container } = zeigeApp('/login?error=oidc')
     await screen.findByRole('link', { name: 'Mit Google anmelden' })
     expect(await axe(container)).toHaveNoViolations()
   })
@@ -193,14 +193,14 @@ describe('Zweiter Faktor', () => {
     let gesendet: unknown
     server.use(http.post(`${B}/auth/login/mfa`, async ({ request }) => {
       gesendet = await request.json()
-      return problem(401, 'Anmeldung fehlgeschlagen') // fester Backend-Text für falsche Faktoren; meldet nicht ab (P6-R13)
+      return problem(401, 'Sign-in failed', 'sign_in_failed') // fester Backend-Text für falsche Faktoren; meldet nicht ab (P6-R13)
     }))
     zeigeApp('/login/zweiter-faktor')
     await user.click(await screen.findByRole('button', { name: 'Stattdessen Wiederherstellungscode verwenden' }))
     expect(screen.queryByLabelText('Code aus der Authenticator-App')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Wiederherstellungscode'), 'abcd-1234')
     await user.click(screen.getByRole('button', { name: 'Anmelden' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Anmeldung fehlgeschlagen')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in failed')
     expect(gesendet).toEqual({ code: 'abcd-1234' })
     expect(screen.getByLabelText('Wiederherstellungscode')).toHaveValue('abcd-1234')
     await user.click(screen.getByRole('button', { name: 'Stattdessen Code aus der App verwenden' }))

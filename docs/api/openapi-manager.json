@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AppearanceBody": {
+        "additionalProperties": false,
+        "properties": {
+          "appearance": {
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ],
+            "title": "Appearance",
+            "type": "string"
+          }
+        },
+        "required": [
+          "appearance"
+        ],
+        "title": "AppearanceBody",
+        "type": "object"
+      },
       "ChannelPatch": {
         "additionalProperties": false,
         "properties": {
@@ -104,25 +123,6 @@
           "code"
         ],
         "title": "CodeBody",
-        "type": "object"
-      },
-      "DarstellungBody": {
-        "additionalProperties": false,
-        "properties": {
-          "darstellung": {
-            "enum": [
-              "auto",
-              "hell",
-              "dunkel"
-            ],
-            "title": "Darstellung",
-            "type": "string"
-          }
-        },
-        "required": [
-          "darstellung"
-        ],
-        "title": "DarstellungBody",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -269,7 +269,7 @@
       },
       "NewServer": {
         "additionalProperties": false,
-        "description": "Entweder Token-Modus {name, url, token, headers?} oder mTLS {name, pairing_code, url?}.",
+        "description": "Either token mode {name, url, token, headers?} or mTLS {name, pairing_code, url?}.",
         "properties": {
           "headers": {
             "anyOf": [
@@ -776,7 +776,7 @@
       },
       "moni__auth__tokens__NewToken": {
         "additionalProperties": false,
-        "description": "Eingabe für neue Tokens; Manager-API erweitert um scope, der Agent nimmt sie unverändert (immer read).",
+        "description": "Input for new tokens; the manager API adds scope, the agent takes it unchanged (always read).",
         "properties": {
           "expires_days": {
             "anyOf": [
@@ -812,14 +812,14 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/v1/account/darstellung": {
+    "/api/v1/account/appearance": {
       "put": {
-        "operationId": "set_darstellung_api_v1_account_darstellung_put",
+        "operationId": "set_appearance_api_v1_account_appearance_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DarstellungBody"
+                "$ref": "#/components/schemas/AppearanceBody"
               }
             }
           },
@@ -840,7 +840,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Set Darstellung"
+        "summary": "Set Appearance"
       }
     },
     "/api/v1/account/password": {
@@ -1812,7 +1812,7 @@
     },
     "/api/v1/ca.crt": {
       "get": {
-        "description": "Ohne Anmeldung (D11): Fremdsysteme prüfen damit Agent-Zertifikate. Kein Geheimnis.",
+        "description": "Without sign-in (D11): external systems use it to verify agent certificates. No secret.",
         "operationId": "ca_crt_api_v1_ca_crt_get",
         "responses": {
           "200": {
@@ -1877,7 +1877,7 @@
     },
     "/api/v1/ready": {
       "get": {
-        "description": "Öffentlich, daher ohne Details: Datenbank antwortet und der Poller-Thread lebt (D7).",
+        "description": "Public, therefore without details: the database responds and the poller thread is alive (D7).",
         "operationId": "ready_api_v1_ready_get",
         "responses": {
           "200": {

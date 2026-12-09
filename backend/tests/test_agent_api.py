@@ -20,7 +20,7 @@ def test_wrong_scheme_and_garbage_are_401(client, auth):
 
 def test_snapshot_before_first_measurement_is_503(client, auth):
     r = client.get("/api/v1/snapshot", headers=auth)
-    assert r.status_code == 503 and r.json()["detail"] == "Noch keine Messung vorhanden"
+    assert r.status_code == 503 and r.json()["detail"] == "No measurement available yet"
 
 def test_snapshot_and_info(client, auth, measured):
     assert client.get("/api/v1/snapshot", headers=auth).json()["schema_version"] == 1
@@ -38,7 +38,7 @@ def test_revoked_token_401(client, auth, store, token):
     assert client.get("/api/v1/info", headers=auth).status_code == 401
 
 def test_rate_limit(client, auth, monkeypatch):
-    monkeypatch.setattr("moni.ratelimit.time", types.SimpleNamespace(time=lambda: 30.0))  # kein Fensterwechsel
+    monkeypatch.setattr("moni.ratelimit.time", types.SimpleNamespace(time=lambda: 30.0))  # no window change
     codes = [client.get("/api/v1/info", headers=auth).status_code for _ in range(6)]
     assert codes[:5] == [200] * 5 and codes[-1] == 429
     r = client.get("/api/v1/info", headers=auth)
@@ -86,11 +86,11 @@ def test_missing_scope_is_403(client, auth, monkeypatch):
     assert r.status_code == 403 and r.headers["content-type"].startswith("application/problem+json")
 
 def test_verify_exception_is_500_without_details(client, auth, monkeypatch):
-    def boom(p): raise RuntimeError("geheim-xyz")
+    def boom(p): raise RuntimeError("s3cr3t-xyz")
     monkeypatch.setattr(client.app.state.tokens, "verify", boom)
     r = client.get("/api/v1/info", headers=auth)
     assert r.status_code == 500 and r.headers["content-type"].startswith("application/problem+json")
-    assert "geheim-xyz" not in r.text
+    assert "s3cr3t-xyz" not in r.text
 
 def test_cors_preflight_allows_authorization(settings, collector):
     from dataclasses import replace
@@ -103,7 +103,7 @@ def test_cors_preflight_allows_authorization(settings, collector):
 
 
 def test_corrupt_token_file_is_401(client, auth, settings):
-    (Path(settings.data_dir) / "tokens.json").write_text("{kaputt")
+    (Path(settings.data_dir) / "tokens.json").write_text("{broken")
     assert client.get("/api/v1/info", headers=auth).status_code == 401
 
 

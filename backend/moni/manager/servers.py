@@ -1,4 +1,4 @@
-"""Server-Verwaltung des Managers. Token und Header-Werte liegen nur verschlüsselt in der DB."""
+"""Server management of the manager. Token and header values live only encrypted in the DB."""
 import json
 import logging
 import re
@@ -13,7 +13,7 @@ from ..secretbox import SecretBox
 log = logging.getLogger("moni.manager.servers")
 
 _HEADER_NAME = re.compile(r"^[A-Za-z0-9-]+$")
-# Steuern Verbindung/Rahmung der Anfrage; als eigener Header würden sie Request Smuggling oder Proxy-Missbrauch erlauben
+# control the connection/framing of the request; as a custom header they would allow request smuggling or proxy abuse
 _FORBIDDEN_HEADERS = {"content-length", "transfer-encoding", "connection", "upgrade", "proxy-authorization", "te",
                       "trailer", "keep-alive"}
 _UNREACHABLE_AFTER = 3
@@ -21,7 +21,7 @@ _UNREACHABLE_AFTER = 3
 
 @dataclass(frozen=True)
 class Server:
-    """Bewusst ohne Token und Header-Werte, damit repr() und API-Ausgaben sicher sind."""
+    """Deliberately without token and header values, so repr() and API output are safe."""
     id: int
     name: str
     url: str | None
@@ -34,9 +34,9 @@ class Server:
     last_seen: int | None
     last_ts: int | None
     created_at: int
-    security: str  # "token" oder "mtls" (D5)
-    cert_not_after: int | None  # nur mtls: Ablauf des Agent-Zertifikats (Unix-Sekunden)
-    muted_until: int | None  # Alarme stumm bis (Unix-Sekunden, D5)
+    security: str  # "token" or "mtls" (D5)
+    cert_not_after: int | None  # mtls only: expiry of the agent certificate (Unix seconds)
+    muted_until: int | None  # alerts muted until (Unix seconds, D5)
 
 
 def _server(r: sqlite3.Row) -> Server:
@@ -50,34 +50,34 @@ def _visible_ascii(value: str, allow_space: bool = False) -> bool:
 
 
 def _check_secret(value, what: str, allow_space: bool = False) -> None:
-    """Token und Header-Werte gehen in HTTP-Header: sichtbares ASCII. Fehlermeldungen nennen nie den Wert."""
+    """Token and header values go into HTTP headers: visible ASCII. Error messages never name the value."""
     if not isinstance(value, str) or not value:
-        raise ValueError(f"{what} darf nicht leer sein")
-    if not _visible_ascii(value, allow_space):  # deckt auch Surrogate, Steuerzeichen und Nicht-ASCII ab
-        raise ValueError(f"{what} enthält ungültige Zeichen")
+        raise ValueError(f"{what} must not be empty")
+    if not _visible_ascii(value, allow_space):  # also covers surrogates, control characters and non-ASCII
+        raise ValueError(f"{what} contains invalid characters")
 
 
 def _check_url(url) -> None:
-    if not isinstance(url, str) or not _visible_ascii(url):  # urlsplit würde Tab/CR/LF stillschweigend entfernen
-        raise ValueError("URL ist ungültig (nur sichtbares ASCII ohne Leerzeichen erlaubt)")
+    if not isinstance(url, str) or not _visible_ascii(url):  # urlsplit would silently remove tab/CR/LF
+        raise ValueError("URL is invalid (only visible ASCII without spaces allowed)")
     try:
         u = urlsplit(url)
         host, _ = u.hostname, u.port
     except ValueError:
-        raise ValueError("URL ist ungültig") from None
+        raise ValueError("URL is invalid") from None
     if u.scheme not in ("http", "https") or not host:
-        raise ValueError("URL muss mit http:// oder https:// beginnen und einen Host enthalten")
+        raise ValueError("URL must start with http:// or https:// and contain a host")
     if "@" in u.netloc:
-        raise ValueError("URL darf keine Zugangsdaten enthalten")
-    if "?" in url or "#" in url:  # auch leere: der Poller hängt die API-Pfade an
-        raise ValueError("URL darf keine Query oder Fragment (? oder #) enthalten")
+        raise ValueError("URL must not contain credentials")
+    if "?" in url or "#" in url:  # empty ones too: the poller appends the API paths
+        raise ValueError("URL must not contain a query or fragment (? or #)")
 
 
 def _check_name(name) -> None:
     if not isinstance(name, str) or not name.strip() or len(name) > 64:
-        raise ValueError("Name muss 1 bis 64 Zeichen lang sein")
+        raise ValueError("Name must be 1 to 64 characters long")
     if any(not c.isprintable() for c in name):
-        raise ValueError("Name enthält ungültige Zeichen")
+        raise ValueError("Name contains invalid characters")
 
 
 class ServerStore:
@@ -87,11 +87,11 @@ class ServerStore:
 
     @contextmanager
     def _tx(self, immediate: bool = False):
-        """Committet nur, wenn die Transaktion hier begonnen wurde; sonst entscheidet der Aufrufer (Poller-Zyklus)."""
+        """Commits only if the transaction was started here; otherwise the caller decides (poller cycle)."""
         if self._conn.in_transaction:
             yield
             return
-        if immediate:  # Schreibsperre vor dem SELECT, damit Prüfen und Einfügen atomar sind
+        if immediate:  # write lock before the SELECT, so checking and inserting are atomic
             self._conn.execute("BEGIN IMMEDIATE")
         with self._conn:
             yield
@@ -110,7 +110,7 @@ class ServerStore:
                     self._conn.execute("UPDATE servers SET name=? WHERE id=?", (name, r["id"]))
                     r = self._row(r["id"])
             except sqlite3.IntegrityError:
-                raise ValueError("Name ist bereits vergeben") from None
+                raise ValueError("Name is already taken") from None
             return _server(r)
 
     def add(self, name: str, url: str, token: str, headers: dict[str, str] | None = None) -> Server:
@@ -120,12 +120,12 @@ class ServerStore:
         headers = dict(headers or {})
         for k, v in headers.items():
             if not isinstance(k, str) or not _HEADER_NAME.match(k):
-                raise ValueError("Header-Name darf nur Buchstaben, Ziffern und Bindestriche enthalten")
+                raise ValueError("Header name may only contain letters, digits and hyphens")
             if k.lower() == "authorization":
-                raise ValueError("Der Header Authorization ist reserviert (Agent-Token)")
+                raise ValueError("The Authorization header is reserved (agent token)")
             if k.lower() in _FORBIDDEN_HEADERS:
-                raise ValueError(f"Der Header {k} ist nicht erlaubt (steuert die Verbindung)")
-            _check_secret(v, f"Wert des Headers {k}", allow_space=True)
+                raise ValueError(f"The header {k} is not allowed (controls the connection)")
+            _check_secret(v, f"Value of header {k}", allow_space=True)
         try:
             with self._tx():
                 cur = self._conn.execute(
@@ -133,22 +133,22 @@ class ServerStore:
                     "VALUES (?, ?, ?, ?, ?, strftime('%s','now'))",
                     (name, url, self._box.encrypt(token), self._box.encrypt(json.dumps(headers)), json.dumps(list(headers))))
         except sqlite3.IntegrityError:
-            raise ValueError("Name ist bereits vergeben") from None
-        log.warning("Server %s ohne mTLS angelegt (schwächere Variante, nur hinter vertrauenswürdigem Proxy)", name)
+            raise ValueError("Name is already taken") from None
+        log.warning("Server %s added without mTLS (weaker variant, only behind a trusted proxy)", name)
         return _server(self._row(cur.lastrowid))
 
     def check_mtls(self, name: str, url: str) -> None:
-        """Alles prüfen, was vor der Kopplung geht: danach ist der Agent gekoppelt und braucht diesen Eintrag."""
+        """Check everything that can be checked before pairing: afterwards the agent is paired and needs this entry."""
         _check_name(name)
         _check_url(url)
         u = urlsplit(url)
         if u.scheme != "https":
-            raise ValueError("mTLS braucht eine https://-URL")
-        if u.path not in ("", "/"):  # Kopplung und Erneuerung sprechen den Agent unter /api/v1 direkt an
-            raise ValueError("URL darf für gekoppelte Server keinen Pfad haben")
+            raise ValueError("mTLS requires an https:// URL")
+        if u.path not in ("", "/"):  # pairing and renewal address the agent directly under /api/v1
+            raise ValueError("URL must not have a path for paired servers")
         pki.san_for_host(u.hostname)
         if self._conn.execute("SELECT 1 FROM servers WHERE name=?", (name,)).fetchone():
-            raise ValueError("Name ist bereits vergeben")
+            raise ValueError("Name is already taken")
 
     def add_mtls(self, name: str, url: str, cert_not_after: int) -> Server:
         self.check_mtls(name, url)
@@ -158,7 +158,7 @@ class ServerStore:
                     "INSERT INTO servers (name, url, security, cert_not_after, created_at) "
                     "VALUES (?, ?, 'mtls', ?, strftime('%s','now'))", (name, url, cert_not_after))
         except sqlite3.IntegrityError:
-            raise ValueError("Name ist bereits vergeben") from None
+            raise ValueError("Name is already taken") from None
         return _server(self._row(cur.lastrowid))
 
     def list(self) -> list[Server]:
@@ -173,7 +173,7 @@ class ServerStore:
             if self._conn.execute("DELETE FROM servers WHERE id=? AND is_local=0", (server_id,)).rowcount:
                 return True
         if self._row(server_id) is not None:
-            raise ValueError("Der lokale Server kann nicht gelöscht werden")
+            raise ValueError("The local server cannot be deleted")
         return False
 
     def set_enabled(self, server_id: int, enabled: bool) -> bool:
@@ -187,7 +187,7 @@ class ServerStore:
     def credentials(self, server_id: int) -> tuple[str, dict[str, str]]:
         r = self._row(server_id)
         if r is None or r["token_enc"] is None:
-            raise ValueError("Keine Zugangsdaten für diesen Server")
+            raise ValueError("No credentials for this server")
         return self._box.decrypt(r["token_enc"]), json.loads(self._box.decrypt(r["headers_enc"]))
 
     def record_success(self, server_id: int, now: int, last_ts: int, snapshot_json: str | None, info_json: str | None) -> None:
@@ -197,7 +197,7 @@ class ServerStore:
             "last_snapshot=COALESCE(?, last_snapshot), "
                 "agent_info=COALESCE(?, agent_info) WHERE id=?", (now, last_ts, snapshot_json, info_json, server_id))
 
-    # `now` ist noch ungenutzt (Signatur laut Plan; reserviert für einen Fehlerzeitstempel).
+    # `now` is still unused (signature per plan; reserved for an error timestamp).
     def record_failure(self, server_id: int, now: int, error: str, fatal: bool = False) -> str:
         with self._tx():
             self._conn.execute(
@@ -206,7 +206,7 @@ class ServerStore:
                 (error, int(fatal), _UNREACHABLE_AFTER, server_id))
             r = self._row(server_id)
         if r is None:
-            raise ValueError("Server nicht gefunden")
+            raise ValueError("Server not found")
         return r["status"]
 
     def reencrypt_all(self) -> int:

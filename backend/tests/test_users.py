@@ -18,21 +18,21 @@ def users(tmp_path):
 
 
 def test_create_local_and_no_secrets_in_repr(users):
-    u = users.create(" Admin@Example.org ", "Ada", "admin", "local", password="ein-langes-passwort")
+    u = users.create(" Admin@Example.org ", "Ada", "admin", "local", password="a-long-password")
     assert u.email == "admin@example.org" and u.totp_enabled is False and u.oidc_bound is False
-    assert "argon2" not in repr(u) and users.check_password(u.id, "ein-langes-passwort")
-    assert not users.check_password(u.id, "falsches-passwort") and not users.check_password(u.id, "\ud800")
+    assert "argon2" not in repr(u) and users.check_password(u.id, "a-long-password")
+    assert not users.check_password(u.id, "wrong-password") and not users.check_password(u.id, "\ud800")
 
 
 def test_duplicate_email_conflict(users):
     users.create("a@b.de", "", "admin", "local", password=PW)
-    with pytest.raises(Conflict, match="bereits vergeben"):
+    with pytest.raises(Conflict, match="already taken"):
         users.create("A@B.DE", "", "viewer", "local", password="y" * 12)
 
 
 @pytest.mark.parametrize("email", ["", "kein-at", "a@b", "a b@c.de", "a@b.de\n", "x" * 250 + "@b.de"])
 def test_invalid_email(users, email):
-    with pytest.raises(ValueError, match="E-Mail"):
+    with pytest.raises(ValueError, match="email"):
         users.create(email, "", "viewer", "local", password=PW)
 
 
@@ -46,9 +46,9 @@ def test_oidc_has_no_password(users):
 
 
 def test_create_validates_password_and_name(users):
-    with pytest.raises(ValueError, match="mindestens"):
+    with pytest.raises(ValueError, match="at least"):
         users.create("a@b.de", "", "viewer", "local", password="kurz")
-    with pytest.raises(ValueError, match="Passwort enthält ungültige Zeichen"):
+    with pytest.raises(ValueError, match="Password contains invalid characters"):
         users.create("a@b.de", "", "viewer", "local", password="\ud800" * 12)
     for name in ("x" * 101, "a\nb"):
         with pytest.raises(ValueError, match="Name"):
@@ -67,12 +67,12 @@ def test_set_password(users):
 def test_last_admin_protected(users):
     a = users.create("a@b.de", "", "admin", "local", password=PW)
     for op in (lambda: users.delete(a.id), lambda: users.update(a.id, role="viewer"), lambda: users.update(a.id, disabled=True)):
-        with pytest.raises(Conflict, match="letzte aktive Admin"):
+        with pytest.raises(Conflict, match="last active admin"):
             op()
     assert users.update(a.id, name="Ada").name == "Ada"
     b = users.create("b@b.de", "", "admin", "local", password=PW)
     users.update(b.id, disabled=True)
-    with pytest.raises(Conflict):        # b ist deaktiviert, zählt nicht
+    with pytest.raises(Conflict):        # b is disabled, does not count
         users.delete(a.id)
     users.update(b.id, disabled=False)
     assert users.delete(a.id) is True and users.delete(a.id) is False
@@ -107,7 +107,7 @@ def test_totp_enrolment_and_second_factor(users):
     assert users.verify_second_factor(u.id, code_at(secret, t), t) is None          # derselbe Schritt: Replay
     assert users.verify_second_factor(u.id, code_at(secret, t + 30), t + 30) == "totp"
     assert users.verify_second_factor(u.id, codes[0].upper(), t) == "recovery"
-    assert users.verify_second_factor(u.id, codes[0], t) is None                    # nur einmal
+    assert users.verify_second_factor(u.id, codes[0], t) is None                    # only once
     assert users.verify_second_factor(u.id, "\ud800" * 10, t) is None
     row = users._conn.execute("SELECT totp_enc FROM users").fetchone()[0]
     assert secret not in row
@@ -153,7 +153,7 @@ def test_oidc_binding(users):
     assert users.by_oidc("https://idp", "sub2") is None
     with pytest.raises(Conflict):
         users.bind_oidc(other.id, "https://idp", "sub1")
-    assert users.by_email(" O@B.de ").id == o.id and users.by_email("kaputt") is None
+    assert users.by_email(" O@B.de ").id == o.id and users.by_email("broken") is None
 
 
 def test_reencrypt_all_users(tmp_path):
@@ -162,7 +162,7 @@ def test_reencrypt_all_users(tmp_path):
     old, new = generate_key(), generate_key()
     st = UserStore(conn, SecretBox(old))
     u = st.create("a@b.de", "", "admin", "local", password=PW)
-    st.create("b@b.de", "", "viewer", "local", password=PW)           # ohne TOTP: wird nicht gezählt
+    st.create("b@b.de", "", "viewer", "local", password=PW)           # without TOTP: not counted
     secret, _ = st.begin_totp(u.id)
     t = 1_800_000_000
     st.confirm_totp(u.id, code_at(secret, t), t)
@@ -183,11 +183,11 @@ def test_migration_v2_on_v1_db_keeps_servers(tmp_path, monkeypatch):
     c = db.connect(p)
     c.execute("INSERT INTO servers (id, name, created_at) VALUES (1, 'alt', 0)"); c.commit(); c.close()
     monkeypatch.undo()
-    assert db.migrate(p) == 8
+    assert db.migrate(p) == 9
     c = db.connect(p)
     assert c.execute("SELECT name FROM servers").fetchone()[0] == "alt"
     assert c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
-    assert c.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 9
     c.close()
 
 
@@ -202,7 +202,7 @@ def test_email_check_is_linear():
     import time
     from moni.auth.users import normalize_email
     t = time.perf_counter()
-    for bad in ("a@" + "!" * 250, "a@" + "!." * 120 + " x"):  # ohne Punkt in der Domain / mit Leerzeichen
+    for bad in ("a@" + "!" * 250, "a@" + "!." * 120 + " x"):  # without a dot in the domain / with a space
         with pytest.raises(ValueError):
             normalize_email(bad)
     assert time.perf_counter() - t < 0.05

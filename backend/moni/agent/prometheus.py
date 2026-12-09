@@ -1,4 +1,4 @@
-"""Prometheus-Textformat 0.0.4, handgeschrieben. Fehlende/None-Werte werden ausgelassen."""
+"""Prometheus text format 0.0.4, handwritten. Missing/None values are omitted."""
 from moni.metrics_model import HELP, flatten
 
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
@@ -18,7 +18,7 @@ def family(name: str, help_: str, kind: str, samples: list[str]) -> list[str]:
 
 
 def build_info(role: str, version: str) -> list[str]:
-    return family("moni_build_info", "Bauinformation von Moni, Wert immer 1", "gauge",
+    return family("moni_build_info", "Moni build information, value always 1", "gauge",
                   [sample("moni_build_info", [("role", role), ("version", version)], 1)])
 
 

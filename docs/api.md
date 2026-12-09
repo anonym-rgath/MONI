@@ -47,11 +47,56 @@ und liefert nur `ok`.
 Alle Fehler folgen RFC 9457 (`Content-Type: application/problem+json`):
 
 ```json
-{"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "…"}
+{"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "…", "code": "sign_in_failed"}
 ```
 
-`detail` ist ein deutscher Text ohne Geheimnisse. Typische Status: 401 (keine oder ungültige Anmeldung),
-403 (Scope reicht nicht), 422 (ungültige Parameter), 429 (Rate-Limit, `MONI_RATE_LIMIT_PER_MINUTE`), 503 (nicht bereit).
+`detail` ist ein englischer Text ohne Geheimnisse und kann sich ändern. Clients werten `code` aus: Der Code ist stabil.
+Fehler, die FastAPI selbst erzeugt (z. B. 404 für unbekannte Pfade, 405), haben kein Feld `code`.
+
+| Code | Status | Bedeutung |
+|------|--------|-----------|
+| `agent_already_paired` | 409 | Agent ist schon gekoppelt |
+| `agent_token_not_found` | 404 | Agent-Token unbekannt |
+| `agent_unreachable` | 502 | Agent nicht erreichbar |
+| `body_too_large` | 413 | Anfrage zu groß |
+| `browser_session_only` | 400 | Nur mit Browser-Sitzung möglich |
+| `certificate_mismatch` | 422 | Zertifikat passt nicht zum Schlüssel |
+| `channel_not_found` | 404 | Alarmkanal unbekannt |
+| `conflict` | 409 | Konflikt, z. B. Name oder E-Mail schon vergeben (`detail` nennt ihn) |
+| `csrf_invalid` | 403 | CSRF-Token fehlt oder ist ungültig |
+| `database_busy` | 503 | Datenbank gerade belegt, erneut versuchen |
+| `internal_error` | 500 | Interner Fehler |
+| `invalid_input` | 422 | Wert ungültig (`detail` nennt den Grund) |
+| `invalid_label` | 422 | Parameter `label` nicht in der Form `key:value` |
+| `invalid_mute` | 422 | Stummschaltung nicht in der Zukunft oder länger als 30 Tage |
+| `invalid_parameters` | 422 | Parameter fehlen oder passen nicht zum Schema |
+| `invalid_time` | 422 | Zeitpunkt kein ISO-8601-Zeitstempel mit Zeitzone |
+| `local_account_only` | 400/422 | Nur für lokale Konten |
+| `manager_certificates_unreadable` | 500 | Zertifikate des Managers nicht lesbar |
+| `manager_only` | 403 | Nur für den Manager |
+| `no_fields` | 422 | Kein Feld zum Ändern angegeben |
+| `no_measurement` | 503 | Noch keine Messung vorhanden |
+| `no_snapshot` | 404 | Noch kein Snapshot vorhanden |
+| `not_ready` | 503 | Noch nicht bereit |
+| `not_signed_in` | 401 | Nicht angemeldet |
+| `oidc_consumer_issuer` | 422 | Microsoft: mandantenspezifische Issuer-URL nötig |
+| `paired_only` | 422 | Nur für gekoppelte Server |
+| `pairing_failed` | 409/500/502/504 | Kopplung fehlgeschlagen (`detail` nennt den Grund) |
+| `pairing_token_invalid` | 401 | Kopplungs-Token ungültig (Agent und `POST /api/v1/servers`) |
+| `permission_denied` | 403 | Rolle reicht nicht |
+| `provider_not_found` | 404 | Anmeldeanbieter unbekannt |
+| `provider_unreachable` | 422 | Anmeldeanbieter nicht erreichbar |
+| `rate_limited` | 429 | Zu viele Anfragen oder Fehlversuche (`Retry-After`) |
+| `rule_not_found` | 404 | Alarmregel unbekannt |
+| `scope_missing` | 403 | Token hat den nötigen Scope nicht |
+| `server_not_found` | 404 | Server unbekannt |
+| `setup_complete` | 409 | Ersteinrichtung schon abgeschlossen |
+| `setup_token_invalid` | 403 | Setup-Token ungültig |
+| `sign_in_failed` | 401 | Anmeldung fehlgeschlagen |
+| `token_invalid` | 401 | Token fehlt oder ist ungültig |
+| `token_not_found` | 404 | Token unbekannt |
+| `token_or_pairing_code` | 422 | Entweder `token` oder `pairing_code` angeben |
+| `user_not_found` | 404 | Benutzer unbekannt |
 
 ## Metriken und Readiness
 

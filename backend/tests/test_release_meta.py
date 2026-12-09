@@ -7,7 +7,7 @@ REPO = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("check_version", REPO / "scripts" / "ci" / "check_version.py")
 check_version = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_version)
-# Aktuelle Version aus der Quelle, damit die Tests jeden Versionssprung (auch Vorabversionen) überstehen
+# current version from the source, so the tests survive every version bump (pre-releases too)
 V = re.search(r'__version__ = "([^"]+)"', (REPO / "backend/moni/__init__.py").read_text(encoding="utf-8")).group(1)
 
 
@@ -48,7 +48,7 @@ def test_changelog_top_section_is_version():
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
     sections = re.split(r"(?m)^## \[", text)
     assert sections[1].startswith(f"{V}]")
-    # D1: Der Abschnitt 2.0.0 nennt die Breaking Changes gegenüber 1.x
+    # D1: the 2.0.0 section names the breaking changes compared with 1.x
     v200 = next(s for s in sections if s.startswith("2.0.0]"))
     assert "### Breaking Changes" in v200 and "/api/metrics" in v200
 

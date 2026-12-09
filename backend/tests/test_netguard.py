@@ -19,7 +19,7 @@ def _reset(monkeypatch):
 
 @pytest.fixture
 def connects(monkeypatch):
-    """Jeder Verbindungsversuch wird notiert und scheitert sofort; gesperrte Ziele dürfen hier nie auftauchen."""
+    """Every connection attempt is recorded and fails immediately; blocked targets must never show up here."""
     seen = []
 
     def spy(self, addr):
@@ -56,13 +56,13 @@ def test_hostname_resolving_to_metadata_is_blocked(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", lambda *a, **kw: calls.append(a))
     with pytest.raises(netguard.Blocked):
         netguard.create_connection(("metadata.example.org", 80), 1)
-    assert calls == []  # nie verbunden
+    assert calls == []  # never connected
 
 
 def test_agent_client_blocked(connects):
     with pytest.raises(AgentError) as ei:
         AgentClient("http://169.254.169.254", "TOKEN", {}, 2).get("/api/v1/info")
-    assert ei.value.message == "Agent nicht erreichbar"
+    assert ei.value.message == "Agent unreachable"
     with pytest.raises(AgentError):
         AgentClient("https://[fe80::1]:9810", "TOKEN", {}, 2).get("/api/v1/info")
     assert connects == []
@@ -71,7 +71,7 @@ def test_agent_client_blocked(connects):
 def test_webhook_blocked(connects):
     with pytest.raises(SendError) as ei:
         send_webhook("http://169.254.169.254/latest/meta-data/", {"a": 1}, None, timeout=2)
-    assert str(ei.value) == "Webhook nicht erreichbar" and connects == []
+    assert str(ei.value) == "Webhook unreachable" and connects == []
 
 
 def test_webhook_private_blocked_with_switch(monkeypatch, connects):
@@ -82,7 +82,7 @@ def test_webhook_private_blocked_with_switch(monkeypatch, connects):
     monkeypatch.setattr(netguard, "allow_private", True)
     with pytest.raises(SendError):
         send_webhook("http://127.0.0.1:9/hook", {"a": 1}, None, timeout=2)
-    assert connects == ["127.0.0.1"]  # Standard: privates Ziel wird versucht
+    assert connects == ["127.0.0.1"]  # default: a private target is tried
 
 
 @pytest.mark.parametrize("security", ["starttls", "tls"])
@@ -91,13 +91,13 @@ def test_smtp_blocked(security, connects):
            "from_addr": "moni@example.org", "to": ["a@example.org"]}
     with pytest.raises(SendError) as ei:
         send_email(cfg, None, "S", "T", timeout=2)
-    assert str(ei.value) == "SMTP-Server nicht erreichbar" and connects == []
+    assert str(ei.value) == "SMTP server unreachable" and connects == []
 
 
 def test_oidc_blocked(connects):
     with pytest.raises(oidc.OidcError) as ei:
         oidc._http("GET", "https://169.254.169.254/.well-known/openid-configuration")
-    assert str(ei.value) == "OIDC-Anbieter nicht erreichbar" and connects == []
+    assert str(ei.value) == "OIDC provider unreachable" and connects == []
 
 
 def test_setting_default_and_switch():

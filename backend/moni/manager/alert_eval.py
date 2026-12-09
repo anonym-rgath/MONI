@@ -1,10 +1,10 @@
-"""Reiner Zustandsautomat für Alarmregeln (kein DB-, kein Netzwerkzugriff).
+"""Pure state machine for alert rules (no DB, no network access).
 
-evaluate liefert genau eine Transition je Schlüssel aus values und current, auch unveränderte.
-Transition.instance None heißt: Instanz löschen. Ein Schlüssel im Zustand ok ohne Gedächtnis wird als None
-zurückgegeben (nichts zu speichern); nur bei require_prior_ok bleibt die ok-Instanz mit seen_ok erhalten.
-last_notified setzt evaluate nie selbst, es wird unverändert durchgereicht (neuer Vorfall: None).
-resolved-Transitions mit instance None tragen keinen Benachrichtigungsstand: Aufrufer lesen current[key].
+evaluate returns exactly one transition per key from values and current, including unchanged ones.
+Transition.instance None means: delete the instance. A key in state ok without memory is returned as None
+(nothing to store); only with require_prior_ok does the ok instance with seen_ok remain.
+evaluate never sets last_notified itself, it is passed through unchanged (new incident: None).
+resolved transitions with instance None carry no notification state: callers read current[key].
 """
 import json
 import operator
@@ -40,7 +40,7 @@ class Transition:
 
 
 def instance_key(labels: dict[str, str], key_labels: tuple[str, ...]) -> str:
-    # Fehlendes Label zählt als "" im Schlüssel.
+    # a missing label counts as "" in the key.
     return json.dumps({k: labels.get(k, "") for k in key_labels}, sort_keys=True, separators=(",", ":"))
 
 
@@ -53,7 +53,7 @@ def breach(rule: Rule, value: float) -> tuple[str | None, float | None]:
 
 
 def increase(points: list[tuple[int, float]]) -> float:
-    """Wie Prometheus: bei Zähler-Reset (Punkt kleiner als der vorige) zählt der neue Wert als Zuwachs ab 0."""
+    """Like Prometheus: on a counter reset (point smaller than the previous one) the new value counts as an increase from 0."""
     return sum(b[1] - a[1] if b[1] >= a[1] else b[1] for a, b in zip(points, points[1:]))
 
 
@@ -110,7 +110,7 @@ def _one(rule: Rule, key: str, v: float, cur: Instance | None, now: int, remind_
 
 def evaluate(rule: Rule, values: dict[str, float] | None, current: dict[str, Instance], now: int,
              remind_seconds: int) -> list[Transition]:
-    if values is None:  # eingefroren (D2): nur Erinnerungen
+    if values is None:  # frozen (D2): reminders only
         return [_reminder(rule, c, now, remind_seconds) for c in current.values()]
     out = [_one(rule, k, v, current.get(k), now, remind_seconds) for k, v in values.items()]
     for k, c in current.items():

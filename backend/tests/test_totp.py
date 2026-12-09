@@ -11,7 +11,7 @@ def test_match_window_and_replay():
     step = totp.match_step(s, code_at(s, t - 30), t, None)
     assert step == t // 30 - 1
     assert totp.match_step(s, code_at(s, t - 30), t, step) is None          # Wiederverwendung
-    assert totp.match_step(s, code_at(s, t - 90), t, None) is None          # außerhalb ±1
+    assert totp.match_step(s, code_at(s, t - 90), t, None) is None          # outside ±1
     assert totp.match_step(s, " " + code_at(s, t)[:3] + " " + code_at(s, t)[3:], t, None) == t // 30
 
 

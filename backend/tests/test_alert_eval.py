@@ -96,7 +96,7 @@ def test_require_prior_ok():
     seen = evaluate(r, {K: 1}, {}, 0, 0)[0].instance
     assert seen.seen_ok and seen.state == "ok"
     assert evaluate(r, {K: 0}, {K: seen}, 15, 0)[0].event == "firing"
-    # nach Behebung bleibt seen_ok erhalten
+    # after resolution seen_ok stays
     f = evaluate(r, {K: 0}, {K: seen}, 15, 0)[0].instance
     back = evaluate(r, {K: 1}, {K: f}, 30, 0)[0]
     assert back.event == "resolved" and back.instance.state == "ok" and back.instance.seen_ok
@@ -148,7 +148,7 @@ def test_new_incident_does_not_inherit_last_notified():
     r = rule(op="<", critical=1, require_prior_ok=True, for_seconds=0)
     seen = evaluate(r, {K: 1}, {}, 0, 600)[0].instance
     f = evaluate(r, {K: 0}, {K: seen}, 10, 600)[0].instance
-    f = replace(f, last_notified=10)  # wie Task 3 nach dem Versand
+    f = replace(f, last_notified=10)  # like task 3 after sending
     ok = evaluate(r, {K: 1}, {K: f}, 20, 600)[0]
     assert ok.event == "resolved" and ok.instance.last_notified is None
     again = evaluate(r, {K: 0}, {K: ok.instance}, 5000, 600)[0]

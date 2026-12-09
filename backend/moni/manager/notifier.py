@@ -1,4 +1,4 @@
-"""Zustellung der Outbox (D6): eigener Thread, Wiederholungen, nie Netzwerk bei offener DB-Transaktion."""
+"""Delivery of the outbox (D6): own thread, retries, never network with an open DB transaction."""
 import logging
 import threading
 import time
@@ -21,12 +21,12 @@ class Notifier:
         self._settings, self._box, self._deliver, self._interval = settings, box, deliver, interval
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        # zugestellt, Ergebnis aber nicht gespeichert: im nächsten Lauf ohne Neuversand speichern (D6, P5-R19)
-        # shortcut: nur im Speicher, ein Neustart dazwischen sendet einmal doppelt; reicht für den seltenen DB-Fehler
+        # delivered, but the result not stored: store it in the next run without resending (D6, P5-R19)
+        # shortcut: in memory only, a restart in between sends once twice; good enough for the rare DB error
         self._unsaved: list[dict] = []
 
     def _read(self, now: int) -> tuple[list[dict], str]:
-        """Eigene Verbindung, am Ende geschlossen: beim Versand hält niemand eine Transaktion."""
+        """Own connection, closed at the end: nobody holds a transaction during delivery."""
         conn = db.connect(self._settings.db_path)
         try:
             r = conn.execute("SELECT name FROM servers WHERE is_local=1").fetchone()
@@ -42,35 +42,35 @@ class Notifier:
                     if item["channel"] and item["channel"].enabled:
                         item["secrets"] = store.secrets(x["channel_id"])
                 except SecretError:
-                    item["error"] = "Kanal-Geheimnis nicht entschlüsselbar"
-                except Exception as e:  # ein defekter Kanal darf die übrigen nicht blockieren
-                    log.error("Kanal nicht ladbar (%s)", type(e).__name__)
-                    item["error"] = "Versand fehlgeschlagen"
+                    item["error"] = "Channel secret cannot be decrypted"
+                except Exception as e:  # one broken channel must not block the others
+                    log.error("Channel cannot be loaded (%s)", type(e).__name__)
+                    item["error"] = "Delivery failed"
                 items.append(item)
             return items, (r["name"] if r else "moni")
         finally:
             conn.close()
 
     def _send(self, item: dict, manager_name: str) -> None:
-        """Setzt item['error'] auf einen festen Text oder lässt es None (Erfolg)."""
+        """Sets item['error'] to a fixed text or leaves it None (success)."""
         ch = item["channel"]
         if item["error"] or ch is None:
             return
         if not ch.enabled:
-            item["error"], item["final"] = "Kanal deaktiviert", True  # ohne Versuch, daher kein attempts+1
+            item["error"], item["final"] = "Channel disabled", True  # without an attempt, hence no attempts+1
             return
         try:
             self._deliver(ch, item["secrets"], item["event"], manager_name)
         except SendError as e:
             item["error"] = alert_channels.error_text(e)
         except Exception as e:
-            log.error("Versand fehlgeschlagen (%s)", type(e).__name__)  # nie Text: kann URL oder Antwort enthalten
-            item["error"] = "Versand fehlgeschlagen"
+            log.error("Delivery failed (%s)", type(e).__name__)  # never text: it can contain URL or response
+            item["error"] = "Delivery failed"
 
     def _persist(self, it: dict, now: int) -> None:
-        """Ergebnis eines Eintrags sofort festhalten, damit ein Abbruch nichts doppelt sendet."""
+        """Record the result of an entry immediately, so an abort sends nothing twice."""
         if it["channel"] is None and not it["error"]:
-            return  # Kanal inzwischen gelöscht (Cascade entfernt den Eintrag)
+            return  # channel deleted meanwhile (cascade removes the entry)
         if it["error"] is None:
             sql, args = "status='sent', last_error=NULL", ()
         elif it.get("final"):
@@ -79,7 +79,7 @@ class Notifier:
             n = it["attempts"] + 1
             if n >= MAX_ATTEMPTS:
                 sql, args = "attempts=?, status='failed', last_error=?", (n, it["error"])
-                log.warning("Benachrichtigung über %s endgültig fehlgeschlagen", it["cname"])
+                log.warning("Notification via %s permanently failed", it["cname"])
             else:
                 sql, args = "attempts=?, last_error=?, next_try=?", (n, it["error"], now + RETRY[min(n - 1, 3)])
         conn = db.connect(self._settings.db_path)
@@ -95,20 +95,20 @@ class Notifier:
         while self._unsaved:
             try:
                 self._persist(self._unsaved[0], now)
-            except Exception as e:  # noch pending: nicht lesen, sonst ginge er erneut raus
-                log.error("Ergebnis der Benachrichtigung nicht gespeichert (%s)", type(e).__name__)
+            except Exception as e:  # still pending: do not read, otherwise it would go out again
+                log.error("Notification result not stored (%s)", type(e).__name__)
                 return done
             self._unsaved.pop(0)
             done += 1
         items, manager_name = self._read(now)
         for item in items:
             if self._stop.is_set():
-                break  # Rest bleibt pending
+                break  # the rest stays pending
             self._send(item, manager_name)
-            try:  # Backoff zählt ab dem Versuch dieses Eintrags, nicht ab Batch-Beginn
+            try:  # backoff counts from the attempt of this entry, not from the start of the batch
                 self._persist(item, now + int(time.monotonic() - t0))
-            except Exception as e:  # ohne Festhalten nicht weitersenden
-                log.error("Ergebnis der Benachrichtigung nicht gespeichert (%s)", type(e).__name__)
+            except Exception as e:  # do not keep sending without recording
+                log.error("Notification result not stored (%s)", type(e).__name__)
                 if item["error"] is None and item["channel"] is not None:
                     self._unsaved.append({**item, "secrets": None})
                 break
@@ -120,7 +120,7 @@ class Notifier:
             try:
                 self.run_once(int(time.time()))
             except Exception as e:
-                log.error("Benachrichtigungslauf fehlgeschlagen (%s)", type(e).__name__)
+                log.error("Notification run failed (%s)", type(e).__name__)
             self._stop.wait(self._interval)
 
     def start(self) -> None:

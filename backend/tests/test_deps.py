@@ -12,15 +12,15 @@ def test_viewer_session_reads_but_cannot_write(mgr_client, make_user, login_cook
     mgr_client.cookies.set("moni_session", cookie)
     assert mgr_client.get("/api/v1/servers").status_code == 200
     r = mgr_client.post("/api/v1/servers", json=NEW_SERVER, headers={"X-CSRF-Token": csrf})
-    assert r.status_code == 403 and r.json()["detail"] == "Keine Berechtigung"
+    assert r.status_code == 403 and r.json()["detail"] == "Permission denied"
 
 
 def test_admin_session_needs_csrf(mgr_client, make_user, login_cookie):
     cookie, csrf = login_cookie(make_user("admin"))
     mgr_client.cookies.set("moni_session", cookie)
-    for h in ({}, {"X-CSRF-Token": ""}, {"X-CSRF-Token": "falsch"}, {"X-CSRF-Token": "ä".encode("latin-1")}):
+    for h in ({}, {"X-CSRF-Token": ""}, {"X-CSRF-Token": "wrong"}, {"X-CSRF-Token": "ä".encode("latin-1")}):
         r = mgr_client.post("/api/v1/servers", json=NEW_SERVER, headers=h)
-        assert r.status_code == 403 and r.json()["detail"] == "CSRF-Token fehlt oder ist ungültig" and csrf not in r.text
+        assert r.status_code == 403 and r.json()["detail"] == "CSRF token missing or invalid" and csrf not in r.text
     assert mgr_client.post("/api/v1/servers", json=NEW_SERVER, headers={"X-CSRF-Token": csrf}).status_code == 201
 
 
@@ -32,14 +32,14 @@ def test_bearer_needs_no_csrf(mgr_client, mgr_app):
 def test_read_token_on_manager_keeps_token_text(mgr_client, mgr_app):
     h = {"Authorization": f"Bearer {mgr_app.state.tokens.create('r', 'read')[1]}"}
     r = mgr_client.post("/api/v1/servers", json=NEW_SERVER, headers=h)
-    assert r.status_code == 403 and r.json()["detail"] == "Token hat nicht den nötigen Scope"
+    assert r.status_code == 403 and r.json()["detail"] == "Token lacks the required scope"
 
 
 @pytest.mark.parametrize("stage", ["mfa", "enroll"])
 def test_pre_auth_session_has_no_access(mgr_client, make_user, login_cookie, stage):
     mgr_client.cookies.set("moni_session", login_cookie(make_user("admin"), stage)[0])
     r = mgr_client.get("/api/v1/servers")
-    assert r.status_code == 401 and r.json()["detail"] == "Nicht angemeldet"
+    assert r.status_code == 401 and r.json()["detail"] == "Not signed in"
 
 
 @pytest.mark.parametrize("cookie", [None, "unbekannt"])
@@ -47,11 +47,11 @@ def test_no_or_unknown_cookie_401(mgr_client, cookie):
     if cookie:
         mgr_client.cookies.set("moni_session", cookie)
     r = mgr_client.get("/api/v1/servers")
-    assert r.status_code == 401 and r.json()["detail"] == "Nicht angemeldet"
+    assert r.status_code == 401 and r.json()["detail"] == "Not signed in"
 
 
 def test_disabled_or_demoted_user_effective_immediately(mgr_client, mgr_app, make_user, login_cookie):
-    make_user("admin")  # bleibt aktiver Admin, damit Herabstufen erlaubt ist
+    make_user("admin")  # stays an active admin so demoting is allowed
     demoted, disabled = make_user("admin"), make_user("viewer")
     c_dem, csrf_dem = login_cookie(demoted)
     c_dis, _ = login_cookie(disabled)
@@ -66,21 +66,21 @@ def test_disabled_or_demoted_user_effective_immediately(mgr_client, mgr_app, mak
     mgr_client.cookies.set("moni_session", c_dem)
     assert mgr_client.get("/api/v1/servers").status_code == 200
     r = mgr_client.post("/api/v1/servers", json=NEW_SERVER, headers={"X-CSRF-Token": csrf_dem})
-    assert r.status_code == 403 and r.json()["detail"] == "Keine Berechtigung"
+    assert r.status_code == 403 and r.json()["detail"] == "Permission denied"
 
 
-@pytest.mark.parametrize("header", ["Bearer", "Bearer ", "bearer", "BEARER falsch", "Bearer  doppelt"])
+@pytest.mark.parametrize("header", ["Bearer", "Bearer ", "bearer", "BEARER wrong", "Bearer  double"])
 def test_bad_bearer_header_does_not_fall_back_to_cookie(mgr_client, make_user, login_cookie, header):
     mgr_client.cookies.set("moni_session", login_cookie(make_user("admin"))[0])
     r = mgr_client.get("/api/v1/servers", headers={"Authorization": header})
-    assert r.status_code == 401 and r.json()["detail"] == "Token fehlt oder ist ungültig"
+    assert r.status_code == 401 and r.json()["detail"] == "Token missing or invalid"
 
 
 @pytest.mark.parametrize("header", ["Basic dXNlcjpwYXNz", "Digest username=x", "Negotiate abc", ""])
 def test_basic_auth_header_falls_back_to_cookie(mgr_client, make_user, login_cookie, header):
-    """Nur Bearer schaltet auf Token-Anmeldung; z. B. Basic vom Proxy davor blockiert den Cookie-Login nicht."""
+    """Only Bearer switches to token authentication; e.g. Basic from a proxy in front does not block cookie login."""
     r = mgr_client.get("/api/v1/servers", headers={"Authorization": header})
-    assert r.status_code == 401 and r.json()["detail"] == "Nicht angemeldet"  # ohne Cookie: Cookie-Pfad
+    assert r.status_code == 401 and r.json()["detail"] == "Not signed in"  # without cookie: cookie path
     mgr_client.cookies.set("moni_session", login_cookie(make_user("viewer"))[0])
     assert mgr_client.get("/api/v1/servers", headers={"Authorization": header}).status_code == 200
 
@@ -93,13 +93,13 @@ def test_bearer_scheme_case_insensitive(mgr_client, mgr_app):
 @pytest.mark.parametrize("header", ["Basic dXNlcjpwYXNz", ""])
 def test_agent_non_bearer_header_is_401(client, header):
     r = client.get("/api/v1/info", headers={"Authorization": header})
-    assert r.status_code == 401 and r.json()["detail"] == "Token fehlt oder ist ungültig"
+    assert r.status_code == 401 and r.json()["detail"] == "Token missing or invalid"
 
 
 def test_agent_ignores_session_cookie(client):
     client.cookies.set("moni_session", "irgendwas")
     r = client.get("/api/v1/info")
-    assert r.status_code == 401 and r.json()["detail"] == "Token fehlt oder ist ungültig"
+    assert r.status_code == 401 and r.json()["detail"] == "Token missing or invalid"
 
 
 def test_principal_from_session_and_token(mgr_client, mgr_app, make_user, login_cookie):
@@ -136,7 +136,7 @@ def test_require_stage(mgr_client, mgr_app, make_user, login_cookie):
     mgr_client.cookies.clear()
     h = {"Authorization": f"Bearer {mgr_app.state.tokens.create('a', 'admin')[1]}"}
     r = mgr_client.post("/_mfa", headers=h)
-    assert r.status_code == 401 and r.json()["detail"] == "Nicht angemeldet"
+    assert r.status_code == 401 and r.json()["detail"] == "Not signed in"
 
 
 def test_locked_db_during_session_lookup_is_503(mgr_client, make_user, login_cookie, monkeypatch):
@@ -168,5 +168,5 @@ def test_manager_cert_only_on_paired_agent(mgr_app, client):
     cert = pki.issue(*ca, pki.make_csr(key, "moni-manager"), cn="moni-manager", sans=["moni-manager"], usage="client",
                      now=utcnow(), days=365)
     scope = {"type": "http", "headers": [], "extensions": {"tls": {"client_cert_chain": [pki.cert_pem(cert).decode()]}}}
-    for app in (mgr_app, client.app):  # Manager-Rolle und Agent mit MONI_TLS=off
+    for app in (mgr_app, client.app):  # manager role and agent with MONI_TLS=off
         assert manager_cert(Request({**scope, "app": app})) is False

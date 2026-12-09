@@ -41,13 +41,13 @@ def test_iso_roundtrip():
     with pytest.raises(ValueError):
         timeutil.parse_iso("gestern")
     with pytest.raises(ValueError):
-        timeutil.parse_iso("2026-11-04T12:00:00")  # ohne Zeitzone
+        timeutil.parse_iso("2026-11-04T12:00:00")  # without time zone
 
 
 def test_json_formatter():
-    rec = logging.LogRecord("moni", logging.WARNING, __file__, 1, "Hallo %s", ("Welt",), None)
+    rec = logging.LogRecord("moni", logging.WARNING, __file__, 1, "Hello %s", ("World",), None)
     out = json.loads(logs.JsonFormatter().format(rec))
-    assert out["level"] == "WARNING" and out["msg"] == "Hallo Welt" and out["logger"] == "moni"
+    assert out["level"] == "WARNING" and out["msg"] == "Hello World" and out["logger"] == "moni"
     assert out["ts"].endswith("Z")
 
 
@@ -57,8 +57,8 @@ def test_manager_requires_secret_key():
 
 
 def test_secret_key_not_in_repr():
-    s = Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": "geheim123"})
-    assert "geheim123" not in repr(s)
+    s = Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": "s3cr3t123"})
+    assert "s3cr3t123" not in repr(s)
 
 
 def test_manager_defaults_and_db_path():
@@ -109,12 +109,12 @@ def test_session_settings():
             Settings.from_env({name: "0"})
 
 
-# --- Paket 4: vertrauenswürdige Proxys und Manager-Hostnamen (D7, D8) ----------
+# --- package 4: trusted proxies and manager hostnames (D7, D8) ------------------
 
 @pytest.mark.parametrize("value,exp", [
     ("10.0.0.0/8", ("10.0.0.0/8",)), ("172.18.0.1", ("172.18.0.1/32",)), ("fd00::/8", ("fd00::/8",)),
     ("10.0.0.0/8, 192.168.1.10", ("10.0.0.0/8", "192.168.1.10/32")),
-    ("10.1.2.3/8", ("10.0.0.0/8",)),  # wie uvicorn (strikt) es braucht
+    ("10.1.2.3/8", ("10.0.0.0/8",)),  # as uvicorn (strict) needs it
 ])
 def test_trusted_proxies_valid(value, exp):
     assert Settings.from_env({"MONI_TRUSTED_PROXIES": value}).trusted_proxies == exp
@@ -122,7 +122,7 @@ def test_trusted_proxies_valid(value, exp):
 
 @pytest.mark.parametrize("value", ["kein-ip", "10.0.0.0/33", "*", "10.0.0.0/8;"])
 def test_trusted_proxies_invalid(value):
-    with pytest.raises(ValueError, match="MONI_TRUSTED_PROXIES enthält eine ungültige Adresse: "):
+    with pytest.raises(ValueError, match="MONI_TRUSTED_PROXIES contains an invalid address: "):
         Settings.from_env({"MONI_TRUSTED_PROXIES": value})
 
 
@@ -135,7 +135,7 @@ def test_manager_hostnames_default_from_host(tmp_path):
     assert Settings.from_env({"HOST_ETC": str(tmp_path)}).manager_hostnames == ("pi5", "localhost", "127.0.0.1")
     (tmp_path / "hostname").write_text("localhost\n")
     assert Settings.from_env({"HOST_ETC": str(tmp_path)}).manager_hostnames == ("localhost", "127.0.0.1")
-    (tmp_path / "hostname").write_text("kaputt_name\n")  # unbrauchbarer Hostname fällt aus dem Standard heraus
+    (tmp_path / "hostname").write_text("broken_name\n")  # an unusable hostname drops out of the default
     assert Settings.from_env({"HOST_ETC": str(tmp_path)}).manager_hostnames == ("localhost", "127.0.0.1")
 
 
@@ -146,7 +146,7 @@ def test_manager_hostnames_explicit():
 
 @pytest.mark.parametrize("value", ["a b", "bad_host", "x;", "-x", "a" * 254, "*.example.org"])
 def test_manager_hostnames_invalid(value):
-    with pytest.raises(ValueError, match="MONI_MANAGER_HOSTNAMES enthält einen ungültigen Namen"):
+    with pytest.raises(ValueError, match="MONI_MANAGER_HOSTNAMES contains an invalid name"):
         Settings.from_env({"MONI_MANAGER_HOSTNAMES": value})
 
 
@@ -159,7 +159,7 @@ def test_https_port():
 def test_https_port_out_of_range(value):
     with pytest.raises(ValueError) as e:
         Settings.from_env({"MONI_HTTPS_PORT": value})
-    assert str(e.value) == "MONI_HTTPS_PORT muss zwischen 1 und 65535 liegen"
+    assert str(e.value) == "MONI_HTTPS_PORT must be between 1 and 65535"
 
 
 @pytest.mark.parametrize("value", ["abc", "443;", "8443.0"])
@@ -171,20 +171,20 @@ def test_https_port_not_a_number(value):
 def test_trusted_proxies_with_tls_on_warns(caplog):
     with caplog.at_level(logging.WARNING):
         Settings.from_env({"MONI_TLS": "on", "MONI_TRUSTED_PROXIES": "10.0.0.1"})
-    assert any("MONI_TRUSTED_PROXIES" in r.message and "ignoriert" in r.message for r in caplog.records)
+    assert any("MONI_TRUSTED_PROXIES" in r.message and "ignored" in r.message for r in caplog.records)
     caplog.clear()
     Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": "x", "MONI_TLS": "off", "MONI_TRUSTED_PROXIES": "10.0.0.1"})
     assert not caplog.records
 
 
 def test_tls_off_without_trusted_proxies_warns(caplog):
-    """M1: ohne Proxy-Adressen teilen sich alle Clients eine IP, ein Angreifer sperrt dann die Anmeldung für alle."""
+    """M1: without proxy addresses all clients share one IP, an attacker then locks sign-in for everyone."""
     with caplog.at_level("WARNING"):
         Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": "x", "MONI_TLS": "off"})
-    assert any("MONI_TRUSTED_PROXIES" in r.message and "alle Clients" in r.message for r in caplog.records)
+    assert any("MONI_TRUSTED_PROXIES" in r.message and "all clients" in r.message for r in caplog.records)
 
 
 def test_tls_off_with_trusted_proxies_does_not_warn(caplog):
     with caplog.at_level("WARNING"):
         Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": "x", "MONI_TLS": "off", "MONI_TRUSTED_PROXIES": "10.0.0.1"})
-    assert not any("alle Clients" in r.message for r in caplog.records)
+    assert not any("all clients" in r.message for r in caplog.records)

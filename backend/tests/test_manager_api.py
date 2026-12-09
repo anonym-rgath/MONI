@@ -72,27 +72,27 @@ def test_no_token_401(client):
 
 
 def test_create_list_never_leaks(client, admin_auth):
-    r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "geheim-t",
-                                             "headers": {"CF-Access-Client-Secret": "geheim-h"}}, headers=admin_auth)
-    assert r.status_code == 201 and "geheim" not in r.text
+    r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "s3cr3t-t",
+                                             "headers": {"CF-Access-Client-Secret": "s3cr3t-h"}}, headers=admin_auth)
+    assert r.status_code == 201 and "s3cr3t" not in r.text
     body = client.get("/api/v1/servers", headers=admin_auth).text
-    assert "geheim-t" not in body and "geheim-h" not in body and "CF-Access-Client-Secret" in body
+    assert "s3cr3t-t" not in body and "s3cr3t-h" not in body and "CF-Access-Client-Secret" in body
     item = json.loads(body)[0]
     assert item["warnings"] == 0 and item["agent_version"] is None and item["last_seen"] is None and item["status"]
 
 
 def test_create_invalid_422_no_echo(client, admin_auth):
-    r = client.post("/api/v1/servers", json={"name": "a", "url": "ftp://x", "token": "geheim-t"}, headers=admin_auth)
-    assert r.status_code == 422 and "geheim" not in r.text and "URL" in r.json()["detail"]
-    r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "geheim-t", "headers": {"X": 5}}, headers=admin_auth)
-    assert r.status_code == 422 and "geheim" not in r.text
+    r = client.post("/api/v1/servers", json={"name": "a", "url": "ftp://x", "token": "s3cr3t-t"}, headers=admin_auth)
+    assert r.status_code == 422 and "s3cr3t" not in r.text and "URL" in r.json()["detail"]
+    r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "s3cr3t-t", "headers": {"X": 5}}, headers=admin_auth)
+    assert r.status_code == 422 and "s3cr3t" not in r.text
     r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": 1234567}, headers=admin_auth)
     assert r.status_code == 422 and "1234567" not in r.text
 
 
 def test_detail_snapshot_patch_delete(client, admin_auth, conn, app):
     sid = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "t"}, headers=admin_auth).json()["id"]
-    assert client.get(f"/api/v1/servers/{sid}/snapshot", headers=admin_auth).json()["detail"] == "Noch kein Snapshot"
+    assert client.get(f"/api/v1/servers/{sid}/snapshot", headers=admin_auth).json()["detail"] == "No snapshot yet"
     from moni.manager.servers import ServerStore
     ServerStore(conn, app.state.box).record_success(sid, 1762257600, 1762257600, json.dumps({"warnings": [1, 2], "x": 1}),
                                                     json.dumps({"version": "2.0.1"}))
@@ -142,8 +142,8 @@ def test_local_not_deletable(client, admin_auth, local_id):
 
 def test_no_body_or_auth_logged(client, admin_auth, caplog):
     caplog.set_level(logging.DEBUG)
-    client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "geheim-t"}, headers=admin_auth)
-    assert "geheim-t" not in caplog.text and admin_auth["Authorization"].split()[1] not in caplog.text
+    client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "s3cr3t-t"}, headers=admin_auth)
+    assert "s3cr3t-t" not in caplog.text and admin_auth["Authorization"].split()[1] not in caplog.text
 
 
 @pytest.mark.parametrize("qs", ["from=0001-01-01T00:00:00%2B14:00", "to=0001-01-01T00:30:00Z", "from=9999-12-31T23:00:00-05:00"])
@@ -163,7 +163,7 @@ def test_hostile_agent_data_does_not_break_list(client, admin_auth, conn, app):
     c = st.add("c", "https://c", "t").id
     st.record_success(a, 1762257600, 1, json.dumps({"warnings": 5}), '{"version": NaN, "capabilities": [NaN], "evil": 1}')
     st.record_success(b, 1762257600, 1, json.dumps({"warnings": True}), json.dumps([1]))
-    st.record_success(c, 1762257600, 1, "{kaputt", "{kaputt")
+    st.record_success(c, 1762257600, 1, "{broken", "{broken")
     conn.commit()
     r = client.get("/api/v1/servers", headers=admin_auth)
     assert r.status_code == 200 and all(x["warnings"] == 0 for x in r.json())
@@ -188,10 +188,10 @@ def test_read_token_cannot_patch_delete(client, read_auth, local_id):
 
 
 def test_detail_never_leaks(client, admin_auth):
-    sid = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "geheim-t",
-                                               "headers": {"CF-Access-Client-Secret": "geheim-h"}}, headers=admin_auth).json()["id"]
+    sid = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "s3cr3t-t",
+                                               "headers": {"CF-Access-Client-Secret": "s3cr3t-h"}}, headers=admin_auth).json()["id"]
     body = client.get(f"/api/v1/servers/{sid}", headers=admin_auth).text
-    assert "geheim" not in body and "CF-Access-Client-Secret" in body
+    assert "s3cr3t" not in body and "CF-Access-Client-Secret" in body
 
 
 def test_history_with_infinite_rollup_is_200_with_null(client, read_auth, local_id, conn):  # Final 1c
@@ -204,7 +204,7 @@ def test_history_with_infinite_rollup_is_200_with_null(client, read_auth, local_
 
 
 @pytest.mark.parametrize("method,path,attr,body", [
-    ("post", "/api/v1/servers", "add", {"name": "a", "url": "https://a", "token": "geheim-t"}),
+    ("post", "/api/v1/servers", "add", {"name": "a", "url": "https://a", "token": "s3cr3t-t"}),
     ("patch", "/api/v1/servers/1", "set_enabled", {"enabled": False}),
     ("delete", "/api/v1/servers/1", "delete", None),
 ])
@@ -214,7 +214,7 @@ def test_locked_db_is_503(client, admin_auth, monkeypatch, method, path, attr, b
     r = client.request(method.upper(), path, json=body, headers=admin_auth)
     assert r.status_code == 503 and r.headers["Retry-After"] == "5"
     assert r.headers["content-type"] == "application/problem+json"
-    assert r.json()["detail"] == "Datenbank ist gerade beschäftigt, bitte erneut versuchen" and "geheim" not in r.text
+    assert r.json()["detail"] == "Database is busy right now, please try again" and "s3cr3t" not in r.text
 
 
 def test_other_operational_error_stays_500(client, admin_auth, monkeypatch):
@@ -225,12 +225,12 @@ def test_other_operational_error_stays_500(client, admin_auth, monkeypatch):
 
 
 def test_token_server_output_and_strict_body(client, admin_auth, local_id):
-    r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "geheim-t"}, headers=admin_auth)
+    r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "s3cr3t-t"}, headers=admin_auth)
     assert r.status_code == 201 and (r.json()["security"], r.json()["cert_not_after"]) == ("token", None)
     items = client.get("/api/v1/servers", headers=admin_auth).json()
     assert [(i["name"], i["security"]) for i in items] == [("lokal", "token"), ("a", "token")]
-    r = client.post("/api/v1/servers", json={"name": "b", "url": "https://b", "token": "geheim-t", "x": 1}, headers=admin_auth)
-    assert r.status_code == 422 and "geheim" not in r.text
+    r = client.post("/api/v1/servers", json={"name": "b", "url": "https://b", "token": "s3cr3t-t", "x": 1}, headers=admin_auth)
+    assert r.status_code == 422 and "s3cr3t" not in r.text
 
 
 def _snap(**kw):
@@ -269,13 +269,13 @@ def test_summary_netzwerk(client, read_auth, local_id, conn, app):
 
 
 @pytest.mark.parametrize("net", [None, [1], [{"rx_bytes_per_second": True, "tx_bytes_per_second": 1}],
-                                 [{"rx_bytes_per_second": 1e308, "tx_bytes_per_second": 1e308}],  # Summe läuft über
-                                 [{"rx_bytes_per_second": 10**400, "tx_bytes_per_second": 1.0}],  # int zu groß für float
+                                 [{"rx_bytes_per_second": 1e308, "tx_bytes_per_second": 1e308}],  # sum overflows
+                                 [{"rx_bytes_per_second": 10**400, "tx_bytes_per_second": 1.0}],  # int too large for float
                                  [{"rx_bytes_per_second": -5, "tx_bytes_per_second": 1}]])
 def test_summary_netzwerk_unbrauchbar(client, read_auth, local_id, conn, app, net):
     _set_snapshot(conn, app, local_id, _snap(host={"network": net}))
     r = client.get("/api/v1/servers", headers=read_auth)
-    summary = r.json()[0]["summary"]  # flatten lehnt [1] ab: dann ist die ganze Zusammenfassung null
+    summary = r.json()[0]["summary"]  # flatten rejects [1]: then the whole summary is null
     assert (r.status_code, (summary or {}).get("network_bytes_per_second")) == (200, None)
 
 
@@ -285,7 +285,7 @@ def test_summary_null_without_snapshot_and_null_fields_for_missing_metrics(clien
     assert client.get("/api/v1/servers", headers=read_auth).json()[0]["summary"] == {
         "cpu_percent": 7.0, "memory_percent": None, "temperature_max_c": None, "filesystem_max": None,
         "containers_running": None, "containers_total": None, "network_bytes_per_second": None}
-    for bad in ([1, 2], {"host": [1]}, {"timestamp": "kaputt"}):  # nie ein 500
+    for bad in ([1, 2], {"host": [1]}, {"timestamp": "broken"}):  # never a 500
         _set_snapshot(conn, app, local_id, bad)
         r = client.get("/api/v1/servers", headers=read_auth)
         assert (r.status_code, r.json()[0]["summary"]) == (200, None)

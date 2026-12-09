@@ -1,6 +1,6 @@
-"""Kopplung mit einem Agent per Kopplungscode (D2): Fingerabdruck pinnen, CSR holen, signieren, Zertifikat übergeben.
+"""Pairing with an agent via pairing code (D2): pin the fingerprint, fetch the CSR, sign, hand over the certificate.
 
-Nie Kopplungs-Token, Code oder Antwortinhalte in Fehlermeldungen oder Logs.
+Never pairing token, code or response contents in error messages or logs.
 """
 import base64
 import hashlib
@@ -22,23 +22,23 @@ from .servers import Server, ServerStore
 
 log = logging.getLogger("moni.manager.pairing")
 
-_PART = re.compile(r"[A-Za-z0-9_-]{43}")  # Fingerabdruck (SHA-256) und token_urlsafe(32), beide Base64url ohne "="
-_INVALID = "Kopplungscode ist ungültig"
-_FP_MISMATCH = "Fingerabdruck des Agents passt nicht zum Kopplungscode"
-_UNREACHABLE = "Agent nicht erreichbar"
-_BAD_ANSWER = "Ungültige Antwort vom Agent"
-_LOCAL = "Manager-Zertifikate nicht lesbar"
-_PAIRED_BUT = ("Agent wurde gekoppelt, antwortet aber nicht wie erwartet – am Agent 'python -m moni.cli pair reset' "
-               "ausführen und neu koppeln")
-_TOO_SLOW = "Kopplung dauert zu lange"
+_PART = re.compile(r"[A-Za-z0-9_-]{43}")  # fingerprint (SHA-256) and token_urlsafe(32), both base64url without "="
+_INVALID = "Pairing code is invalid"
+_FP_MISMATCH = "Agent fingerprint does not match the pairing code"
+_UNREACHABLE = "Agent unreachable"
+_BAD_ANSWER = "Invalid response from the agent"
+_LOCAL = "Manager certificates not readable"
+_PAIRED_BUT = ("Agent was paired but does not respond as expected – run 'python -m moni.cli pair reset' "
+               "on the agent and pair again")
+_TOO_SLOW = "Pairing takes too long"
 _MAX_BODY = 64 * 1024
 _clock = time.monotonic
-_AGENT_STATUS = {401: (401, "Kopplungs-Token ungültig"), 409: (409, "Agent ist bereits gekoppelt"),
-                 422: (502, "Zertifikat passt nicht")}
+_AGENT_STATUS = {401: (401, "Invalid pairing token"), 409: (409, "Agent is already paired"),
+                 422: (502, "Certificate does not match")}
 
 
 class PairingError(Exception):
-    """Fester deutscher Text; `status` ist der HTTP-Status für die Manager-API."""
+    """Fixed text; `status` is the HTTP status for the manager API."""
 
     def __init__(self, message: str, status: int = 502):
         super().__init__(message)
@@ -57,18 +57,18 @@ def parse_code(code) -> tuple[str, str, str | None]:
 def _pinned_context() -> ssl.SSLContext:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-    # einzige Ausnahme von der CA-Prüfung: der Fingerabdruck wird vor der ersten Anfrage selbst verglichen
+    # the only exception to the CA check: the fingerprint is compared by hand before the first request
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
     return ctx
 
 
-def _fingerprint(der: bytes) -> str:  # wie pki.fingerprint, direkt über das DER
+def _fingerprint(der: bytes) -> str:  # like pki.fingerprint, directly over the DER
     return base64.urlsafe_b64encode(hashlib.sha256(der).digest()).rstrip(b"=").decode()
 
 
 def _post(conn: http.client.HTTPSConnection, path: str, token: str, body: dict | None = None,
           deadline: float = float("inf")) -> tuple[int, bytes]:
-    if _clock() > deadline:  # vor dem Senden: der Agent ist bis hier nicht gekoppelt
+    if _clock() > deadline:  # before sending: up to here the agent is not paired
         raise PairingError(_TOO_SLOW, 504)
     conn.request("POST", path, body=json.dumps(body).encode() if body is not None else b"",
                  headers={"X-Moni-Pairing-Token": token, "Content-Type": "application/json", "Accept": "application/json"})
@@ -77,17 +77,17 @@ def _post(conn: http.client.HTTPSConnection, path: str, token: str, body: dict |
 
 
 def _agent_error(status: int) -> PairingError:
-    st, msg = _AGENT_STATUS.get(status, (502, f"Agent antwortet mit HTTP {status}"))
+    st, msg = _AGENT_STATUS.get(status, (502, f"Agent responds with HTTP {status}"))
     return PairingError(msg, st)
 
 
 def _local(mp: ManagerPki, client: bool = False):
-    """Alles, was lokal scheitern kann, vor dem ersten Kontakt zum Agent: sonst hieße es fälschlich "nicht erreichbar"."""
+    """Everything that can fail locally, before the first contact with the agent: otherwise it would wrongly say "unreachable"."""
     try:
         out = mp.agent_signer(), mp.ca_pem.decode(), mp.client_context() if client else None
-    except (SecretError, OSError, ValueError):  # ssl.SSLError ist ein OSError
+    except (SecretError, OSError, ValueError):  # ssl.SSLError is an OSError
         out = None
-    if out is None:  # außerhalb von except: kein __context__ mit Pfaden oder Schlüsselinhalten
+    if out is None:  # outside of except: no __context__ with paths or key contents
         raise PairingError(_LOCAL, 500)
     return out
 
@@ -95,7 +95,7 @@ def _local(mp: ManagerPki, client: bool = False):
 def _signed(sign, csr_answer, host: str, now: datetime) -> bytes | PairingError:
     try:
         return sign(csr_answer["csr"].encode(), host, now)
-    except (ValueError, KeyError, TypeError, AttributeError):  # Antwort des Agents ist nicht vertrauenswürdig
+    except (ValueError, KeyError, TypeError, AttributeError):  # the agent's response is not trustworthy
         return PairingError(_BAD_ANSWER)
 
 
@@ -117,7 +117,7 @@ def _exchange(conn, token: str, host: str, sign, ca_pem: str, now: datetime, dea
 
 
 def renew(client: AgentClient, url: str, mp: ManagerPki, now: datetime) -> int:
-    """Erneuert das Zertifikat eines gekoppelten Agents per mTLS; liefert das neue Ablaufdatum (Unix-Sekunden)."""
+    """Renews the certificate of a paired agent via mTLS; returns the new expiry date (Unix seconds)."""
     sign, ca_pem, _ = _local(mp)
     cert_pem = _signed(sign, client.post("/api/v1/tls/csr", {}), urlsplit(url).hostname, now)
     if isinstance(cert_pem, PairingError):
@@ -127,56 +127,56 @@ def renew(client: AgentClient, url: str, mp: ManagerPki, now: datetime) -> int:
 
 
 def pair(url: str, code: str, mp: ManagerPki, now: datetime, timeout: float) -> int:
-    """Koppelt den Agent unter `url`; liefert das Ablaufdatum seines neuen Zertifikats (Unix-Sekunden).
+    """Pairs the agent at `url`; returns the expiry date of its new certificate (Unix seconds).
 
-    `timeout` gilt je Socket-Vorgang; alle Schritte zusammen dürfen höchstens 3 x timeout dauern (504).
+    `timeout` applies per socket operation; all steps together may take at most 3 x timeout (504).
     """
     deadline = _clock() + timeout * 3
     fp, token, _ = parse_code(code)
     u = urlsplit(url)
     if u.scheme != "https" or not u.hostname:
-        raise ValueError("mTLS braucht eine https://-URL")
+        raise ValueError("mTLS requires an https:// URL")
     host, port = u.hostname, u.port or 443
-    pki.san_for_host(host)  # ungültiger Host: Abbruch, bevor der Agent etwas sieht
+    pki.san_for_host(host)  # invalid host: abort before the agent sees anything
     sign, ca_pem, ctx = _local(mp, client=True)
     result: PairingError | int
     conn = http.client.HTTPSConnection(host, port, context=_pinned_context(), timeout=timeout)
     try:
         conn.connect()
-        conn.auto_open = 0  # nie still neu verbinden: die neue Verbindung wäre nicht gepinnt (NotConnected)
+        conn.auto_open = 0  # never silently reconnect: the new connection would not be pinned (NotConnected)
         if not hmac.compare_digest(_fingerprint(conn.sock.getpeercert(binary_form=True) or b"").encode(), fp.encode()):
             result = PairingError(_FP_MISMATCH)
-        else:  # dieselbe gepinnte Verbindung für CSR und Zertifikat
+        else:  # the same pinned connection for CSR and certificate
             result = _exchange(conn, token, host, sign, ca_pem, now, deadline)
-    except (OSError, http.client.HTTPException):  # Verbindung, Timeout, TLS-Abbruch
+    except (OSError, http.client.HTTPException):  # connection, timeout, TLS abort
         result = PairingError(_UNREACHABLE)
     finally:
         conn.close()
-    if isinstance(result, PairingError):  # außerhalb von except: kein __context__ mit Verbindungsdetails
+    if isinstance(result, PairingError):  # outside of except: no __context__ with connection details
         raise result
-    # Kontrollabruf mit echter CA- und Hostnamen-Prüfung; der Agent ist ab hier schon gekoppelt
-    if _clock() > deadline:  # der Agent ist ab hier gekoppelt: derselbe Hinweis wie bei fehlgeschlagenem Kontrollabruf
-        log.warning("Gesamtfrist der Kopplung vor dem Kontrollabruf überschritten")
+    # control request with real CA and host name verification; from here on the agent is already paired
+    if _clock() > deadline:  # the agent is paired from here on: the same hint as for a failed control request
+        log.warning("Overall pairing deadline exceeded before the control request")
         raise PairingError(_PAIRED_BUT, 504)
     try:
         info = AgentClient(url, "", {}, timeout, ssl_context=ctx).get("/api/v1/info")
-        reason = None if info.get("paired") is True else "Agent bestätigt die Kopplung nicht"
+        reason = None if info.get("paired") is True else "Agent does not confirm the pairing"
     except AgentError as e:
-        reason = "TLS-Prüfung des Agents fehlgeschlagen" if e.fatal else _UNREACHABLE
-    if reason is not None:  # außerhalb von except; Grund nur ins Log, der Admin braucht den Hinweis auf pair reset
-        log.warning("Kontrollabruf nach der Kopplung fehlgeschlagen: %s", reason)
+        reason = "Agent TLS verification failed" if e.fatal else _UNREACHABLE
+    if reason is not None:  # outside of except; reason only to the log, the admin needs the hint about pair reset
+        log.warning("Control request after pairing failed: %s", reason)
         raise PairingError(_PAIRED_BUT)
     return result
 
 
 def add_server(store: ServerStore, mp: ManagerPki, name: str, code, url: str | None, now: datetime,
                timeout: float) -> Server:
-    """Gemeinsamer Ablauf für API und CLI: alles prüfen, was ohne Agent geht, dann koppeln und speichern."""
+    """Shared flow for API and CLI: check everything possible without the agent, then pair and store."""
     _, _, code_url = parse_code(code)
     if url and code_url and url.rstrip("/") != code_url.rstrip("/"):
-        raise ValueError("URL im Kopplungscode passt nicht")
+        raise ValueError("URL in the pairing code does not match")
     url = url or code_url
     if not url:
-        raise ValueError("URL fehlt")
+        raise ValueError("URL missing")
     store.check_mtls(name, url)
     return store.add_mtls(name, url, pair(url, code, mp, now, timeout))

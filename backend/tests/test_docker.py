@@ -40,7 +40,7 @@ def test_stopped_container_has_no_stats():
 
 def test_collect_unreachable():
     cs, st, warn = docker.collect_containers(Fake({}), Settings.from_env({}), None)
-    assert cs == [] and st["reachable"] is False and warn == ["Docker API nicht erreichbar"]
+    assert cs == [] and st["reachable"] is False and warn == ["Docker API unreachable"]
 
 def test_collect_aggregates():
     routes = {"/containers/json": [RUNNING, RUNNING | {"Id": "b" * 64, "Names": ["/db"], "State": "exited"}],
@@ -48,8 +48,8 @@ def test_collect_aggregates():
     cs, st, warn = docker.collect_containers(Fake(routes), Settings.from_env({}), None)
     assert st["container_count"] == 2 and st["running_count"] == 1
     assert st["stats_available_count"] == 0 and st["health"]["unhealthy"] == 1
-    assert "Docker-Stats teilweise nicht verfügbar" in warn
-    assert "Mindestens ein Container ist unhealthy" in warn
+    assert "Docker stats partly unavailable" in warn
+    assert "At least one container is unhealthy" in warn
 
 def test_unknown_health_and_list_fallback():
     r = RUNNING | {"Health": {"Status": "healthy"}}
@@ -63,7 +63,7 @@ def test_unknown_health_and_list_fallback():
 def test_worker_exception_drops_only_that_container():
     class Boom(Fake):
         def get(self, endpoint, timeout):
-            if "b" * 64 in endpoint: raise RuntimeError("kaputt")
+            if "b" * 64 in endpoint: raise RuntimeError("broken")
             return super().get(endpoint, timeout)
     routes = {"/containers/json": [RUNNING, RUNNING | {"Id": "b" * 64, "Names": ["/bad"]}]}
     cs, st, _ = docker.collect_containers(Boom(routes), Settings.from_env({}), None)
@@ -110,7 +110,7 @@ def test_unix_socket_non_200_is_none(monkeypatch):
 def test_non_list_payload_is_unreachable():
     for payload in ({"message": "x"}, 5):
         cs, st, warn = docker.collect_containers(Fake({"/containers/json": payload}), Settings.from_env({}), None)
-        assert cs == [] and st["reachable"] is False and warn == ["Docker API nicht erreichbar"]
+        assert cs == [] and st["reachable"] is False and warn == ["Docker API unreachable"]
 
 def test_client_get_swallows_http_exception(monkeypatch):
     import http.client

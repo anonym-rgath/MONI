@@ -22,16 +22,16 @@ def raw(t, idle_total=(700, 900), net={"eth0": N(1000, 500)}, containers=None, *
 def test_derive_tcp():
     t = {"established": 1, "listen": 2, "time_wait": 0, "close_wait": 0, "other": 0}
     s = collector.derive(None, raw(T0, tcp=t))
-    assert s["host"]["tcp"] == t and "TCP-Verbindungen nicht lesbar" not in s["warnings"]
+    assert s["host"]["tcp"] == t and "TCP connections not readable" not in s["warnings"]
     s = collector.derive(None, raw(T0, tcp=None))
-    assert s["host"]["tcp"] is None and "TCP-Verbindungen nicht lesbar" in s["warnings"]
+    assert s["host"]["tcp"] is None and "TCP connections not readable" in s["warnings"]
 
 def test_first_snapshot_has_no_rates_and_warns():
     s = collector.derive(None, raw(T0))
     assert s["schema_version"] == 1 and s["timestamp"] == "2026-11-04T12:00:00Z"
     assert s["host"]["cpu"]["usage_percent"] is None and s["host"]["cpu"]["available"] is False
     assert s["host"]["network"][0]["rx_bytes_per_second"] is None
-    assert "CPU-Last noch nicht berechenbar" in s["warnings"]
+    assert "CPU load cannot be computed yet" in s["warnings"]
 
 def test_rates_and_cpu_from_delta():
     s = collector.derive(raw(T0), raw(T0 + timedelta(seconds=10), (1400, 1800), {"eth0": N(2000, 1500)}))
@@ -66,7 +66,7 @@ def test_container_without_counters_gives_none_rates():
 def test_unreadable_blocks_produce_warnings():
     s = collector.derive(None, raw(T0, net=None, filesystems=None, memory={"available": False}))
     assert s["host"]["network"] is None and s["host"]["filesystems"] is None
-    assert {"Netzwerk nicht lesbar", "Dateisysteme nicht lesbar", "Host-Speicher nicht lesbar"} <= set(s["warnings"])
+    assert {"Network not readable", "File systems not readable", "Host memory not readable"} <= set(s["warnings"])
 
 def test_ring_buffer_and_history(monkeypatch):
     c = collector.Collector(Settings.from_env({"MONI_COLLECT_INTERVAL": "15", "MONI_BUFFER_SECONDS": "60"}), client=object())
@@ -84,7 +84,7 @@ def test_loop_survives_exception(monkeypatch):
     calls = {"n": 0}
     def flaky(s, cl):
         calls["n"] += 1
-        if calls["n"] == 1: raise OSError("kaputt")
+        if calls["n"] == 1: raise OSError("broken")
         return raw(T0 + timedelta(seconds=calls["n"]))
     monkeypatch.setattr(collector, "read_raw", flaky)
     c._run_one_cycle(); c._run_one_cycle()   # erster wirft, zweiter misst
@@ -127,15 +127,15 @@ def test_real_read_raw_with_unreachable_docker_and_two_cycles(tmp_path):
         def get(self, endpoint, timeout): return None
     r = collector.read_raw(s, NoDocker())
     assert r["host"]["memory"]["available"] is True and r["host"]["memory"]["total_bytes"] == 1000 * 1024
-    assert r["docker"]["reachable"] is False and "Docker API nicht erreichbar" in r["warnings"]
+    assert r["docker"]["reachable"] is False and "Docker API unreachable" in r["warnings"]
     c = collector.Collector(s, client=NoDocker())
     c._run_one_cycle(); c._run_one_cycle()
     assert len(c._buffer) == 2 and c.latest()["docker"]["reachable"] is False
 
 def test_failing_cycle_is_logged_and_survives(monkeypatch, caplog):
-    def boom(s, c): raise RuntimeError("kaputt")
+    def boom(s, c): raise RuntimeError("broken")
     monkeypatch.setattr(collector, "read_raw", boom)
     c = collector.Collector(Settings.from_env({}), client=object())
     with caplog.at_level("ERROR", logger="moni.collector"):
         c._run_one_cycle()
-    assert "Messzyklus fehlgeschlagen" in caplog.text and c.latest() is None
+    assert "Measurement cycle failed" in caplog.text and c.latest() is None

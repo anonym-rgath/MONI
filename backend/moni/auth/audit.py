@@ -1,4 +1,4 @@
-"""Audit-Log (D10). Details enthalten nie Geheimnisse (Aufrufer-Pflicht)."""
+"""Audit log (D10). Details never contain secrets (caller's duty)."""
 import json
 import sqlite3
 import time
@@ -16,7 +16,7 @@ def _cut(v: str | None) -> str | None:
 
 def record(conn: sqlite3.Connection, actor: str, action: str, *, target: str | None = None, ip: str | None = None,
            details: dict | None = None, now: int | None = None) -> None:
-    """Schreibt einen Eintrag; committet nur, wenn der Aufrufer keine Transaktion offen hat."""
+    """Writes an entry; commits only if the caller has no transaction open."""
     d = None if details is None else json.dumps(details, allow_nan=False)
     own = not conn.in_transaction
     conn.execute("INSERT INTO audit_log (ts, actor, action, target, ip, details) VALUES (?,?,?,?,?,?)",

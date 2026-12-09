@@ -16,13 +16,14 @@ from moni.auth.users import UserStore
 from moni.manager import db
 
 SETUP = {"email": "admin@example.org", "name": "Admin", "password": "Ein-sicheres-Passwort-1"}
-FAIL = {"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "Anmeldung fehlgeschlagen"}
-NEW_PW = "Ganz-neues-Passwort-42"
+FAIL = {"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "Sign-in failed",
+        "code": "sign_in_failed"}
+NEW_PW = "Brand-new-password-42"
 
 
 @pytest.fixture(autouse=True)
 def _keep_caplog(monkeypatch):
-    # setup_logging() ersetzt per basicConfig(force=True) alle Root-Handler, auch den von caplog
+    # setup_logging() replaces all root handlers via basicConfig(force=True), including caplog's
     monkeypatch.setattr("moni.app.setup_logging", lambda: None)
 
 
@@ -52,7 +53,7 @@ def _audit(app):
 
 
 def totp_user(app, make_user, role="admin", email=None):
-    """Lokaler Benutzer mit aktivem TOTP. Bestätigt 60 s in der Vergangenheit, damit jetzt und +30 s frei sind."""
+    """Local user with active TOTP. Confirmed 60 s in the past, so now and +30 s are free."""
     u = make_user(role, email=email)
 
     def enrol(s, c):
@@ -90,7 +91,7 @@ def full_login(c, u, secret, t=None):
 def test_full_first_run_flow(mgr_client, mgr_app, caplog):
     tok = setup_token_from(caplog)
     assert mgr_client.get("/api/v1/setup").json() == {"required": True}
-    assert mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": "setup_falsch"}).status_code == 403
+    assert mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": "setup_wrong"}).status_code == 403
     r = mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": tok})
     assert r.status_code == 201 and r.json() == {"stage": "enroll"}
     set_cookie = r.headers["set-cookie"].lower()
@@ -110,14 +111,14 @@ def test_full_first_run_flow(mgr_client, mgr_app, caplog):
     assert {"totp.enabled", "login.success"} <= {e["action"] for e in entries}
     me = mgr_client.get("/api/v1/auth/session").json()
     assert me["stage"] == "full" and me["user"]["role"] == "admin" and me["user"]["totp_enabled"] is True
-    assert set(me["user"]) == {"id", "email", "name", "role", "kind", "totp_enabled", "darstellung"}
+    assert set(me["user"]) == {"id", "email", "name", "role", "kind", "totp_enabled", "appearance"}
 
 
 def test_setup_wrong_token_is_throttled_and_403_text(mgr_client, caplog):
-    raw = json.dumps(SETUP | {"setup_token": "setup_\udcff"})  # ASCII-escaped: httpx2 kodiert Surrogate nicht mehr selbst
+    raw = json.dumps(SETUP | {"setup_token": "setup_\udcff"})  # ASCII-escaped: httpx2 no longer encodes surrogates itself
     assert mgr_client.post("/api/v1/setup", content=raw, headers={"Content-Type": "application/json"}).status_code == 422
-    r = mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": "setup_falsch"})
-    assert r.status_code == 403 and r.json()["detail"] == "Setup-Token ist ungültig"
+    r = mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": "setup_wrong"})
+    assert r.status_code == 403 and r.json()["detail"] == "Setup token is invalid"
     for _ in range(19):
         mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": "x"})
     r = mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": setup_token_from(caplog)})
@@ -126,7 +127,7 @@ def test_setup_wrong_token_is_throttled_and_403_text(mgr_client, caplog):
 
 def test_setup_rejects_weak_password(mgr_client, caplog):
     r = mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": setup_token_from(caplog), "password": "kurz"})
-    assert r.status_code == 422 and "mindestens 12" in r.json()["detail"]
+    assert r.status_code == 422 and "at least 12" in r.json()["detail"]
     assert mgr_client.get("/api/v1/setup").json() == {"required": True}
 
 
@@ -161,24 +162,24 @@ def test_generic_failure_for_unknown_wrong_locked(mgr_client, mgr_app, make_user
     _store(mgr_app, lambda s, c: [s.register_failure(locked.id, int(time.time())) for _ in range(5)])
     real, calls = passwords.verify_password, []
     monkeypatch.setattr(passwords, "verify_password", lambda *a: calls.append(1) or real(*a))
-    attempts = [("niemand@example.org", TEST_PASSWORD), ("kein-at", TEST_PASSWORD), (ok.email, "falsch-falsch-1"),
+    attempts = [("nobody@example.org", TEST_PASSWORD), ("no-at", TEST_PASSWORD), (ok.email, "wrong-wrong-1"),
                 (oidc.email, TEST_PASSWORD), (disabled.email, TEST_PASSWORD), (locked.email, TEST_PASSWORD)]
     for email, pw in attempts:
         calls.clear()
         r = login(mgr_client, email, pw)
         assert (r.status_code, r.json()) == (401, FAIL), email
-        assert len(calls) == 1, email  # genau eine Argon2-Prüfung auf jedem Fehlerpfad (D8)
+        assert len(calls) == 1, email  # exactly one Argon2 check on every error path (D8)
         assert COOKIE not in r.headers.get("set-cookie", "")
     failures = [e for e in _audit(mgr_app) if e["action"] == "login.failure"]
     assert len(failures) == 6
-    assert failures[-1]["actor"] == "anonym" and failures[-1]["target"] == "niemand@example.org"
+    assert failures[-1]["actor"] == "anonymous" and failures[-1]["target"] == "nobody@example.org"
     assert failures[-3]["actor"] == f"user:{ok.email}"
 
 
 def test_lockout_blocks_correct_password(mgr_client, mgr_app, make_user):
     u = make_user("admin")
     for _ in range(5):
-        assert login(mgr_client, u.email, "falsch-falsch-1").status_code == 401
+        assert login(mgr_client, u.email, "wrong-wrong-1").status_code == 401
     r = login(mgr_client, u.email)
     assert (r.status_code, r.json()) == (401, FAIL)
     assert _actions(mgr_app).count("login.locked") == 1
@@ -190,7 +191,7 @@ def test_mfa_failures_count_towards_lockout(mgr_client, mgr_app, make_user):
     for i in range(5):
         r = mfa(mgr_client, "000000" if code_at(secret, time.time()) != "000000" else "111111")
         assert (r.status_code, r.json()) == (401, FAIL)
-    assert mgr_client.get("/api/v1/auth/session").status_code == 401  # bei Sperre wird die Session gelöscht
+    assert mgr_client.get("/api/v1/auth/session").status_code == 401  # on lock the session is deleted
     acts = _actions(mgr_app)
     assert acts.count("mfa.failure") == 5 and acts.count("login.locked") == 1
     assert login(mgr_client, u.email).status_code == 401
@@ -207,37 +208,37 @@ def test_locked_account_cannot_complete_mfa(mgr_client, mgr_app, make_user):
 
 
 def test_password_failures_do_not_lock_totp_account(mgr_client, mgr_app, make_user, monkeypatch):
-    """M2: falsche Passwörter sperren ein Konto mit 2FA nur für die angreifende IP, nie für alle."""
+    """M2: wrong passwords lock an account with 2FA only for the attacking IP, never for everyone."""
     u, secret, _ = totp_user(mgr_app, make_user)
     for _ in range(5):
-        assert login(mgr_client, u.email, "falsch-falsch-1").status_code == 401
+        assert login(mgr_client, u.email, "wrong-wrong-1").status_code == 401
     row = _store(mgr_app, lambda s, c: s.get(u.id))
     assert row.failed_logins == 0 and row.locked_until is None
     assert "login.locked" not in _actions(mgr_app)
-    r = login(mgr_client, u.email)  # dieselbe IP bleibt für dieses Konto gesperrt, auch mit richtigem Passwort
+    r = login(mgr_client, u.email)  # the same IP stays locked for this account, even with the right password
     assert (r.status_code, r.json()) == (401, FAIL)
     monkeypatch.setattr(auth_api, "throttle_key", lambda request: "198.51.100.7")
-    assert login(mgr_client, u.email).json() == {"stage": "mfa"}  # der echte Benutzer von einer anderen IP
+    assert login(mgr_client, u.email).json() == {"stage": "mfa"}  # the real user from another IP
 
 
 def test_account_ip_block_is_per_account(mgr_client, mgr_app, make_user):
     a, _, _ = totp_user(mgr_app, make_user)
     b, _, _ = totp_user(mgr_app, make_user)
     for _ in range(5):
-        login(mgr_client, a.email, "falsch-falsch-1")
+        login(mgr_client, a.email, "wrong-wrong-1")
     assert login(mgr_client, b.email).json() == {"stage": "mfa"}
 
 
 def test_mfa_failures_still_lock_account(mgr_client, mgr_app, make_user):
-    """Wer den zweiten Faktor rät, kennt das Passwort schon: hier bleibt die Kontosperre."""
+    """Whoever guesses the second factor already knows the password: here the account lock stays."""
     u, secret, _ = totp_user(mgr_app, make_user)
     for _ in range(3):
-        login(mgr_client, u.email, "falsch-falsch-1")
+        login(mgr_client, u.email, "wrong-wrong-1")
     assert login(mgr_client, u.email).json() == {"stage": "mfa"}
     for _ in range(4):
         assert mfa(mgr_client, "abcdef").status_code == 401
     assert mgr_client.get("/api/v1/auth/session").status_code == 200
-    assert mfa(mgr_client, "abcdef").status_code == 401  # 5. Fehlversuch mit dem zweiten Faktor sperrt
+    assert mfa(mgr_client, "abcdef").status_code == 401  # the 5th failed attempt with the second factor locks
     assert mgr_client.get("/api/v1/auth/session").status_code == 401
     assert _actions(mgr_app).count("login.locked") == 1
 
@@ -248,7 +249,7 @@ def test_ip_throttle_429(mgr_client, make_user):
         assert login(mgr_client, f"x{i}@example.org").status_code == 401
     r = login(mgr_client, u.email)
     assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
-    assert r.json()["detail"] == "Zu viele Fehlversuche, bitte später erneut versuchen"
+    assert r.json()["detail"] == "Too many failed attempts, please try again later"
 
 
 @pytest.mark.parametrize("ip,key", [
@@ -291,7 +292,7 @@ def test_totp_change_requires_current_code(mgr_client, mgr_app, make_user):
         assert (r.status_code, r.json()) == (401, FAIL), body
     assert _store(mgr_app, lambda s, c: s.get(u.id).failed_logins) == 3
     used = _store(mgr_app, lambda s, c: c.execute("SELECT COUNT(*) FROM recovery_codes WHERE used_at IS NOT NULL").fetchone()[0])
-    assert used == 0  # ein Wiederherstellungscode zählt hier nicht und wird nicht verbraucht
+    assert used == 0  # a recovery code does not count here and is not used up
     r = mgr_client.post("/api/v1/auth/totp/setup", json={"current_code": code_at(secret, time.time() + 30)}, headers=h)
     assert r.status_code == 200 and set(r.json()) == {"secret", "otpauth_uri"}
     new = r.json()["secret"]
@@ -323,7 +324,7 @@ def test_password_change_ends_other_sessions(mgr_client, mgr_app, make_user, log
     (a, csrf_a), (b, _) = login_cookie(u), login_cookie(u)
     use(mgr_client, a)
     url, h = "/api/v1/account/password", {"X-CSRF-Token": csrf_a}
-    r = mgr_client.post(url, json={"current_password": "falsch-falsch-1", "new_password": NEW_PW}, headers=h)
+    r = mgr_client.post(url, json={"current_password": "wrong-wrong-1", "new_password": NEW_PW}, headers=h)
     assert (r.status_code, r.json()) == (401, FAIL)
     assert _store(mgr_app, lambda s, c: s.get(u.id).failed_logins) == 1
     r = mgr_client.post(url, json={"current_password": TEST_PASSWORD, "new_password": "kurz"}, headers=h)
@@ -362,7 +363,7 @@ def test_account_endpoints_need_browser_session(mgr_client, mgr_app):
     for url, body in (("/api/v1/account/password", {"current_password": "a", "new_password": "b"}),
                       ("/api/v1/account/recovery-codes", {"code": "123456"})):
         r = mgr_client.post(url, json=body, headers=h)
-        assert r.status_code == 400 and r.json()["detail"] == "Nur mit Anmeldung im Browser möglich"
+        assert r.status_code == 400 and r.json()["detail"] == "Only possible when signed in through the browser"
 
 
 def test_regenerate_recovery_codes(mgr_client, mgr_app, make_user):
@@ -401,8 +402,8 @@ def test_login_body_limits(mgr_client):
 
 def test_logout(mgr_client, mgr_app, make_user):
     u = make_user("admin")
-    login(mgr_client, u.email)  # Stufe enroll genügt
-    assert mgr_client.post("/api/v1/auth/logout").status_code == 403  # ohne CSRF
+    login(mgr_client, u.email)  # stage enroll is enough
+    assert mgr_client.post("/api/v1/auth/logout").status_code == 403  # without CSRF
     r = mgr_client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf(mgr_client)})
     assert r.status_code == 204
     sc = r.headers["set-cookie"].lower()
@@ -442,7 +443,7 @@ def test_no_secrets_in_logs(mgr_client, mgr_app, caplog):
                             headers={"X-CSRF-Token": token}).json()["recovery_codes"]
     secrets += [secret, *codes]
     mgr_client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf(mgr_client)})
-    login(mgr_client, SETUP["email"], "falsch-falsch-1")
+    login(mgr_client, SETUP["email"], "wrong-wrong-1")
     r = login(mgr_client, SETUP["email"], SETUP["password"])
     secrets.append(r.cookies[COOKIE])
     secrets.append(csrf(mgr_client))
@@ -470,7 +471,7 @@ def test_setup_token_not_logged_when_users_exist(mgr_settings, make_user, caplog
     c = TestClient(app, base_url="https://testserver")
     assert c.get("/api/v1/setup").json() == {"required": False}
     r = c.post("/api/v1/setup", json=SETUP | {"setup_token": "setup_x"})
-    assert r.status_code == 409 and r.json()["detail"] == "Ersteinrichtung ist bereits abgeschlossen"
+    assert r.status_code == 409 and r.json()["detail"] == "Initial setup is already complete"
 
 
 def _totp_state(app, uid):
@@ -482,7 +483,7 @@ def _totp_state(app, uid):
 def test_enroll_session_cannot_replace_active_totp(mgr_client, mgr_app, make_user, login_cookie):
     u, secret, _ = totp_user(mgr_app, make_user)
     before = _totp_state(mgr_app, u.id)
-    cookie, token = login_cookie(u, "enroll")  # z. B. ein zweiter Passwort-Login, bevor die 2FA aktiv wurde
+    cookie, token = login_cookie(u, "enroll")  # e.g. a second password login before 2FA became active
     use(mgr_client, cookie)
     h = {"X-CSRF-Token": token}
     r = mgr_client.post("/api/v1/auth/totp/setup", json={}, headers=h)
@@ -497,7 +498,7 @@ def test_confirm_from_enroll_ends_other_pre_auth_sessions(mgr_app, make_user, lo
     u = make_user("admin")
     a, b = (TestClient(mgr_app, base_url="https://testserver") for _ in range(2))
     assert login(a, u.email).json() == login(b, u.email).json() == {"stage": "enroll"}
-    full_cookie, _ = login_cookie(u, "full")  # kann es eigentlich noch nicht geben, bleibt aber erhalten
+    full_cookie, _ = login_cookie(u, "full")  # cannot really exist yet, but is kept
     h = {"X-CSRF-Token": csrf(a)}
     secret = a.post("/api/v1/auth/totp/setup", json={}, headers=h).json()["secret"]
     assert a.post("/api/v1/auth/totp/confirm", json={"code": code_at(secret, time.time())}, headers=h).status_code == 200
@@ -509,41 +510,41 @@ def test_confirm_from_enroll_ends_other_pre_auth_sessions(mgr_app, make_user, lo
 
 
 def test_invalid_login_email_not_in_audit(mgr_client, mgr_app):
-    assert login(mgr_client, "kein-at-zeichen geheim").status_code == 401
-    assert login(mgr_client, " Niemand@Example.org ").status_code == 401
+    assert login(mgr_client, "no-at-sign secret").status_code == 401
+    assert login(mgr_client, " Nobody@Example.org ").status_code == 401
     bad, ok = [e for e in _audit(mgr_app) if e["action"] == "login.failure"][::-1]
-    assert bad["target"] is None and bad["actor"] == "anonym" and "geheim" not in str(bad)
-    assert ok["target"] == "niemand@example.org"
+    assert bad["target"] is None and bad["actor"] == "anonymous" and "secret" not in str(bad)
+    assert ok["target"] == "nobody@example.org"
 
 
 def test_string_limit_1024_boundary(mgr_client, mgr_app, make_user, login_cookie):
-    assert login(mgr_client, "a@example.org", "x" * 1024).status_code == 401  # angenommen, nur falsch
+    assert login(mgr_client, "a@example.org", "x" * 1024).status_code == 401  # accepted, just wrong
     assert login(mgr_client, "a@example.org", "x" * 1025).status_code == 422
     u = make_user("viewer")
     (a, csrf_a), = [login_cookie(u)]
     use(mgr_client, a)
     h, url = {"X-CSRF-Token": csrf_a}, "/api/v1/account/password"
     ok = mgr_client.post(url, json={"current_password": "x" * 1024, "new_password": NEW_PW}, headers=h)
-    assert ok.status_code == 401  # Schema nimmt 1024 an, der Faktor ist falsch
+    assert ok.status_code == 401  # the schema accepts 1024, the factor is wrong
     assert mgr_client.post(url, json={"current_password": "x" * 1025, "new_password": NEW_PW}, headers=h).status_code == 422
     r = mgr_client.post(url, json={"current_password": TEST_PASSWORD, "new_password": "x" * 1025}, headers=h)
-    assert (r.status_code, r.json()["detail"]) == (422, "Ungültige oder fehlende Parameter: new_password")  # Schema, nicht die 256er-Passwortregel
+    assert (r.status_code, r.json()["detail"]) == (422, "Invalid or missing parameters: new_password")  # schema, not the 256 password rule
 
 
-# --- N8: Einrichtungsfrist für die 2FA ------------------------------------------
+# --- N8: enrollment deadline for 2FA --------------------------------------------
 
 def _expire(app, user_id):
     _store(app, lambda s, c: c.execute("UPDATE users SET enroll_until=? WHERE id=?", (int(time.time()) - 1, user_id)) and c.commit())
 
 
 def test_enroll_deadline_blocks_password_only_login(mgr_client, mgr_app, make_user):
-    u = make_user("viewer")  # direkt angelegt wie vor 2.1: keine Frist
+    u = make_user("viewer")  # created directly like before 2.1: no deadline
     assert login(mgr_client, u.email).json() == {"stage": "enroll"}
     _store(mgr_app, lambda s, c: s.start_enrollment(u.id, int(time.time())))
-    assert login(mgr_client, u.email).json() == {"stage": "enroll"}  # innerhalb der Frist
+    assert login(mgr_client, u.email).json() == {"stage": "enroll"}  # within the deadline
     _expire(mgr_app, u.id)
     r = login(mgr_client, u.email)
-    assert r.status_code == 401 and r.json()["detail"] == login(mgr_client, u.email, "falsch-falsch-1").json()["detail"]
+    assert r.status_code == 401 and r.json()["detail"] == login(mgr_client, u.email, "wrong-wrong-1").json()["detail"]
     assert "login.enroll_expired" in _actions(mgr_app)
 
 
@@ -561,7 +562,7 @@ def test_admin_create_and_resets_start_deadline(mgr_app, make_user, login_cookie
     c = TestClient(mgr_app, base_url="https://testserver")
     c.cookies.set(COOKIE, cookie)
     h = {"X-CSRF-Token": token}
-    r = c.post("/api/v1/users", json={"email": "neu@example.org", "name": "Neu", "role": "viewer", "kind": "local",
+    r = c.post("/api/v1/users", json={"email": "new@example.org", "name": "Neu", "role": "viewer", "kind": "local",
                                       "password": TEST_PASSWORD}, headers=h).json()
     until = _store(mgr_app, lambda s, conn: s.get(r["id"]).enroll_until)
     assert abs(until - (time.time() + ENROLL_SECONDS)) < 60 and r["enroll_until"] is not None and r["enroll_expired"] is False
@@ -575,14 +576,25 @@ def test_admin_create_and_resets_start_deadline(mgr_app, make_user, login_cookie
     assert oidc["enroll_until"] is None
 
 
-def test_darstellung_am_konto(mgr_client, mgr_app, make_user, login_cookie):
+def test_appearance_on_account(mgr_client, mgr_app, make_user, login_cookie):
     u, _, _ = totp_user(mgr_app, make_user)
     (a, csrf), (b, _) = login_cookie(u), login_cookie(u)
     use(mgr_client, a)
-    assert mgr_client.get("/api/v1/auth/session").json()["user"]["darstellung"] == "auto"
-    url = "/api/v1/account/darstellung"
-    assert mgr_client.put(url, json={"darstellung": "dunkel"}).status_code == 403  # ohne CSRF-Token
-    assert mgr_client.put(url, json={"darstellung": "lila"}, headers={"X-CSRF-Token": csrf}).status_code == 422
-    assert mgr_client.put(url, json={"darstellung": "dunkel"}, headers={"X-CSRF-Token": csrf}).status_code == 204
-    use(mgr_client, b)  # gilt am Konto, also auch in der anderen Sitzung
-    assert mgr_client.get("/api/v1/auth/session").json()["user"]["darstellung"] == "dunkel"
+    assert mgr_client.get("/api/v1/auth/session").json()["user"]["appearance"] == "auto"
+    url = "/api/v1/account/appearance"
+    assert mgr_client.put(url, json={"appearance": "dark"}).status_code == 403  # without CSRF token
+    for bad in ("purple", "dunkel"):
+        assert mgr_client.put(url, json={"appearance": bad}, headers={"X-CSRF-Token": csrf}).status_code == 422
+    assert mgr_client.put(url, json={"appearance": "dark"}, headers={"X-CSRF-Token": csrf}).status_code == 204
+    old = mgr_client.put("/api/v1/account/darstellung", json={"darstellung": "dunkel"}, headers={"X-CSRF-Token": csrf})
+    assert old.status_code in (404, 405)  # no alias for the 2.x path
+    use(mgr_client, b)  # applies to the account, so also in the other session
+    assert mgr_client.get("/api/v1/auth/session").json()["user"]["appearance"] == "dark"
+
+
+def test_problem_has_code(mgr_client, make_user):
+    u = make_user("viewer")
+    assert login(mgr_client, u.email, "wrong-wrong-wrong-1").json()["code"] == "sign_in_failed"
+    assert mgr_client.post("/api/v1/auth/login", json={}).json()["code"] == "invalid_parameters"
+    r = mgr_client.get("/api/v1/does-not-exist")
+    assert r.status_code == 404 and "code" not in r.json()  # FastAPI's own errors carry no code
