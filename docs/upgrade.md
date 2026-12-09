@@ -32,9 +32,9 @@ version because clients and receivers that compare texts break. Coming from 2.1.
 
 ### Addresses in the interface
 
-The pages have English addresses, for example `/admin/roles` instead of `/verwaltung/rollen`. Old addresses from
-bookmarks and links redirect to the new page, including the query parameters (`abgelaufen` → `expired`, `weiter` →
-`next`, `koppeln` → `pair`, `abmeldung` → `signout`). Unknown addresses lead to the overview as before.
+The pages have English addresses, for example `/admin/roles` instead of `/verwaltung/rollen`. There are no
+redirects: old addresses from bookmarks lead to the overview, so update bookmarks once. The query parameters are
+`expired`, `next`, `pair` and `signout`.
 
 | Up to 2.2.x | From 3.0.0 |
 |---|---|

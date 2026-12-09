@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { Protected } from './auth/Guard'
 import { SessionProvider } from './auth/Session'
 import { Setup } from './pages/signin/Setup'
@@ -26,7 +26,6 @@ import { t } from './strings/en'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { Loading } from './ui/Loading'
 import { Frame } from './ui/Frame'
-import { legacyPath } from './legacyPath'
 
 // Recharts lives only here; the page loads on demand so the main bundle stays small.
 const ServerDetail = lazy(() => import('./pages/server/ServerDetail').then((m) => ({ default: m.ServerDetail })))
@@ -38,12 +37,6 @@ const ContainersTab = tab('ContainersTab')
 const FileSystemsTab = tab('FileSystemsTab')
 const NetworkTab = tab('NetworkTab')
 const AlertsTab = tab('AlertsTab')
-
-// Unknown paths: German paths from 2.x lead to their English page, everything else to the overview.
-const Fallback = () => {
-  const { pathname, search } = useLocation()
-  return <Navigate to={legacyPath(pathname, search)} replace />
-}
 
 // All routes from D9. The outer error boundary is the last one, mainly for the sign-in pages without a frame.
 export function AppRoutes() {
@@ -82,7 +75,7 @@ export function AppRoutes() {
             <Route path="settings" element={<AccountSettings />} />
           </Route>
         </Route>
-        <Route path="*" element={<Fallback />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ErrorBoundary>
   )

@@ -28,13 +28,6 @@ describe('Route guard', () => {
     await waitFor(() => expect(location()).toBe('/login?next=%2Falerts%2Frules%3Fx%3D1'))
   })
 
-  test('old German path from 2.x leads to the English page (bookmark)', async () => {
-    server.use(sessionResponse(sessionAdmin))
-    showApp('/verwaltung/rollen')
-    await waitFor(() => expect(location()).toBe('/admin/roles'))
-    expect(await h1('User roles')).toBeInTheDocument()
-  })
-
   test('deep link without a session: /server/3?x=1 becomes the return target', async () => {
     showApp('/server/3?x=1')
     await waitFor(() => expect(location()).toBe('/login?next=%2Fserver%2F3%3Fx%3D1'))
