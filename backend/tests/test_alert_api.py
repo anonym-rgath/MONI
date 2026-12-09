@@ -316,7 +316,7 @@ def test_test_send_with_broken_secret_returns_fixed_text(admin_client, conn, mgr
     cid = admin_client.post(f"{P}/alert-channels", json={"name": "w", "kind": "webhook",
                                                            "url": "https://example.org/h"}).json()["id"]
     if damage == "key":
-        enc = "kein-gueltiger-umschlag"
+        enc = "not-a-valid-envelope"
     else:  # decryptable, but no JSON
         enc = mgr_app.state.box.encrypt("no json")
     conn.execute("UPDATE alert_channels SET secret_enc=? WHERE id=?", (enc, cid))

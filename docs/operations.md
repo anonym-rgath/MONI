@@ -1,0 +1,67 @@
+# Operations
+
+## Scripts
+
+All scripts live in `scripts/` and take the role as the first argument: `scripts/<name>.sh agent|manager`. Without a
+role they exit with code 2.
+
+| Script | Purpose |
+|---|---|
+| `start.sh` | Start the stack (creates `.env` from `.env.example` if it is missing; for the manager `MONI_SECRET_KEY` must be set) |
+| `stop.sh` | Stop the stack (`docker compose down`); the data volumes stay |
+| `redeploy.sh` | Pull the image and restart; options `--local` (do not pull, local image), `--force` (recreate containers), `--no-smoke` |
+| `smoke.sh` | Checks the running stack: containers, health and readiness, hardening |
+| `diagnose.sh` | State without secrets, **suitable for sharing** (version, readiness, status, masked log lines) |
+| `logs.sh` | Follows the **raw** logs |
+| `selftest.sh` | Self-test of the scripts (for developers) |
+
+The scripts set `DOCKER_GID` themselves (see [Installation](installation.md#docker_gid)).
+
+**Never share the output of `logs.sh`, `docker compose logs` or `docker compose config`.** It can contain the setup
+token, pairing codes or the master key. For error reports in issues use `diagnose.sh`.
+
+## Logs
+
+Moni writes structured **JSON logs** (`ts`, `level`, `logger`, `msg`) to stdout; Docker rotates them (10 MB, 3 files).
+Moni writes no passwords, tokens, pairing codes or keys to the log. The only exception is the **setup token** on the
+manager's first start (see [Installation](installation.md#installing-the-manager)); it is valid only until the first
+admin exists. The manager's access logs contain no query strings.
+
+## Resetting an admin
+
+If the last admin is locked out, reset it with the CLI in the manager container. The password comes from a file or
+stdin, never as an argument:
+
+```
+printf '%s' '<NEW-PASSWORD>' | docker compose -f compose.manager.yaml exec -T moni-manager \
+  python -m moni.cli user reset-password admin@example.org --password-file -
+docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli user reset-2fa admin@example.org
+docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli user unlock admin@example.org
+docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli user list
+```
+
+`reset-password` and `reset-2fa` work only for local accounts and end all of the user's sessions; `unlock` lifts the
+lockout after failed attempts. Each of these steps is recorded in the audit log. The password briefly ends up in the
+shell history if you type `printf` as above: use a file with mode 600 instead and delete it afterwards.
+
+**Deadline for the 2FA setup:** if an admin creates a local account or resets the password or 2FA (interface or CLI),
+the password without a second factor is valid for only **72 hours**. In that time the user signs in and sets up TOTP;
+afterwards Moni rejects the sign-in like a wrong password (in the audit log as `login.enroll_expired`) until an admin
+sets a password again. Accounts with 2FA set up are not affected.
+
+More CLI commands: `server add|list|remove`, `token create|list|revoke`, `secret generate|reencrypt`,
+`pair code|reset` (agent), `openapi`.
+
+## Own metrics and readiness
+
+- `GET /api/v1/ready` (public): 200 or 503, suitable for health checks and external monitoring.
+- `GET /api/v1/metrics` (manager, token `read`): poll duration and errors per server, cycle duration, database size.
+  Names and a Prometheus example in the [API documentation](api.md#metrics-and-readiness).
+
+Useful alerts on these metrics: `moni_manager_server_up == 0`, a rising `moni_manager_poll_errors_total`, a strongly
+growing `moni_manager_db_size_bytes` (then check the retention, `MONI_RETENTION_*`).
+
+## Audit log
+
+Admins see security-relevant events (sign-ins, 2FA changes, users, roles, tokens, servers, rules, channels) under
+**Administration, Audit log** and with `GET /api/v1/audit`. CLI actions appear with the actor `cli`.

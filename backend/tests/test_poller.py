@@ -1115,9 +1115,9 @@ def test_store_side_failure_counts_as_error(poller, servers, agents):  # fix rou
 
 
 def test_local_failure_counts_as_error(poller, servers, local_collector):  # fix round 1
-    servers.ensure_local("lokal")
+    servers.ensure_local("local")
     poller.poll_once(now=int(time.time()) + 1000)  # collector without data: "no new data"
-    assert _errs(poller, "lokal") == 1
+    assert _errs(poller, "local") == 1
 
 
 def test_hung_worker_counts_one_error_and_late_finish_changes_nothing(settings, box, servers, agents, monkeypatch):

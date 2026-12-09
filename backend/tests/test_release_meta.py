@@ -23,10 +23,10 @@ def test_unreleased_changelog_fails_with_tag_only(tmp_path, monkeypatch, capsys)
     changelog = _copy_sources(tmp_path, monkeypatch)
     text = changelog.read_text(encoding="utf-8")
     head = rf"(?m)^(## \[{re.escape(V)}\] – ).*$"
-    changelog.write_text(re.sub(head, r"\1unveröffentlicht", text), encoding="utf-8")
+    changelog.write_text(re.sub(head, r"\1unreleased", text), encoding="utf-8")
     assert check_version.main([]) == 0
     assert check_version.main([f"v{V}"]) == 1
-    assert "unveröffentlicht" in capsys.readouterr().out
+    assert "unreleased" in capsys.readouterr().out
     changelog.write_text(re.sub(head, r"\g<1>2026-12-01", text), encoding="utf-8")
     assert check_version.main([f"v{V}"]) == 0
 

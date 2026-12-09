@@ -104,7 +104,7 @@ def test_statements_skip_stray_semicolons():
 
 def test_missing_data_dir_raises_german_error(tmp_path):
     with pytest.raises(RuntimeError, match="Data directory"):
-        db.migrate(tmp_path / "fehlt" / "moni.db")
+        db.migrate(tmp_path / "missing" / "moni.db")
 
 
 def test_concurrent_migrate_applies_once(tmp_path, monkeypatch):  # Final 3

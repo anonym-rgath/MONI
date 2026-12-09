@@ -42,7 +42,7 @@ def test_cli_token_strips_one_newline_and_stdin(env, monkeypatch):
 def test_cli_errors(env, capsys, monkeypatch):
     assert add(env, "--header", "broken") == 2
     assert add(env, "--header", "Authorization=x") == 2
-    assert cli.main(["server", "add", "--name", "s", "--url", "https://a", "--token-file", str(env / "fehlt")]) == 2
+    assert cli.main(["server", "add", "--name", "s", "--url", "https://a", "--token-file", str(env / "missing")]) == 2
     assert capsys.readouterr().err.count("Error") == 3
     monkeypatch.delenv("MONI_SECRET_KEY")
     assert cli.main(["server", "list"]) == 2

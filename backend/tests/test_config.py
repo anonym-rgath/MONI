@@ -120,7 +120,7 @@ def test_trusted_proxies_valid(value, exp):
     assert Settings.from_env({"MONI_TRUSTED_PROXIES": value}).trusted_proxies == exp
 
 
-@pytest.mark.parametrize("value", ["kein-ip", "10.0.0.0/33", "*", "10.0.0.0/8;"])
+@pytest.mark.parametrize("value", ["not-an-ip", "10.0.0.0/33", "*", "10.0.0.0/8;"])
 def test_trusted_proxies_invalid(value):
     with pytest.raises(ValueError, match="MONI_TRUSTED_PROXIES contains an invalid address: "):
         Settings.from_env({"MONI_TRUSTED_PROXIES": value})

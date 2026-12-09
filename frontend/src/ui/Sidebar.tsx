@@ -109,14 +109,14 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
       </section>
       {admin && (
         <div className="flex flex-col gap-0.5">
-          <button type="button" aria-expanded={adminOpen} aria-controls="seitenleiste-verwaltung" onClick={() => setManual(!adminOpen)}
+          <button type="button" aria-expanded={adminOpen} aria-controls="sidebar-admin" onClick={() => setManual(!adminOpen)}
             className={`${entry} w-full cursor-pointer`}>
             {t('frame.admin')}
             <svg aria-hidden="true" viewBox="0 0 24 24" className={`ml-auto size-4 fill-none stroke-current ${adminOpen ? 'rotate-90' : ''}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="m9 6 6 6-6 6" />
             </svg>
           </button>
-          <nav id="seitenleiste-verwaltung" hidden={!adminOpen} aria-label={t('admin.navLabel')} className="flex flex-col gap-0.5 pl-3">
+          <nav id="sidebar-admin" hidden={!adminOpen} aria-label={t('admin.navLabel')} className="flex flex-col gap-0.5 pl-3">
             {ADMIN.map(([to, text]) => <NavLink key={to} to={to} className={entry} onClick={onClose}>{t(text)}</NavLink>)}
           </nav>
         </div>

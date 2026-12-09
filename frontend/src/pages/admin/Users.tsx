@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { queryKeys, useUsers } from '../../api/queries'
 import { api } from '../../api/client'
-import type { Users as BenutzerEintrag } from '../../api/types'
+import type { Users as UserEntry } from '../../api/types'
 import { t, type StringKey } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
 import { Notice } from '../../ui/Notice'
@@ -21,20 +21,20 @@ const COLUMNS: StringKey[] = ['admin.colName', 'admin.colEmail', 'admin.colRole'
 export function Users() {
   const qc = useQueryClient()
   const list = useUsers()
-  const [dialog, setDialog] = useState<{ kind: Kind; u?: BenutzerEintrag } | null>(null)
+  const [dialog, setDialog] = useState<{ kind: Kind; u?: UserEntry } | null>(null)
   const [message, setMessage] = useState('')
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.users })
   const u = dialog?.u
   const display = u ? u.name || u.email : ''
   const close = () => setDialog(null)
   const done = (text: string) => () => { close(); setMessage(text) }
-  const open = (kind: Kind, target?: BenutzerEintrag) => { setMessage(''); setDialog({ kind, u: target }) }
+  const open = (kind: Kind, target?: UserEntry) => { setMessage(''); setDialog({ kind, u: target }) }
 
   // No consequences, hence no confirmation: enable and unlock.
-  const direkt = useMutation({
-    mutationFn: async (a: { u: BenutzerEintrag; gone: 'aktivieren' | 'entsperren' }) =>
-      a.gone === 'aktivieren' ? api.patch(`/users/${a.u.id}`, { disabled: false }) : api.post(`/users/${a.u.id}/unlock`),
-    onSuccess: async (_, a) => { await reload(); setMessage(a.gone === 'aktivieren' ? t('admin.saved') : t('admin.userUnlocked')) },
+  const direct = useMutation({
+    mutationFn: async (a: { u: UserEntry; gone: 'enable' | 'unlock' }) =>
+      a.gone === 'enable' ? api.patch(`/users/${a.u.id}`, { disabled: false }) : api.post(`/users/${a.u.id}/unlock`),
+    onSuccess: async (_, a) => { await reload(); setMessage(a.gone === 'enable' ? t('admin.saved') : t('admin.userUnlocked')) },
     gcTime: 0,
   })
   const confirm = (call: () => Promise<unknown>, text: string) => async () => { await call(); await reload(); setMessage(text) }
@@ -43,7 +43,7 @@ export function Users() {
     <div className="flex flex-col gap-4">
       <Message text={message} />
       {list.isError && <Notice kind="error">{errorText(list.error)}</Notice>}
-      {direkt.error && <Notice kind="error">{errorText(direkt.error)}</Notice>}
+      {direct.error && <Notice kind="error">{errorText(direct.error)}</Notice>}
       {list.isPending && <Loading text={t('admin.loading')} />}
       {list.data?.length === 0 && <EmptyState text={t('admin.usersEmpty')} />}
       {list.data && list.data.length > 0 && (
@@ -66,9 +66,9 @@ export function Users() {
                   <div className="flex flex-wrap gap-2">
                     <Button onClick={() => open('role', b)}>{t('admin.changeRole')}{who}</Button>
                     {b.disabled
-                      ? <Button disabled={direkt.isPending} onClick={() => { setMessage(''); direkt.mutate({ u: b, gone: 'aktivieren' }) }}>{t('admin.enable')}{who}</Button>
+                      ? <Button disabled={direct.isPending} onClick={() => { setMessage(''); direct.mutate({ u: b, gone: 'enable' }) }}>{t('admin.enable')}{who}</Button>
                       : <Button onClick={() => open('disable', b)}>{t('admin.disable')}{who}</Button>}
-                    {b.locked && <Button disabled={direkt.isPending} onClick={() => { setMessage(''); direkt.mutate({ u: b, gone: 'entsperren' }) }}>{t('admin.unlock')}{who}</Button>}
+                    {b.locked && <Button disabled={direct.isPending} onClick={() => { setMessage(''); direct.mutate({ u: b, gone: 'unlock' }) }}>{t('admin.unlock')}{who}</Button>}
                     {b.kind === 'local' && <Button onClick={() => open('password', b)}>{t('admin.resetPassword')}{who}</Button>}
                     {b.kind === 'local' && <Button onClick={() => open('twoFactor', b)}>{t('admin.resetTwoFactor')}{who}</Button>}
                     <Button onClick={() => open('delete', b)}>{t('admin.delete')}{who}</Button>

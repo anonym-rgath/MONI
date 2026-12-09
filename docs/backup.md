@@ -1,87 +1,86 @@
-# Backup und Wiederherstellung
+# Backup and restore
 
-Gesichert werden muss nur der **Manager**. Er hält alle Daten. Der Agent ist ersetzbar: Geht sein Volume
-verloren, koppeln Sie ihn neu ([Kopplung](kopplung.md#neu-koppeln-pair-reset)); nur seine API-Tokens
-(`tokens.json`) sind dann weg.
+Only the **manager** needs to be backed up. It holds all data. The agent is replaceable: if its volume is lost, pair
+it again ([Pairing](pairing.md#pairing-again-pair-reset)); only its API tokens (`tokens.json`) are gone then.
 
-## Was gehört dazu
+## What belongs to it
 
-| Was | Wo | Hinweis |
+| What | Where | Note |
 |---|---|---|
-| Datenbank (Benutzer, Server, Verläufe, Alarme, Audit) | `/data/moni.db` im Volume `moni-manager-data` | SQLite im WAL-Modus |
-| CA und Zertifikate | `/data/tls/` im selben Volume | CA-Schlüssel liegt verschlüsselt (`ca.key.enc`) |
-| **Master-Schlüssel** `MONI_SECRET_KEY` | `.env` auf dem Host | **getrennt** von den Daten sichern |
+| Database (users, servers, history, alerts, audit) | `/data/moni.db` in the volume `moni-manager-data` | SQLite in WAL mode |
+| CA and certificates | `/data/tls/` in the same volume | The CA key is stored encrypted (`ca.key.enc`) |
+| **Master key** `MONI_SECRET_KEY` | `.env` on the host | back it up **separately** from the data |
 
-**Sichern Sie den Master-Schlüssel an einem anderen Ort als die Daten** (Passwortmanager, verschlüsselter Tresor).
-Wer beides hat, kann alle Geheimnisse lesen. Wer den Schlüssel verliert, verliert 2FA, Alarmkanäle, OIDC-Zugang,
-Token-Kopplungen und die CA: Das Backup lässt sich ohne ihn nicht sinnvoll einspielen.
+**Back up the master key in a different place than the data** (password manager, encrypted vault). Whoever has both
+can read all secrets. Whoever loses the key loses 2FA, alert channels, OIDC access, token pairings and the CA: the
+backup cannot be restored in a useful way without it.
 
-## Automatische Sicherung vor Migrationen
+## Automatic backup before migrations
 
-Bevor eine neue Moni-Version das Datenbankschema ändert, legt der Manager neben der Datenbank eine Kopie an:
-`/data/moni.db.bak-v<Schema-Version>-<Zeitstempel>`. Sie entsteht nur, wenn Migrationen anstehen, nicht bei jedem
-Start. Diese Dateien sind **kein** Ersatz für ein Backup: Sie liegen im selben Volume und werden nicht aufgeräumt. Löschen Sie alte
-Kopien, wenn das Upgrade gelungen ist.
+Before a new Moni version changes the database schema, the manager creates a copy next to the database:
+`/data/moni.db.bak-v<schema version>-<timestamp>`. It is only created when migrations are pending, not on every start.
+These files are **not** a replacement for a backup: they live in the same volume and are not cleaned up. Delete old
+copies once the upgrade has succeeded.
 
-## Manuelles Backup
+## Manual backup
 
-### Datenbank im laufenden Betrieb
+### Database while running
 
-SQLite kopiert dabei konsistent, auch während der Manager schreibt:
+SQLite copies consistently, even while the manager writes:
 
 ```
 docker compose -f compose.manager.yaml exec moni-manager python -c \
-  "import sqlite3; s = sqlite3.connect('/data/moni.db'); d = sqlite3.connect('/data/manuell.db'); s.backup(d); d.close()"
-docker compose -f compose.manager.yaml cp moni-manager:/data/manuell.db ./moni-$(date +%F).db
-docker compose -f compose.manager.yaml exec moni-manager rm /data/manuell.db
+  "import sqlite3; s = sqlite3.connect('/data/moni.db'); d = sqlite3.connect('/data/manual.db'); s.backup(d); d.close()"
+docker compose -f compose.manager.yaml cp moni-manager:/data/manual.db ./moni-$(date +%F).db
+docker compose -f compose.manager.yaml exec moni-manager rm /data/manual.db
 ```
 
-Das sichert nur die Datenbank. Für ein vollständiges Backup brauchen Sie zusätzlich `/data/tls/`
-(sonst fehlt die CA und alle Agents müssen neu gekoppelt werden). Einfacher ist die Kopie des ganzen Volumes:
+This backs up only the database. For a complete backup you also need `/data/tls/` (otherwise the CA is missing and
+all agents must be paired again). Copying the whole volume is simpler:
 
-### Ganzes Volume bei gestopptem Manager
+### Whole volume with the manager stopped
 
 ```
 ./scripts/stop.sh manager
-docker volume ls | grep moni-manager-data       # Name des Volumes: moni-manager_moni-manager-data
+docker volume ls | grep moni-manager-data       # volume name: moni-manager_moni-manager-data
 docker run --rm --user root -v moni-manager_moni-manager-data:/data:ro -v "$PWD":/backup \
   --entrypoint sh ghcr.io/anonym-rgath/moni-manager:2.0.2 \
   -c 'umask 077 && tar czf /backup/moni-data-$(date +%F).tgz -C /data .'
 ./scripts/start.sh manager
 ```
 
-Das `umask 077` steht im Container, weil der Container-Prozess die Datei anlegt; eine `umask` in Ihrer Shell wirkt
-dort nicht. Das Archiv hat danach den Modus 0600. Unter Linux gehört es root; lesen oder verschieben Sie es mit
-`sudo`, oder übernehmen Sie es mit `sudo chown "$USER" moni-data-*.tgz`. Prüfen Sie es mit `ls -l moni-data-*.tgz`.
+The `umask 077` is set in the container, because the container process creates the file; a `umask` in your shell has
+no effect there. The archive then has mode 0600. On Linux it belongs to root; read or move it with `sudo`, or take it
+over with `sudo chown "$USER" moni-data-*.tgz`. Check it with `ls -l moni-data-*.tgz`.
 
-Die Archivdatei enthält verschlüsselte Geheimnisse, aber auch den HTTPS-Schlüssel im Klartext
-(`/data/tls/https.key`). Deshalb die Rechte 0600: Bewahren Sie sie wie ein Geheimnis auf.
+The archive contains encrypted secrets, but also the HTTPS key in plain text (`/data/tls/https.key`). Hence mode 0600:
+keep it like a secret.
 
-## Wiederherstellen
+## Restoring
 
-1. Manager stoppen: `./scripts/stop.sh manager`.
-2. **Aktuellen Stand sichern**, bevor Sie etwas überschreiben (das Zurückspielen löscht den Volume-Inhalt, ein
-   falsches Archiv oder Datum wäre sonst nicht mehr rückgängig zu machen):
+1. Stop the manager: `./scripts/stop.sh manager`.
+2. **Back up the current state** before you overwrite anything (restoring deletes the volume content; a wrong archive
+   or date could not be undone otherwise):
 
    ```
    docker run --rm --user root -v moni-manager_moni-manager-data:/data:ro -v "$PWD":/backup \
      --entrypoint sh ghcr.io/anonym-rgath/moni-manager:2.0.2 \
-     -c 'umask 077 && tar czf /backup/moni-vor-restore-$(date +%F-%H%M).tgz -C /data .'
+     -c 'umask 077 && tar czf /backup/moni-before-restore-$(date +%F-%H%M).tgz -C /data .'
    ```
 
-3. `MONI_SECRET_KEY` in `.env` auf den Schlüssel setzen, der zum Backup gehört.
-4. Volume-Inhalt zurückspielen. Beim Archiv:
+3. Set `MONI_SECRET_KEY` in `.env` to the key that belongs to the backup.
+4. Restore the volume content. From the archive:
 
    ```
    docker run --rm --user root -v moni-manager_moni-manager-data:/data -v "$PWD":/backup \
      --entrypoint sh ghcr.io/anonym-rgath/moni-manager:2.0.2 \
-     -c "rm -rf /data/* /data/.[!.]* && tar xzf /backup/moni-data-<DATUM>.tgz -C /data && chown -R app:app /data"
+     -c "rm -rf /data/* /data/.[!.]* && tar xzf /backup/moni-data-<DATE>.tgz -C /data && chown -R app:app /data"
    ```
 
-   Bei nur einer Datenbankdatei kopieren Sie sie als `/data/moni.db` hinein und entfernen vorher `moni.db-wal`
-   und `moni.db-shm`, falls vorhanden. `/data/tls/` muss aus demselben Stand stammen.
-5. `./scripts/start.sh manager`, dann `./scripts/smoke.sh manager`. Migrationen laufen beim Start, falls das
-   Backup von einer älteren Moni-Version stammt.
+   With only a database file, copy it in as `/data/moni.db` and remove `moni.db-wal` and `moni.db-shm` first, if
+   present. `/data/tls/` must come from the same state.
+5. `./scripts/start.sh manager`, then `./scripts/smoke.sh manager`. Migrations run at startup if the backup comes from
+   an older Moni version.
 
-Eine Datenbank, die neuer ist als die Moni-Version, lehnt der Manager ab („Datenbank-Version … ist neuer“): Starten Sie dann
-die passende oder eine neuere Version.
+The manager rejects a database that is newer than the Moni version ("Database version … is newer than this Moni
+version"): then start the matching or a newer version.

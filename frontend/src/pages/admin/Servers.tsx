@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { queryKeys, useServer } from '../../api/queries'
 import { api } from '../../api/client'
-import type { Server as ServerEintrag } from '../../api/types'
+import type { Server as ServerEntry } from '../../api/types'
 import { t, type StringKey } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
 import { Notice } from '../../ui/Notice'
@@ -17,14 +17,14 @@ import { AgentTokens } from './AgentTokens'
 import { day } from './helpers'
 import { Pair } from './Pair'
 
-const STATUS: Record<ServerEintrag['status'], { text: StringKey; tone: Tone }> = {
+const STATUS: Record<ServerEntry['status'], { text: StringKey; tone: Tone }> = {
   ok: { text: 'status.ok', tone: 'ok' }, unknown: { text: 'status.unknown', tone: 'neutral' },
   unreachable: { text: 'status.unreachable', tone: 'crit' }, error: { text: 'status.error', tone: 'crit' },
 }
-const kind = (s: ServerEintrag): StringKey => (s.is_local ? 'card.managerLocal' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken')
+const kind = (s: ServerEntry): StringKey => (s.is_local ? 'card.managerLocal' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken')
 const COLUMNS: StringKey[] = ['admin.colName', 'admin.colKind', 'admin.colStatus', 'admin.colUrl', 'admin.colCertificate', 'admin.colActions']
 
-type Action = { kind: 'remove' | 'disable'; server: ServerEintrag }
+type Action = { kind: 'remove' | 'disable'; server: ServerEntry }
 
 export function Server() {
   const qc = useQueryClient()
@@ -32,7 +32,7 @@ export function Server() {
   const [params, setParams] = useSearchParams()
   const [pair, setPair] = useState(false)
   const [action, setAction] = useState<Action | null>(null)
-  const [tokensOf, setTokensOf] = useState<ServerEintrag | null>(null)
+  const [tokensOf, setTokensOf] = useState<ServerEntry | null>(null)
   const [message, setMessage] = useState('')
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.server, exact: true })
 
@@ -42,7 +42,7 @@ export function Server() {
   useEffect(() => { if (demanded) setParams({}, { replace: true }) }, [demanded, setParams])
 
   const enable = useMutation({
-    mutationFn: (s: ServerEintrag) => api.patch(`/servers/${s.id}`, { enabled: true }),
+    mutationFn: (s: ServerEntry) => api.patch(`/servers/${s.id}`, { enabled: true }),
     onSuccess: async () => { await reload(); setMessage(t('server.enabledMessage')) },
     gcTime: 0,
   })

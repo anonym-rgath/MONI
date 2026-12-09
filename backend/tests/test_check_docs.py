@@ -52,7 +52,7 @@ def test_slug_rules_match_github():
 
 def test_duplicate_headings_get_suffix(tmp_path):
     p = tmp_path / "a.md"
-    p.write_text("# Foo\n## Foo\n```\n# nicht\n```\n", encoding="utf-8")
+    p.write_text("# Foo\n## Foo\n```\n# not\n```\n", encoding="utf-8")
     assert check_docs.anchors(p) == {"foo", "foo-1"}
 
 

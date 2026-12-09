@@ -1,43 +1,103 @@
 # Upgrade
 
-Die Änderungen jeder Version stehen im [CHANGELOG](../CHANGELOG.md).
+The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 
-## Von 1.x (Linux Monitor) auf 2.0
+## From 2.2.x to 3.0.0
 
-2.0 ist eine neue Architektur (Agent und Manager). Beachten Sie:
+3.0 switches Moni to English: user interface, API error texts, notifications, logs and documentation. It is a major
+version because clients and receivers that compare texts break. Coming from 2.1.x, also read the notes for 2.2 in the
+[CHANGELOG](../CHANGELOG.md) first.
 
-- **Keine Datenübernahme.** 1.x hatte keine Datenbank und keinen Login; es gibt nichts zu migrieren.
-  Installieren Sie 2.0 neu ([Installation](installation.md)) und nehmen Sie die 1.x-Installation danach außer Betrieb.
-- **Neue Compose-Dateien:** `compose.agent.yaml` und `compose.manager.yaml`, mit veröffentlichten, festen
-  Image-Versionen von GHCR. Der Socket-Proxy ist in jeder Datei enthalten und gehört nicht mehr zu einem externen Projekt.
-- **Der Agent spricht standardmäßig TLS** (`MONI_TLS=on`) und wird per Kopplung mit dem Manager verbunden
-  ([Kopplung](kopplung.md)). Hinter einem Proxy setzen Sie `MONI_TLS=off` ([Proxy](proxy.md)).
-- **`/api/metrics/*` entfallen.** Die Messwerte kommen über `/api/v1/…` und im Prometheus-Format über `/metrics`
-  ([API](api.md)). Skripte, die die alten Pfade nutzen, müssen angepasst werden.
-- Cloudflare Access ist optional. Der Manager hat eigene Benutzerkonten mit Pflicht-2FA.
+1. **Back up first** ([Backup](backup.md)), including the master key.
+2. Raise the image version or check out the tag `v3.0.0` (see [within 2.x](#within-2x) for the procedure) and run
+   `./scripts/redeploy.sh manager`, then `./scripts/redeploy.sh agent` on every agent host.
+3. At startup the manager runs **migration 0009** (database version 9) and creates a backup copy before it
+   (`moni.db.bak-v8-…`). The migration:
+   - replaces the account field `darstellung` (`auto`/`hell`/`dunkel`) with `appearance` (`auto`/`light`/`dark`); the
+     stored choice is kept,
+   - renames the default alert rules to English, but only where name and metric are unchanged and the English name is
+     still free. Rules you renamed or created yourself stay as they are. The alert history keeps the old names.
 
-Vorgehen: neuen Stack installieren, Agent koppeln, Funktion prüfen (`./scripts/smoke.sh`), alten Stack stoppen.
+**There is no way back to 2.x without the backup.** A 2.x manager refuses the migrated database.
 
-## Innerhalb von 2.x
+### What changes for integrations
 
-1. [CHANGELOG](../CHANGELOG.md) lesen, besonders „Breaking Changes“.
-2. Backup ([Backup](backup.md)).
-3. Image-Version anheben: in `.env` `MONI_MANAGER_IMAGE` bzw. `MONI_AGENT_IMAGE` auf den neuen Tag setzen
-   (Beispiel: `ghcr.io/anonym-rgath/moni-manager:2.1.0`) oder das Repository auf den neuen Tag auschecken, dessen
-   Compose-Dateien die neue Version als Standard tragen. Prüfen Sie die Signatur ([Installation](installation.md#signatur-der-images-prüfen)).
-4. Aktualisieren: `./scripts/redeploy.sh manager` (bzw. `agent`). Das Skript zieht das Image, startet neu und führt den Smoke-Test aus.
-5. Die **Datenbankmigrationen laufen beim Start automatisch**, vorher legt der Manager eine Sicherungskopie an
-   (`moni.db.bak-v…`, siehe [Backup](backup.md)). Schlägt eine Migration fehl, bleibt die Datenbank unverändert
-   und der Manager startet nicht; die Meldung steht im Log.
+- **API:** `PUT /api/v1/account/darstellung` with the field `darstellung` becomes `PUT /api/v1/account/appearance`
+  with the field `appearance` (`auto`, `light`, `dark`); the user in `GET /api/v1/auth/session` carries `appearance`
+  as well. Error texts (`detail`) are
+  English; evaluate the stable field `code` instead ([API](api.md#error-codes)).
+- **Webhooks:** the field `rule` carries the new rule names, `text` is English. The fields `event` and `severity`
+  were English before and stay unchanged.
+- **Logs:** log messages are English. Searches for German phrases (e.g. for the setup token) must be adapted.
 
-Ein Zurück auf eine ältere Version ist nach einer Migration nicht vorgesehen: Spielen Sie dafür das Backup zurück.
-Der Agent hat keine Datenbank; Agent und Manager einer Hauptversion arbeiten zusammen, auch wenn der Agent älter ist.
+### Email subjects and event words
 
-### Hinweise für 2.1
+Adjust mail filters that match on the subject or the text:
 
-- Die API-Doku ist danach aus. Wer `/api/v1/openapi.json` live abruft, setzt `MONI_API_DOCS=1`.
-- Wird der Manager über einen Namen aufgerufen, der nicht in `MONI_MANAGER_HOSTNAMES` steht, antwortet Port 80 mit 400.
-  Den Namen dort eintragen.
-- Liegen Agents, Webhooks oder der OIDC-Anbieter auf Link-Local-Adressen (`169.254.0.0/16`, `fe80::/10`), sind sie nicht
-  mehr erreichbar.
-- Alte API-Tokens laufen weiter, haben aber keinen Ersteller und keinen Ablauf. Ersetzen Sie sie bei Gelegenheit.
+| Before (2.x) | From 3.0 |
+|---|---|
+| `[WARNUNG]` | `[WARNING]` |
+| `[KRITISCH]` | `[CRITICAL]` |
+| ausgelöst | fired |
+| behoben | resolved |
+| Schwere geändert | severity changed |
+| weiterhin aktiv | still active |
+| Testnachricht | test message |
+| … auf `<server>` … (Schwelle …) | … on `<server>` … (threshold …) |
+
+### Renamed default rules
+
+| Before (2.x) | From 3.0 |
+|---|---|
+| Server nicht erreichbar | Server unreachable |
+| CPU-Auslastung | CPU usage |
+| Arbeitsspeicher | Memory usage |
+| Dateisystem voll | File system full |
+| Temperatur | Temperature |
+| Container gestoppt | Container stopped |
+| Restart-Schleife | Restart loop |
+| Docker-API nicht erreichbar | Docker API unreachable |
+| Netzwerkfehler (Empfang) / (Senden) | Network errors (receive) / (transmit) |
+| Verworfene Pakete (Empfang) / (Senden) | Dropped packets (receive) / (transmit) |
+
+"Container unhealthy" was already English and stays.
+
+## From 1.x (Linux Monitor) to 2.0
+
+2.0 is a new architecture (agent and manager). Note:
+
+- **No data migration.** 1.x had no database and no sign-in; there is nothing to migrate. Install 2.0 from scratch
+  ([Installation](installation.md)) and take the 1.x installation out of service afterwards.
+- **New Compose files:** `compose.agent.yaml` and `compose.manager.yaml`, with published, fixed image versions from
+  GHCR. The socket proxy is included in each file and no longer belongs to an external project.
+- **The agent speaks TLS by default** (`MONI_TLS=on`) and is connected to the manager by pairing
+  ([Pairing](pairing.md)). Behind a proxy set `MONI_TLS=off` ([Proxy](proxy.md)).
+- **`/api/metrics/*` is gone.** Metrics come through `/api/v1/…` and in Prometheus format through `/metrics`
+  ([API](api.md)). Scripts that use the old paths must be adapted.
+- Cloudflare Access is optional. The manager has its own user accounts with mandatory 2FA.
+
+Procedure: install the new stack, pair the agent, check that it works (`./scripts/smoke.sh`), stop the old stack.
+
+## Within 2.x
+
+1. Read the [CHANGELOG](../CHANGELOG.md), especially "Breaking Changes".
+2. Back up ([Backup](backup.md)).
+3. Raise the image version: in `.env` set `MONI_MANAGER_IMAGE` or `MONI_AGENT_IMAGE` to the new tag (example:
+   `ghcr.io/anonym-rgath/moni-manager:2.1.0`) or check out the repository at the new tag, whose Compose files carry the
+   new version as the default. Verify the signature ([Installation](installation.md#verify-the-image-signature)).
+4. Update: `./scripts/redeploy.sh manager` (or `agent`). The script pulls the image, restarts and runs the smoke test.
+5. The **database migrations run automatically at startup**; before that the manager creates a backup copy
+   (`moni.db.bak-v…`, see [Backup](backup.md)). If a migration fails, the database stays unchanged and the manager
+   does not start; the message is in the log.
+
+Going back to an older version after a migration is not supported: restore the backup for that. The agent has no
+database; agent and manager of one major version work together, even if the agent is older.
+
+### Notes for 2.1
+
+- The API documentation is off afterwards. If you fetch `/api/v1/openapi.json` live, set `MONI_API_DOCS=1`.
+- If the manager is called through a name that is not in `MONI_MANAGER_HOSTNAMES`, port 80 answers with 400. Add the
+  name there.
+- Agents, webhooks or the OIDC provider on link-local addresses (`169.254.0.0/16`, `fe80::/10`) are no longer
+  reachable.
+- Old API tokens keep working but have no creator and no expiry. Replace them when convenient.

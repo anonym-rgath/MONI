@@ -50,7 +50,7 @@ def conn(app, client):
 @pytest.fixture
 def local_id(conn, app):
     from moni.manager.servers import ServerStore
-    return ServerStore(conn, app.state.box).ensure_local("lokal").id
+    return ServerStore(conn, app.state.box).ensure_local("local").id
 
 
 def test_health_open(client):
@@ -228,7 +228,7 @@ def test_token_server_output_and_strict_body(client, admin_auth, local_id):
     r = client.post("/api/v1/servers", json={"name": "a", "url": "https://a", "token": "s3cr3t-t"}, headers=admin_auth)
     assert r.status_code == 201 and (r.json()["security"], r.json()["cert_not_after"]) == ("token", None)
     items = client.get("/api/v1/servers", headers=admin_auth).json()
-    assert [(i["name"], i["security"]) for i in items] == [("lokal", "token"), ("a", "token")]
+    assert [(i["name"], i["security"]) for i in items] == [("local", "token"), ("a", "token")]
     r = client.post("/api/v1/servers", json={"name": "b", "url": "https://b", "token": "s3cr3t-t", "x": 1}, headers=admin_auth)
     assert r.status_code == 422 and "s3cr3t" not in r.text
 

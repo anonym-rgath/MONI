@@ -65,7 +65,7 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main'))).toBe(true)
 
   // "Administration" is a disclosure button; collapsed, the links are not visible
-  const admin = (link: string, h1: string) => ({ where: `Verwaltung: ${h1}`, open: async () => {
+  const admin = (link: string, h1: string) => ({ where: `Administration: ${h1}`, open: async () => {
     const button = page.getByRole('button', { name: 'Administration', exact: true })
     if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
     await page.getByRole('navigation', { name: 'Administration sections' }).getByRole('link', { name: link, exact: true }).click()
@@ -73,7 +73,7 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
   } })
 
   // server detail tabs (routes under /server/:id)
-  const tab = (link: string | RegExp, path: RegExp, where: string) => ({ where: `Serverdetail: ${where}`, open: async () => {
+  const tab = (link: string | RegExp, path: RegExp, where: string) => ({ where: `Server detail: ${where}`, open: async () => {
     await page.getByRole('navigation', { name: 'Server sections' }).getByRole('link', { name: link }).click()
     await expect(page).toHaveURL(path)
     await expect(page.getByText('This page could not be loaded.')).toHaveCount(0)

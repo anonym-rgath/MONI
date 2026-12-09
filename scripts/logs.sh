@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Logs folgen: logs.sh agent|manager [Compose-Optionen/Dienste]
+# Follow logs: logs.sh agent|manager [Compose options/services]
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=scripts/_rolle.sh
-source "$SCRIPT_DIR/_rolle.sh"
-# Rohe Logs, nicht weitergeben - zum Teilen diagnose.sh nutzen
-rolle_waehlen "$@"
+# shellcheck source=scripts/_role.sh
+source "$SCRIPT_DIR/_role.sh"
+# Raw logs, do not pass them on - use diagnose.sh for sharing
+choose_role "$@"
 shift
 
-# Nur damit Compose die Datei aufloest: diese Skripte duerfen nie `up` ausfuehren
-[ "$ROLLE" = manager ] && export MONI_SECRET_KEY="${MONI_SECRET_KEY:-unbenutzt}"
+# Only so Compose can resolve the file: these scripts must never run `up`
+[ "$ROLE" = manager ] && export MONI_SECRET_KEY="${MONI_SECRET_KEY:-unused}"
 compose logs -f "$@"

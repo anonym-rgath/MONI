@@ -23,7 +23,7 @@ export function Frame({ children }: { children: ReactNode }) {
   }, [isOpen])
   return (
     <>
-      <a className="skip" href="#inhalt">{t('frame.skipToContent')}</a>
+      <a className="skip" href="#content">{t('frame.skipToContent')}</a>
       <div className="md:flex">
         {isOpen && <button type="button" aria-label={t('frame.closeMenu')} onClick={cancel} className="fixed inset-0 z-10 cursor-pointer bg-text/30 md:hidden" />}
         <Sidebar isOpen={isOpen} onClose={close} onCancel={cancel} />
@@ -39,7 +39,7 @@ export function Frame({ children }: { children: ReactNode }) {
               {t('frame.menu')}
             </button>
           </header>
-          <main id="inhalt" tabIndex={-1} className="mx-auto flex max-w-310 flex-col gap-6 px-5 pt-7 pb-12">
+          <main id="content" tabIndex={-1} className="mx-auto flex max-w-310 flex-col gap-6 px-5 pt-7 pb-12">
             {/* a page render error leaves the sidebar in place; a page change resets the boundary */}
             <ErrorBoundary key={page(pathname)}>{children}</ErrorBoundary>
           </main>

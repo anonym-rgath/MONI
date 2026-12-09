@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Moni starten: start.sh agent|manager
+# Start Moni: start.sh agent|manager
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=scripts/_rolle.sh
-source "$SCRIPT_DIR/_rolle.sh"
-rolle_waehlen "$@"
+# shellcheck source=scripts/_role.sh
+source "$SCRIPT_DIR/_role.sh"
+choose_role "$@"
 
-env_pruefen
-echo -e "${YELLOW}Starte Moni ${ROLLE}...${NC}"
+check_env
+echo -e "${YELLOW}Starting Moni ${ROLE}...${NC}"
 compose up -d
 echo ""
 compose ps
 echo ""
-BASIS_URL="$(laufende_url)" || BASIS_URL="(URL nicht ermittelbar)"
-echo -e "${GREEN}Moni ${ROLLE} laeuft${NC} (${BASIS_URL}, Pruefung: ./scripts/smoke.sh ${ROLLE})"
+BASE_URL="$(running_url)" || BASE_URL="(URL cannot be determined)"
+echo -e "${GREEN}Moni ${ROLE} is running${NC} (${BASE_URL}, check: ./scripts/smoke.sh ${ROLE})"

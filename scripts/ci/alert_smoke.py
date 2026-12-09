@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Alarmkanal-Smoketest: alert_smoke.py MANAGER_URL STATE_FILE LISTEN_PORT.
+"""Alert channel smoke test: alert_smoke.py MANAGER_URL STATE_FILE LISTEN_PORT.
 
-Legt einen Webhook-Kanal an, löst den Test-Versand aus und prüft, dass der Manager-Container einen echten
-Webhook mit gültiger HMAC-Signatur schickt (unabhängig nachgerechnet, ohne Moni-Code).
+Creates a webhook channel, triggers the test send and checks that the manager container sends a real
+webhook with a valid HMAC signature (recomputed independently, without Moni code).
 
-Umgebung:
-  HOOK_HOST  Adresse des Runners aus Sicht des Manager-Containers (Pflicht). In der CI das Gateway des
-             Docker-Netzes des Managers.
-  HOOK_BIND  Bind-Adresse des Empfängers, Standard: HOOK_HOST. Der Empfänger bindet nie 0.0.0.0.
-             Lokal mit Docker Desktop: HOOK_HOST=host.docker.internal HOOK_BIND=127.0.0.1
+Environment:
+  HOOK_HOST  address of the runner from the manager container's point of view (required). In CI the gateway of
+             the manager's Docker network.
+  HOOK_BIND  bind address of the receiver, default: HOOK_HOST. The receiver never binds 0.0.0.0.
+             Locally with Docker Desktop: HOOK_HOST=host.docker.internal HOOK_BIND=127.0.0.1
 
-Angemeldet wird wie in pair_smoke.py mit dem nächsten Wiederherstellungscode aus STATE_FILE (wird entnommen). Gibt nie Secret,
-Passwort, Codes oder Cookies aus.
+Signs in like pair_smoke.py with the next recovery code from STATE_FILE (it is taken out). Never prints secret,
+password, codes or cookies.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ got = threading.Event()
 
 
 def fail(step: str, detail: str = "") -> None:
-    _fail("Alarmkanal", step, detail)
+    _fail("alert channel", step, detail)
 
 
 def expect(step: str, got_: int, want: int) -> None:
@@ -46,15 +46,15 @@ class Hook(BaseHTTPRequestHandler):
         self.end_headers()
         got.set()
 
-    def log_message(self, *args) -> None:  # kein Zugriffslog
+    def log_message(self, *args) -> None:  # no access log
         pass
 
 
 def main(base: str, state_file: str, port: int) -> None:
-    host = os.environ.get("HOOK_HOST") or fail("Umgebung", "HOOK_HOST fehlt")
+    host = os.environ.get("HOOK_HOST") or fail("environment", "HOOK_HOST missing")
     bind = os.environ.get("HOOK_BIND") or host
     if bind in ("0.0.0.0", "::", ""):
-        fail("Umgebung", "HOOK_BIND darf nicht alle Schnittstellen sein")
+        fail("environment", "HOOK_BIND must not be all interfaces")
     recovery = take_recovery(state_file)
     srv = HTTPServer((bind, port), Hook)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -66,19 +66,19 @@ def main(base: str, state_file: str, port: int) -> None:
     st, res = c.call("POST", f"/api/v1/alert-channels/{ch['id']}/test", csrf=csrf)
     expect("test-versand", st, 200)
     if res.get("ok") is not True:
-        fail("test-versand", f"ok={res.get('ok')}, error={res.get('error')}")
+        fail("test send", f"ok={res.get('ok')}, error={res.get('error')}")
     if not got.wait(10):
-        fail("warten auf Webhook", "keine Anfrage in 10 s")
+        fail("waiting for webhook", "no request in 10 s")
     err = verify(*received[0])
     if err:
-        fail("webhook prüfen", err)
+        fail("check webhook", err)
     if json.loads(received[0][1]).get("event") != "test":
-        fail("webhook prüfen", "event != test")
+        fail("check webhook", "event != test")
     srv.shutdown()
-    # Kanal wieder entfernen: sein Endpunkt ist nach dem Test tot und soll später keine Fehlzustellungen erzeugen
+    # Remove the channel again: its endpoint is dead after the test and must not cause failed deliveries later
     st, _ = c.call("DELETE", f"/api/v1/alert-channels/{ch['id']}", csrf=csrf)
-    expect("kanal löschen", st, 204)
-    print("OK Alarmkanal")
+    expect("delete channel", st, 204)
+    print("OK alert channel")
 
 
 def selftest() -> None:
@@ -87,16 +87,16 @@ def selftest() -> None:
     sig = "sha256=" + hmac.new(SECRET.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
     h = {"X-Moni-Timestamp": str(ts), "X-Moni-Signature": sig}
     assert verify(h, body) is None
-    assert verify(h, body + b" ") == "HMAC-Signatur ungültig"
-    assert verify(h, body, now=ts + 301) == "Zeitstempel außerhalb von 300 s"
+    assert verify(h, body + b" ") == "HMAC signature invalid"
+    assert verify(h, body, now=ts + 301) == "timestamp outside 300 s"
     assert verify({}, body) is not None
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "--selftest":
         selftest()
-        print("OK Selbsttest")
+        print("OK self-test")
     elif len(sys.argv) != 4:
-        fail("Aufruf", "alert_smoke.py MANAGER_URL STATE_FILE LISTEN_PORT")
+        fail("usage", "alert_smoke.py MANAGER_URL STATE_FILE LISTEN_PORT")
     else:
         main(sys.argv[1], sys.argv[2], int(sys.argv[3]))

@@ -1,0 +1,20 @@
+# Override for a local test setup with Docker Desktop (macOS/Windows), for trying things out only.
+# Usage: see local/README.md. In production always use compose.agent.yaml alone.
+services:
+  moni-agent:
+    volumes: !override
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      # Docker Desktop has no rslave propagation; without it the agent only sees the root file system of the Docker VM.
+      - /:/host/root:ro
+      - /etc/hostname:/host/etc/hostname:ro
+      - moni-agent-data:/data
+    networks:
+      - default
+      - socket-proxy
+      - moni-local
+
+networks:
+  # Shared network through which the manager reaches the agent as https://moni-agent:9810 (create it first, see README).
+  moni-local:
+    external: true

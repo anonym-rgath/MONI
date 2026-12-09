@@ -48,6 +48,6 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
 export function useAppearance() {
   const k = use(ContextValue)
-  if (!k) throw new Error('DarstellungProvider fehlt')
+  if (!k) throw new Error('AppearanceProvider missing')
   return k
 }

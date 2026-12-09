@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Versionspruefung (D1): check_version.py [TAG]
+"""Version check (D1): check_version.py [TAG]
 
-Liest die Version aus backend/moni/__init__.py, frontend/package.json und -lock.json (beide Stellen), dem ersten "## ["-Abschnitt
-von CHANGELOG.md (daher kein "[Unreleased]"-Abschnitt) und den Image-Defaults in compose.agent.yaml
-und compose.manager.yaml. Exit 0, wenn alle gleich sind, sonst Exit 1 mit der Liste der Abweichungen.
+Reads the version from backend/moni/__init__.py, frontend/package.json and -lock.json (both places), the first "## ["
+section of CHANGELOG.md (hence no "[Unreleased]" section) and the image defaults in compose.agent.yaml
+and compose.manager.yaml. Exit 0 if all are equal, otherwise exit 1 with the list of differences.
 
-Mit TAG (z. B. v2.0.0) gilt: TAG == "v" + Version, exakt. Auch Vorabversionen stehen deshalb in
-allen Quellen (v2.0.0-rc.1 -> "2.0.0-rc.1"); der Release-Workflow nimmt sie dann (D2) nur mit
-eigenem Tag und ohne latest. Ohne TAG gilt die Version aus __init__.py als Soll.
-Mit TAG darf die CHANGELOG-Ueberschrift nicht mehr "unveröffentlicht" sagen (Datum setzen);
-ohne TAG (Pull Requests) ist das erlaubt.
+With TAG (e.g. v3.0.0): TAG == "v" + version, exactly. Pre-releases are therefore also in
+all sources (v3.0.0-rc.1 -> "3.0.0-rc.1"); the release workflow then publishes them (D2) only with
+their own tag and without latest. Without TAG the version from __init__.py is the target.
+With TAG the CHANGELOG heading must no longer say "unreleased" (enter the date);
+without TAG (pull requests) it is allowed.
 """
 from __future__ import annotations
 
@@ -43,30 +43,30 @@ def sources() -> dict[str, str | None]:
 
 def main(argv: list[str]) -> int:
     if len(argv) > 1:
-        print("Aufruf: check_version.py [TAG]")
+        print("Usage: check_version.py [TAG]")
         return 2
     found = sources()
     errors: list[str] = []
     if argv:
         if not argv[0].startswith("v"):
-            print(f"FEHLER: Tag {argv[0]!r} beginnt nicht mit 'v'")
+            print(f"ERROR: tag {argv[0]!r} does not start with 'v'")
             return 1
         expected = argv[0][1:]
         if not SEMVER.fullmatch(expected):
-            errors.append(f"Tag {argv[0]!r} ist keine Version vX.Y.Z[-Suffix]")
+            errors.append(f"tag {argv[0]!r} is not a version vX.Y.Z[-suffix]")
     else:
         expected = found["moni/__init__.py"] or ""
     if argv:
         heading = _first(r"^(## \[[^\]]+\][^\n]*)", "CHANGELOG.md", re.M) or ""
-        if "unveröffentlicht" in heading.lower():
-            errors.append(f"CHANGELOG.md: Abschnitt ist noch unveröffentlicht ({heading!r}), vor dem Tag das Datum eintragen")
+        if "unreleased" in heading.lower():
+            errors.append(f"CHANGELOG.md: section is still unreleased ({heading!r}), enter the date before tagging")
     for name, value in found.items():
         if value != expected:
             errors.append(f"{name}: {value!r}, erwartet {expected!r}")
     for e in errors:
-        print("FEHLER:", e)
+        print("ERROR:", e)
     if not errors:
-        print(f"OK: alle Quellen tragen {expected}")
+        print(f"OK: all sources carry {expected}")
     return 1 if errors else 0
 
 

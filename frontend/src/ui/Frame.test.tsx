@@ -86,9 +86,9 @@ describe('Frame', () => {
     await user.tab()
     const link = screen.getByRole('link', { name: 'Skip to content' })
     expect(link).toHaveFocus()
-    expect(link).toHaveAttribute('href', '#inhalt')
+    expect(link).toHaveAttribute('href', '#content')
     const main = screen.getByRole('main')
-    expect(main).toHaveAttribute('id', 'inhalt')
+    expect(main).toHaveAttribute('id', 'content')
     expect(main).toHaveAttribute('tabindex', '-1')
   })
 

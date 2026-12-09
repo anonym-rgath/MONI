@@ -11,7 +11,7 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Field({ label, notice, error, id, className = '', ...rest }: FieldProps) {
   const auto = useId()
   const fieldId = id ?? auto
-  const description = [notice && `${fieldId}-hinweis`, error && `${fieldId}-fehler`].filter(Boolean).join(' ') || undefined
+  const description = [notice && `${fieldId}-hint`, error && `${fieldId}-error`].filter(Boolean).join(' ') || undefined
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={fieldId} className="text-sm font-medium">{label}</label>
@@ -22,8 +22,8 @@ export function Field({ label, notice, error, id, className = '', ...rest }: Fie
         aria-invalid={error ? true : undefined}
         className={`min-h-11 rounded-lg border border-control bg-bg px-3 text-text ${className}`}
       />
-      {notice && <span id={`${fieldId}-hinweis`} className="text-sm text-muted">{notice}</span>}
-      {error && <span id={`${fieldId}-fehler`} className="text-sm text-crit">{error}</span>}
+      {notice && <span id={`${fieldId}-hint`} className="text-sm text-muted">{notice}</span>}
+      {error && <span id={`${fieldId}-error`} className="text-sm text-crit">{error}</span>}
     </div>
   )
 }

@@ -1,8 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
-# Dateien, die in Linux-Containern / auf dem Linux-Host laufen, brauchen immer LF.
-# CRLF wuerde z. B. den Shebang von Shell-Skripten brechen.
+# Files that run in Linux containers / on the Linux host always need LF.
+# CRLF would, for example, break the shebang of shell scripts.
 *.sh        text eol=lf
 Dockerfile  text eol=lf
 *.yaml      text eol=lf

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Dokumentationsprüfung: check_docs.py
+"""Documentation check: check_docs.py
 
-Exit 0, wenn
-  (a) jeder relative Link in README.md, SECURITY.md, CONTRIBUTING.md und docs/*.md auf eine vorhandene
-      Datei zeigt und ein Anker (#überschrift) auf eine Überschrift der Zielseite, und
-  (b) jede Variable MONI_*, die in compose.*.yaml oder backend/moni/config.py vorkommt, in
-      docs/installation.md steht.
-Sonst Exit 1 mit der Liste der Fehler. Code-Blöcke und Inline-Code werden nicht auf Links geprüft.
+Exit 0 if
+  (a) every relative link in README.md, SECURITY.md, CONTRIBUTING.md and docs/*.md points to an existing
+      file and an anchor (#heading) to a heading of the target page, and
+  (b) every variable MONI_* that occurs in compose.*.yaml or backend/moni/config.py is listed in
+      docs/installation.md.
+Otherwise exit 1 with the list of errors. Code blocks and inline code are not checked for links.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ _VAR = re.compile(r"\bMONI_[A-Z0-9_]*[A-Z0-9]")
 
 
 def _prose(text: str) -> list[str]:
-    """Zeilen außerhalb von Code-Blöcken, Inline-Code entfernt."""
+    """Lines outside code blocks, inline code removed."""
     out, fenced = [], False
     for line in text.splitlines():
         if _FENCE.match(line):
@@ -32,7 +32,7 @@ def _prose(text: str) -> list[str]:
 
 
 def slug(heading: str) -> str:
-    """GitHub-Anker: klein, Satzzeichen weg (Umlaute, Ziffern, _ und - bleiben), Leerzeichen zu -."""
+    """GitHub anchor: lower case, punctuation removed (umlauts, digits, _ and - stay), spaces to -."""
     h = re.sub(r"`([^`]*)`", r"\1", heading.strip().lower())
     return re.sub(r"[^\w\- ]", "", h).replace(" ", "-")
 
@@ -69,9 +69,9 @@ def check_links(root: Path) -> list[str]:
                 path, _, anchor = target.partition("#")
                 dest = (f.parent / path).resolve() if path else f
                 if not dest.exists():
-                    errors.append(f"{rel}: Link {target} zeigt auf keine vorhandene Datei")
+                    errors.append(f"{rel}: link {target} points to no existing file")
                 elif anchor and dest.suffix == ".md" and anchor not in anchors(dest):
-                    errors.append(f"{rel}: Link {target}: Überschrift #{anchor} fehlt")
+                    errors.append(f"{rel}: link {target}: heading #{anchor} missing")
     return errors
 
 
@@ -88,7 +88,7 @@ def main(root: Path = ROOT) -> int:
     for e in errors:
         print(e)
     if not errors:
-        print("OK Dokumentation")
+        print("OK documentation")
     return 1 if errors else 0
 
 

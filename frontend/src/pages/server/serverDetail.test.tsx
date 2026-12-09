@@ -186,7 +186,7 @@ describe('Threshold line (P6-R10)', () => {
 describe('tomorrowEight', () => {
   const localTime = (h: number, m: number) => new Date(2026, 10, 11, h, m).getTime()
   test.each([
-    ['kurz nach Mitternacht: heute 08:00', localTime(0, 30), new Date(2026, 10, 11, 8).getTime()],
+    ['just after midnight: today 08:00', localTime(0, 30), new Date(2026, 10, 11, 8).getTime()],
     ['07:59: heute 08:00', localTime(7, 59), new Date(2026, 10, 11, 8).getTime()],
     ['genau 08:00: morgen 08:00', localTime(8, 0), new Date(2026, 10, 12, 8).getTime()],
     ['23:59: morgen 08:00', localTime(23, 59), new Date(2026, 10, 12, 8).getTime()],
