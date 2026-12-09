@@ -7,10 +7,10 @@ import { server } from './server'
 
 expect.extend(axeMatchers)
 
-// axe prüft Symbole über canvas; jsdom meldet das als "Not implemented" (Rauschen), null ist die ehrliche Antwort.
+// axe checks icons via canvas; jsdom reports that as "Not implemented" (noise), null is the honest answer.
 HTMLCanvasElement.prototype.getContext = () => null
 
-// jsdom kennt weder <dialog>.showModal noch ResizeObserver (Recharts). Der Esc-Handler bildet das Browserverhalten nach: cancel, dann close.
+// jsdom knows neither <dialog>.showModal nor ResizeObserver (Recharts). The Esc handler mimics browser behavior: cancel, then close.
 HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
 HTMLDialogElement.prototype.close = function () {
   if (!this.open) return
@@ -21,9 +21,9 @@ document.addEventListener('keydown', (e) => {
   const d = e.key === 'Escape' ? document.querySelector('dialog[open]') : null
   if (d && d.dispatchEvent(new Event('cancel', { cancelable: true }))) (d as HTMLDialogElement).close()
 })
-globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } // nicht stubGlobal: afterEach hebt Stubs auf
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } // not stubGlobal: afterEach removes stubs
 
-// jsdom kennt matchMedia nicht; Standard: System ist dunkel.
+// jsdom does not know matchMedia; default: the system is dark.
 mockMatchMedia({ light: false })
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

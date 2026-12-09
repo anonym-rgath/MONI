@@ -1,0 +1,138 @@
+import { Link, Outlet, useLocation, useParams } from 'react-router'
+import { useAlerts, useRules, useSingleServer, useSnapshot } from '../../api/queries'
+import { ApiError } from '../../api/client'
+import { useSession } from '../../auth/Session'
+import { t, type StringKey } from '../../strings/en'
+import { ErrorBoundary } from '../../ui/ErrorBoundary'
+import { Notice } from '../../ui/Notice'
+import { Loading } from '../../ui/Loading'
+import { EmptyState } from '../../ui/EmptyState'
+import { errorText, Message } from '../../ui/Messages'
+import { PageHeader, type Tabs } from '../../ui/PageHeader'
+import { StatusBadge } from '../../ui/StatusBadge'
+import { TimeRange } from '../../ui/TimeRange'
+import { useTitle } from '../../ui/useTitle'
+import { local, secondsSince, useNow, ago } from '../../ui/Time'
+import { Suspense, useMemo, useState } from 'react'
+import { mutedUntil, row } from '../overview/Attention'
+import { brauchtAufmerksamkeit, state } from '../overview/urgency'
+import { MARKER } from '../overview/marker'
+import { Actions } from './Actions'
+import type { ServerContext } from './Tabs'
+import { SECTIONS, type SectionId } from './historyData'
+
+const COLOR = { critical: 'text-crit', warning: 'text-warn' } as const
+
+function Unknown() {
+  useTitle(t('server.notFound'))
+  return (
+    <>
+      <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{t('pages.servers')}</h1>
+      <EmptyState text={t('server.notFound')}><Link to="/" className="text-accent underline underline-offset-3">{t('server.backToOverview')}</Link></EmptyState>
+    </>
+  )
+}
+
+// Invalid ids (not purely numeric) trigger no request.
+export function ServerDetail() {
+  const param = useParams().id ?? ''
+  return /^\d{1,9}$/.test(param) ? <Detail id={Number(param)} /> : <Unknown />
+}
+
+function Detail({ id }: { id: number }) {
+  const { user } = useSession()
+  const now = useNow()
+  const server = useSingleServer(id)
+  const snapshot = useSnapshot(id)
+  const alerts = useAlerts()
+  const rules = useRules()
+  const { pathname } = useLocation()
+  const [range, setRange] = useState<SectionId>('24h')
+  const [message, setMessage] = useState('')
+  const s = server.data
+  const snap = snapshot.data
+  const ms = SECTIONS.find((b) => b.id === range)!.ms
+  const context = useMemo<ServerContext>(() => ({ id, snapshot: snap, range, rangeMs: ms }), [id, snap, range, ms])
+  useTitle(s?.name ?? t('pages.servers'))
+
+  const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('pages.servers')}</h1>
+  if (!s) {
+    const missing = server.error instanceof ApiError && server.error.status === 404
+    return (
+      <>
+        {h1}
+        {server.isPending && <Loading text={t('server.loading')} />}
+        {server.isError && (
+          <EmptyState text={missing ? t('server.notFound') : errorText(server.error)}>
+            <Link to="/" className="text-accent underline underline-offset-3">{t('server.backToOverview')}</Link>
+          </EmptyState>
+        )}
+      </>
+    )
+  }
+
+  const a = alerts.data ?? []
+  const z = state(s, a, now)
+  const marker = MARKER[z]
+  const problem = s.enabled && brauchtAufmerksamkeit(s, a) ? row(s, a, rules.data ?? [], now) : null
+  const security = s.is_local ? t('card.managerLocal')
+    : s.security === 'mtls' ? (s.cert_not_after ? t('server.mtlsUntil', { date: local(Date.parse(s.cert_not_after), now) }) : t('server.mtls'))
+    : s.security === 'token' ? t('server.token') : null
+  const meta = [
+    s.agent_version ? t('server.agent', { version: s.agent_version }) : null,
+    security,
+    s.url,
+    s.last_seen ? t('card.lastSeen', { ago: ago(secondsSince(Date.parse(s.last_seen), now)) }) : t('card.neverSeen'),
+    mutedUntil(s, now),
+  ].filter(Boolean).join(' · ')
+
+  const count = snap?.containers?.length ?? 0
+  const tab: Tabs[] = [
+    { to: `/server/${id}`, text: t('server.summary'), end: true },
+    { to: `/server/${id}/container`, text: t('server.containers'), addition: count > 0 ? String(count) : undefined },
+    { to: `/server/${id}/dateisysteme`, text: t('server.fileSystems') },
+    { to: `/server/${id}/netzwerk`, text: t('server.network') },
+    { to: `/server/${id}/alarme`, text: t('frame.alerts') },
+  ]
+
+  const rangeVisible = !/\/(dateisysteme|alarme)\/?$/.test(pathname) // no effect there
+  const admin = user?.role === 'admin'
+  return (
+    <>
+      <PageHeader
+        title={<span className="flex flex-wrap items-center gap-3">{s.name}<StatusBadge tone={marker.tone}>{t(marker.text)}</StatusBadge></span>}
+        breadcrumbs={[{ text: t('frame.overview'), to: '/' }, { text: s.name }]}
+        actions={(rangeVisible || admin) && (
+          <>
+            {rangeVisible && (
+              <TimeRange label={t('server.range')} value={range} onChoose={setRange}
+                options={SECTIONS.map((b) => ({ id: b.id, text: t(`server.range${b.id}` as StringKey) }))} />
+            )}
+            {admin && <Actions server={s} muted={Boolean(mutedUntil(s, now))} onMessage={setMessage} />}
+          </>
+        )}
+        below={(
+          <>
+            <p className="m-0">
+              {problem ? <><span className={`font-medium ${COLOR[problem.severity]}`}>{t(problem.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}:</span> {problem.text}</>
+                : s.enabled ? t('server.noProblems') : t('server.disabledNotPolled')}
+            </p>
+            <p className="m-0 text-sm text-muted">{meta}</p>
+          </>
+        )}
+        tab={tab}
+        tabLabel={t('server.tabsLabel')}
+      />
+      <Message text={message} />
+      {server.isError && <Notice kind="error">{t('overview.managerError')}</Notice>}{/* old data stays, as in the overview */}
+      {s.last_error && !problem?.text.includes(s.last_error) && <Notice kind="error">{s.last_error}</Notice>}{/* if the error is already in the problem line, do not repeat it */}
+      {s.last_error && s.security === 'mtls' && (
+        <Notice>{t('server.pairBefore')}<code className="num">{t('server.pairCommand')}</code>{t('server.pairAfter')}</Notice>
+      )}
+      {/* a throwing tab leaves header and tabs in place; a tab change resets the boundary */}
+      <ErrorBoundary key={pathname}>
+        <Suspense fallback={<Loading text={t('server.loading')} />}><Outlet context={context} /></Suspense>
+      </ErrorBoundary>
+    </>
+  )
+}

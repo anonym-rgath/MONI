@@ -1,95 +1,95 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
-import { Geschuetzt } from './auth/Waechter'
-import { SitzungProvider } from './auth/Sitzung'
-import { Einrichtung } from './seiten/anmeldung/Einrichtung'
-import { Login } from './seiten/anmeldung/Login'
-import { ZweiFaktorRoute } from './seiten/anmeldung/ZweiFaktorEinrichten'
-import { ZweiterFaktor } from './seiten/anmeldung/ZweiterFaktor'
-import { Konto, KontoDaten, KontoEinstellungen, KontoSicherheit } from './seiten/konto/Konto'
-import { Alarme } from './seiten/alarme/Alarme'
-import { Kanaele } from './seiten/alarme/Kanaele'
-import { Offen } from './seiten/alarme/Offen'
-import { Regeln } from './seiten/alarme/Regeln'
-import { Verlauf } from './seiten/alarme/Verlauf'
-import { Uebersicht } from './seiten/uebersicht/Uebersicht'
-import { Anmeldeanbieter } from './seiten/verwaltung/Anmeldeanbieter'
-import { Audit } from './seiten/verwaltung/Audit'
-import { Benutzer } from './seiten/verwaltung/Benutzer'
-import { Rollen } from './seiten/verwaltung/Rollen'
-import { Server } from './seiten/verwaltung/Server'
-import { Tokens } from './seiten/verwaltung/Tokens'
-import { Verwaltung } from './seiten/verwaltung/Verwaltung'
-import { DarstellungProvider } from './ui/Darstellung'
-import { FokusNachWechsel } from './ui/FokusNachWechsel'
-import { t } from './texte/en'
-import { Fehlergrenze } from './ui/Fehlergrenze'
-import { Ladezustand } from './ui/Ladezustand'
-import { Rahmen } from './ui/Rahmen'
+import { Protected } from './auth/Guard'
+import { SessionProvider } from './auth/Session'
+import { Setup } from './pages/signin/Setup'
+import { Login } from './pages/signin/Login'
+import { TwoFactorRoute } from './pages/signin/TwoFactorSetup'
+import { SecondFactor } from './pages/signin/SecondFactor'
+import { Account, AccountDetails, AccountSettings, AccountSecurity } from './pages/account/Account'
+import { Alerts } from './pages/alerts/Alerts'
+import { Channels } from './pages/alerts/Channels'
+import { Open } from './pages/alerts/Open'
+import { Rules } from './pages/alerts/Rules'
+import { History } from './pages/alerts/History'
+import { Overview } from './pages/overview/Overview'
+import { SsoProviders } from './pages/admin/SsoProviders'
+import { Audit } from './pages/admin/Audit'
+import { Users } from './pages/admin/Users'
+import { Roles } from './pages/admin/Roles'
+import { Server } from './pages/admin/Servers'
+import { Tokens } from './pages/admin/Tokens'
+import { Admin } from './pages/admin/Admin'
+import { AppearanceProvider } from './ui/Appearance'
+import { FocusOnNavigate } from './ui/FocusOnNavigate'
+import { t } from './strings/en'
+import { ErrorBoundary } from './ui/ErrorBoundary'
+import { Loading } from './ui/Loading'
+import { Frame } from './ui/Frame'
 
-// Recharts steckt nur hier; die Seite lädt erst bei Bedarf, damit der Hauptteil klein bleibt.
-const Serverdetail = lazy(() => import('./seiten/server/Serverdetail').then((m) => ({ default: m.Serverdetail })))
-// Die Reiter-Inhalte liegen im selben Chunk (Reiter.tsx zieht die Diagramme); der Layout-Teil lädt sie über Outlet nach.
-const reiter = (name: 'Ueberblick' | 'ContainerReiter' | 'DateisystemeReiter' | 'NetzwerkReiter' | 'AlarmeReiter') =>
-  lazy(() => import('./seiten/server/Reiter').then((m) => ({ default: m[name] })))
-const Ueberblick = reiter('Ueberblick')
-const ContainerReiter = reiter('ContainerReiter')
-const DateisystemeReiter = reiter('DateisystemeReiter')
-const NetzwerkReiter = reiter('NetzwerkReiter')
-const AlarmeReiter = reiter('AlarmeReiter')
+// Recharts lives only here; the page loads on demand so the main bundle stays small.
+const ServerDetail = lazy(() => import('./pages/server/ServerDetail').then((m) => ({ default: m.ServerDetail })))
+// The tab contents share one chunk (Tabs.tsx pulls in the charts); the layout part loads them through Outlet.
+const tab = (name: 'Summary' | 'ContainersTab' | 'FileSystemsTab' | 'NetworkTab' | 'AlertsTab') =>
+  lazy(() => import('./pages/server/Tabs').then((m) => ({ default: m[name] })))
+const Summary = tab('Summary')
+const ContainersTab = tab('ContainersTab')
+const FileSystemsTab = tab('FileSystemsTab')
+const NetworkTab = tab('NetworkTab')
+const AlertsTab = tab('AlertsTab')
 
-// Alle Routen aus D9. Die äußere Fehlergrenze ist die letzte, vor allem für die Anmeldeseiten ohne Rahmen.
-export function Routen() {
+// All routes from D9. The outer error boundary is the last one, mainly for the sign-in pages without a frame.
+export function AppRoutes() {
   return (
-    <Fehlergrenze>
+    <ErrorBoundary>
       <Routes>
-        <Route path="login" element={<Geschuetzt stage="none"><Login /></Geschuetzt>} />
-        <Route path="einrichtung" element={<Geschuetzt stage="none"><Einrichtung /></Geschuetzt>} />
-        <Route path="login/zweiter-faktor" element={<Geschuetzt stage="mfa"><ZweiterFaktor /></Geschuetzt>} />
-        <Route path="einrichtung/zwei-faktor" element={<ZweiFaktorRoute />} />
-        <Route element={<Geschuetzt stage="full"><Rahmen><Outlet /></Rahmen></Geschuetzt>}>
-          <Route index element={<Uebersicht />} />
-          <Route path="server/:id" element={<Fehlergrenze><Suspense fallback={<Ladezustand text={t('server.laden')} />}><Serverdetail /></Suspense></Fehlergrenze>}>
-            <Route index element={<Ueberblick />} />
-            <Route path="container" element={<ContainerReiter />} />
-            <Route path="dateisysteme" element={<DateisystemeReiter />} />
-            <Route path="netzwerk" element={<NetzwerkReiter />} />
-            <Route path="alarme" element={<AlarmeReiter />} />
+        <Route path="login" element={<Protected stage="none"><Login /></Protected>} />
+        <Route path="einrichtung" element={<Protected stage="none"><Setup /></Protected>} />
+        <Route path="login/zweiter-faktor" element={<Protected stage="mfa"><SecondFactor /></Protected>} />
+        <Route path="einrichtung/zwei-faktor" element={<TwoFactorRoute />} />
+        <Route element={<Protected stage="full"><Frame><Outlet /></Frame></Protected>}>
+          <Route index element={<Overview />} />
+          <Route path="server/:id" element={<ErrorBoundary><Suspense fallback={<Loading text={t('server.loading')} />}><ServerDetail /></Suspense></ErrorBoundary>}>
+            <Route index element={<Summary />} />
+            <Route path="container" element={<ContainersTab />} />
+            <Route path="dateisysteme" element={<FileSystemsTab />} />
+            <Route path="netzwerk" element={<NetworkTab />} />
+            <Route path="alarme" element={<AlertsTab />} />
           </Route>
-          <Route path="alarme" element={<Alarme><Offen /></Alarme>} />
-          <Route path="alarme/verlauf" element={<Alarme><Verlauf /></Alarme>} />
-          <Route path="alarme/regeln" element={<Alarme><Regeln /></Alarme>} />
-          <Route path="alarme/kanaele" element={<Geschuetzt stage="full" rolle="admin"><Alarme><Kanaele /></Alarme></Geschuetzt>} />
-          <Route path="verwaltung" element={<Geschuetzt stage="full" rolle="admin"><Outlet /></Geschuetzt>}>
+          <Route path="alarme" element={<Alerts><Open /></Alerts>} />
+          <Route path="alarme/verlauf" element={<Alerts><History /></Alerts>} />
+          <Route path="alarme/regeln" element={<Alerts><Rules /></Alerts>} />
+          <Route path="alarme/kanaele" element={<Protected stage="full" requiredRole="admin"><Alerts><Channels /></Alerts></Protected>} />
+          <Route path="verwaltung" element={<Protected stage="full" requiredRole="admin"><Outlet /></Protected>}>
             <Route index element={<Navigate to="benutzer" replace />} />
-            <Route path="server" element={<Verwaltung titel="seiten.verwaltungServer"><Server /></Verwaltung>} />
-            <Route path="benutzer" element={<Verwaltung titel="seiten.benutzer"><Benutzer /></Verwaltung>} />
-            <Route path="rollen" element={<Verwaltung titel="seiten.rollen"><Rollen /></Verwaltung>} />
-            <Route path="tokens" element={<Verwaltung titel="seiten.tokens"><Tokens /></Verwaltung>} />
-            <Route path="audit" element={<Verwaltung titel="seiten.audit"><Audit /></Verwaltung>} />
-            <Route path="anmeldung" element={<Verwaltung titel="seiten.anmeldung"><Anmeldeanbieter /></Verwaltung>} />
+            <Route path="server" element={<Admin title="pages.manageServers"><Server /></Admin>} />
+            <Route path="benutzer" element={<Admin title="pages.users"><Users /></Admin>} />
+            <Route path="rollen" element={<Admin title="pages.roles"><Roles /></Admin>} />
+            <Route path="tokens" element={<Admin title="pages.tokens"><Tokens /></Admin>} />
+            <Route path="audit" element={<Admin title="pages.audit"><Audit /></Admin>} />
+            <Route path="anmeldung" element={<Admin title="pages.sso"><SsoProviders /></Admin>} />
           </Route>
-          <Route path="konto" element={<Konto />}>
-            <Route index element={<KontoDaten />} />
-            <Route path="sicherheit" element={<KontoSicherheit />} />
-            <Route path="einstellungen" element={<KontoEinstellungen />} />
+          <Route path="konto" element={<Account />}>
+            <Route index element={<AccountDetails />} />
+            <Route path="sicherheit" element={<AccountSecurity />} />
+            <Route path="einstellungen" element={<AccountSettings />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </Fehlergrenze>
+    </ErrorBoundary>
   )
 }
 
 export function App() {
   return (
-    <DarstellungProvider>
+    <AppearanceProvider>
       <BrowserRouter>
-        <SitzungProvider>
-          <FokusNachWechsel />
-          <Routen />
-        </SitzungProvider>
+        <SessionProvider>
+          <FocusOnNavigate />
+          <AppRoutes />
+        </SessionProvider>
       </BrowserRouter>
-    </DarstellungProvider>
+    </AppearanceProvider>
   )
 }

@@ -1,0 +1,197 @@
+// Hand-written from the manager API responses (backend/moni/**). Unknown fields are optional.
+export type Stage = 'none' | 'mfa' | 'enroll' | 'full'
+export type ApiRole = 'admin' | 'viewer'
+
+export interface SessionUser {
+  id: number
+  email: string
+  name: string
+  role: ApiRole
+  kind: 'local' | 'oidc'
+  totp_enabled: boolean
+  appearance?: 'auto' | 'light' | 'dark' // since 3.0; older managers do not send them
+}
+export interface Session {
+  stage: Exclude<Stage, 'none'>
+  csrf_token: string
+  user: SessionUser
+}
+
+export interface ServerSummary {
+  cpu_percent: number | null
+  memory_percent: number | null
+  temperature_max_c: number | null
+  filesystem_max: { mountpoint: string; percent: number } | null
+  containers_running: number | null
+  containers_total: number | null
+  network_bytes_per_second?: number | null // from 2.2
+}
+export interface Server {
+  id: number
+  name: string
+  url: string
+  is_local: boolean
+  enabled: boolean
+  status: 'unknown' | 'ok' | 'unreachable' | 'error'
+  failures: number
+  last_error: string | null
+  last_seen: string | null
+  header_names: string[]
+  warnings: number
+  agent_version: string | null
+  security: string | null
+  cert_not_after: string | null
+  muted_until: string | null
+  summary?: ServerSummary | null // Task 4
+  agent_info?: Record<string, unknown> | null // only in the single fetch
+}
+
+export interface TcpCounter { established: number; listen: number; time_wait: number; close_wait: number; other: number }
+export interface Snapshot {
+  timestamp: string
+  host?: {
+    cpu?: { usage_percent?: number | null; cores?: number | null }
+    load?: { load1?: number | null; load5?: number | null; load15?: number | null }
+    memory?: { total_bytes?: number | null; used_bytes?: number | null; usage_percent?: number | null; swap_used_bytes?: number | null }
+    uptime_seconds?: number | null
+    process_count?: number | null
+    temperature?: { zones?: { name?: string; id?: string; celsius?: number | null }[] }
+    filesystems?: { mountpoint?: string; device?: string; fstype?: string; total_bytes?: number | null; used_bytes?: number | null; usage_percent?: number | null }[]
+    // packets, errors, drops: cumulative, only from agent 2.2
+    network?: { interface?: string; rx_bytes?: number | null; tx_bytes?: number | null; rx_packets?: number | null; tx_packets?: number | null; rx_errors?: number | null; tx_errors?: number | null; rx_dropped?: number | null; tx_dropped?: number | null }[]
+    tcp?: TcpCounter | null
+  }
+  containers?: {
+    id?: string
+    name?: string
+    image?: string
+    status?: string
+    health?: string | null
+    cpu_percent?: number | null
+    memory_usage_bytes?: number | null
+    memory_limit_bytes?: number | null
+    restart_count?: number | null
+    uptime_seconds?: number | null
+    tcp?: TcpCounter | null
+  }[]
+  docker?: { reachable?: boolean; container_count?: number }
+  warnings?: unknown[]
+}
+
+export interface SeriesRef { metric: string; labels: Record<string, string> }
+// raw: [ts, value]; otherwise [ts, min, avg, max]
+export type HistoryPoint = [string, ...(number | null)[]]
+export interface History {
+  resolution: 'raw' | '1m' | '1h'
+  series: { labels: Record<string, string>; points: HistoryPoint[] }[]
+}
+
+export type Severity = 'warning' | 'critical'
+export interface Alert {
+  rule: { id: number; name: string }
+  server: { id: number; name: string }
+  labels: Record<string, string>
+  state: 'pending' | 'firing'
+  severity: Severity
+  value: number | null
+  since: string | null
+  muted: boolean
+}
+export interface HistoryEntry {
+  id: number
+  ts: string | null
+  rule_id: number
+  rule_name: string
+  server_id: number
+  server_name: string
+  labels: Record<string, string>
+  event: string
+  severity: Severity | null
+  value: number | null
+  threshold: number | null
+  reason: string | null
+  muted: boolean
+}
+export interface Page<T> { entries: T[]; next_before: number | null }
+
+export interface Rule {
+  id: number
+  name: string
+  metric: string
+  func: string
+  window_seconds: number | null
+  op: '>' | '>=' | '<' | '<='
+  warning: number | null
+  critical: number | null
+  for_seconds: number
+  key_labels: string[]
+  label_filter: Record<string, string>
+  require_prior_ok: boolean
+  server_id: number | null
+  enabled: boolean
+  created_at: string | null
+  updated_at: string | null
+}
+export interface Channel {
+  id: number
+  name: string
+  kind: 'webhook' | 'email' | string
+  config: Record<string, unknown>
+  min_severity: Severity
+  enabled: boolean
+  created_at: string | null
+  secret_set: boolean
+  url_hint: string | null
+}
+
+export interface Users {
+  id: number
+  email: string
+  name: string
+  role: ApiRole
+  kind: 'local' | 'oidc'
+  totp_enabled: boolean
+  disabled: boolean
+  locked: boolean
+  oidc_bound: boolean
+  oidc_issuer: string | null // N2: the only allowed provider before the first sign-in
+  created_at: string
+  last_login: string | null
+  enroll_until: string | null // N8: deadline for the 2FA setup, null with active 2FA or without a deadline
+  enroll_expired: boolean
+}
+export interface Token {
+  id: string
+  name: string
+  scope: 'read' | 'admin'
+  created_at: string
+  expires_at: string | null
+  created_by: string | null // email; null = created via CLI or before 2.1
+  last_used_at: string | null
+  token?: string // only in the POST response (D5: never into the cache)
+}
+export interface AgentToken {
+  id: string
+  name: string | null
+  scope: string | null
+  created_at: string | null
+  expires_at: string | null
+  token?: string
+}
+export interface AuditEntry {
+  id: number
+  ts: string
+  actor: string | null
+  action: string
+  target: string | null
+  ip: string | null
+  details: Record<string, unknown> | null
+}
+export interface OidcProvider {
+  id: string
+  label: string
+  issuer?: string
+  client_id?: string
+  client_secret_set?: boolean
+}
+export interface OidcConfig { public_url: string | null; providers: OidcProvider[] }

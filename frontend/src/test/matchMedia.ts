@@ -1,23 +1,23 @@
 import { vi } from 'vitest'
 
-type Hoerer = (e: { matches: boolean }) => void
+type Listener = (e: { matches: boolean }) => void
 
-// Hörer bleiben erhalten; wechsleSystem() löst sie aus wie ein Wechsel der Systemeinstellung.
-let hell = false
-const hoerer = new Set<Hoerer>()
+// Listeners are kept; switchSystem() fires them like a change of the system setting.
+let light = false
+const listener = new Set<Listener>()
 
-export function mockMatchMedia({ light }: { light: boolean }) {
-  hell = light
-  hoerer.clear()
+export function mockMatchMedia({ light: start }: { light: boolean }) {
+  light = start
+  listener.clear()
   vi.stubGlobal('matchMedia', (query: string) => ({
-    get matches() { return hell && query.includes('light') },
+    get matches() { return light && query.includes('light') },
     media: query,
-    addEventListener: (_: string, h: Hoerer) => hoerer.add(h),
-    removeEventListener: (_: string, h: Hoerer) => hoerer.delete(h),
+    addEventListener: (_: string, h: Listener) => listener.add(h),
+    removeEventListener: (_: string, h: Listener) => listener.delete(h),
   }))
 }
 
-export function wechsleSystem(light: boolean) {
-  hell = light
-  hoerer.forEach((h) => h({ matches: light }))
+export function switchSystem(next: boolean) {
+  light = next
+  listener.forEach((h) => h({ matches: next }))
 }

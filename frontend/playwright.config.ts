@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// Browser-Smoke gegen den echten Manager-Container (CI). Zertifikat selbstsigniert, nur dort.
+// Browser smoke test against the real manager container (CI). Self-signed certificate, only there.
 export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000,

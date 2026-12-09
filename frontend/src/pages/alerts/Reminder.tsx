@@ -1,0 +1,37 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { queryKeys, useReminder } from '../../api/queries'
+import { api } from '../../api/client'
+import { t } from '../../strings/en'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Notice } from '../../ui/Notice'
+import { errorText, Message } from '../../ui/Messages'
+
+// Only on the channels page (admins): GET and PUT /alert-settings are admin endpoints.
+export function Reminder() {
+  const qc = useQueryClient()
+  const setting = useReminder()
+  const [input, setInput] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+  const value = input ?? (setting.data ? String(setting.data.remind_minutes) : '')
+
+  async function send() {
+    setMessage('')
+    await api.put('/alert-settings', { remind_minutes: Number(value) })
+    await qc.invalidateQueries({ queryKey: queryKeys.reminder })
+    setInput(null)
+    setMessage(t('alerts.reminderSaved'))
+  }
+
+  return (
+    <section className="flex max-w-lg flex-col gap-3">
+      {setting.isError && <Notice kind="error">{errorText(setting.error)}</Notice>}
+      <Form onSubmit={send} submit={t('alerts.saveReminder')}>
+        <Field label={t('alerts.reminder')} notice={t('alerts.reminderHint')} type="number" inputMode="numeric" min={0} max={10080} step={1}
+          value={value} onChange={(e) => { setInput(e.target.value); setMessage('') }} disabled={setting.isPending} required />
+      </Form>
+      <Message text={message} />
+    </section>
+  )
+}
