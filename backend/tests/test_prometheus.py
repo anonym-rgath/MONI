@@ -190,3 +190,14 @@ GOLDEN = (
 def test_render_unchanged_after_refactor():
     # Golden aus dem Stand vor dem Herausloesen von flatten erzeugt
     assert prometheus.render(FULL) == GOLDEN
+
+
+def test_neue_netzwerkmetriken_mit_help_und_type():
+    n = {"interface": "eth0", "rx_bytes": 1, "tx_bytes": 2, "rx_packets": 3, "tx_packets": 4,
+         "rx_errors": 5, "tx_errors": 6, "rx_dropped": 7, "tx_dropped": 8}
+    out = prometheus.render({**SNAP, "host": {**SNAP["host"], "network": [n]},
+                             "containers": [{"name": "a", "rx_bytes": 1, "tx_bytes": 2}]})
+    for m in ("network_receive_packets", "network_transmit_packets", "network_receive_errors",
+              "network_transmit_errors", "network_receive_drops", "network_transmit_drops",
+              "container_network_receive_bytes", "container_network_transmit_bytes"):
+        assert f"# HELP moni_{m} " in out and f"# TYPE moni_{m} gauge" in out

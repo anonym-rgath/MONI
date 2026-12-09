@@ -8,6 +8,7 @@ import { alarmSau, alleServer, serverEins, regelDateisystem, serverPi, serverVps
 import { mockMatchMedia } from '../../test/matchMedia'
 import { zeigeApp } from '../../test/render'
 import { BASIS, problem, server, sitzungAntwort } from '../../test/server'
+import { formatWert } from '../../texte/metriken'
 import { dringlichkeit, sortiere } from './dringlichkeit'
 
 const daten = (servers: Server[] = alleServer, alarme: Alarm[] = [alarmSau]) => {
@@ -220,6 +221,38 @@ describe('Übersicht', () => {
     expect(within(gruppe).getByRole('button', { name: 'RAM' })).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByRole('heading', { level: 2, name: 'RAM-Auslastung' })).toBeInTheDocument()
     await waitFor(() => expect(metriken).toContain('moni_host_memory_usage_percent'))
+  })
+
+  test('Umschalter hat CPU, RAM, Speicher und Netzwerk', async () => {
+    const user = userEvent.setup()
+    const metriken = new Set<string | null>()
+    daten()
+    server.use(http.get(`${BASIS}/servers/:id/history`, ({ request }) => {
+      metriken.add(new URL(request.url).searchParams.get('metric'))
+      return HttpResponse.json({ resolution: 'raw', series: [{ labels: {}, points: VERLAUF }] })
+    }))
+    await zeige()
+    const gruppe = await screen.findByRole('group', { name: 'Messwert' })
+    expect(within(gruppe).getAllByRole('button').map((b) => b.textContent)).toEqual(['CPU', 'RAM', 'Speicher', 'Netzwerk'])
+    await user.click(within(gruppe).getByRole('button', { name: 'Netzwerk' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Netzwerk-Durchsatz' })).toBeInTheDocument()
+    const legende = await screen.findByRole('list', { name: 'Legende' })
+    await waitFor(() => expect(within(legende).getAllByRole('listitem')[0]).toHaveTextContent(/\/s$/))
+    expect(metriken).toContain('moni_network_receive_bytes')
+    expect(metriken).toContain('moni_network_transmit_bytes')
+  })
+
+  test('Kennzahl Netzwerk summiert alle Server, ohne Werte keine Daten', async () => {
+    const mit = (n: number | undefined) => (s: Server): Server => ({ ...s, summary: { ...s.summary!, network_bytes_per_second: n } })
+    daten([mit(1000)(serverEins), mit(500)(serverPi)], [])
+    const { unmount } = await zeige()
+    await zeileVon('pi')
+    expect(within(karte('Netzwerk')).getByText(`${formatWert('moni_network_receive_bytes', 1500)}/s`)).toBeInTheDocument()
+    unmount()
+    daten([mit(undefined)(serverPi)], [])
+    await zeige()
+    await zeileVon('pi')
+    expect(within(karte('Netzwerk')).getByText('keine Daten')).toBeInTheDocument()
   })
 
   test('Legende zeigt den aktuellen Wert je Server', async () => {

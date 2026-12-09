@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib import request as urlrequest
 
+from moni.collect import host as hostmod
 from moni.config import Settings
 from moni.timeutil import parse_iso, utcnow
 
@@ -94,7 +95,7 @@ def _memory(stats: dict, host_total_mem_bytes: int | None) -> tuple[int | None, 
 
 
 def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int | None,
-                      stats_timeout: float, inspect_timeout: float) -> dict:
+                      stats_timeout: float, inspect_timeout: float, proc: str) -> dict:
     full_id = c.get("Id", "")
     state = c.get("State", "unknown")
     names = c.get("Names") or ["/unknown"]
@@ -106,7 +107,7 @@ def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int |
         "stats_available": False, "cpu_percent": None,
         "memory_usage_bytes": None, "memory_limit_bytes": None, "memory_percent": None,
         "rx_bytes": None, "tx_bytes": None, "restart_count": None,
-        "uptime_seconds": None,
+        "uptime_seconds": None, "tcp": None,
     }
     if state != "running":
         return m
@@ -128,6 +129,11 @@ def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int |
         st = inspect.get("State") or {}
         m["health"] = _health((st.get("Health") or {}).get("Status"))
         m["uptime_seconds"] = _uptime(st.get("StartedAt"))
+        mode = (inspect.get("HostConfig") or {}).get("NetworkMode") or ""
+        pid = st.get("Pid")
+        # Host-/geteilter Namensraum zählt schon beim Host bzw. beim anderen Container
+        if isinstance(pid, int) and pid > 0 and mode != "host" and not mode.startswith("container:"):
+            m["tcp"] = hostmod.read_tcp_states(proc, pid)
     elif m["health"] == "none":  # Inspect fehlgeschlagen und Liste ohne Health: nicht "none" behaupten
         m["health"] = "unknown"
     return m
@@ -148,7 +154,8 @@ def collect_containers(client: DockerClient, settings: Settings,
         def work(c: dict) -> dict | None:
             try:
                 return container_metrics(client, c, host_total_mem_bytes,
-                                         settings.docker_stats_timeout, settings.docker_inspect_timeout)
+                                         settings.docker_stats_timeout, settings.docker_inspect_timeout,
+                                         settings.host_proc)
             except Exception as e:  # ein defekter Container darf die Messung nicht kippen
                 log.warning("Container-Messung fehlgeschlagen: %s", e)
                 return None

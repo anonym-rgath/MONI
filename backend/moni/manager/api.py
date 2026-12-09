@@ -1,6 +1,7 @@
 """Manager-API v1: Serverliste, Verwaltung (admin) und Verlaufsabfrage. Nie Token- oder Header-Werte ausgeben."""
 import json
 import logging
+import math
 import sqlite3
 from contextlib import contextmanager
 from typing import Annotated
@@ -97,12 +98,21 @@ def _summary(snap) -> dict | None:
     temps = [x.value for x in vals("moni_host_temperature_celsius")]
     fs = max(vals("moni_filesystem_usage_percent"), key=lambda x: x.value, default=None)
     up = vals("moni_container_up")
+    try:  # Raten sind keine Metriken; ein 2.1-Agent liefert sie nicht
+        nets = [x["rx_bytes_per_second"] + x["tx_bytes_per_second"] for x in snap["host"]["network"]
+                if all(isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) and x[k] >= 0
+                       for k in ("rx_bytes_per_second", "tx_bytes_per_second"))]
+        total = sum(nets)  # shortcut: summiert alle Schnittstellen, Bond/VLAN/Tunnel zählen doppelt; bei Bedarf nur hauptInterface je Server
+        net = _round(total) if nets and math.isfinite(total) else None
+    except (AttributeError, TypeError, KeyError, OverflowError):  # OverflowError: riesige Ganzzahlen
+        net = None
     return {"cpu_percent": _round(one("moni_host_cpu_usage_percent")),
             "memory_percent": _round(one("moni_host_memory_usage_percent")),
             "temperature_max_c": _round(max(temps)) if temps else None,
             "filesystem_max": {"mountpoint": dict(fs.labels).get("mountpoint"), "percent": _round(fs.value)} if fs else None,
             "containers_running": sum(x.value == 1 for x in up) if up else None,
-            "containers_total": len(up) if up else None}
+            "containers_total": len(up) if up else None,
+            "network_bytes_per_second": net}
 
 
 def _out(conn, s: Server, detail: bool = False) -> dict:

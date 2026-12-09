@@ -134,7 +134,7 @@ def read_temperatures(sys: str) -> dict:
             "zones": zones, "available": bool(zones)}
 
 
-def read_net_counters(proc: str) -> dict[str, tuple[int, int]] | None:
+def read_net_counters(proc: str) -> dict[str, dict[str, int]] | None:
     text = _read(f"{proc}/1/net/dev")
     if text is None:
         return None
@@ -146,10 +146,33 @@ def read_net_counters(proc: str) -> dict[str, tuple[int, int]] | None:
             continue
         try:
             f = rest.split()
-            out[name] = (int(f[0]), int(f[8]))
-        except (IndexError, ValueError):
+            v = [int(x) for x in f[:12]]
+            if len(v) < 12:
+                continue
+            out[name] = {"rx_bytes": v[0], "rx_packets": v[1], "rx_errors": v[2], "rx_dropped": v[3],
+                         "tx_bytes": v[8], "tx_packets": v[9], "tx_errors": v[10], "tx_dropped": v[11]}
+        except ValueError:
             continue
     return out
+
+
+_TCP_STATES = {"01": "established", "0A": "listen", "06": "time_wait", "08": "close_wait"}
+
+
+def read_tcp_states(proc: str, pid: int | str) -> dict[str, int] | None:
+    """Zählt TCP-Verbindungen nach Zustand (tcp + tcp6); gelesen wird nur die Zustandsspalte, nie Adressen."""
+    out = dict.fromkeys(("established", "listen", "time_wait", "close_wait", "other"), 0)
+    readable = False
+    for name in ("tcp", "tcp6"):
+        text = _read(f"{proc}/{pid}/net/{name}")
+        if text is None:
+            continue
+        readable = True
+        for line in text.splitlines()[1:]:
+            f = line.split()
+            if len(f) > 3:
+                out[_TCP_STATES.get(f[3].upper(), "other")] += 1
+    return out if readable else None
 
 
 def _skipped(mountpoint: str) -> bool:

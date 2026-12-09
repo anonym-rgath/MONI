@@ -253,9 +253,30 @@ def test_server_list_has_summary_from_snapshot(client, read_auth, local_id, conn
     _set_snapshot(conn, app, local_id, snap)
     expect = {"cpu_percent": 12.3, "memory_percent": 55.6, "temperature_max_c": 63.3,
               "filesystem_max": {"mountpoint": "/data", "percent": 81.0},
-              "containers_running": 5, "containers_total": 6}
+              "containers_running": 5, "containers_total": 6, "network_bytes_per_second": None}
     assert client.get("/api/v1/servers", headers=read_auth).json()[0]["summary"] == expect
     assert client.get(f"/api/v1/servers/{local_id}", headers=read_auth).json()["summary"] == expect
+
+
+def test_summary_netzwerk(client, read_auth, local_id, conn, app):
+    nets = [{"name": "eth0", "rx_bytes_per_second": 100, "tx_bytes_per_second": 50},
+            {"name": "eth1", "rx_bytes_per_second": 10.0, "tx_bytes_per_second": 5},
+            {"name": "lo", "rx_bytes_per_second": None, "tx_bytes_per_second": 7}]
+    _set_snapshot(conn, app, local_id, _snap(host={"network": nets}))
+    assert client.get("/api/v1/servers", headers=read_auth).json()[0]["summary"]["network_bytes_per_second"] == 165.0
+    _set_snapshot(conn, app, local_id, _snap(host={"network": [{"name": "eth0", "rx_bytes": 5, "tx_bytes": 6}]}))  # Format 2.1
+    assert client.get("/api/v1/servers", headers=read_auth).json()[0]["summary"]["network_bytes_per_second"] is None
+
+
+@pytest.mark.parametrize("net", [None, [1], [{"rx_bytes_per_second": True, "tx_bytes_per_second": 1}],
+                                 [{"rx_bytes_per_second": 1e308, "tx_bytes_per_second": 1e308}],  # Summe läuft über
+                                 [{"rx_bytes_per_second": 10**400, "tx_bytes_per_second": 1.0}],  # int zu groß für float
+                                 [{"rx_bytes_per_second": -5, "tx_bytes_per_second": 1}]])
+def test_summary_netzwerk_unbrauchbar(client, read_auth, local_id, conn, app, net):
+    _set_snapshot(conn, app, local_id, _snap(host={"network": net}))
+    r = client.get("/api/v1/servers", headers=read_auth)
+    summary = r.json()[0]["summary"]  # flatten lehnt [1] ab: dann ist die ganze Zusammenfassung null
+    assert (r.status_code, (summary or {}).get("network_bytes_per_second")) == (200, None)
 
 
 def test_summary_null_without_snapshot_and_null_fields_for_missing_metrics(client, read_auth, admin_auth, local_id, conn, app):
@@ -263,7 +284,7 @@ def test_summary_null_without_snapshot_and_null_fields_for_missing_metrics(clien
     _set_snapshot(conn, app, local_id, _snap(host={"cpu": {"usage_percent": 7}}))
     assert client.get("/api/v1/servers", headers=read_auth).json()[0]["summary"] == {
         "cpu_percent": 7.0, "memory_percent": None, "temperature_max_c": None, "filesystem_max": None,
-        "containers_running": None, "containers_total": None}
+        "containers_running": None, "containers_total": None, "network_bytes_per_second": None}
     for bad in ([1, 2], {"host": [1]}, {"timestamp": "kaputt"}):  # nie ein 500
         _set_snapshot(conn, app, local_id, bad)
         r = client.get("/api/v1/servers", headers=read_auth)

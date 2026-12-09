@@ -67,7 +67,21 @@ def test_net_counters_filters_virtual(tmp_path):
           "  eth0: 5000 10 0 0 0 0 0 0 3000 8 0 0 0 0 0 0\n"
           "vethab: 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0\n"
           "docker0: 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0\n")
-    assert host.read_net_counters(str(tmp_path)) == {"eth0": (5000, 3000)}
+    assert host.read_net_counters(str(tmp_path)) == {"eth0": {
+        "rx_bytes": 5000, "rx_packets": 10, "rx_errors": 0, "rx_dropped": 0,
+        "tx_bytes": 3000, "tx_packets": 8, "tx_errors": 0, "tx_dropped": 0}}
+
+
+def test_net_counters_liest_pakete_fehler_verwerfungen(tmp_path):
+    write(tmp_path / "1/net/dev", "h1\nh2\n  eth0: 100 10 1 2 0 0 0 0 200 20 3 4 0 0 0 0\n")
+    assert host.read_net_counters(str(tmp_path)) == {"eth0": {
+        "rx_bytes": 100, "rx_packets": 10, "rx_errors": 1, "rx_dropped": 2,
+        "tx_bytes": 200, "tx_packets": 20, "tx_errors": 3, "tx_dropped": 4}}
+
+
+def test_net_counters_ueberspringt_kurze_zeile(tmp_path):
+    write(tmp_path / "1/net/dev", "h1\nh2\n  eth1: 1 2 3\n  eth0: 100 10 1 2 0 0 0 0 200 20 3 4 0 0 0 0\n")
+    assert list(host.read_net_counters(str(tmp_path))) == ["eth0"]
 
 
 def test_filesystems_filters_and_dedupes(tmp_path, monkeypatch):
@@ -90,3 +104,32 @@ def test_filesystems_filters_and_dedupes(tmp_path, monkeypatch):
 
 def test_filesystems_unreadable_mounts_is_none(tmp_path):
     assert host.read_filesystems(str(tmp_path), "/") is None
+
+
+def _tcp(tmp_path, tcp, tcp6=None):
+    write(tmp_path / "1/net/tcp", "hdr\n" + "".join(f"   0: 0100007F:0035 00000000:0000 {st} 0:0 0:0 0 0\n" for st in tcp))
+    if tcp6 is not None:
+        write(tmp_path / "1/net/tcp6", "hdr\n" + "".join(f"   0: 0:0 0:0 {st} 0:0 0:0 0 0\n" for st in tcp6))
+
+
+def test_tcp_states_zaehlt_zustaende(tmp_path):
+    _tcp(tmp_path, ["01", "01", "0A", "06"], ["0A", "08", "02"])
+    assert host.read_tcp_states(str(tmp_path), 1) == {
+        "established": 2, "listen": 2, "time_wait": 1, "close_wait": 1, "other": 1}
+
+
+def test_tcp_states_nur_tcp4_lesbar(tmp_path):
+    _tcp(tmp_path, ["01", "0A"])
+    assert host.read_tcp_states(str(tmp_path), 1) == {
+        "established": 1, "listen": 1, "time_wait": 0, "close_wait": 0, "other": 0}
+
+
+def test_tcp_states_nicht_lesbar(tmp_path):
+    assert host.read_tcp_states(str(tmp_path), 1) is None
+
+
+def test_tcp_states_gibt_keine_adressen_zurueck(tmp_path):
+    _tcp(tmp_path, ["01"])
+    r = host.read_tcp_states(str(tmp_path), 1)
+    assert set(r) == {"established", "listen", "time_wait", "close_wait", "other"}
+    assert all(type(v) is int for v in r.values())

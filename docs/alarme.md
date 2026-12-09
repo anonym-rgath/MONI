@@ -28,6 +28,8 @@ Beim ersten Start legt der Manager diese Regeln an (Warnung/kritisch, Dauer). Si
 | Container gestoppt | Container läuft nicht mehr, nur wenn er vorher lief (kritisch), je Name | 1 min |
 | Container unhealthy | Healthcheck schlägt fehl (Warnung), je Name | 2 min |
 | Restart-Schleife | mindestens 3 Neustarts in 10 min (kritisch), je Name | sofort |
+| Netzwerkfehler (Empfang/Senden) | mindestens 10 / 100 Fehler in 5 min, je Schnittstelle | sofort |
+| Verworfene Pakete (Empfang/Senden) | mindestens 100 / 1000 verworfene Pakete in 5 min, je Schnittstelle | sofort |
 | Docker-API nicht erreichbar | Docker-API des Hosts antwortet nicht (kritisch) | 1 min |
 
 „Nicht erreichbar“ heißt: der Manager hat den Agent nach dem Abrufen mehrfach nicht erreicht.

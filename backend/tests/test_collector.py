@@ -4,15 +4,27 @@ from moni.config import Settings
 
 T0 = datetime(2026, 11, 4, 12, 0, 0, tzinfo=timezone.utc)
 
-def raw(t, idle_total=(700, 900), net={"eth0": (1000, 500)}, containers=None, **host_over):
+def N(rx, tx, **extra):
+    d = dict(rx_bytes=rx, rx_packets=0, rx_errors=0, rx_dropped=0,
+             tx_bytes=tx, tx_packets=0, tx_errors=0, tx_dropped=0)
+    return {**d, **extra}
+
+def raw(t, idle_total=(700, 900), net={"eth0": N(1000, 500)}, containers=None, **host_over):
     host = {"hostname": "pi", "uptime_seconds": 1.0, "process_count": 1,
             "cpu_info": {"cores": 4, "frequency_mhz": None},
             "memory": {"available": True}, "load": {"available": True},
-            "filesystems": [], "temperature": {"available": True, "max_celsius": 50.0, "zones": []}}
+            "filesystems": [], "tcp": {"established": 0, "listen": 0, "time_wait": 0, "close_wait": 0, "other": 0}, "temperature": {"available": True, "max_celsius": 50.0, "zones": []}}
     host.update(host_over)
     return {"taken_at": t, "cpu_times": idle_total, "net": net,
             "host": host, "containers": containers or [],
             "docker": {"reachable": True}, "warnings": []}
+
+def test_derive_tcp():
+    t = {"established": 1, "listen": 2, "time_wait": 0, "close_wait": 0, "other": 0}
+    s = collector.derive(None, raw(T0, tcp=t))
+    assert s["host"]["tcp"] == t and "TCP-Verbindungen nicht lesbar" not in s["warnings"]
+    s = collector.derive(None, raw(T0, tcp=None))
+    assert s["host"]["tcp"] is None and "TCP-Verbindungen nicht lesbar" in s["warnings"]
 
 def test_first_snapshot_has_no_rates_and_warns():
     s = collector.derive(None, raw(T0))
@@ -22,10 +34,20 @@ def test_first_snapshot_has_no_rates_and_warns():
     assert "CPU-Last noch nicht berechenbar" in s["warnings"]
 
 def test_rates_and_cpu_from_delta():
-    s = collector.derive(raw(T0), raw(T0 + timedelta(seconds=10), (1400, 1800), {"eth0": (2000, 1500)}))
+    s = collector.derive(raw(T0), raw(T0 + timedelta(seconds=10), (1400, 1800), {"eth0": N(2000, 1500)}))
     assert s["host"]["cpu"]["usage_percent"] == 22.2
     assert s["host"]["network"][0] == {"interface": "eth0", "rx_bytes": 2000, "tx_bytes": 1500,
-                                       "rx_bytes_per_second": 100.0, "tx_bytes_per_second": 100.0}
+                                       "rx_bytes_per_second": 100.0, "tx_bytes_per_second": 100.0,
+                                       "rx_packets": 0, "tx_packets": 0, "rx_errors": 0, "tx_errors": 0,
+                                       "rx_dropped": 0, "tx_dropped": 0}
+
+def test_derive_reicht_paketzaehler_durch():
+    n1 = N(2000, 1500, rx_packets=11, tx_packets=12, rx_errors=1, tx_errors=2, rx_dropped=3, tx_dropped=4)
+    s = collector.derive(raw(T0), raw(T0 + timedelta(seconds=10), net={"eth0": n1}))
+    e = s["host"]["network"][0]
+    assert (e["rx_packets"], e["tx_packets"], e["rx_errors"], e["tx_errors"],
+            e["rx_dropped"], e["tx_dropped"]) == (11, 12, 1, 2, 3, 4)
+    assert e["rx_bytes_per_second"] == 100.0
 
 def test_counter_reset_gives_none_not_negative():
     c0 = [{"full_id": "x", "rx_bytes": 5000, "tx_bytes": 5000}]

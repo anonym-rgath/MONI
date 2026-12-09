@@ -1,3 +1,5 @@
+import pytest
+
 from moni.collect import docker
 from moni.config import Settings
 
@@ -19,7 +21,7 @@ def stats(mem_usage=500 * 2**20, inactive=100 * 2**20, limit=2**30):
 def test_running_container_metrics():
     c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": stats(),
                                        "/containers/" + "a" * 64 + "/json": {"RestartCount": 3, "State": {"Health": {"Status": "healthy"}}}}),
-                                 RUNNING, 8 * 2**30, 2.5, 1.0)
+                                 RUNNING, 8 * 2**30, 2.5, 1.0, "/nonexistent")
     assert c["id"] == "a" * 12 and c["name"] == "web" and c["image"] == "nginx:1"
     assert c["cpu_percent"] == 40.0
     assert c["memory_usage_bytes"] == 400 * 2**20 and c["memory_limit_bytes"] == 2**30
@@ -28,11 +30,11 @@ def test_running_container_metrics():
     assert c["restart_count"] == 3 and c["health"] == "healthy" and c["stats_available"] is True
 
 def test_unlimited_container_uses_host_total():
-    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": stats(limit=0)}), RUNNING, 4 * 2**30, 2.5, 1.0)
+    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": stats(limit=0)}), RUNNING, 4 * 2**30, 2.5, 1.0, "/nonexistent")
     assert c["memory_limit_bytes"] == 4 * 2**30 and c["memory_percent"] == 9.8
 
 def test_stopped_container_has_no_stats():
-    c = docker.container_metrics(Fake({}), RUNNING | {"State": "exited"}, None, 2.5, 1.0)
+    c = docker.container_metrics(Fake({}), RUNNING | {"State": "exited"}, None, 2.5, 1.0, "/nonexistent")
     assert c["status"] == "exited" and c["stats_available"] is False
     assert c["cpu_percent"] is None and c["memory_usage_bytes"] is None and c["uptime_seconds"] is None
 
@@ -51,11 +53,11 @@ def test_collect_aggregates():
 
 def test_unknown_health_and_list_fallback():
     r = RUNNING | {"Health": {"Status": "healthy"}}
-    c = docker.container_metrics(Fake({}), r, None, 2.5, 1.0)  # inspect fails -> list value
+    c = docker.container_metrics(Fake({}), r, None, 2.5, 1.0, "/nonexistent")  # inspect fails -> list value
     assert c["health"] == "healthy"
-    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/json": {"State": {"Health": {"Status": "weird"}}}}), RUNNING, None, 2.5, 1.0)
+    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/json": {"State": {"Health": {"Status": "weird"}}}}), RUNNING, None, 2.5, 1.0, "/nonexistent")
     assert c["health"] == "unknown"
-    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/json": {"State": {}}}), RUNNING, None, 2.5, 1.0)
+    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/json": {"State": {}}}), RUNNING, None, 2.5, 1.0, "/nonexistent")
     assert c["health"] == "none"
 
 def test_worker_exception_drops_only_that_container():
@@ -72,21 +74,21 @@ def _inspect(**state): return {"/containers/" + "a" * 64 + "/json": {"State": st
 def test_uptime_from_started_at_with_nanoseconds():
     from datetime import datetime, timedelta, timezone
     t = (datetime.now(timezone.utc) - timedelta(seconds=60)).strftime("%Y-%m-%dT%H:%M:%S.123456789Z")
-    c = docker.container_metrics(Fake(_inspect(StartedAt=t)), RUNNING | {"Created": 0}, None, 2.5, 1.0)
+    c = docker.container_metrics(Fake(_inspect(StartedAt=t)), RUNNING | {"Created": 0}, None, 2.5, 1.0, "/nonexistent")
     assert isinstance(c["uptime_seconds"], int) and 55 <= c["uptime_seconds"] <= 65
 
 def test_uptime_none_without_inspect_or_valid_start():
-    assert docker.container_metrics(Fake({}), RUNNING, None, 2.5, 1.0)["uptime_seconds"] is None
+    assert docker.container_metrics(Fake({}), RUNNING, None, 2.5, 1.0, "/nonexistent")["uptime_seconds"] is None
     for bad in ("0001-01-01T00:00:00Z", "quatsch", None):
-        c = docker.container_metrics(Fake(_inspect(StartedAt=bad)), RUNNING, None, 2.5, 1.0)
+        c = docker.container_metrics(Fake(_inspect(StartedAt=bad)), RUNNING, None, 2.5, 1.0, "/nonexistent")
         assert c["uptime_seconds"] is None
 
 def test_inspect_failure_gives_unknown_health_unless_list_has_it():
-    assert docker.container_metrics(Fake({}), RUNNING, None, 2.5, 1.0)["health"] == "unknown"
+    assert docker.container_metrics(Fake({}), RUNNING, None, 2.5, 1.0, "/nonexistent")["health"] == "unknown"
 
 def test_one_shot_stats_have_no_cpu_percent():
     s = stats(); s["precpu_stats"] = {}
-    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": s}), RUNNING, None, 2.5, 1.0)
+    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": s}), RUNNING, None, 2.5, 1.0, "/nonexistent")
     assert c["cpu_percent"] is None and c["stats_available"] is True
 
 def _unix_get(monkeypatch, payload):
@@ -118,5 +120,32 @@ def test_client_get_swallows_http_exception(monkeypatch):
 
 def test_no_networks_and_null_limit():
     s = stats(); del s["networks"]; s["memory_stats"]["limit"] = None
-    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": s}), RUNNING, None, 2.5, 1.0)
+    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": s}), RUNNING, None, 2.5, 1.0, "/nonexistent")
     assert c["rx_bytes"] is None and c["tx_bytes"] is None and c["memory_limit_bytes"] is None
+
+
+def _tcp_proc(tmp_path, pid=4242):
+    d = tmp_path / str(pid) / "net"
+    d.mkdir(parents=True)
+    (d / "tcp").write_text("hdr\n   0: 0100007F:0035 00000000:0000 0A 0:0 0:0 0 0\n   1: 0100007F:0035 0100007F:0036 01 0:0 0:0 0 0\n")
+    return str(tmp_path)
+
+
+def _tcp_routes(pid=4242, mode="bridge"):
+    return {"/containers/" + "a" * 64 + "/json": {"State": {"Pid": pid}, "HostConfig": {"NetworkMode": mode}}}
+
+
+def test_container_tcp_aus_pid(tmp_path):
+    c = docker.container_metrics(Fake(_tcp_routes()), RUNNING, None, 2.5, 1.0, _tcp_proc(tmp_path))
+    assert c["tcp"] == {"established": 1, "listen": 1, "time_wait": 0, "close_wait": 0, "other": 0}
+
+
+@pytest.mark.parametrize("mode", ["host", "container:abc"])
+def test_container_tcp_host_netzwerk_nicht_doppelt(tmp_path, mode):
+    c = docker.container_metrics(Fake(_tcp_routes(mode=mode)), RUNNING, None, 2.5, 1.0, _tcp_proc(tmp_path))
+    assert c["tcp"] is None
+
+
+def test_container_tcp_gestoppt(tmp_path):
+    c = docker.container_metrics(Fake(_tcp_routes()), RUNNING | {"State": "exited"}, None, 2.5, 1.0, _tcp_proc(tmp_path))
+    assert c["tcp"] is None

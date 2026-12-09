@@ -13,6 +13,8 @@ export function hauptInterface(s: Snapshot | undefined): string | null {
 }
 
 const je = (metric: string) => (w: number) => `${formatWert(metric, w)}/s`
+// Fehlerraten liegen an den Alarmschwellen unter 1/s und würden als 0/s erscheinen: je Minute zeigen.
+const jeMin = (w: number) => `${formatWert('moni_network_receive_errors', w * 60)}/min`
 const fmt = (metric: string) => (w: number) => formatWert(metric, w)
 
 // memo: der Sekundentakt der Seite (Altersangaben) soll die Diagramme nicht neu zeichnen; die Props sind stabil.
@@ -34,7 +36,19 @@ export const Verlauf = memo(function Verlauf({ serverId, snapshot, bereich, nurN
     <section aria-labelledby="verlauf-h" className="flex flex-col gap-3">
       <h2 id="verlauf-h" className="m-0 text-[1.0625rem] font-medium">{t('server.verlauf', { zeitraum: t(`server.l${bereich}`) })}</h2>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-4">
-        {nurNetzwerk ? netzDiagramm : (
+        {nurNetzwerk ? (
+          <>
+            {netzDiagramm}
+            {netz && (
+              <Diagramm optional serverId={serverId} bereichMs={ms} titel={t('server.diagrammNetzFehler', { name: netz })} reihen={[
+                { metric: 'moni_network_receive_errors', label: `interface:${netz}`, name: t('server.fehlerEmpfangen'), zaehler: true, format: jeMin },
+                { metric: 'moni_network_transmit_errors', label: `interface:${netz}`, name: t('server.fehlerGesendet'), zaehler: true, format: jeMin },
+                { metric: 'moni_network_receive_drops', label: `interface:${netz}`, name: t('server.verworfenEmpfangen'), zaehler: true, format: jeMin },
+                { metric: 'moni_network_transmit_drops', label: `interface:${netz}`, name: t('server.verworfenGesendet'), zaehler: true, format: jeMin },
+              ]} />
+            )}
+          </>
+        ) : (
           <>
             <div className="col-span-full">
               <Diagramm serverId={serverId} bereichMs={ms} titel={t('server.diagrammCpu')} reihen={[{ metric: 'moni_host_cpu_usage_percent', name: t('server.cpu'), format: fmt('moni_host_cpu_usage_percent') }]} />

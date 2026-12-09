@@ -4,6 +4,32 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 [Semantic Versioning](https://semver.org/lang/de/). Der oberste Abschnitt muss zur Version in
 `backend/moni/__init__.py` passen (`scripts/ci/check_version.py`).
 
+## [2.2.0-rc.3] – 2026-12-08
+
+Netzwerk Stufe 1. Eine Migration (Datenbank-Version 8): vier neue Standardalarme für das Netzwerk.
+Moni legt vor der Migration eine Sicherung an (`moni.db.bak-v7-…`); ein Rückweg auf eine ältere Version geht
+nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öffnen.
+
+### Hinzugefügt
+
+- Agent: Pakete, Fehler und verworfene Pakete je Netzwerkschnittstelle.
+- Agent: TCP-Verbindungen nach Zustand (aufgebaut, lauschend, TIME_WAIT, CLOSE_WAIT, andere) für den Host und jeden Container; es werden nur Anzahlen erfasst, keine Adressen.
+- Agent: Netzwerkverkehr je Container wird als Verlauf gespeichert.
+- Vier neue Standardalarme (je Schnittstelle, Zeitfenster 5 Minuten): Netzwerkfehler Empfang/Senden ab 10 Warnung, ab 100 kritisch; Verworfene Pakete Empfang/Senden ab 100 Warnung, ab 1000 kritisch.
+- Reiter „Netzwerk“ im Serverdetail: Diagramm für Fehler und verworfene Pakete, erweiterte Schnittstellentabelle, Tabelle der TCP-Verbindungen und Verkehr je Container.
+
+### Geändert
+
+- Übersicht: Der Diagramm-Umschalter bietet CPU/RAM/Speicher/Netzwerk, dazu die neue Kennzahl „Netzwerk“.
+
+### Sicherheit
+
+- Images ziehen glibc (`libc6`, `libc-bin`) aus dem Debian-Update (CVE-2026-136270).
+
+### Hinweis
+
+- Agents auf 2.1 liefern die neuen Werte nicht; sie erscheinen als „keine Daten“ bzw. „nicht verfügbar“, alles andere funktioniert weiter.
+
 ## [2.2.0-rc.2] – 2026-12-08
 
 Feinschliff der neuen Oberfläche. Eine Migration (Datenbank-Version 7): die Darstellung wird am Konto gespeichert.

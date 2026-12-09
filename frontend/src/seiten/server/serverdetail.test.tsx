@@ -1,3 +1,4 @@
+import { formatWert } from '../../texte/metriken'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -20,7 +21,7 @@ vi.mock('./Diagramm', async (original) => {
 
 const punkte = (...werte: number[]): Verlaufspunkt[] => werte.map((w, i) => [new Date(Date.UTC(2026, 10, 11, 9, i)).toISOString(), w])
 
-interface Daten { fehler?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; regeln?: Regel[]; alarme?: Alarm[]; verlauf?: (metric: string, label: string | null) => Verlaufspunkt[]; verlaufseintraege?: Verlaufseintrag[]; verlaufSeite?: (before: string | null) => { entries: Verlaufseintrag[]; next_before: number | null } }
+interface Daten { fehler?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; regeln?: Regel[]; alarme?: Alarm[]; verlauf?: (metric: string, label: string | null) => Verlaufspunkt[]; serien?: (metric: string) => { labels: Record<string, string>; points: Verlaufspunkt[] }[] | undefined; verlaufseintraege?: Verlaufseintrag[]; verlaufSeite?: (before: string | null) => { entries: Verlaufseintrag[]; next_before: number | null } }
 const anfragen: URL[] = []
 
 function daten(d: Daten = {}) {
@@ -36,6 +37,8 @@ function daten(d: Daten = {}) {
       const u = new URL(request.url)
       anfragen.push(u)
       if (d.fehler?.(u.searchParams.get('metric')!)) return problem(500, 'Verlauf kaputt')
+      const eigene = d.serien?.(u.searchParams.get('metric')!)
+      if (eigene) return HttpResponse.json({ resolution: 'raw', series: eigene })
       const pts = d.verlauf ? d.verlauf(u.searchParams.get('metric')!, u.searchParams.get('label')) : punkte(20, 60, 100)
       return HttpResponse.json({ resolution: 'raw', series: pts.length ? [{ labels: {}, points: pts }] : [] })
     }),
@@ -525,5 +528,72 @@ describe('Stummschalten und Deaktivieren', () => {
     await zeige({ server: { ...serverEins, enabled: false } })
     await user.click(screen.getByRole('button', { name: 'Aktivieren' }))
     await waitFor(() => expect(patches).toEqual([{ enabled: true }]))
+  })
+})
+
+describe('Netzwerk-Reiter', () => {
+  const zeitpunkte = (...werte: number[]): Verlaufspunkt[] => werte.map((w, i) => [new Date(Date.UTC(2026, 10, 11, 9, 0, i * 15)).toISOString(), w])
+  const leer = () => [] as { labels: Record<string, string>; points: Verlaufspunkt[] }[]
+  const eth0 = (...werte: number[]) => [{ labels: { interface: 'eth0' }, points: zeitpunkte(...werte) }]
+  const zeileVon = (name: string) => within(screen.getByRole('region', { name: 'Netzwerk' })).getByRole('rowheader', { name }).closest('tr')!
+  const zellen = (zeile: HTMLElement) => within(zeile).getAllByRole('cell').map((z) => z.textContent)
+  const netz = (d: Daten = {}) => zeige(d, sitzungAdmin, '/netzwerk')
+
+  test('Netzwerk-Reiter zeigt Pakete, Fehler und Verwerfungen je Schnittstelle', async () => {
+    await netz({ serien: (m) => (m === 'moni_network_receive_errors' ? eth0(0, 4) : m === 'moni_network_transmit_errors' ? eth0(0, 1) : m === 'moni_network_receive_packets' ? eth0(0, 1500) : m === 'moni_network_transmit_packets' ? eth0(0, 750) : leer()) })
+    await screen.findByRole('region', { name: 'Netzwerk' })
+    await waitFor(() => expect(zellen(zeileVon('eth0'))[3]).toBe('5'))
+    expect(zellen(zeileVon('eth0'))[2]).toBe('150')
+    expect(zellen(zeileVon('eth0'))[4]).toBe('nicht verfügbar')
+    expect(screen.getByRole('heading', { level: 3, name: 'Fehler und verworfene Pakete · eth0' })).toBeInTheDocument()
+  })
+
+  test('Fehlerraten im Diagramm je Minute', async () => {
+    const mitRate = [{ labels: { interface: 'eth0' }, points: [[new Date(Date.UTC(2026, 10, 11, 9, 0, 0)).toISOString(), 0], [new Date(Date.UTC(2026, 10, 11, 9, 5, 0)).toISOString(), 10]] as Verlaufspunkt[] }]
+    await netz({ serien: (m) => (m === 'moni_network_receive_errors' ? mitRate : leer()) })
+    const bild = await screen.findByRole('img', { name: /Fehler und verworfene Pakete/ })
+    expect(bild.getAttribute('aria-label')).toContain(`${formatWert('moni_network_receive_errors', 2)}/min`)
+  })
+
+  test('Fehler-Zähler mit Rückfall zählt den neuen Stand', async () => {
+    await netz({ serien: (m) => (m === 'moni_network_receive_errors' ? eth0(100, 3) : m === 'moni_network_transmit_errors' ? eth0(0, 0) : leer()) })
+    await screen.findByRole('region', { name: 'Netzwerk' })
+    await waitFor(() => expect(zellen(zeileVon('eth0'))[3]).toBe('3'))
+  })
+
+  test('TCP-Tabelle mit Host und Containern', async () => {
+    const snapshot: Snapshot = { ...snapshotSau, host: { ...snapshotSau.host, tcp: { established: 12, listen: 5, time_wait: 3, close_wait: 0, other: 1 } }, containers: [{ id: 'w', name: 'web', status: 'running', tcp: { established: 7, listen: 2, time_wait: 0, close_wait: 1, other: 0 } }, { id: 'r', name: 'redis', status: 'exited', tcp: null }] }
+    await netz({ snapshot })
+    const tcp = await screen.findByRole('region', { name: 'TCP-Verbindungen' })
+    const z = (n: string) => within(within(tcp).getByRole('rowheader', { name: n }).closest('tr')!).getAllByRole('cell').map((c) => c.textContent)
+    expect(z('Host')).toEqual(['12', '5', '3', '0', '1'])
+    expect(z('web')).toEqual(['7', '2', '0', '1', '0'])
+    expect(within(tcp).queryByRole('rowheader', { name: 'redis' })).not.toBeInTheDocument()
+  })
+
+  test('Verkehr je Container aus dem Verlauf', async () => {
+    const snapshot: Snapshot = { ...snapshotSau, containers: [{ id: 'w', name: 'web', status: 'running' }, { id: 'd', name: 'db', status: 'running' }] }
+    await netz({ snapshot, serien: (m) => (m === 'moni_container_network_receive_bytes' ? [{ labels: { name: 'web' }, points: zeitpunkte(0, 1500) }] : undefined) })
+    const reg = await screen.findByRole('region', { name: 'Verkehr je Container' })
+    await waitFor(() => expect(within(within(reg).getByRole('rowheader', { name: 'web' }).closest('tr')!).getAllByRole('cell')[0]).toHaveTextContent('100 B/s'))
+    expect(within(within(reg).getByRole('rowheader', { name: 'db' }).closest('tr')!).getAllByRole('cell')[0]).toHaveTextContent('nicht verfügbar')
+  })
+
+  test('Agent 2.1: Netzwerk-Reiter ohne neue Felder', async () => {
+    await netz({ serien: leer })
+    await screen.findByRole('region', { name: 'Netzwerk' })
+    await waitFor(() => expect(zellen(zeileVon('eth0')).slice(0, 5)).toEqual(Array(5).fill('nicht verfügbar')))
+    expect(zellen(zeileVon('eth0'))[5]).toBe('5,6 GB')
+    expect(screen.getByText('Keine Daten zu Verbindungen. Der Agent liefert sie ab Version 2.2.')).toBeInTheDocument()
+    expect(screen.getByText('Noch kein Verlauf je Container.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: /Fehler und verworfene/ })).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('NaN')
+  })
+
+  test('Netzwerk-Reiter ohne axe-Verstöße', async () => {
+    const snapshot: Snapshot = { ...snapshotSau, host: { ...snapshotSau.host, tcp: { established: 1, listen: 1, time_wait: 0, close_wait: 0, other: 0 } } }
+    const { container } = await netz({ snapshot, serien: (m) => (m.startsWith('moni_network_') ? eth0(0, 5) : leer()) })
+    await screen.findByRole('region', { name: 'TCP-Verbindungen' })
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

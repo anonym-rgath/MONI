@@ -21,3 +21,32 @@ def test_flatten_bools_and_unknown_health():
 def test_flatten_tolerates_missing_blocks():
     out = flatten({"timestamp": "2026-11-04T12:00:00Z", "host": None, "containers": None, "docker": None})
     assert [s.name for s in out] == ["moni_snapshot_timestamp_seconds"]
+
+
+def test_flatten_netzwerk_zaehler():
+    n = {"interface": "eth0", "rx_bytes": 1, "tx_bytes": 2, "rx_packets": 3, "tx_packets": 4,
+         "rx_errors": 5, "tx_errors": 6, "rx_dropped": 7, "tx_dropped": 8}
+    out = flatten({"timestamp": "2026-11-04T12:00:00Z", "host": {"network": [n]},
+                   "containers": [{"name": "web", "rx_bytes": 5, "tx_bytes": 7}]})
+    for m, v in (("receive_packets", 3), ("transmit_packets", 4), ("receive_errors", 5),
+                 ("transmit_errors", 6), ("receive_drops", 7), ("transmit_drops", 8)):
+        assert Sample(f"moni_network_{m}", (("interface", "eth0"),), v) in out
+    assert Sample("moni_container_network_receive_bytes", (("name", "web"),), 5) in out
+    assert Sample("moni_container_network_transmit_bytes", (("name", "web"),), 7) in out
+
+
+def test_flatten_ohne_neue_felder():
+    out = flatten({"timestamp": "2026-11-04T12:00:00Z",
+                   "host": {"network": [{"interface": "eth0", "rx_bytes": 1, "tx_bytes": 2}]},
+                   "containers": [{"name": "web"}]})
+    names = {s.name for s in out}
+    assert names == {"moni_network_receive_bytes", "moni_network_transmit_bytes",
+                     "moni_container_up", "moni_snapshot_timestamp_seconds"}
+
+
+def test_flatten_tcp():
+    t = {"established": 1, "listen": 2, "time_wait": 3, "close_wait": 4, "other": 5}
+    out = flatten({"timestamp": "2026-11-04T12:00:00Z", "host": {"tcp": t}, "containers": [{"name": "web", "tcp": t}]})
+    for st, v in t.items():
+        assert Sample("moni_tcp_connections", (("state", st),), v) in out
+        assert Sample("moni_container_tcp_connections", (("name", "web"), ("state", st)), v) in out
