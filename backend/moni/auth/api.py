@@ -51,8 +51,8 @@ class TotpSetupBody(_Body):
     current_code: Str | None = None
 
 
-class DarstellungBody(_Body):
-    darstellung: Literal["auto", "hell", "dunkel"]
+class AppearanceBody(_Body):
+    appearance: Literal["auto", "light", "dark"]
 
 
 class PasswordBody(_Body):
@@ -270,7 +270,7 @@ def session_info(auth=Depends(require_stage("mfa", "enroll", "full"))):
     session, user = auth
     return {"stage": session.stage, "csrf_token": session.csrf,
             "user": {"id": user.id, "email": user.email, "name": user.name, "role": user.role, "kind": user.kind,
-                     "totp_enabled": user.totp_enabled, "darstellung": user.darstellung}}
+                     "totp_enabled": user.totp_enabled, "appearance": user.appearance}}
 
 
 @router.post("/auth/logout", status_code=204)
@@ -313,11 +313,11 @@ def change_password(request: Request, body: PasswordBody, principal: Principal =
     return Response(status_code=204)
 
 
-@router.put("/account/darstellung", status_code=204)
-def set_darstellung(request: Request, body: DarstellungBody, principal: Principal = Depends(require_scope("read"))):
+@router.put("/account/appearance", status_code=204)
+def set_appearance(request: Request, body: AppearanceBody, principal: Principal = Depends(require_scope("read"))):
     _browser(principal)  # convenience value, also for OIDC accounts; no audit entry
     with db.request_conn(request) as conn:
-        UserStore(conn, request.app.state.box).set_darstellung(principal.user_id, body.darstellung)
+        UserStore(conn, request.app.state.box).set_appearance(principal.user_id, body.appearance)
     return Response(status_code=204)
 
 

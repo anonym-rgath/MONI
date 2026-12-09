@@ -26,30 +26,30 @@ def _data(**over):
 def test_migration_seeds_default_rules(conn):
     rules = {r.name: r for r in RuleStore(conn).list()}
     assert len(rules) == 13
-    disk = rules["Dateisystem voll"]
+    disk = rules["File system full"]
     assert (disk.metric, disk.op, disk.warning, disk.critical, disk.for_seconds, disk.key_labels) == \
         ("moni_filesystem_usage_percent", ">", 75, 85, 300, ("mountpoint",))
-    assert rules["Container gestoppt"].require_prior_ok and rules["Restart-Schleife"].window_seconds == 600
-    assert rules["Restart-Schleife"].func == "increase" and rules["Restart-Schleife"].op == ">="
-    assert rules["Server nicht erreichbar"].warning is None and rules["Server nicht erreichbar"].metric == "moni_server_up"
-    assert rules["Temperatur"].key_labels == ("zone", "id")
+    assert rules["Container stopped"].require_prior_ok and rules["Restart loop"].window_seconds == 600
+    assert rules["Restart loop"].func == "increase" and rules["Restart loop"].op == ">="
+    assert rules["Server unreachable"].warning is None and rules["Server unreachable"].metric == "moni_server_up"
+    assert rules["Temperature"].key_labels == ("zone", "id")
     assert rules["Container unhealthy"].critical is None and rules["Container unhealthy"].warning == 1
     got = {n: (r.metric, r.func, r.window_seconds, r.op, r.warning, r.critical, r.for_seconds, r.key_labels,
                r.require_prior_ok) for n, r in rules.items()}
     assert got == {
-        "Server nicht erreichbar": ("moni_server_up", "value", None, "<", None, 1, 0, (), False),
-        "CPU-Auslastung": ("moni_host_cpu_usage_percent", "value", None, ">", 75, 85, 300, (), False),
-        "Arbeitsspeicher": ("moni_host_memory_usage_percent", "value", None, ">", 75, 85, 300, (), False),
-        "Dateisystem voll": ("moni_filesystem_usage_percent", "value", None, ">", 75, 85, 300, ("mountpoint",), False),
-        "Temperatur": ("moni_host_temperature_celsius", "value", None, ">", 65, 75, 120, ("zone", "id"), False),
-        "Container gestoppt": ("moni_container_up", "value", None, "<", None, 1, 60, ("name",), True),
+        "Server unreachable": ("moni_server_up", "value", None, "<", None, 1, 0, (), False),
+        "CPU usage": ("moni_host_cpu_usage_percent", "value", None, ">", 75, 85, 300, (), False),
+        "Memory usage": ("moni_host_memory_usage_percent", "value", None, ">", 75, 85, 300, (), False),
+        "File system full": ("moni_filesystem_usage_percent", "value", None, ">", 75, 85, 300, ("mountpoint",), False),
+        "Temperature": ("moni_host_temperature_celsius", "value", None, ">", 65, 75, 120, ("zone", "id"), False),
+        "Container stopped": ("moni_container_up", "value", None, "<", None, 1, 60, ("name",), True),
         "Container unhealthy": ("moni_container_healthy", "value", None, "<", 1, None, 120, ("name",), False),
-        "Restart-Schleife": ("moni_container_restarts", "increase", 600, ">=", None, 3, 0, ("name",), False),
-        "Docker-API nicht erreichbar": ("moni_docker_up", "value", None, "<", None, 1, 60, (), False),
-        "Netzwerkfehler (Empfang)": ("moni_network_receive_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
-        "Netzwerkfehler (Senden)": ("moni_network_transmit_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
-        "Verworfene Pakete (Empfang)": ("moni_network_receive_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False),
-        "Verworfene Pakete (Senden)": ("moni_network_transmit_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False)}
+        "Restart loop": ("moni_container_restarts", "increase", 600, ">=", None, 3, 0, ("name",), False),
+        "Docker API unreachable": ("moni_docker_up", "value", None, "<", None, 1, 60, (), False),
+        "Network errors (receive)": ("moni_network_receive_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
+        "Network errors (transmit)": ("moni_network_transmit_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
+        "Dropped packets (receive)": ("moni_network_receive_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False),
+        "Dropped packets (transmit)": ("moni_network_transmit_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False)}
     assert all(r.enabled and r.server_id is None and r.label_filter == {} for r in rules.values())
 
 
@@ -99,7 +99,7 @@ def test_crud_and_unique_name(conn):
     u = st.update(r.id, _data(name="R2", enabled=False, critical=95), 200)
     assert (u.name, u.enabled, u.critical, u.created_at, u.updated_at) == ("R2", False, 95, 100, 200)
     with pytest.raises(Conflict) as e:
-        st.update(r.id, _data(name="CPU-Auslastung"), 300)
+        st.update(r.id, _data(name="CPU usage"), 300)
     assert e.value.__context__ is None
     assert st.update(9999, _data(name="Q"), 1) is None
     assert st.delete(r.id) is True and st.delete(r.id) is False and st.get(r.id) is None

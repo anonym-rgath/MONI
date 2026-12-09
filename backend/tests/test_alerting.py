@@ -72,7 +72,7 @@ def test_cpu_alert_fires_after_duration_and_creates_outbox(db_, servers, server,
     assert outbox(db_) == []
     assert alerting.run(db_, T + 300) == 1
     ev = events(db_)[-1]
-    assert (ev["event"], ev["severity"], ev["rule_name"]) == ("firing", "critical", "CPU-Auslastung")
+    assert (ev["event"], ev["severity"], ev["rule_name"]) == ("firing", "critical", "CPU usage")
     assert (ev["server_name"], ev["server_id"], ev["value"], ev["threshold"], ev["muted"], ev["ts"], ev["key"]) == \
         ("web1", server, 90, 85, 0, T + 300, "{}")
     ob = outbox(db_)
@@ -92,13 +92,13 @@ def test_unreachable_server_fires_server_rule_and_freezes_others(db_, servers, s
     alerting.run(db_, T + 300)
     ev = events(db_)
     assert [(e["rule_name"], e["event"], e["severity"], e["value"]) for e in ev] == \
-        [("Server nicht erreichbar", "firing", "critical", 0)]
-    cpu = [i for i in instances(db_) if i["rule_id"] == rule_id(db_, "CPU-Auslastung")]
+        [("Server unreachable", "firing", "critical", 0)]
+    cpu = [i for i in instances(db_) if i["rule_id"] == rule_id(db_, "CPU usage")]
     assert cpu[0]["state"] == "pending" and cpu[0]["pending_since"] == T
     set_snapshot(db_, servers, server, cpu=90, ts=T + 400)
     alerting.run(db_, T + 400)
     assert [(e["rule_name"], e["event"]) for e in events(db_)[1:]] == \
-        [("Server nicht erreichbar", "resolved"), ("CPU-Auslastung", "firing")]
+        [("Server unreachable", "resolved"), ("CPU usage", "firing")]
     assert len(outbox(db_)) == 3
 
 
@@ -160,10 +160,10 @@ def test_netzwerkfehler_regel_feuert_nach_zuwachs(db_, servers, server, channel)
         alerting.run(db_, now)
         return [(e["rule_name"], e["key"], e["value"], e["severity"]) for e in events(db_)]
 
-    assert lauf([0, 15], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 15, "warning")]
-    assert lauf([0, 150], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 150, "critical")]
+    assert lauf([0, 15], "eth0") == [("Network errors (receive)", '{"interface":"eth0"}', 15, "warning")]
+    assert lauf([0, 150], "eth0") == [("Network errors (receive)", '{"interface":"eth0"}', 150, "critical")]
     # counter reset: not negative, the new value counts as an increase (12 >= 10)
-    assert lauf([100, 12], "eth0") == [("Netzwerkfehler (Empfang)", '{"interface":"eth0"}', 12, "warning")]
+    assert lauf([100, 12], "eth0") == [("Network errors (receive)", '{"interface":"eth0"}', 12, "warning")]
 
 
 def test_muted_server_records_but_does_not_queue_then_notifies_once_after(db_, servers, server, channel):
@@ -307,7 +307,7 @@ def test_steady_state_many_filesystems_writes_nothing(db_, servers, server, chan
     set_snapshot(db_, servers, server, filesystems=fs)
     alerting.run(db_, T)
     alerting.run(db_, T + 300)
-    disk = rule_id(db_, "Dateisystem voll")
+    disk = rule_id(db_, "File system full")
     n_events, n_outbox = len(events(db_)), len(outbox(db_))
     assert n_events == 8 and n_outbox == 8
     for i in range(1, 21):
@@ -327,7 +327,7 @@ def _fire_cpu(db_, servers, server):
 def test_rule_change_resolves_silently(db_, servers, server, channel):  # P5-R17: the PATCH resolves, not run
     _fire_cpu(db_, servers, server)
     store = RuleStore(db_)
-    r = store.get(rule_id(db_, "CPU-Auslastung"))
+    r = store.get(rule_id(db_, "CPU usage"))
     store.update(r.id, {"name": r.name, "metric": r.metric, "op": ">", "warning": 75, "critical": 85,
                         "for_seconds": 300}, now=T + 400)
     alerting.run(db_, T + 315)  # now before updated_at (race with poll_once): no resolving, no re-firing
@@ -342,7 +342,7 @@ def test_rule_change_resolves_silently(db_, servers, server, channel):  # P5-R17
     assert len(outbox(db_)) == 1
     inst = instances(db_)
     assert len(inst) == 1 and (inst[0]["state"], inst[0]["pending_since"]) == ("pending", T + 500)
-    assert (ev["ts"], ev["rule_name"]) == (T + 400, "CPU-Auslastung")
+    assert (ev["ts"], ev["rule_name"]) == (T + 400, "CPU usage")
     store.update(r.id, {"name": r.name, "metric": r.metric, "op": ">", "warning": 70, "critical": 95,
                         "for_seconds": 300, "enabled": False}, now=T + 600)
     alerting.run(db_, T + 600)
@@ -351,7 +351,7 @@ def test_rule_change_resolves_silently(db_, servers, server, channel):  # P5-R17
 
 def test_rule_disabled_resolves_silently(db_, servers, server, channel):
     _fire_cpu(db_, servers, server)
-    db_.execute("UPDATE alert_rules SET enabled=0 WHERE name='CPU-Auslastung'")  # without updated_at: reason disabled
+    db_.execute("UPDATE alert_rules SET enabled=0 WHERE name='CPU usage'")  # without updated_at: reason disabled
     alerting.run(db_, T + 315)
     assert (events(db_)[-1]["event"], events(db_)[-1]["reason"]) == ("resolved", "disabled")
     assert len(outbox(db_)) == 1 and instances(db_) == []
@@ -370,12 +370,12 @@ def test_disabled_server_resolves_silently(db_, servers, server, channel):
 
 def test_drop_rule_resolves_silently_before_delete(db_, servers, server, channel):
     _fire_cpu(db_, servers, server)
-    rid = rule_id(db_, "CPU-Auslastung")
+    rid = rule_id(db_, "CPU usage")
     assert alerting.drop_rule(db_, rid, T + 400) == 1
     assert RuleStore(db_).delete(rid)
     ev = events(db_)[-1]
     assert (ev["event"], ev["reason"], ev["rule_id"], ev["rule_name"], ev["ts"]) == \
-        ("resolved", "rule deleted", rid, "CPU-Auslastung", T + 400)
+        ("resolved", "rule deleted", rid, "CPU usage", T + 400)
     assert len(outbox(db_)) == 1 and instances(db_) == []
     assert alerting.drop_rule(db_, rid, T + 500) == 0
 
@@ -404,9 +404,9 @@ def test_prune_retention(db_, servers, server, channel):
 def test_previous_channels_anchor_event_id(db_, servers, server, channel):
     # the clock went back: an earlier incident has a larger ts but a smaller event ID
     other = add_channel(db_, "other", "critical")
-    cpu = rule_id(db_, "CPU-Auslastung")
+    cpu = rule_id(db_, "CPU usage")
     for ev, ts in (("firing", T + 5000), ("resolved", T + 5100)):
-        eid = alerting._event(db_, ts, cpu, "CPU-Auslastung", server, "web1", "{}", ev, "critical", 90, 85, None, False)
+        eid = alerting._event(db_, ts, cpu, "CPU usage", server, "web1", "{}", ev, "critical", 90, 85, None, False)
         db_.execute("INSERT INTO alert_outbox (event_id, channel_id, status, attempts, next_try, created_at) "
                     "VALUES (?, ?, 'sent', 1, 0, 0)", (eid, other))
     set_snapshot(db_, servers, server, cpu=80)

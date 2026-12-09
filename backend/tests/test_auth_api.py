@@ -111,7 +111,7 @@ def test_full_first_run_flow(mgr_client, mgr_app, caplog):
     assert {"totp.enabled", "login.success"} <= {e["action"] for e in entries}
     me = mgr_client.get("/api/v1/auth/session").json()
     assert me["stage"] == "full" and me["user"]["role"] == "admin" and me["user"]["totp_enabled"] is True
-    assert set(me["user"]) == {"id", "email", "name", "role", "kind", "totp_enabled", "darstellung"}
+    assert set(me["user"]) == {"id", "email", "name", "role", "kind", "totp_enabled", "appearance"}
 
 
 def test_setup_wrong_token_is_throttled_and_403_text(mgr_client, caplog):
@@ -576,17 +576,20 @@ def test_admin_create_and_resets_start_deadline(mgr_app, make_user, login_cookie
     assert oidc["enroll_until"] is None
 
 
-def test_darstellung_am_konto(mgr_client, mgr_app, make_user, login_cookie):
+def test_appearance_on_account(mgr_client, mgr_app, make_user, login_cookie):
     u, _, _ = totp_user(mgr_app, make_user)
     (a, csrf), (b, _) = login_cookie(u), login_cookie(u)
     use(mgr_client, a)
-    assert mgr_client.get("/api/v1/auth/session").json()["user"]["darstellung"] == "auto"
-    url = "/api/v1/account/darstellung"
-    assert mgr_client.put(url, json={"darstellung": "dunkel"}).status_code == 403  # ohne CSRF-Token
-    assert mgr_client.put(url, json={"darstellung": "lila"}, headers={"X-CSRF-Token": csrf}).status_code == 422
-    assert mgr_client.put(url, json={"darstellung": "dunkel"}, headers={"X-CSRF-Token": csrf}).status_code == 204
+    assert mgr_client.get("/api/v1/auth/session").json()["user"]["appearance"] == "auto"
+    url = "/api/v1/account/appearance"
+    assert mgr_client.put(url, json={"appearance": "dark"}).status_code == 403  # without CSRF token
+    for bad in ("purple", "dunkel"):
+        assert mgr_client.put(url, json={"appearance": bad}, headers={"X-CSRF-Token": csrf}).status_code == 422
+    assert mgr_client.put(url, json={"appearance": "dark"}, headers={"X-CSRF-Token": csrf}).status_code == 204
+    old = mgr_client.put("/api/v1/account/darstellung", json={"darstellung": "dunkel"}, headers={"X-CSRF-Token": csrf})
+    assert old.status_code in (404, 405)  # no alias for the 2.x path
     use(mgr_client, b)  # applies to the account, so also in the other session
-    assert mgr_client.get("/api/v1/auth/session").json()["user"]["darstellung"] == "dunkel"
+    assert mgr_client.get("/api/v1/auth/session").json()["user"]["appearance"] == "dark"
 
 
 def test_problem_has_code(mgr_client, make_user):

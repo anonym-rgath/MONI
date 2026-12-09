@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AppearanceBody": {
+        "additionalProperties": false,
+        "properties": {
+          "appearance": {
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ],
+            "title": "Appearance",
+            "type": "string"
+          }
+        },
+        "required": [
+          "appearance"
+        ],
+        "title": "AppearanceBody",
+        "type": "object"
+      },
       "ChannelPatch": {
         "additionalProperties": false,
         "properties": {
@@ -104,25 +123,6 @@
           "code"
         ],
         "title": "CodeBody",
-        "type": "object"
-      },
-      "DarstellungBody": {
-        "additionalProperties": false,
-        "properties": {
-          "darstellung": {
-            "enum": [
-              "auto",
-              "hell",
-              "dunkel"
-            ],
-            "title": "Darstellung",
-            "type": "string"
-          }
-        },
-        "required": [
-          "darstellung"
-        ],
-        "title": "DarstellungBody",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -812,14 +812,14 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/v1/account/darstellung": {
+    "/api/v1/account/appearance": {
       "put": {
-        "operationId": "set_darstellung_api_v1_account_darstellung_put",
+        "operationId": "set_appearance_api_v1_account_appearance_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DarstellungBody"
+                "$ref": "#/components/schemas/AppearanceBody"
               }
             }
           },
@@ -840,7 +840,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Set Darstellung"
+        "summary": "Set Appearance"
       }
     },
     "/api/v1/account/password": {

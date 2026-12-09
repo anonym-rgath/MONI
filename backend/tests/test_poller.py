@@ -315,7 +315,7 @@ def test_poll_cycle_runs_alerting_after_commit_before_certs(poller, servers, age
         conn.execute("SELECT COUNT(*) FROM alert_events").fetchone()[0]))
     poller.poll_once(now=T)
     assert [(r["rule_name"], r["event"], r["server_id"]) for r in conn.execute("SELECT * FROM alert_events")] == \
-        [("Server nicht erreichbar", "firing", a)]
+        [("Server unreachable", "firing", a)]
     assert seen == [1] and not poller._conn.in_transaction  # already committed when _renew_certs ran
 
 
