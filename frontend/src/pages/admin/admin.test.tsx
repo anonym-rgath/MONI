@@ -67,11 +67,11 @@ const show = async (path: string, h1: string, s = sessionAdmin) => {
 const location = () => screen.getByTestId('location').textContent
 
 describe('Section navigation', () => {
-  test('five links with aria-current; /verwaltung leads to the users', async () => {
+  test('five links with aria-current; /admin leads to the users', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung', 'Users')
-    expect(location()).toBe('/verwaltung/benutzer')
+    await show('/admin', 'Users')
+    expect(location()).toBe('/admin/users')
     const nav = screen.getByRole('navigation', { name: 'Administration sections' })
     expect(within(nav).getAllByRole('link')).toHaveLength(5)
     expect(within(nav).queryByRole('link', { name: 'Servers' })).toBeNull() // pairing servers lives under Servers
@@ -87,7 +87,7 @@ describe('Section navigation', () => {
 describe('User roles', () => {
   test('two roles with permissions and their users', async () => {
     data({ users: [users(1, { role: 'admin', name: 'Robin' }), users(2, { name: 'Kim' }), users(3, { name: 'Alex' })] })
-    await show('/verwaltung/rollen', 'User roles')
+    await show('/admin/roles', 'User roles')
     const admin = await screen.findByRole('region', { name: 'Admin' })
     const viewer = screen.getByRole('region', { name: 'Viewer' })
     expect(within(admin).getByText('Users with this role (1)')).toBeInTheDocument()
@@ -100,7 +100,7 @@ describe('User roles', () => {
 
   test('a role without users shows "Nobody."', async () => {
     data({ users: [users(1, { role: 'admin', name: 'Robin' })] })
-    await show('/verwaltung/rollen', 'User roles')
+    await show('/admin/roles', 'User roles')
     expect(await within(screen.getByRole('region', { name: 'Viewer' })).findByText('Nobody.')).toBeInTheDocument()
   })
 })
@@ -108,7 +108,7 @@ describe('User roles', () => {
 describe('Breadcrumbs', () => {
   test('only the page title is the current page, Administration is not a link', async () => {
     data()
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     const nav = screen.getByRole('navigation', { name: 'Breadcrumbs' })
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
     expect(within(nav).getByText('Users', { selector: 'nav span' })).toHaveAttribute('aria-current', 'page')
@@ -119,7 +119,7 @@ describe('Breadcrumbs', () => {
 describe('Servers', () => {
   test('table shows name, kind, status, URL and certificate', async () => {
     data({ server: [{ ...serverOne, cert_not_after: '2027-03-01T12:00:00Z' }] })
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     const row = await screen.findByRole('row', { name: /alpha/ })
     expect(row).toHaveTextContent('Agent · mTLS')
     expect(row).toHaveTextContent('OK')
@@ -129,7 +129,7 @@ describe('Servers', () => {
 
   test('the local server has no remove action', async () => {
     data()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     await screen.findByRole('row', { name: /pi/ })
     const local = screen.getByRole('row', { name: /^pi / })
     expect(within(local).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('Servers', () => {
   test('remove asks first and deletes only after confirmation', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     record('delete', '/servers/11')
     await user.click(await screen.findByRole('button', { name: /Remove sau-index/ }))
     const dialog = await screen.findByRole('dialog')
@@ -160,7 +160,7 @@ describe('Servers', () => {
   test('disable asks first, enable sends {enabled: true}', async () => {
     data({ server: [serverOne, { ...serverOne, id: 2, name: 'beta', enabled: false }] })
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     record('patch', '/servers/2', () => HttpResponse.json({}))
     await user.click(await screen.findByRole('button', { name: /Enable beta/ }))
     await waitFor(() => expect(byMethod('PATCH')).toHaveLength(1))
@@ -175,17 +175,17 @@ describe('Servers', () => {
 })
 
 describe('Pairing', () => {
-  test('?koppeln=1 opens the dialog and removes the parameter', async () => {
+  test('?pair=1 opens the dialog and removes the parameter', async () => {
     data()
-    await show('/verwaltung/server?koppeln=1', 'Manage servers')
+    await show('/admin/servers?pair=1', 'Manage servers')
     expect(await screen.findByRole('dialog', { name: 'Pair server' })).toBeInTheDocument()
-    await waitFor(() => expect(location()).toBe('/verwaltung/server'))
+    await waitFor(() => expect(location()).toBe('/admin/servers'))
   })
 
   test('pairing with a code sends {name, pairing_code}; "pairing_token_invalid" appears at the field without sign-out', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     await user.click(await screen.findByRole('button', { name: 'Pair server' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Name'), 'delta')
@@ -198,14 +198,14 @@ describe('Pairing', () => {
     expect(latest().body).toEqual({ name: 'delta', pairing_code: 'moni-pair-v1:abc' })
     expect(within(dialog).getByLabelText('Pairing code')).toHaveAccessibleDescription(/Invalid pairing token/)
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument() // not additionally at the top of the form
-    expect(location()).toBe('/verwaltung/server') // no sign-out
+    expect(location()).toBe('/admin/servers') // no sign-out
     expect(screen.getByRole('heading', { level: 1, name: 'Manage servers' })).toBeInTheDocument()
   })
 
   test('success closes the dialog, reloads the list and reports it', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     await user.click(await screen.findByRole('button', { name: 'Pair server' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Name'), 'delta')
@@ -221,7 +221,7 @@ describe('Pairing', () => {
   test('other errors appear at the top of the form', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     await user.click(await screen.findByRole('button', { name: 'Pair server' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Name'), 'delta')
@@ -235,7 +235,7 @@ describe('Pairing', () => {
   test('token mode shows the proxy warning and sends token, URL and headers', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     await user.click(await screen.findByRole('button', { name: 'Pair server' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByText('Only use behind a trusted proxy.')).not.toBeInTheDocument()
@@ -263,7 +263,7 @@ describe('Pairing', () => {
   test('token mode with http:// warns clearly and sends only after explicit confirmation (N6)', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     await user.click(await screen.findByRole('button', { name: 'Pair server' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('radio', { name: 'With token, without mTLS' }))
@@ -284,7 +284,7 @@ describe('Agent tokens', () => {
   test('list, create with one-time value and revoke with confirmation; 404 says "Agent token not found"', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server', 'Manage servers')
+    await show('/admin/servers', 'Manage servers')
     await user.click(await screen.findByRole('button', { name: /Agent tokens sau-index/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Agent tokens of sau-index' })
     expect(await within(dialog).findByRole('row', { name: /Prometheus/ })).toHaveTextContent('Read')
@@ -319,7 +319,7 @@ describe('API tokens', () => {
   test('shows creator and last use; a cleared expiry explicitly sends null (N7)', async () => {
     data({ tokens: [token('t1', { created_by: 'admin@example.org', last_used_at: '2026-11-15T10:00:00Z' }), token('t2')] })
     const user = userEvent.setup()
-    await show('/verwaltung/tokens', 'API tokens')
+    await show('/admin/tokens', 'API tokens')
     expect(await screen.findByRole('row', { name: /Token t1/ })).toHaveTextContent('admin@example.org')
     expect(screen.getByRole('row', { name: /Token t2/ })).toHaveTextContent('unknown (CLI or before 2.1)')
     expect(screen.getByRole('columnheader', { name: 'Last used' })).toBeInTheDocument()
@@ -335,7 +335,7 @@ describe('API tokens', () => {
   test('an API token appears once; after closing neither in the DOM nor in the query cache', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/tokens', 'API tokens')
+    await show('/admin/tokens', 'API tokens')
     expect(await screen.findByRole('row', { name: /Token t1/ })).toHaveTextContent('Read')
     expect(screen.getByRole('row', { name: /Token t2/ })).toHaveTextContent('Admin')
     record('post', '/tokens', () => HttpResponse.json({ ...token('t3', { name: 'Skript' }), token: 'moni_SEHR_GEHEIM_42' }, { status: 201 }))
@@ -366,7 +366,7 @@ describe('API tokens', () => {
   test('Esc does not discard a displayed token; after confirming the dialog closes again', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/tokens', 'API tokens')
+    await show('/admin/tokens', 'API tokens')
     record('post', '/tokens', () => HttpResponse.json({ ...token('t3'), token: 'moni_ESC_GEHEIM' }, { status: 201 }))
     await user.click(await screen.findByRole('button', { name: 'Create token' }))
     const dialog = await screen.findByRole('dialog')
@@ -392,7 +392,7 @@ describe('API tokens', () => {
   test('revoke asks first', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/tokens', 'API tokens')
+    await show('/admin/tokens', 'API tokens')
     record('delete', '/tokens/t1')
     await user.click(await screen.findByRole('button', { name: /Revoke Token t1/ }))
     const dialog = await screen.findByRole('dialog')
@@ -407,7 +407,7 @@ describe('API tokens', () => {
   test('a double click on revoke sends only one request', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/tokens', 'API tokens')
+    await show('/admin/tokens', 'API tokens')
     record('delete', '/tokens/t1')
     await user.click(await screen.findByRole('button', { name: /Revoke Token t1/ }))
     const button = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoke' })
@@ -421,7 +421,7 @@ describe('Users', () => {
   test('shows running and expired deadlines for the 2FA setup (N8)', async () => {
     data({ users: [users(1, { role: 'admin' }), users(2, { totp_enabled: false, enroll_until: '2999-01-01T00:00:00Z' }),
       users(3, { totp_enabled: false, enroll_until: '2020-01-01T00:00:00Z', enroll_expired: true }), users(4, { totp_enabled: false })] })
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     expect(await screen.findByRole('row', { name: /Nutzer 2/ })).toHaveTextContent('not set up, deadline')
     expect(screen.getByRole('row', { name: /Nutzer 3/ })).toHaveTextContent('deadline passed, new password needed')
     expect(screen.getByRole('row', { name: /Nutzer 4/ })).toHaveTextContent(/not set up(?!,)/)
@@ -429,7 +429,7 @@ describe('Users', () => {
 
   test('table with role, kind, 2FA and status', async () => {
     data()
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     const robin = await screen.findByRole('row', { name: /Robin/ })
     expect(robin).toHaveTextContent('Admin')
     expect(robin).toHaveTextContent('Local')
@@ -447,7 +447,7 @@ describe('Users', () => {
   test('create: initial password only for local accounts', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     record('post', '/users', () => HttpResponse.json(users(9), { status: 201 }))
     await user.click(await screen.findByRole('button', { name: 'Create user' }))
     const dialog = await screen.findByRole('dialog')
@@ -474,7 +474,7 @@ describe('Users', () => {
   test('OIDC account: with several providers the choice is required (N2)', async () => {
     data({ oidc: { public_url: 'https://moni.example.org', providers: [{ id: 'keycloak', label: 'Keycloak' }, { id: 'google', label: 'Google' }] } })
     const user = userEvent.setup()
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     record('post', '/users', () => HttpResponse.json(users(9), { status: 201 }))
     await user.click(await screen.findByRole('button', { name: 'Create user' }))
     const dialog = await screen.findByRole('dialog')
@@ -491,7 +491,7 @@ describe('Users', () => {
   test('last admin: the API message appears unchanged in the dialog', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     record('patch', '/users/1', () => problem(409, 'The last active admin cannot be removed, demoted or disabled'))
     await user.click(await screen.findByRole('button', { name: /Disable Robin/ }))
     const dialog = await screen.findByRole('dialog')
@@ -505,7 +505,7 @@ describe('Users', () => {
   test('change role, password, 2FA, unlock and delete', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     record('patch', '/users/2', () => HttpResponse.json(users(2, { role: 'admin' })))
     await user.click(await screen.findByRole('button', { name: /Change role Nutzer 2/ }))
     let dialog = await screen.findByRole('dialog')
@@ -546,7 +546,7 @@ describe('Users', () => {
   test('changing your own role reloads the session', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/benutzer', 'Users')
+    await show('/admin/users', 'Users')
     record('patch', '/users/1', () => HttpResponse.json(users(1, { name: 'Robin' })))
     await user.click(await screen.findByRole('button', { name: /Change role Robin/ }))
     const dialog = await screen.findByRole('dialog')
@@ -560,7 +560,7 @@ describe('Users', () => {
 describe('Audit', () => {
   test('audit details are rendered as text (fixture with <script> in the target)', async () => {
     data({ audit: () => ({ entries: [entry(5, { target: '<script>window.boese=1</script>', details: { html: '<img src=x onerror=alert(1)>' } })], next_before: null }) })
-    const { container } = await show('/verwaltung/audit', 'Audit log')
+    const { container } = await show('/admin/audit', 'Audit log')
     const row = await screen.findByRole('row', { name: /user\.created/ })
     expect(row).toHaveTextContent('<script>window.boese=1</script>')
     expect(row).toHaveTextContent('"html":"<img src=x onerror=alert(1)>"')
@@ -573,7 +573,7 @@ describe('Audit', () => {
   test('load older pages with before=next_before', async () => {
     data({ audit: (url) => (url.searchParams.get('before') === '2' ? { entries: [entry(1, { action: 'login.ok' })], next_before: null } : { entries: [entry(3), entry(2)], next_before: 2 }) })
     const user = userEvent.setup()
-    await show('/verwaltung/audit', 'Audit log')
+    await show('/admin/audit', 'Audit log')
     await screen.findAllByRole('row', { name: /user\.created/ })
     expect(calls[0]!.url.searchParams.get('limit')).toBe('50')
     expect(calls[0]!.url.searchParams.has('before')).toBe(false)
@@ -593,7 +593,7 @@ describe('SSO providers', () => {
   test('shows the redirect URI per provider with a copy button', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/anmeldung', 'Single sign-on')
+    await show('/admin/sso', 'Single sign-on')
     const card = (await screen.findByRole('heading', { level: 3, name: 'Keycloak' })).closest('li')!
     expect(card).toHaveTextContent('https://moni.example.org/api/v1/auth/oidc/callback/keycloak')
     expect(card).toHaveTextContent('https://sso.example.org/realms/x')
@@ -608,7 +608,7 @@ describe('SSO providers', () => {
   test('save the public URL (PUT /auth/oidc/public-url)', async () => {
     data({ oidc: { public_url: null, providers: [] } })
     const user = userEvent.setup()
-    await show('/verwaltung/anmeldung', 'Single sign-on')
+    await show('/admin/sso', 'Single sign-on')
     expect(await screen.findByText('No SSO providers yet.')).toBeInTheDocument()
     record('put', '/auth/oidc/public-url', () => HttpResponse.json({ public_url: 'https://moni.example.org' }))
     await user.type(screen.getByLabelText('Public URL'), 'https://moni.example.org')
@@ -621,7 +621,7 @@ describe('SSO providers', () => {
   test('creating a provider asks for the ID; editing leaves the secret empty and then does not send it', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/anmeldung', 'Single sign-on')
+    await show('/admin/sso', 'Single sign-on')
     record('put', '/auth/oidc/providers/gitlab', () => HttpResponse.json({ id: 'gitlab', label: 'GitLab' }))
     await user.click(await screen.findByRole('button', { name: 'Create provider' }))
     let dialog = await screen.findByRole('dialog')
@@ -652,7 +652,7 @@ describe('SSO providers', () => {
   test('delete asks first; API errors on save appear in the form', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/anmeldung', 'Single sign-on')
+    await show('/admin/sso', 'Single sign-on')
     record('delete', '/auth/oidc/providers/keycloak')
     await user.click(await screen.findByRole('button', { name: /Delete Keycloak/ }))
     const dialog = await screen.findByRole('dialog')
@@ -664,18 +664,18 @@ describe('SSO providers', () => {
 })
 
 describe('Access and accessibility', () => {
-  test.each(['/verwaltung/server', '/verwaltung/benutzer', '/verwaltung/tokens', '/verwaltung/audit', '/verwaltung/anmeldung'])('a viewer gets "Permission denied" on %s', async (path) => {
+  test.each(['/admin/servers', '/admin/users', '/admin/tokens', '/admin/audit', '/admin/sso'])('a viewer gets "Permission denied" on %s', async (path) => {
     data()
     await show(path, 'Permission denied', sessionViewer)
   })
 
   test.each([
-    ['/verwaltung/server', 'Manage servers', 'sau-index'],
-    ['/verwaltung/benutzer', 'Users', 'Robin'],
-    ['/verwaltung/rollen', 'User roles', 'Robin'],
-    ['/verwaltung/tokens', 'API tokens', 'Token t1'],
-    ['/verwaltung/audit', 'Audit log', 'user.created'],
-    ['/verwaltung/anmeldung', 'Single sign-on', 'Keycloak'],
+    ['/admin/servers', 'Manage servers', 'sau-index'],
+    ['/admin/users', 'Users', 'Robin'],
+    ['/admin/roles', 'User roles', 'Robin'],
+    ['/admin/tokens', 'API tokens', 'Token t1'],
+    ['/admin/audit', 'Audit log', 'user.created'],
+    ['/admin/sso', 'Single sign-on', 'Keycloak'],
   ])('administration without axe violations: %s', async (path, h1, wait) => {
     data()
     const { container } = await show(path, h1)
@@ -686,7 +686,7 @@ describe('Access and accessibility', () => {
   test('dialogs without axe violations (pairing in token mode, create token)', async () => {
     data()
     const user = userEvent.setup()
-    await show('/verwaltung/server?koppeln=1', 'Manage servers')
+    await show('/admin/servers?pair=1', 'Manage servers')
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('radio', { name: 'With token, without mTLS' }))
     await user.click(within(dialog).getByRole('button', { name: 'Add header' }))

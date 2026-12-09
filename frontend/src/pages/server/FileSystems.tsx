@@ -27,7 +27,7 @@ export function FileSystems({ snapshot }: { snapshot: Snapshot | undefined }) {
   const list = snapshot?.host?.filesystems ?? []
   if (list.length === 0) return <EmptyState text={t('server.noFileSystems')} />
   return (
-    <Table id="dateisysteme-h" title={t('server.fileSystems')} header={[t('server.mountPoint'), t('server.device'), t('server.type'), t('server.usedOfTotal'), t('server.usage')]}>
+    <Table id="file-systems-h" title={t('server.fileSystems')} header={[t('server.mountPoint'), t('server.device'), t('server.type'), t('server.usedOfTotal'), t('server.usage')]}>
       {list.map((f, i) => (
         <tr key={`${f.mountpoint}-${i}`} className="border-b border-border last:border-0">
           <RowHeader wrap>{f.mountpoint ?? nv}</RowHeader>

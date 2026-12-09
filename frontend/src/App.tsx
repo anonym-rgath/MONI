@@ -44,35 +44,35 @@ export function AppRoutes() {
     <ErrorBoundary>
       <Routes>
         <Route path="login" element={<Protected stage="none"><Login /></Protected>} />
-        <Route path="einrichtung" element={<Protected stage="none"><Setup /></Protected>} />
-        <Route path="login/zweiter-faktor" element={<Protected stage="mfa"><SecondFactor /></Protected>} />
-        <Route path="einrichtung/zwei-faktor" element={<TwoFactorRoute />} />
+        <Route path="setup" element={<Protected stage="none"><Setup /></Protected>} />
+        <Route path="login/second-factor" element={<Protected stage="mfa"><SecondFactor /></Protected>} />
+        <Route path="setup/two-factor" element={<TwoFactorRoute />} />
         <Route element={<Protected stage="full"><Frame><Outlet /></Frame></Protected>}>
           <Route index element={<Overview />} />
           <Route path="server/:id" element={<ErrorBoundary><Suspense fallback={<Loading text={t('server.loading')} />}><ServerDetail /></Suspense></ErrorBoundary>}>
             <Route index element={<Summary />} />
-            <Route path="container" element={<ContainersTab />} />
-            <Route path="dateisysteme" element={<FileSystemsTab />} />
-            <Route path="netzwerk" element={<NetworkTab />} />
-            <Route path="alarme" element={<AlertsTab />} />
+            <Route path="containers" element={<ContainersTab />} />
+            <Route path="file-systems" element={<FileSystemsTab />} />
+            <Route path="network" element={<NetworkTab />} />
+            <Route path="alerts" element={<AlertsTab />} />
           </Route>
-          <Route path="alarme" element={<Alerts><Open /></Alerts>} />
-          <Route path="alarme/verlauf" element={<Alerts><History /></Alerts>} />
-          <Route path="alarme/regeln" element={<Alerts><Rules /></Alerts>} />
-          <Route path="alarme/kanaele" element={<Protected stage="full" requiredRole="admin"><Alerts><Channels /></Alerts></Protected>} />
-          <Route path="verwaltung" element={<Protected stage="full" requiredRole="admin"><Outlet /></Protected>}>
-            <Route index element={<Navigate to="benutzer" replace />} />
-            <Route path="server" element={<Admin title="pages.manageServers"><Server /></Admin>} />
-            <Route path="benutzer" element={<Admin title="pages.users"><Users /></Admin>} />
-            <Route path="rollen" element={<Admin title="pages.roles"><Roles /></Admin>} />
+          <Route path="alerts" element={<Alerts><Open /></Alerts>} />
+          <Route path="alerts/history" element={<Alerts><History /></Alerts>} />
+          <Route path="alerts/rules" element={<Alerts><Rules /></Alerts>} />
+          <Route path="alerts/channels" element={<Protected stage="full" requiredRole="admin"><Alerts><Channels /></Alerts></Protected>} />
+          <Route path="admin" element={<Protected stage="full" requiredRole="admin"><Outlet /></Protected>}>
+            <Route index element={<Navigate to="users" replace />} />
+            <Route path="servers" element={<Admin title="pages.manageServers"><Server /></Admin>} />
+            <Route path="users" element={<Admin title="pages.users"><Users /></Admin>} />
+            <Route path="roles" element={<Admin title="pages.roles"><Roles /></Admin>} />
             <Route path="tokens" element={<Admin title="pages.tokens"><Tokens /></Admin>} />
             <Route path="audit" element={<Admin title="pages.audit"><Audit /></Admin>} />
-            <Route path="anmeldung" element={<Admin title="pages.sso"><SsoProviders /></Admin>} />
+            <Route path="sso" element={<Admin title="pages.sso"><SsoProviders /></Admin>} />
           </Route>
-          <Route path="konto" element={<Account />}>
+          <Route path="account" element={<Account />}>
             <Route index element={<AccountDetails />} />
-            <Route path="sicherheit" element={<AccountSecurity />} />
-            <Route path="einstellungen" element={<AccountSettings />} />
+            <Route path="security" element={<AccountSecurity />} />
+            <Route path="settings" element={<AccountSettings />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

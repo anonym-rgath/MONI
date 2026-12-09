@@ -359,7 +359,7 @@ describe('Overview', () => {
     data()
     await show()
     expect(await screen.findByText(/^4 servers · updated \d+ s ago$/)).toBeInTheDocument()
-    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Pair server' })).toHaveAttribute('href', '/verwaltung/server?koppeln=1')
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Pair server' })).toHaveAttribute('href', '/admin/servers?pair=1')
   })
 
   test('a viewer sees no "Pair server" button', async () => {

@@ -31,7 +31,7 @@ function QcProbe() {
   useEffect(() => { qc = client }, [client])
   return null
 }
-async function show(s: Session = sessionAdmin, path = '/konto/sicherheit') {
+async function show(s: Session = sessionAdmin, path = '/account/security') {
   calls.length = 0
   server.use(sessionResponse(s))
   const r = showApp(path, <QcProbe />)
@@ -48,20 +48,20 @@ async function enterCode(user: ReturnType<typeof userEvent.setup>, label: RegExp
 
 describe('Account', () => {
   test('tabs, profile, title; the sidebar user block leads here', async () => {
-    await show(sessionAdmin, '/konto')
+    await show(sessionAdmin, '/account')
     expect(document.title).toBe('Account – Moni')
     expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('tabindex', '-1')
     const tab = screen.getByRole('navigation', { name: 'Account sections' })
     expect(within(tab).getByRole('link', { name: 'Personal details' })).toHaveAttribute('aria-current', 'page')
-    expect(within(tab).getByRole('link', { name: 'Security' })).toHaveAttribute('href', '/konto/sicherheit')
-    expect(within(tab).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/konto/einstellungen')
+    expect(within(tab).getByRole('link', { name: 'Security' })).toHaveAttribute('href', '/account/security')
+    expect(within(tab).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/account/settings')
     const profile = screen.getByRole('region', { name: 'Profile' })
     expect(within(profile).getByText('Robin')).toBeInTheDocument()
     expect(within(profile).getByText('robin@example.test')).toBeInTheDocument()
     const access = screen.getByRole('region', { name: 'Access' })
     expect(within(access).getByText('Admin')).toBeInTheDocument()
     expect(within(access).getByText('Local account')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Robin · Admin' })).toHaveAttribute('href', '/konto')
+    expect(screen.getByRole('link', { name: 'Robin · Admin' })).toHaveAttribute('href', '/account')
   })
 
   test('change authenticator asks for the current code first', async () => {
@@ -107,7 +107,7 @@ describe('Account', () => {
     await enterCode(user, 'Current code from the app', '000000', 'Continue')
     expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(location()).toBe('/konto/sicherheit')
+    expect(location()).toBe('/account/security')
     expect(screen.getByLabelText('Current code from the app')).toBeInTheDocument()
   })
 
@@ -152,7 +152,7 @@ describe('Account', () => {
     await enterCode(user, 'Current code from the app', '000000', 'Generate codes')
     expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(location()).toBe('/konto/sicherheit')
+    expect(location()).toBe('/account/security')
   })
 
   test('change password: success clears the fields and names the ended sessions', async () => {
@@ -180,13 +180,13 @@ describe('Account', () => {
     await user.click(screen.getByRole('button', { name: 'Change password' }))
     expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(location()).toBe('/konto/sicherheit')
+    expect(location()).toBe('/account/security')
     expect(screen.getByLabelText('New password')).toHaveValue('neues-passwort-123')
 
     response = () => problem(422, 'Das Passwort muss mindestens 12 Zeichen lang sein')
     await user.click(screen.getByRole('button', { name: 'Change password' }))
     expect(await screen.findByText('Das Passwort muss mindestens 12 Zeichen lang sein')).toBeInTheDocument()
-    expect(location()).toBe('/konto/sicherheit')
+    expect(location()).toBe('/account/security')
   })
 
   test('an OIDC account sees no password section', async () => {
@@ -199,7 +199,7 @@ describe('Account', () => {
 
   test('appearance only in the account: the Dark tile sets it, the sidebar has no choice', async () => {
     const user = userEvent.setup()
-    await show(sessionAdmin, '/konto/einstellungen')
+    await show(sessionAdmin, '/account/settings')
     const account = screen.getByRole('group', { name: 'Appearance' })
     expect(within(account).getByRole('radio', { name: 'Auto' })).toBeChecked()
     const sent: unknown[] = []
@@ -217,7 +217,7 @@ describe('Account', () => {
 
   test('appearance: an error on save reverts the choice', async () => {
     const user = userEvent.setup()
-    await show(sessionAdmin, '/konto/einstellungen')
+    await show(sessionAdmin, '/account/settings')
     server.use(http.put(`${BASE}/account/appearance`, () => problem(500, 'Saving failed')))
     await user.click(screen.getByRole('radio', { name: 'Light' }))
     expect(await screen.findByText('Saving failed')).toBeInTheDocument()
@@ -225,16 +225,16 @@ describe('Account', () => {
   })
 
   test('appearance from the account applies on this device after sign-in', async () => {
-    await show({ ...sessionAdmin, user: { ...sessionAdmin.user, appearance: 'dark' } }, '/konto/einstellungen')
+    await show({ ...sessionAdmin, user: { ...sessionAdmin.user, appearance: 'dark' } }, '/account/settings')
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked()
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
   test('focus does not move to the H1 on a tab change', async () => {
     const user = userEvent.setup()
-    await show(sessionAdmin, '/konto')
+    await show(sessionAdmin, '/account')
     await user.click(screen.getByRole('link', { name: 'Security' }))
-    expect(location()).toBe('/konto/sicherheit')
+    expect(location()).toBe('/account/security')
     expect(screen.getByRole('link', { name: 'Security' })).toHaveFocus()
   })
 
@@ -242,7 +242,7 @@ describe('Account', () => {
     const user = userEvent.setup()
     const { container } = await show()
     expect(await axe(container)).toHaveNoViolations()
-    for (const path of ['/konto', '/konto/einstellungen']) {
+    for (const path of ['/account', '/account/settings']) {
       const r = await show(sessionAdmin, path)
       expect(await axe(r.container)).toHaveNoViolations()
       r.unmount()

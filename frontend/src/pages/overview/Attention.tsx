@@ -63,7 +63,7 @@ export function Attention({ problems, others, alerts, rules, now }: { problems: 
       </ul>
       <p className="m-0 text-muted">
         {others.length > 0 && <>{t(muted > 0 ? 'overview.othersMuted' : 'overview.others', { n: others.length, m: muted })}{'. '}</>}
-        <Link to="/alarme" className="text-accent underline underline-offset-3">{t('overview.allAlerts')}</Link>
+        <Link to="/alerts" className="text-accent underline underline-offset-3">{t('overview.allAlerts')}</Link>
       </p>
     </section>
   )

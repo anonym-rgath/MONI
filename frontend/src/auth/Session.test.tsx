@@ -24,7 +24,7 @@ function Tracker() {
 describe('Session', () => {
   test('without a session (401) stage none and /login apply', async () => {
     showApp('/')
-    await waitFor(() => expect(location()).toBe('/login?weiter=%2F'))
+    await waitFor(() => expect(location()).toBe('/login?next=%2F'))
     expect(await h1('Sign in')).toBeInTheDocument()
   })
 
@@ -41,15 +41,15 @@ describe('Session', () => {
   })
 
   test('401 with a session leads to /login with expired and a return target', async () => {
-    server.use(sessionResponse(sessionAdmin), http.get('/api/v1/alerts', () => problem(401, 'Sitzung abgelaufen')))
-    showApp('/alarme?x=1', <Probe />)
+    server.use(sessionResponse(sessionAdmin), http.get('/api/v1/alerts', () => problem(401, 'Session expired')))
+    showApp('/alerts?x=1', <Probe />)
     await h1('Alerts')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Send request' }))
-    await waitFor(() => expect(location()).toBe('/login?abgelaufen=1&weiter=%2Falarme%3Fx%3D1'))
+    await waitFor(() => expect(location()).toBe('/login?expired=1&next=%2Falerts%3Fx%3D1'))
     expect(await h1('Sign in')).toBeInTheDocument()
   })
 
-  // Previously: two navigations (handler and guard); depending on the order, /login?weiter=… without expired won.
+  // Previously: two navigations (handler and guard); depending on the order, /login?next=… without expired won.
   // A synchronous query scheduler forces the former losing order; both orders must end the same.
   test('expiry navigates exactly once: straight to /login with expired, without an intermediate stop', async () => {
     for (const interval of [(cb: () => void) => cb(), defaultScheduler]) {
@@ -57,12 +57,12 @@ describe('Session', () => {
       try {
         server.use(sessionResponse(sessionAdmin), http.get('/api/v1/alerts', () => problem(401, 'Nicht angemeldet')))
         locations.length = 0
-        const { unmount } = showApp('/alarme?x=1', <><Probe /><Tracker /></>)
+        const { unmount } = showApp('/alerts?x=1', <><Probe /><Tracker /></>)
         await h1('Alerts')
         await userEvent.setup().click(screen.getByRole('button', { name: 'Send request' }))
         await h1('Sign in')
         await new Promise((r) => setTimeout(r, 50)) // late redirects would have happened by now
-        expect(locations).toEqual(['/alarme?x=1', '/login?abgelaufen=1&weiter=%2Falarme%3Fx%3D1'])
+        expect(locations).toEqual(['/alerts?x=1', '/login?expired=1&next=%2Falerts%3Fx%3D1'])
         unmount()
       } finally {
         notifyManager.setScheduler(defaultScheduler)
@@ -72,69 +72,69 @@ describe('Session', () => {
 
   test('a direct api.post with 401 "Not signed in" signs out (expired)', async () => {
     server.use(sessionResponse(sessionAdmin), http.post('/api/v1/sonde', () => problem(401, 'Nicht angemeldet')))
-    showApp('/alarme', <Probe />)
+    showApp('/alerts', <Probe />)
     await h1('Alerts')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Writing' }))
-    await waitFor(() => expect(location()).toBe('/login?abgelaufen=1&weiter=%2Falarme'))
+    await waitFor(() => expect(location()).toBe('/login?expired=1&next=%2Falerts'))
   })
 
   test('a direct api.post with 401 code sign_in_failed does not sign out', async () => {
     let sent = false
     server.use(sessionResponse(sessionAdmin), http.post('/api/v1/sonde', () => { sent = true; return problem(401, 'Sign-in failed', 'sign_in_failed') }))
-    showApp('/alarme', <Probe />)
+    showApp('/alerts', <Probe />)
     await h1('Alerts')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Writing' }))
     await waitFor(() => expect(sent).toBe(true))
     await new Promise((r) => setTimeout(r, 50))
-    expect(location()).toBe('/alarme')
+    expect(location()).toBe('/alerts')
     expect(screen.getByRole('heading', { level: 1, name: 'Alerts' })).toBeInTheDocument()
   })
 
   test('expiry in stage mfa signs out (expired)', async () => {
     server.use(sessionResponse(sessionMfa), http.post('/api/v1/auth/login/mfa', () => problem(401, 'Nicht angemeldet')))
     const user = userEvent.setup()
-    showApp('/login/zweiter-faktor')
+    showApp('/login/second-factor')
     await h1('Second factor')
     await user.type(screen.getByLabelText('Code from the authenticator app'), '123456')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    await waitFor(() => expect(location()).toBe('/login?abgelaufen=1'))
+    await waitFor(() => expect(location()).toBe('/login?expired=1'))
     expect(await h1('Sign in')).toBeInTheDocument()
   })
 
   test('a wrong code in stage mfa (401 code sign_in_failed) stays on the form', async () => {
     server.use(sessionResponse(sessionMfa), http.post('/api/v1/auth/login/mfa', () => problem(401, 'Sign-in failed', 'sign_in_failed')))
     const user = userEvent.setup()
-    showApp('/login/zweiter-faktor')
+    showApp('/login/second-factor')
     await h1('Second factor')
     await user.type(screen.getByLabelText('Code from the authenticator app'), '123456')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
-    expect(location()).toBe('/login/zweiter-faktor')
+    expect(location()).toBe('/login/second-factor')
   })
 
   test('expiry in stage enroll signs out (expired)', async () => {
     server.use(sessionResponse(sessionEnroll), http.post('/api/v1/auth/totp/setup', () => problem(401, 'Nicht angemeldet')))
-    showApp('/einrichtung/zwei-faktor')
-    await waitFor(() => expect(location()).toBe('/login?abgelaufen=1'))
+    showApp('/setup/two-factor')
+    await waitFor(() => expect(location()).toBe('/login?expired=1'))
     expect(await h1('Sign in')).toBeInTheDocument()
   })
 
   test('401 with code pairing_token_invalid does not sign out', async () => {
     server.use(sessionResponse(sessionAdmin), http.get('/api/v1/alerts', () => problem(401, 'Invalid pairing token', 'pairing_token_invalid')))
-    showApp('/alarme', <Probe />)
+    showApp('/alerts', <Probe />)
     await h1('Alerts')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Send request' }))
     await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('Invalid pairing token'))
-    expect(location()).toBe('/alarme')
+    expect(location()).toBe('/alerts')
   })
 
   test('if the session expires on refetch, it goes to /login with expired', async () => {
     server.use(sessionResponse(sessionAdmin))
-    showApp('/konto')
+    showApp('/account')
     await h1('Account')
     server.use(sessionResponse(null))
     window.dispatchEvent(new Event('visibilitychange')) // returning to the tab triggers the refetch
-    await waitFor(() => expect(location()).toBe('/login?abgelaufen=1&weiter=%2Fkonto'))
+    await waitFor(() => expect(location()).toBe('/login?expired=1&next=%2Faccount'))
   })
 
   test('sign-out sends CSRF, clears the query cache and jumps to /login', async () => {
@@ -160,7 +160,7 @@ describe('Session', () => {
     server.use(sessionResponse(sessionAdmin), http.post('/api/v1/auth/logout', () => HttpResponse.error()))
     showApp('/')
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }))
-    await waitFor(() => expect(location()).toBe('/login?abmeldung=offen'))
+    await waitFor(() => expect(location()).toBe('/login?signout=pending'))
     expect(await h1('Sign in')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('The manager did not confirm the sign-out')
   })
@@ -206,16 +206,16 @@ describe('Session', () => {
     } finally {
       vi.useRealTimers()
     }
-    await waitFor(() => expect(location()).toBe('/login?abmeldung=offen'))
+    await waitFor(() => expect(location()).toBe('/login?signout=pending'))
     expect(await h1('Sign in')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('The manager did not confirm the sign-out')
   })
 
   test('safeTarget rejects open-redirect targets', () => {
-    for (const evil of ['//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', '/\r/evil', '/.//evil', '/a/..//evil', '/%2e//evil', 'https://evil.example', 'javascript:alert(1)', 'alarme', '', null]) {
+    for (const evil of ['//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', '/\r/evil', '/.//evil', '/a/..//evil', '/%2e//evil', 'https://evil.example', 'javascript:alert(1)', 'alerts', '', null]) {
       expect(safeTarget(evil), String(evil)).toBeNull()
     }
-    expect(safeTarget('/alarme?x=1')).toBe('/alarme?x=1')
+    expect(safeTarget('/alerts?x=1')).toBe('/alerts?x=1')
     expect(safeTarget('/server/3?x=1#a')).toBe('/server/3?x=1#a')
     expect(safeTarget('/%2F%2Fevil')).toBe('/%2F%2Fevil')
   })
@@ -224,14 +224,14 @@ describe('Session', () => {
     const user = userEvent.setup()
     for (const response of [() => HttpResponse.error(), () => problem(500, 'Internal error')]) {
       server.use(http.get('/api/v1/auth/session', response))
-      const { unmount } = showApp('/konto')
+      const { unmount } = showApp('/account')
       const notice = await screen.findByRole('alert')
       expect(notice).toHaveTextContent(/Manager unreachable\.|Internal error/)
-      expect(location()).toBe('/konto')
+      expect(location()).toBe('/account')
       server.use(sessionResponse(sessionAdmin))
       await user.click(screen.getByRole('button', { name: 'Try again' }))
       await h1('Account')
-      expect(location()).toBe('/konto')
+      expect(location()).toBe('/account')
       unmount()
     }
   })

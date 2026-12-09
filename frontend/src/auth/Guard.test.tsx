@@ -13,24 +13,24 @@ const location = () => screen.getByTestId('location').textContent
 const h1 = (name: string) => screen.findByRole('heading', { level: 1, name })
 
 describe('Route guard', () => {
-  test('stage mfa goes to /login/zweiter-faktor, enroll to /einrichtung/zwei-faktor', async () => {
+  test('stage mfa goes to /login/second-factor, enroll to /setup/two-factor', async () => {
     server.use(sessionResponse(sessionMfa))
-    const { unmount } = showApp('/konto')
-    await waitFor(() => expect(location()).toBe('/login/zweiter-faktor'))
+    const { unmount } = showApp('/account')
+    await waitFor(() => expect(location()).toBe('/login/second-factor'))
     unmount()
     server.use(sessionResponse(sessionEnroll))
     showApp('/')
-    await waitFor(() => expect(location()).toBe('/einrichtung/zwei-faktor'))
+    await waitFor(() => expect(location()).toBe('/setup/two-factor'))
   })
 
   test('without a session a protected page leads to /login with a return target', async () => {
-    showApp('/alarme/regeln?x=1')
-    await waitFor(() => expect(location()).toBe('/login?weiter=%2Falarme%2Fregeln%3Fx%3D1'))
+    showApp('/alerts/rules?x=1')
+    await waitFor(() => expect(location()).toBe('/login?next=%2Falerts%2Frules%3Fx%3D1'))
   })
 
   test('deep link without a session: /server/3?x=1 becomes the return target', async () => {
     showApp('/server/3?x=1')
-    await waitFor(() => expect(location()).toBe('/login?weiter=%2Fserver%2F3%3Fx%3D1'))
+    await waitFor(() => expect(location()).toBe('/login?next=%2Fserver%2F3%3Fx%3D1'))
   })
 
   test('with stage full the sign-in pages lead to the overview', async () => {
@@ -39,30 +39,30 @@ describe('Route guard', () => {
     await waitFor(() => expect(location()).toBe('/'))
   })
 
-  test('a viewer gets "Permission denied" on /verwaltung/benutzer', async () => {
+  test('a viewer gets "Permission denied" on /admin/users', async () => {
     server.use(sessionResponse(sessionViewer))
-    showApp('/verwaltung/benutzer')
+    showApp('/admin/users')
     expect(await h1('Permission denied')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1, name: 'Users' })).not.toBeInTheDocument()
   })
 
   test('Permission denied sets document.title', async () => {
     server.use(sessionResponse(sessionViewer))
-    showApp('/verwaltung/benutzer')
+    showApp('/admin/users')
     await h1(t('guard.noPermission'))
     expect(document.title).toBe(`${t('guard.noPermission')} – ${t('app.title')}`)
   })
 
   test('an admin sees the administration', async () => {
     server.use(sessionResponse(sessionAdmin))
-    showApp('/verwaltung/benutzer')
+    showApp('/admin/users')
     expect(await h1('Users')).toBeInTheDocument()
   })
 
   test('every route from D9 has a page with an H1', async () => {
     server.use(sessionResponse(sessionAdmin))
-    const paths = ['/', '/server/1', '/alarme', '/alarme/verlauf', '/alarme/regeln', '/alarme/kanaele', '/verwaltung/server',
-      '/verwaltung/benutzer', '/verwaltung/tokens', '/verwaltung/audit', '/verwaltung/anmeldung', '/konto']
+    const paths = ['/', '/server/1', '/alerts', '/alerts/history', '/alerts/rules', '/alerts/channels', '/admin/servers',
+      '/admin/users', '/admin/tokens', '/admin/audit', '/admin/sso', '/account']
     for (const p of paths) {
       const { unmount } = showApp(p)
       expect(await screen.findByRole('heading', { level: 1 })).toHaveAttribute('tabindex', '-1')
@@ -88,7 +88,7 @@ describe('Route guard', () => {
 
   test('focus also moves to the H1 of a page without the app frame', async () => {
     server.use(http.get('/api/v1/setup', () => HttpResponse.json({ required: true })))
-    showApp('/einrichtung', <Link to="/login">To the login</Link>)
+    showApp('/setup', <Link to="/login">To the login</Link>)
     await h1('Setup')
     await userEvent.setup().click(screen.getByRole('link', { name: 'To the login' }))
     // /login redirects back when setup is needed; focus is then on the H1 of the target page

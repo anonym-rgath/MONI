@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [3.0.0-rc.4] – 2026-12-09
+
+Second release candidate of 3.0. The addresses of the interface are English now.
+
+### Changed
+
+- Interface paths: `/verwaltung/…` is `/admin/…` (`servers`, `users`, `roles`, `tokens`, `audit`, `sso`), `/alarme/…`
+  is `/alerts/…` (`history`, `rules`, `channels`), `/konto/…` is `/account/…` (`security`, `settings`), `/einrichtung`
+  is `/setup`, `/login/zweiter-faktor` is `/login/second-factor`, and the server tabs are `containers`,
+  `file-systems`, `network` and `alerts`. Query parameters: `expired`, `next`, `pair`, `signout`. Old addresses
+  (bookmarks) lead to the overview ([Upgrade](docs/upgrade.md#addresses-in-the-interface)).
+
 ## [3.0.0-rc.3] – 2026-12-09
 
 The tags `v3.0.0-rc.1` and `v3.0.0-rc.2` were set too early on the 2.2.0 code; their release runs stopped at the

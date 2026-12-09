@@ -32,9 +32,9 @@ export function Account() {
       <PageHeader
         title={t('pages.account')}
         tab={[
-          { to: '/konto', text: t('account.tabDetails'), end: true },
-          { to: '/konto/sicherheit', text: t('account.tabSecurity') },
-          { to: '/konto/einstellungen', text: t('account.tabSettings') },
+          { to: '/account', text: t('account.tabDetails'), end: true },
+          { to: '/account/security', text: t('account.tabSecurity') },
+          { to: '/account/settings', text: t('account.tabSettings') },
         ]}
         tabLabel={t('account.tabsLabel')}
       />

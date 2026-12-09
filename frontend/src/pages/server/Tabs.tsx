@@ -103,7 +103,7 @@ export function AlertsTab() {
           </Button>
         </div>
       )}
-      <p className="m-0"><Link to="/alarme" className="text-accent underline underline-offset-3">{t('server.allAlerts')}</Link></p>
+      <p className="m-0"><Link to="/alerts" className="text-accent underline underline-offset-3">{t('server.allAlerts')}</Link></p>
     </>
   )
 }

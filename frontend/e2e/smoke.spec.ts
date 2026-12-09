@@ -95,14 +95,14 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
         await expect(page.getByText('This page could not be loaded.')).toHaveCount(0)
       },
     },
-    tab('Network', /\/server\/\d+\/netzwerk$/, 'Network'),
-    tab(/^Containers/, /\/server\/\d+\/container$/, 'Containers'),
+    tab('Network', /\/server\/\d+\/network$/, 'Network'),
+    tab(/^Containers/, /\/server\/\d+\/containers$/, 'Containers'),
     { where: 'Alerts', open: async () => { await page.getByRole('link', { name: 'Alerts' }).first().click(); await expect(page.getByRole('heading', { level: 1, name: 'Alerts' })).toBeVisible() } },
     // read only: account (including the first step of "Change authenticator", which uses no code yet) and the administration
     {
       where: 'Account',
       open: async () => {
-        await page.locator('aside a[href="/konto"]').click()
+        await page.locator('aside a[href="/account"]').click()
         await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible()
       },
     },
@@ -110,14 +110,14 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
       where: 'Account: settings',
       open: async () => {
         await page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', { name: 'Settings' }).click()
-        await expect(page).toHaveURL(/\/konto\/einstellungen$/)
+        await expect(page).toHaveURL(/\/account\/settings$/)
       },
     },
     {
       where: 'Account: security',
       open: async () => {
         await page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', { name: 'Security' }).click()
-        await expect(page).toHaveURL(/\/konto\/sicherheit$/)
+        await expect(page).toHaveURL(/\/account\/security$/)
       },
     },
     {
@@ -147,7 +147,7 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
   ]
   for (const theme of ['Light', 'Dark']) {
     // The appearance choice now exists only in the account
-    await page.locator('aside a[href="/konto"]').click()
+    await page.locator('aside a[href="/account"]').click()
     await page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', { name: 'Settings' }).click()
     await page.getByRole('radio', { name: theme, exact: true }).check()
     for (const s of pages) {

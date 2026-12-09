@@ -6,7 +6,7 @@ const H1 = 'h1[tabindex="-1"]'
 // A tab change (server detail, account) is not a page change: state stays, focus stays on the tab.
 // Exceptions: a click on the active tab or the open page focuses the H1, as does a change after which focus
 // would be on body or invisible (e.g. the user block in the mobile menu, which closes in the process).
-export const page = (pathname: string) => pathname.replace(/^(\/server\/[^/]+|\/konto)\/.*$/, '$1')
+export const page = (pathname: string) => pathname.replace(/^(\/server\/[^/]+|\/account)\/.*$/, '$1')
 
 // D9: after a route change (not on the first load) the H1 of the new page gets focus.
 // If the page loads lazily (React.lazy), only the loading state is in the DOM at first; then we wait for the H1.

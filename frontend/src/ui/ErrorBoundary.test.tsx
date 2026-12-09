@@ -55,7 +55,7 @@ test('focus moves to the H1 of a lazily loaded page', async () => {
 test('render error of a page: notice in the frame, navigation stays, switching pages recovers', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   server.use(sessionResponse(sessionAdmin))
-  showApp('/konto')
+  showApp('/account')
   expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
   expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
   await userEvent.setup().click(screen.getByRole('link', { name: 'Overview' }))
@@ -67,7 +67,7 @@ test('render error of a page: notice in the frame, navigation stays, switching p
 test('render error of a sign-in page shows the notice instead of an empty app', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   server.use(sessionResponse(sessionMfa))
-  showApp('/login/zweiter-faktor')
+  showApp('/login/second-factor')
   expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
   vi.mocked(console.error).mockRestore()
 })
@@ -81,7 +81,7 @@ test('render error of a tab: header and tabs stay, switching tabs recovers', asy
     http.get(`${BASE}/servers/${serverSau.id}/history`, () => HttpResponse.json({ resolution: 'raw', series: [] })),
     http.get(`${BASE}/alerts/history`, () => HttpResponse.json({ entries: [], next_before: null })),
   )
-  showApp(`/server/${serverSau.id}/dateisysteme`)
+  showApp(`/server/${serverSau.id}/file-systems`)
   expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
   expect(screen.getByRole('heading', { level: 1, name: new RegExp(`^${serverSau.name}`) })).toBeInTheDocument()
   const tab = screen.getByRole('navigation', { name: 'Server sections' })

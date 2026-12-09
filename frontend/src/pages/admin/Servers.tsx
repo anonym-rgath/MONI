@@ -36,8 +36,8 @@ export function Server() {
   const [message, setMessage] = useState('')
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.server, exact: true })
 
-  // ?koppeln=1 (link from the overview) opens the dialog once; then the parameter disappears.
-  const demanded = params.has('koppeln')
+  // ?pair=1 (link from the overview) opens the dialog once; then the parameter disappears.
+  const demanded = params.has('pair')
   if (demanded && !pair) setPair(true) // adjust state during render, no effect needed
   useEffect(() => { if (demanded) setParams({}, { replace: true }) }, [demanded, setParams])
 

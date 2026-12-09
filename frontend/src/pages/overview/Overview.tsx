@@ -20,7 +20,7 @@ import { ServerTable } from './ServerTable'
 const LoadChart = lazy(() => import('./LoadChart').then((m) => ({ default: m.LoadChart })))
 
 const PAIR = 'inline-flex min-h-11.5 items-center rounded-lg bg-accent px-4 font-medium text-on-accent'
-const Pair = () => <Link to="/verwaltung/server?koppeln=1" className={PAIR}>{t('overview.pair')}</Link>
+const Pair = () => <Link to="/admin/servers?pair=1" className={PAIR}>{t('overview.pair')}</Link>
 
 export function Overview() {
   useTitle(t('frame.overview'))
