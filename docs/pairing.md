@@ -19,7 +19,7 @@ firewall only for the manager).
    The code has the form `moni-pair-v1:<fingerprint>:<token>` and, if `MONI_PUBLIC_URL` is set, `:<URL>` at the end.
    It contains a secret: pass it on only through a secure channel and do not share it in tickets or logs. If the
    agent is already paired, the command says so and prints no code.
-3. In the manager, paste the code under **Administration, Servers, Pair server** ("With pairing code"). If the URL is
+3. In the manager, paste the code under **Servers, Pair server** ("With pairing code"). If the URL is
    not in the code, enter it (`https://agent.example.org:9810`). Alternatively use the CLI in the manager container
    (code through stdin, never as an argument):
 
@@ -106,7 +106,7 @@ token). Process:
    ```
 
    Enter headers for an access proxy in front (e.g. `CF-Access-Client-Id` and `CF-Access-Client-Secret` for
-   Cloudflare Access) in the interface (**Administration, Servers**). The values are stored encrypted. The CLI takes
+   Cloudflare Access) in the interface (**Servers, Pair server**). The values are stored encrypted. The CLI takes
    them only as an argument (`--header NAME=VALUE`, repeatable), and an argument ends up in the shell history and in
    `ps`. Use that only for non-critical values.
 

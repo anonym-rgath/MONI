@@ -54,7 +54,7 @@ marked as muted.
 
 ## Channels
 
-Every channel has a name, a minimum severity (`warning` or `critical`) and can be checked with **Test** (`POST
+Every channel has a name, a minimum severity (`warning` or `critical`) and can be checked with **Send test message** (`POST
 /api/v1/alert-channels/{id}/test`). Secrets (webhook URL, HMAC secret, SMTP password) are stored encrypted with the
 master key and never shown again.
 
@@ -114,4 +114,4 @@ def verify(raw_body: bytes, timestamp: str, signature: str) -> bool:
 
 An email channel needs host, port, encryption (`starttls` or `tls`; there is no unencrypted SMTP), sender, 1 to 10
 recipients and optionally user name and password. The messages name the cause of an error (authentication,
-reachability, rejection, TLS verification) without credentials; use **Test** before you rely on it.
+reachability, rejection, TLS verification) without credentials; use **Send test message** before you rely on it.

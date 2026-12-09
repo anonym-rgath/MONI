@@ -146,7 +146,7 @@ function Appearance() {
         <label key={o.choice} className="flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-border p-2 has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
           <span aria-hidden="true" className={`h-12 rounded-md border border-border ${o.preview}`} />
           <span className="flex items-center gap-2">
-            <input type="radio" name="darstellung" checked={choice === o.choice} onChange={() => void choose(o.choice)} className="size-5 accent-accent" />
+            <input type="radio" name="appearance" checked={choice === o.choice} onChange={() => void choose(o.choice)} className="size-5 accent-accent" />
             {t(o.text)}
           </span>
         </label>

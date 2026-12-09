@@ -136,6 +136,6 @@ function Inner({ children }: { children: ReactNode }) {
 
 export function useSession() {
   const k = use(ContextValue)
-  if (!k) throw new Error('SitzungProvider fehlt')
+  if (!k) throw new Error('SessionProvider missing')
   return k
 }

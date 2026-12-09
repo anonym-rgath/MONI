@@ -127,7 +127,7 @@ def main(base: str, state_file: str, port: int, agent: str, stop_cmd: str, start
             fail("check webhook resolved", resolved["sig_err"])
         if not clean_resolve(resolved["payload"]):
             fail("check webhook resolved", "reason missing or not null")
-        wait_for("Status ok nach Neustart", 120, lambda: (server() or {}).get("status") == "ok")
+        wait_for("status ok after restart", 120, lambda: (server() or {}).get("status") == "ok")
         after = points(sid)
         if after < before:
             fail("history after restart", f"{after} points, before {before}")

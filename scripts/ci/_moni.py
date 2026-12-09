@@ -75,7 +75,7 @@ def setup_admin(c: Client, label: str, token: str) -> list[str]:
     st, _ = c.call("POST", "/api/v1/setup", {"setup_token": token, **account})
     expect(label, "setup with the real token", st, 201)
     st, body = c.call("GET", "/api/v1/auth/session")
-    expect(label, "session nach setup", st, 200)
+    expect(label, "session after setup", st, 200)
     st, body = c.call("POST", "/api/v1/auth/totp/setup", {}, csrf=body.get("csrf_token"))
     expect(label, "totp einrichten", st, 200)
     code = totp(body["secret"], int(time.time()) // 30)
@@ -96,7 +96,7 @@ def login_with_recovery(c: Client, label: str, recovery_code: str) -> str:
     st, _ = c.call("POST", "/api/v1/auth/login/mfa", {"code": recovery_code}, csrf=sess["csrf_token"])
     expect(label, "login mfa", st, 200)
     st, sess = c.call("GET", "/api/v1/auth/session")
-    expect(label, "session nach login", st, 200)
+    expect(label, "session after login", st, 200)
     return sess["csrf_token"]
 
 

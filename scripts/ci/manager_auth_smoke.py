@@ -32,7 +32,7 @@ def main(base: str, token: str, state_file: str | None) -> None:
     if state_file:
         write_secret_file(state_file, "".join(c + "\n" for c in codes))
     st, sess = c.call("GET", "/api/v1/auth/session")
-    expect("session nach totp", st, 200)
+    expect("session after totp", st, 200)
     if sess.get("stage") != "full":
         fail("session after totp", "stage is not full")
     st, _ = c.call("GET", "/api/v1/servers")
@@ -44,7 +44,7 @@ def main(base: str, token: str, state_file: str | None) -> None:
     expect("logout", st, 204)
     c.cookie = old  # the old cookie must be dead on the server
     st, _ = c.call("GET", "/api/v1/auth/session")
-    expect("session nach logout", st, 401)
+    expect("session after logout", st, 401)
     print("OK sign-in")
 
 

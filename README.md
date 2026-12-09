@@ -61,7 +61,7 @@ and set up 2FA. Back up the master key separately from the data ([Backup](docs/b
 docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli pair code
 ```
 
-Paste the printed pairing code in the manager under **Administration, Servers, Pair server**.
+Paste the printed pairing code in the manager under **Servers, Pair server**.
 Details: [Installation](docs/installation.md) and [Pairing](docs/pairing.md).
 
 ## Documentation
