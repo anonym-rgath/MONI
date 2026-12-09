@@ -1,13 +1,13 @@
-# Mitmachen
+# Contributing
 
-Danke für Ihr Interesse an Moni. Fehler und Wünsche melden Sie als Issue, Schwachstellen vertraulich nach
-[SECURITY.md](SECURITY.md). Größere Änderungen besprechen Sie bitte vorher in einem Issue.
+Thank you for your interest in Moni. Report bugs and wishes as an issue, vulnerabilities confidentially as described
+in [SECURITY.md](SECURITY.md). Please discuss larger changes in an issue first.
 
-## Entwicklung lokal
+## Local development
 
-Voraussetzungen: [uv](https://docs.astral.sh/uv/), Python 3.14, Node 26, Docker (für Image und Stack-Tests).
+Requirements: [uv](https://docs.astral.sh/uv/), Python 3.14, Node 26, Docker (for image and stack tests).
 
-**Backend** (aus dem Repository-Wurzelverzeichnis):
+**Backend** (from the repository root):
 
 ```
 cd backend
@@ -25,70 +25,99 @@ npm test
 npm run build
 ```
 
-Die End-to-End-Tests im Browser (`npm run test:e2e`) laufen in der CI gegen den echten Stack. Dort laufen auch Image-Build,
-Trivy und der Test mit Manager und Agent im Compose-Verbund.
+The end-to-end tests in the browser (`npm run test:e2e`) run in CI against the real stack. Image build, Trivy and the
+test with manager and agent in a Compose setup run there as well.
 
-**Dokumentation:** `python3 scripts/ci/check_docs.py` prüft relative Links samt Überschriften und dass jede
-`MONI_*`-Variable in `docs/installation.md` steht.
+**Documentation:** `python3 scripts/ci/check_docs.py` checks relative links including headings, and that every
+`MONI_*` variable is listed in `docs/installation.md`.
 
 ## Tests
 
-Jede Änderung am Verhalten bekommt einen Test, Fehlerkorrekturen einen, der ohne die Korrektur fehlschlägt. Das
-Backend läuft mit `-W error::DeprecationWarning`: Warnungen sind Fehler. Die CI führt die Tests ebenfalls aus; Fehler fallen dort spätestens beim Pull Request auf.
+Every change in behavior gets a test, every bug fix one that fails without the fix. The backend runs with
+`-W error::DeprecationWarning`: warnings are errors. CI runs the tests too; failures show up there at the latest in
+the pull request.
 
-## Stil
+## Style
 
-- Sprache der Oberfläche, der Fehlermeldungen, Kommentare und Doku ist **Deutsch** mit korrekten Umlauten.
-- **Alle Texte der Oberfläche stehen zentral** in `frontend/src/texte/de.ts`, nicht verstreut in Komponenten.
-- Kleine, gezielte Änderungen; keine Abstraktion auf Vorrat. Kommentare erklären das Warum.
-- Beispiele in Doku und Tests nutzen `example.org` und Platzhalter wie `<TOKEN>`, nie echte Hostnamen oder Geheimnisse.
+- The language of the user interface, error messages, comments and documentation is **English**. Use the terms from
+  the [glossary](#glossary).
+- **All user interface strings live in one place**: `frontend/src/strings/en.ts`, not scattered across components.
+  A new or changed string goes into `en.ts` and `de.ts`; English is authoritative, `de.ts` must have the same keys
+  (the type check enforces it).
+- New API errors need a stable `code` and an entry in the code table in [docs/api.md](docs/api.md#error-codes).
+- Small, targeted changes; no abstraction in advance. Comments explain the why.
+- Examples in documentation and tests use `example.org` and placeholders like `<TOKEN>`, never real host names or
+  secrets.
+
+## Glossary
+
+Binding for user interface, code and documentation. The German column names the terms used before 3.0.
+
+| German (before 3.0) | English |
+|---|---|
+| Übersicht | Overview |
+| Alarm / Alarme, offen, Verlauf | Alert / Alerts, open, history |
+| Alarmregel, Alarmkanal | alert rule, alert channel |
+| Stummschalten | mute |
+| Verwaltung | Administration (`admin` in code) |
+| Server koppeln, Kopplung, Kopplungs-Code | pair server, pairing, pairing code |
+| Konto, Darstellung (Auto/Hell/Dunkel) | Account, Appearance (Auto/Light/Dark) |
+| Benutzer, Benutzerrollen | Users, User roles |
+| Anmeldung, Single Sign-on, Anmeldeanbieter | Sign-in, Single sign-on, SSO provider |
+| Zweiter Faktor, Wiederherstellungscode | Two-factor authentication, recovery code |
+| API-Tokens, Agent-Token | API tokens, agent token |
+| Audit-Protokoll | Audit log |
+| Kennzahlen, Dateisysteme, Container, Netzwerk | Metrics, File systems, Containers, Network |
+| Reiter, Seitenleiste, Brotkrumen | tab, sidebar, breadcrumbs |
+| Karte | card |
 
 ## Commits
 
-Kurze Betreffzeile mit Präfix und optionalem Bereich, wie im Verlauf (`git log`):
+A short English subject line with a prefix and an optional scope, as in the history (`git log`):
 
-| Präfix | Bedeutung |
+| Prefix | Meaning |
 |---|---|
-| `feat(bereich):` | neue Funktion |
-| `fix(bereich):` | Fehlerkorrektur |
-| `docs:` | Dokumentation |
-| `ci:` | Pipeline |
-| `refactor:`, `test:` | Umbau ohne Verhaltensänderung, reine Tests |
-| `deps(backend\|frontend\|docker\|ci\|compose):` | Abhängigkeiten (meist von Dependabot) |
+| `feat(scope):` | new feature |
+| `fix(scope):` | bug fix |
+| `docs:` | documentation |
+| `ci:` | pipeline |
+| `refactor:`, `test:` | restructuring without a change in behavior, tests only |
+| `deps(backend\|frontend\|docker\|ci\|compose):` | dependencies (mostly from Dependabot) |
 
-Bereiche sind etwa `agent`, `manager`, `auth`, `alerts`, `ui`, `tls`, `api`, `ops`, `scripts`, `release`.
+Scopes are, for example, `agent`, `manager`, `auth`, `alerts`, `ui`, `tls`, `api`, `ops`, `scripts`, `release`.
+Commits before 3.0 have German subjects.
 
-## Abhängigkeiten ändern
+## Changing dependencies
 
-Direkte Pakete stehen in `backend/requirements-docker.in` (Laufzeit) und `backend/requirements-dev.in` (Tests).
-Daraus entstehen `requirements-docker.txt` und `requirements-dev.txt` mit allen Paketen und Hashes. Image und CI
-installieren nur diese beiden Dateien, mit geprüften Hashes. Dependabot (Ökosystem `uv`) hält beide aktuell und
-schlägt nur Versionen vor, die mindestens 14 Tage alt sind.
+Direct packages are listed in `backend/requirements-docker.in` (runtime) and `backend/requirements-dev.in` (tests).
+From them `requirements-docker.txt` and `requirements-dev.txt` are generated with all packages and hashes. Image and CI
+install only these two files, with verified hashes. Dependabot (ecosystem `uv`) keeps both up to date and only
+proposes versions that are at least 14 days old.
 
-Wer ein Paket selbst ändert, erzeugt beide Dateien neu, ebenfalls nur mit Versionen, die mindestens 14 Tage alt sind:
+If you change a package yourself, regenerate both files, again only with versions that are at least 14 days old:
 
 ```bash
-cd backend && export UV_EXCLUDE_NEWER=<Datum vor 14 Tagen> && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-docker.txt requirements-docker.in && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
+cd backend && export UV_EXCLUDE_NEWER=<date 14 days ago> && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-docker.txt requirements-docker.in && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
 ```
 
-Die Grenze steht bewusst in der Umgebung, nicht im Befehl: Der Befehl landet im Dateikopf, und Dependabot führt ihn
-später genau so aus.
+The limit is deliberately set in the environment, not in the command: the command ends up in the file header, and
+Dependabot later runs it exactly as written.
 
-## OpenAPI neu erzeugen
+## Regenerating OpenAPI
 
-Ändern Sie Routen oder Modelle, erzeugen Sie die Dateien in `docs/api/` neu (Befehle in der
-[API-Doku](docs/api.md#openapi-neu-erzeugen)). Der Test `test_openapi_snapshot.py` schlägt sonst fehl.
+If you change routes or models, regenerate the files in `docs/api/` (commands in the
+[API documentation](docs/api.md#regenerating-openapi)). Otherwise the test `test_openapi_snapshot.py` fails.
 
-## Sicherheitsregeln
+## Security rules
 
-- **Keine Geheimnisse in Logs, Fehlermeldungen oder API-Antworten**: weder Passwörter, Tokens, Kopplungscodes noch
-  Schlüssel. Einzige Ausnahme ist der Setup-Token beim ersten Start des Managers. Fehlertexte sind feste deutsche Sätze.
-- Geheimnisse an der CLI nie als Argument (Shell-History), sondern per Datei oder stdin.
-- **Abhängigkeiten exakt pinnen** (keine Bereiche) und nur Versionen nehmen, die mindestens **14 Tage** alt sind.
-  GitHub Actions per Commit-SHA, Basis-Images per Digest.
-- Keine neuen Abhängigkeiten für wenige Zeilen Code.
-- Eingaben an Vertrauensgrenzen (API, CLI, Umgebung) werden geprüft; Container bleiben `read_only` mit `cap_drop: ALL`.
+- **No secrets in logs, error messages or API responses**: no passwords, tokens, pairing codes or keys. The only
+  exception is the setup token on the manager's first start. Error texts are fixed English sentences.
+- Never pass secrets to the CLI as an argument (shell history), but through a file or stdin.
+- **Pin dependencies exactly** (no ranges) and only take versions that are at least **14 days** old. GitHub Actions
+  by commit SHA, base images by digest.
+- No new dependencies for a few lines of code.
+- Input at trust boundaries (API, CLI, environment) is validated; containers stay `read_only` with `cap_drop: ALL`.
 
-## Lizenz
+## License
 
-Mit Ihrem Beitrag stimmen Sie zu, dass er unter der [Apache-License 2.0](LICENSE) steht.
+By contributing you agree that your contribution is licensed under the [Apache License 2.0](LICENSE).

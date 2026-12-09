@@ -1,88 +1,89 @@
 # Moni
 
-> Quelloffenes Monitoring für Linux-Hosts und ihre Docker-Container: Ein schlanker **Agent** misst pro Host, ein
-> **Manager** sammelt, speichert Verläufe, alarmiert und bietet eine Weboberfläche. Alles läuft als gehärtete
-> Container mit Docker Compose.
+> Open-source monitoring for Linux hosts and their Docker containers: a lean **agent** measures each host, a
+> **manager** collects, stores history, raises alerts and offers a web interface. Everything runs as hardened
+> containers with Docker Compose.
 
 [![CI](https://github.com/anonym-rgath/MONI/actions/workflows/ci.yml/badge.svg)](https://github.com/anonym-rgath/MONI/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-## Was Moni ist
+## What Moni is
 
-- **Agent** (`moni-agent`): Messdienst ohne Oberfläche auf jedem Host. Er liefert CPU, Speicher, Dateisysteme,
-  Netzwerk, Temperatur und den Status der Docker-Container über eine verschlüsselte, tokengeschützte API und im
-  Prometheus-Format (`/metrics`).
-- **Manager** (`moni-manager`): fragt mehrere Agents ab, speichert Verläufe in SQLite (Aufbewahrung einstellbar),
-  wertet Alarmregeln aus (Webhook, E-Mail) und zeigt alles in einer Weboberfläche mit Login, Pflicht-2FA, optional OIDC und
-  Rollen (Admin, Betrachter).
-- Manager und Agent sprechen per **mTLS** miteinander (eigene CA, Kopplung per Kopplungscode). Hinter einem
-  Reverse-Proxy oder Cloudflare Tunnel funktioniert auch ein Token-Modus.
-- Docker wird nur über einen **Socket-Proxy mit enger Allowlist** angesprochen, nie über den Socket selbst.
-  Die Container laufen `read_only`, ohne Capabilities und ohne neue Rechte.
-- Images für amd64 und arm64 auf GHCR, signiert (cosign) und mit SBOM.
+- **Agent** (`moni-agent`): a measuring service without a user interface on every host. It reports CPU, memory, file
+  systems, network, temperature and the state of the Docker containers through an encrypted, token-protected API and in
+  Prometheus format (`/metrics`).
+- **Manager** (`moni-manager`): polls several agents, stores history in SQLite (configurable retention), evaluates
+  alert rules (webhook, email) and shows everything in a web interface with sign-in, mandatory 2FA, optional OIDC and
+  roles (admin, viewer).
+- Manager and agent talk to each other over **mTLS** (own CA, pairing with a pairing code). Behind a reverse proxy or
+  Cloudflare Tunnel a token mode works as well.
+- Docker is only reached through a **socket proxy with a tight allowlist**, never through the socket itself. The
+  containers run `read_only`, without capabilities and without new privileges.
+- Images for amd64 and arm64 on GHCR, signed (cosign) and with an SBOM.
 
 ```
- Browser ──HTTPS──▶ ┌───────────────┐   mTLS, Abruf alle 15 s   ┌──────────────┐
-                    │    Manager    │ ────────────────────────▶ │ Agent Host A │
+ Browser ──HTTPS──▶ ┌───────────────┐   mTLS, poll every 15 s   ┌──────────────┐
+                    │    Manager    │ ────────────────────────▶ │ Agent host A │
  Prometheus ──────▶ │ UI, SQLite,   │                           └──────────────┘
- (Token)            │ Alarme        │   mTLS                    ┌──────────────┐
-                    │               │ ────────────────────────▶ │ Agent Host B │
+ (token)            │ alerts        │   mTLS                    ┌──────────────┐
+                    │               │ ────────────────────────▶ │ Agent host B │
                     └──────┬────────┘                           └──────────────┘
-                           └─▶ Webhook / E-Mail
+                           └─▶ Webhook / email
 ```
 
-Der Manager misst seinen eigenen Host direkt mit, ein Agent dort ist nicht nötig.
+The manager measures its own host directly; no agent is needed there.
 
-## Schnellstart
+## Quick start
 
-Voraussetzung: Linux mit Docker und Compose-Plugin. Prüfen Sie vor dem ersten Start die
-[Signatur der Images](docs/installation.md#signatur-der-images-prüfen).
+Requirements: Linux with Docker and the Compose plugin. Before the first start, check the
+[image signature](docs/installation.md#verify-the-image-signature).
 
-Tragen Sie in `.env` außerdem `DOCKER_GID=<Wert>` ein (`stat -c %g /var/run/docker.sock`, Docker Desktop auf macOS: `0`),
-damit auch eigene `docker compose`-Aufrufe funktionieren; die Skripte setzen es selbst.
+Also add `DOCKER_GID=<value>` to `.env` (`stat -c %g /var/run/docker.sock`, Docker Desktop on macOS: `0`), so that
+your own `docker compose` calls work too; the scripts set it themselves.
 
 **Manager:**
 
 ```
 git clone https://github.com/anonym-rgath/MONI.git && cd MONI
 cp .env.example .env && chmod 600 .env
-docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate   # Ausgabe als MONI_SECRET_KEY in .env eintragen
+docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate   # put the output into .env as MONI_SECRET_KEY
 ./scripts/start.sh manager
-docker compose -f compose.manager.yaml logs moni-manager | grep "Setup-Token"
+docker compose -f compose.manager.yaml logs moni-manager | grep "setup token"
 ```
 
-Dann `https://localhost:8443` öffnen (Browserwarnung wegen der eigenen CA), mit dem Setup-Token den ersten Admin anlegen
-und die 2FA einrichten. Den Master-Schlüssel sichern Sie getrennt von den Daten ([Backup](docs/backup.md)).
+Then open `https://localhost:8443` (browser warning because of the own CA), create the first admin with the setup token
+and set up 2FA. Back up the master key separately from the data ([Backup](docs/backup.md)).
 
-**Agent koppeln** (auf dem zu überwachenden Host, mit `MONI_AGENT_BIND=0.0.0.0` in `.env`):
+**Pair an agent** (on the host to be monitored, with `MONI_AGENT_BIND=0.0.0.0` in `.env`):
 
 ```
 ./scripts/start.sh agent
 docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli pair code
 ```
 
-Den ausgegebenen Kopplungscode fügen Sie im Manager unter **Verwaltung, Server, Server koppeln** ein.
-Details: [Installation](docs/installation.md) und [Kopplung](docs/pairing.md).
+Paste the printed pairing code in the manager under **Administration, Servers, Pair server**.
+Details: [Installation](docs/installation.md) and [Pairing](docs/pairing.md).
 
-## Dokumentation
+## Documentation
 
-| Thema | Seite |
+| Topic | Page |
 |---|---|
-| Voraussetzungen, Variablen, Signatur prüfen, Socket-Proxy | [Installation](docs/installation.md) |
-| Agent und Manager verbinden, Zertifikate, Token-Modus | [Kopplung](docs/pairing.md) |
-| Reverse-Proxy, Traefik, Cloudflare Tunnel, OIDC | [Proxy](docs/proxy.md) |
-| Tokens, Fehlerformat, Metriken, OpenAPI | [API](docs/api.md) |
-| Regeln, Kanäle, Webhook mit HMAC | [Alarme](docs/alerts.md) |
-| Sicherung und Wiederherstellung | [Backup](docs/backup.md) |
-| Von 1.x und innerhalb von 2.x | [Upgrade](docs/upgrade.md) |
-| Skripte, Logs, Admin-Reset | [Betrieb](docs/operations.md) |
-| Release-Ablauf für Maintainer | [Release](docs/release.md) |
-| Änderungen je Version | [CHANGELOG](CHANGELOG.md) |
+| Requirements, variables, signature check, socket proxy | [Installation](docs/installation.md) |
+| Connecting agent and manager, certificates, token mode | [Pairing](docs/pairing.md) |
+| Reverse proxy, Traefik, Cloudflare Tunnel, OIDC | [Proxy](docs/proxy.md) |
+| Tokens, error format, metrics, OpenAPI | [API](docs/api.md) |
+| Rules, channels, webhook with HMAC | [Alerts](docs/alerts.md) |
+| Backup and restore | [Backup](docs/backup.md) |
+| From 1.x, within 2.x and to 3.0 | [Upgrade](docs/upgrade.md) |
+| Scripts, logs, admin reset | [Operations](docs/operations.md) |
+| Release process for maintainers | [Release](docs/release.md) |
+| Changes per version | [CHANGELOG](CHANGELOG.md) |
 
-## Sicherheit und Mitmachen
+## Security and contributing
 
-Schwachstellen melden Sie vertraulich nach [SECURITY.md](SECURITY.md). Beiträge: [CONTRIBUTING.md](CONTRIBUTING.md).
+Report vulnerabilities confidentially as described in [SECURITY.md](SECURITY.md). Contributions:
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Lizenz
+## License
 
 [Apache License 2.0](LICENSE)
