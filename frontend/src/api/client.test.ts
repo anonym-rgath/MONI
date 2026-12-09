@@ -1,11 +1,23 @@
 import { delay, http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, test } from 'vitest'
 import { server, problem } from '../test/server'
-import { ApiFehler, api, setzeCsrf } from './client'
+import { ApiFehler, api, setzeAblauf, setzeCsrf } from './client'
 
 afterEach(() => setzeCsrf(''))
 
 describe('API-Client', () => {
+  test.each([
+    ['sign_in_failed', false], ['pairing_token_invalid', false], [undefined, true], ['token_invalid', true],
+  ])('401 mit code %s meldet ab: %s (detail egal)', async (code, ab) => {
+    let abgemeldet = false
+    setzeAblauf(() => { abgemeldet = true })
+    server.use(http.get('/api/v1/sonde', () => problem(401, 'Sign-in failed', code)))
+    const e = await api.get('/sonde').catch((x: unknown) => x)
+    expect(e).toMatchObject({ status: 401, code: code ?? null, detail: 'Sign-in failed' })
+    expect(abgemeldet).toBe(ab)
+    setzeAblauf(() => {})
+  })
+
   test('schreibende Anfrage sendet den CSRF-Header, lesende nicht', async () => {
     setzeCsrf('geheim-1')
     const gesehen: Record<string, string | null> = {}

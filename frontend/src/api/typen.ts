@@ -9,7 +9,7 @@ export interface SitzungBenutzer {
   role: ApiRolle
   kind: 'local' | 'oidc'
   totp_enabled: boolean
-  darstellung?: 'auto' | 'hell' | 'dunkel' // ab 2.2; ältere Manager liefern sie nicht
+  appearance?: 'auto' | 'light' | 'dark' // ab 3.0; ältere Manager liefern sie nicht
 }
 export interface Session {
   stage: Exclude<Stage, 'none'>

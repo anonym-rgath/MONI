@@ -30,7 +30,7 @@ export function Login() {
     <AnmeldeRahmen>
       <Ueberschrift>{t('seiten.login')}</Ueberschrift>
       <div className="mb-4.5 flex flex-col gap-3">
-        {params.get('fehler') === 'oidc' && <Hinweis art="fehler">{t('anmeldung.fehlerOidc')}</Hinweis>}
+        {params.get('error') === 'oidc' && <Hinweis art="fehler">{t('anmeldung.fehlerOidc')}</Hinweis>}
         {params.get('abgelaufen') === '1' && <Hinweis>{t('anmeldung.abgelaufen')}</Hinweis>}
         {params.get('abmeldung') === 'offen' && <Hinweis art="fehler">{t('anmeldung.abmeldungOffen')}</Hinweis>}
       </div>

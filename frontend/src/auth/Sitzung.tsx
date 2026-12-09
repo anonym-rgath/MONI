@@ -68,7 +68,7 @@ function Innen({ children }: { children: ReactNode }) {
 
   // Die Darstellung gehört zum Konto: nach der Anmeldung gilt die gespeicherte Wahl auch auf diesem Gerät.
   const { setzen } = useDarstellung()
-  const vomKonto = q.data?.user.darstellung
+  const vomKonto = q.data?.user.appearance
   useEffect(() => { if (vomKonto) setzen(vomKonto) }, [vomKonto, setzen])
 
   const laden = q.isPending

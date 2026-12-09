@@ -9,7 +9,6 @@ import { Hinweis } from '../../ui/Hinweis'
 import { KlartextWarnung } from '../../ui/KlartextWarnung'
 import { Knopf } from '../../ui/Knopf'
 
-const KOPPLUNG_UNGUELTIG = 'Kopplungs-Token ungültig' // D8: Fehler am Feld, keine Abmeldung (der 401-Handler überspringt diesen Text)
 
 interface Zeile { id: number; name: string; wert: string }
 
@@ -37,7 +36,7 @@ export function Koppeln({ onFertig, onAbbrechen }: { onFertig: () => void; onAbb
     try {
       await koppeln.mutateAsync(body)
     } catch (e) {
-      if (art === 'code' && e instanceof ApiFehler && e.detail === KOPPLUNG_UNGUELTIG) { setCodeFehler(e.detail); return }
+      if (art === 'code' && e instanceof ApiFehler && e.code === 'pairing_token_invalid') { setCodeFehler(e.detail); return } // D8: Fehler am Feld, keine Abmeldung
       throw e
     }
     await qc.invalidateQueries({ queryKey: schluessel.server, exact: true })

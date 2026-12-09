@@ -78,9 +78,9 @@ describe('Sitzung', () => {
     await waitFor(() => expect(ort()).toBe('/login?abgelaufen=1&weiter=%2Falarme'))
   })
 
-  test('direktes api.post mit 401 "Anmeldung fehlgeschlagen" meldet nicht ab', async () => {
+  test('direktes api.post mit 401 code sign_in_failed meldet nicht ab', async () => {
     let gesendet = false
-    server.use(sitzungAntwort(sitzungAdmin), http.post('/api/v1/sonde', () => { gesendet = true; return problem(401, 'Anmeldung fehlgeschlagen') }))
+    server.use(sitzungAntwort(sitzungAdmin), http.post('/api/v1/sonde', () => { gesendet = true; return problem(401, 'Sign-in failed', 'sign_in_failed') }))
     zeigeApp('/alarme', <Sonde />)
     await h1('Alarme')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Schreiben' }))
@@ -101,14 +101,14 @@ describe('Sitzung', () => {
     expect(await h1('Anmelden')).toBeInTheDocument()
   })
 
-  test('falscher Code in Stage mfa (401 "Anmeldung fehlgeschlagen") bleibt am Formular', async () => {
-    server.use(sitzungAntwort(sitzungMfa), http.post('/api/v1/auth/login/mfa', () => problem(401, 'Anmeldung fehlgeschlagen')))
+  test('falscher Code in Stage mfa (401 code sign_in_failed) bleibt am Formular', async () => {
+    server.use(sitzungAntwort(sitzungMfa), http.post('/api/v1/auth/login/mfa', () => problem(401, 'Sign-in failed', 'sign_in_failed')))
     const user = userEvent.setup()
     zeigeApp('/login/zweiter-faktor')
     await h1('Zweiter Faktor')
     await user.type(screen.getByLabelText('Code aus der Authenticator-App'), '123456')
     await user.click(screen.getByRole('button', { name: 'Anmelden' }))
-    expect(await screen.findByText('Anmeldung fehlgeschlagen')).toBeInTheDocument()
+    expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     expect(ort()).toBe('/login/zweiter-faktor')
   })
 
@@ -119,12 +119,12 @@ describe('Sitzung', () => {
     expect(await h1('Anmelden')).toBeInTheDocument()
   })
 
-  test('401 mit "Kopplungs-Token ungültig" meldet nicht ab', async () => {
-    server.use(sitzungAntwort(sitzungAdmin), http.get('/api/v1/alerts', () => problem(401, 'Kopplungs-Token ungültig')))
+  test('401 mit code pairing_token_invalid meldet nicht ab', async () => {
+    server.use(sitzungAntwort(sitzungAdmin), http.get('/api/v1/alerts', () => problem(401, 'Invalid pairing token', 'pairing_token_invalid')))
     zeigeApp('/alarme', <Sonde />)
     await h1('Alarme')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anfrage auslösen' }))
-    await waitFor(() => expect(screen.getByTestId('fehler')).toHaveTextContent('Kopplungs-Token ungültig'))
+    await waitFor(() => expect(screen.getByTestId('fehler')).toHaveTextContent('Invalid pairing token'))
     expect(ort()).toBe('/alarme')
   })
 

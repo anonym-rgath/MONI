@@ -101,11 +101,11 @@ describe('Konto', () => {
 
   test('falscher aktueller Code beim Wechseln zeigt den Fehlertext und meldet nicht ab', async () => {
     const nutzer = userEvent.setup()
-    post('/auth/totp/setup', () => problem(401, 'Anmeldung fehlgeschlagen'))
+    post('/auth/totp/setup', () => problem(401, 'Sign-in failed', 'sign_in_failed'))
     await zeige()
     await nutzer.click(screen.getByRole('button', { name: 'Authenticator wechseln' }))
     await codeEingeben(nutzer, 'Aktueller Code aus der App', '000000', 'Weiter')
-    expect(await screen.findByText('Anmeldung fehlgeschlagen')).toBeInTheDocument()
+    expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(ort()).toBe('/konto/sicherheit')
     expect(screen.getByLabelText('Aktueller Code aus der App')).toBeInTheDocument()
@@ -146,11 +146,11 @@ describe('Konto', () => {
 
   test('falscher Code bei den Wiederherstellungscodes bleibt angemeldet', async () => {
     const nutzer = userEvent.setup()
-    post('/account/recovery-codes', () => problem(401, 'Anmeldung fehlgeschlagen'))
+    post('/account/recovery-codes', () => problem(401, 'Sign-in failed', 'sign_in_failed'))
     await zeige()
     await nutzer.click(screen.getByRole('button', { name: 'Neue Wiederherstellungscodes erzeugen' }))
     await codeEingeben(nutzer, 'Aktueller Code aus der App', '000000', 'Codes erzeugen')
-    expect(await screen.findByText('Anmeldung fehlgeschlagen')).toBeInTheDocument()
+    expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(ort()).toBe('/konto/sicherheit')
   })
@@ -172,13 +172,13 @@ describe('Konto', () => {
 
   test('falsches aktuelles Passwort und zu kurzes neues zeigen den Fehlertext, keine Abmeldung', async () => {
     const nutzer = userEvent.setup()
-    let antwort = () => problem(401, 'Anmeldung fehlgeschlagen')
+    let antwort = () => problem(401, 'Sign-in failed', 'sign_in_failed')
     post('/account/password', () => antwort())
     await zeige()
     await nutzer.type(screen.getByLabelText('Aktuelles Passwort'), 'falsch')
     await nutzer.type(screen.getByLabelText('Neues Passwort'), 'neues-passwort-123')
     await nutzer.click(screen.getByRole('button', { name: 'Passwort ändern' }))
-    expect(await screen.findByText('Anmeldung fehlgeschlagen')).toBeInTheDocument()
+    expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(ort()).toBe('/konto/sicherheit')
     expect(screen.getByLabelText('Neues Passwort')).toHaveValue('neues-passwort-123')
@@ -203,7 +203,7 @@ describe('Konto', () => {
     const konto = screen.getByRole('group', { name: 'Darstellung' })
     expect(within(konto).getByRole('radio', { name: 'Auto' })).toBeChecked()
     const gesendet: unknown[] = []
-    server.use(http.put(`${BASIS}/account/darstellung`, async ({ request }) => {
+    server.use(http.put(`${BASIS}/account/appearance`, async ({ request }) => {
       gesendet.push(await request.json())
       return new HttpResponse(null, { status: 204 })
     }))
@@ -211,21 +211,21 @@ describe('Konto', () => {
     expect(within(konto).getByRole('radio', { name: 'Dunkel' })).toBeChecked()
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(await screen.findByText('Gespeichert.')).toHaveAttribute('role', 'status')
-    expect(gesendet).toEqual([{ darstellung: 'dunkel' }])
+    expect(gesendet).toEqual([{ appearance: 'dark' }])
     expect(screen.getAllByRole('group', { name: 'Darstellung' })).toHaveLength(1)
   })
 
   test('Darstellung: Fehler beim Speichern nimmt die Wahl zurück', async () => {
     const nutzer = userEvent.setup()
     await zeige(sitzungAdmin, '/konto/einstellungen')
-    server.use(http.put(`${BASIS}/account/darstellung`, () => problem(500, 'Speichern ging nicht')))
+    server.use(http.put(`${BASIS}/account/appearance`, () => problem(500, 'Speichern ging nicht')))
     await nutzer.click(screen.getByRole('radio', { name: 'Hell' }))
     expect(await screen.findByText('Speichern ging nicht')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
   })
 
   test('Darstellung aus dem Konto gilt nach der Anmeldung auf diesem Gerät', async () => {
-    await zeige({ ...sitzungAdmin, user: { ...sitzungAdmin.user, darstellung: 'dunkel' } }, '/konto/einstellungen')
+    await zeige({ ...sitzungAdmin, user: { ...sitzungAdmin.user, appearance: 'dark' } }, '/konto/einstellungen')
     expect(screen.getByRole('radio', { name: 'Dunkel' })).toBeChecked()
     expect(document.documentElement.dataset.theme).toBe('dark')
   })

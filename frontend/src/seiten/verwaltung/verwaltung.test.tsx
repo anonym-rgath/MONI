@@ -182,7 +182,7 @@ describe('Koppeln', () => {
     await waitFor(() => expect(ort()).toBe('/verwaltung/server'))
   })
 
-  test('Koppeln mit Code sendet {name, pairing_code}; "Kopplungs-Token ungültig" erscheint am Feld ohne Abmeldung', async () => {
+  test('Koppeln mit Code sendet {name, pairing_code}; "pairing_token_invalid" erscheint am Feld ohne Abmeldung', async () => {
     daten()
     const user = userEvent.setup()
     await zeige('/verwaltung/server', 'Server verwalten')
@@ -191,12 +191,12 @@ describe('Koppeln', () => {
     await user.type(within(dialog).getByLabelText('Name'), 'delta')
     await user.type(within(dialog).getByLabelText('Kopplungscode'), 'moni-pair-v1:abc')
     expect(dialog).toHaveTextContent('python -m moni.cli pair code')
-    aufzeichnen('post', '/servers', () => problem(401, 'Kopplungs-Token ungültig'))
+    aufzeichnen('post', '/servers', () => problem(401, 'Invalid pairing token', 'pairing_token_invalid'))
     await user.click(within(dialog).getByRole('button', { name: 'Server koppeln' }))
     await waitFor(() => expect(within(dialog).getByLabelText('Kopplungscode')).toHaveAttribute('aria-invalid', 'true'))
     await waitFor(() => expect(within(dialog).getByLabelText('Kopplungscode')).toHaveFocus())
     expect(letzter().body).toEqual({ name: 'delta', pairing_code: 'moni-pair-v1:abc' })
-    expect(within(dialog).getByLabelText('Kopplungscode')).toHaveAccessibleDescription(/Kopplungs-Token ungültig/)
+    expect(within(dialog).getByLabelText('Kopplungscode')).toHaveAccessibleDescription(/Invalid pairing token/)
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument() // nicht zusätzlich oben im Formular
     expect(ort()).toBe('/verwaltung/server') // keine Abmeldung
     expect(screen.getByRole('heading', { level: 1, name: 'Server verwalten' })).toBeInTheDocument()

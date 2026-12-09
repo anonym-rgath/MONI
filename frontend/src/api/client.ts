@@ -5,11 +5,13 @@ const BASIS = '/api/v1'
 export class ApiFehler extends Error {
   readonly status: number
   readonly detail: string
-  constructor(status: number, detail: string) {
+  readonly code: string | null // stabiler Fehlercode aus den Problem Details; fehlt bei Fehlern von FastAPI selbst
+  constructor(status: number, detail: string, code: string | null = null) {
     super(detail)
     this.name = 'ApiFehler'
     this.status = status
     this.detail = detail
+    this.code = code
   }
 }
 
@@ -17,8 +19,8 @@ export class ApiFehler extends Error {
 let csrf = ''
 export const setzeCsrf = (wert: string) => { csrf = wert }
 
-// P6-R13: eine Regel für alle Anfragen. Jede 401 heißt „Sitzung abgelaufen“, außer falschem Faktor/Passwort und Kopplungsfehler (feste Backend-Texte).
-const KEIN_ABLAUF = new Set(['Kopplungs-Token ungültig', 'Anmeldung fehlgeschlagen'])
+// P6-R13: eine Regel für alle Anfragen. Jede 401 heißt „Sitzung abgelaufen“, außer falschem Faktor/Passwort und Kopplungsfehler (feste Codes).
+const KEIN_ABLAUF = new Set(['pairing_token_invalid', 'sign_in_failed'])
 let beiAblauf = () => {}
 export const setzeAblauf = (f: () => void) => { beiAblauf = f }
 
@@ -50,10 +52,10 @@ async function anfrage<T>(methode: string, pfad: string, body?: unknown, params?
     let fehler = unerwartet(res.status)
     if (res.headers.get('content-type')?.includes('application/problem+json')) {
       const p: unknown = await res.json().catch(() => null)
-      const detail = (p as { detail?: unknown } | null)?.detail
-      if (typeof detail === 'string') fehler = new ApiFehler(res.status, detail)
+      const { detail, code } = (p ?? {}) as { detail?: unknown; code?: unknown }
+      if (typeof detail === 'string') fehler = new ApiFehler(res.status, detail, typeof code === 'string' ? code : null)
     }
-    if (fehler.status === 401 && !KEIN_ABLAUF.has(fehler.detail)) beiAblauf()
+    if (fehler.status === 401 && !KEIN_ABLAUF.has(fehler.code ?? '')) beiAblauf()
     throw fehler
   }
   if (res.status === 204) return undefined as T
