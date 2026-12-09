@@ -1,25 +1,25 @@
-# Dependabot-Konfiguration für MONI
+# Dependabot configuration for MONI
 # ----------------------------------
-# Fünf Update-Streams: Python-Backend, NPM-Frontend, Docker-Base-Images, GitHub Actions
-# (per Commit-SHA gepinnt) und Images der Compose-Dateien.
-# Wochenrhythmus (sammelt PRs in einem Schwung), Major-Updates gruppiert,
-# Patches und Minor jeweils einzeln. Security-Updates laufen unabhängig
-# vom Schedule sofort, sobald ein bekannter Fix verfügbar ist.
+# Five update streams: Python backend, npm frontend, Docker base images, GitHub Actions
+# (pinned by commit SHA) and the images of the Compose files.
+# Weekly rhythm (collects PRs in one batch), major updates grouped,
+# patches and minors each on their own. Security updates run immediately,
+# independent of the schedule, as soon as a known fix is available.
 #
-# Auto-Merge bewusst NICHT eingerichtet. Jeder PR braucht manuelles Review,
-# damit Breaking-Changes nicht unbemerkt durchrutschen.
+# Auto-merge deliberately NOT set up. Every PR needs a manual review,
+# so breaking changes do not slip through unnoticed.
 
 version: 2
 updates:
 
   # --- Backend: Python (uv) -----------------------------------------------
-  - package-ecosystem: "uv"  # pflegt die mit uv pip compile erzeugten Dateien samt Hashes
+  - package-ecosystem: "uv"  # maintains the files generated with uv pip compile, including hashes
     directory: "/backend"
     schedule:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 14  # nur Versionen, die mindestens 14 Tage alt sind
+      default-days: 14  # only versions that are at least 14 days old
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
@@ -39,8 +39,8 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 14  # nur Versionen, die mindestens 14 Tage alt sind
-    # ESLint-Majors brechen meist Plugins oder Konfiguration (PR mit ESLint 10 war rot): von Hand umstellen
+      default-days: 14  # only versions that are at least 14 days old
+    # ESLint majors usually break plugins or configuration (the PR with ESLint 10 was red): switch by hand
     ignore:
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
@@ -100,7 +100,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 14  # nur Versionen, die mindestens 14 Tage alt sind
+      default-days: 14  # only versions that are at least 14 days old
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
@@ -109,14 +109,14 @@ updates:
       prefix: "deps(docker)"
       include: "scope"
 
-  # --- GitHub Actions: Workflows (per Commit-SHA gepinnt) ---------------------
+  # --- GitHub Actions: workflows (pinned by commit SHA) ---------------------
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 14  # nur Versionen, die mindestens 14 Tage alt sind
+      default-days: 14  # only versions that are at least 14 days old
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
@@ -124,14 +124,14 @@ updates:
     commit-message:
       prefix: "deps(ci)"
 
-  # --- Docker Compose: Images in den compose-Dateien -----------------------
+  # --- Docker Compose: images in the Compose files -----------------------
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 14  # nur Versionen, die mindestens 14 Tage alt sind
+      default-days: 14  # only versions that are at least 14 days old
     open-pull-requests-limit: 5
     labels:
       - "dependencies"

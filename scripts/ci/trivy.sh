@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Trivy-Scan eines lokalen Images: scripts/ci/trivy.sh IMAGE [PLATFORM] (D10).
-# Einzige Stelle fuer Trivy-Digest und -Flags; CI und Release-Workflow rufen dieses Skript.
-# Trivy laeuft als Container ohne Drittanbieter-Action, der Docker-Socket ist eingebunden (:ro schraenkt die API nicht ein, Trivy liest nur das Image).
-# Mit PLATFORM (z. B. linux/arm64) wird genau diese Plattform per `docker save --platform` exportiert und das Archiv
-# gescannt: Trivys --platform wird bei Daemon-Images mit containerd-Store nicht beachtet (scannt die Host-Plattform).
-# Ausnahmen nur ueber .trivyignore (Begruendung und Ablaufdatum je Eintrag).
+# Trivy scan of a local image: scripts/ci/trivy.sh IMAGE [PLATFORM] (D10).
+# The only place for the Trivy digest and flags; CI and the release workflow call this script.
+# Trivy runs as a container without a third-party action; the Docker socket is mounted (:ro does not restrict the API, Trivy only reads the image).
+# With PLATFORM (e.g. linux/arm64) exactly this platform is exported with `docker save --platform` and the archive
+# is scanned: Trivy's --platform is ignored for daemon images with the containerd store (it scans the host platform).
+# Exceptions only through .trivyignore (justification and expiry date per entry).
 set -Eeuo pipefail
-[ "$#" = 1 ] || [ "$#" = 2 ] || { echo "Aufruf: $0 IMAGE [PLATFORM]" >&2; exit 2; }
+[ "$#" = 1 ] || [ "$#" = 2 ] || { echo "Usage: $0 IMAGE [PLATFORM]" >&2; exit 2; }
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
-# aquasec/trivy 0.76.1 (2026-10-21), Multi-Arch-Index
+# aquasec/trivy 0.76.1 (2026-10-21), multi-arch index
 TRIVY_IMAGE="aquasec/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c"
 FLAGS=(--skip-version-check --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --ignorefile /.trivyignore)
 

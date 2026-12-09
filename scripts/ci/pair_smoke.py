@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Kopplungs-Smoketest: pair_smoke.py MANAGER_URL PAIRING_CODE AGENT_URL STATE_FILE.
+"""Pairing smoke test: pair_smoke.py MANAGER_URL PAIRING_CODE AGENT_URL STATE_FILE.
 
-Koppelt einen echten Agent per mTLS an den Manager und wartet auf Status ok, Sicherheit mtls und Verlaufspunkte.
-Angemeldet wird mit den festen CI-Zugangsdaten aus _moni.py und dem nächsten Wiederherstellungscode, den
-manager_auth_smoke.py in STATE_FILE ablegt (einmal nutzbar, wird entnommen) (robust gegen den TOTP-Zeitschritt, der nach der Anmeldung dort
-bereits verbraucht ist). Gibt nie Passwort, Codes, Cookies oder CSRF aus.
+Pairs a real agent with the manager over mTLS and waits for status ok, security mtls and history points.
+Signs in with the fixed CI credentials from _moni.py and the next recovery code that manager_auth_smoke.py
+puts into STATE_FILE (single use, it is taken out) (robust against the TOTP time step, which is already used up
+there after the sign-in). Never prints password, codes, cookies or CSRF.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from _moni import Client, expect as _expect, fail as _fail, login_with_recovery,
 
 
 def fail(step: str, detail: str = "") -> None:
-    _fail("Kopplung", step, detail)
+    _fail("pairing", step, detail)
 
 
 def expect(step: str, got: int, want: int) -> None:
@@ -29,7 +29,7 @@ def main(base: str, pairing_code: str, agent_url: str, state_file: str) -> None:
     st, server = c.call("POST", "/api/v1/servers", {"name": "ci-agent", "pairing_code": pairing_code, "url": agent_url}, csrf=csrf)
     expect("server koppeln", st, 201)
     sid = server["id"]
-    deadline = time.time() + 60  # eigene Frist je Schritt
+    deadline = time.time() + 60  # own deadline per step
     while True:
         st, servers = c.call("GET", "/api/v1/servers")
         expect("servers lesen", st, 200)
@@ -37,7 +37,7 @@ def main(base: str, pairing_code: str, agent_url: str, state_file: str) -> None:
         if cur and cur.get("status") == "ok" and cur.get("security") == "mtls":
             break
         if time.time() > deadline:
-            fail("warten auf ok/mtls", f"status={cur and cur.get('status')}, security={cur and cur.get('security')}")
+            fail("waiting for ok/mtls", f"status={cur and cur.get('status')}, security={cur and cur.get('security')}")
         time.sleep(2)
     deadline = time.time() + 60
     while True:
@@ -47,12 +47,12 @@ def main(base: str, pairing_code: str, agent_url: str, state_file: str) -> None:
         if n >= 2:
             break
         if time.time() > deadline:
-            fail("warten auf Verlauf", f"{n} Punkte")
+            fail("waiting for history", f"{n} points")
         time.sleep(3)
-    print("OK Kopplung")
+    print("OK pairing")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 5:
-        fail("Aufruf", "pair_smoke.py MANAGER_URL PAIRING_CODE AGENT_URL STATE_FILE")
+        fail("usage", "pair_smoke.py MANAGER_URL PAIRING_CODE AGENT_URL STATE_FILE")
     main(*sys.argv[1:])

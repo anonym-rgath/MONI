@@ -23,7 +23,7 @@ def _servers(mgr_app, *names, url="https://b.example.org", headers=None):
     conn = db.connect(mgr_app.state.settings.db_path)
     try:
         store = ServerStore(conn, mgr_app.state.box)
-        out = [store.ensure_local("lokal")]
+        out = [store.ensure_local("local")]
         store.record_success(out[0].id, 1, 1, "{}", None)
         out += [store.add(n, url, "tok", headers) for n in names]
         return store, out
@@ -38,7 +38,7 @@ def test_metrics_requires_auth(mclient):
 def test_metrics_content(mgr_app, mclient, mauth):
     _servers(mgr_app, "b")
     st = mgr_app.state.poll_stats
-    st.record("lokal", 0.25)
+    st.record("local", 0.25)
     st.record("b", 1.5)
     st.fail("b")
     st.cycle(2.0)
@@ -46,10 +46,10 @@ def test_metrics_content(mgr_app, mclient, mauth):
     assert r.status_code == 200 and r.headers["content-type"] == prometheus.CONTENT_TYPE
     t = r.text
     assert f'moni_build_info{{role="manager",version="{__version__}"}} 1' in t
-    assert 'moni_manager_server_up{server="lokal"} 1' in t
+    assert 'moni_manager_server_up{server="local"} 1' in t
     assert 'moni_manager_server_up{server="b"} 0' in t
     assert 'moni_manager_poll_errors_total{server="b"} 1' in t
-    assert 'moni_manager_poll_errors_total{server="lokal"} 0' in t
+    assert 'moni_manager_poll_errors_total{server="local"} 0' in t
     assert 'moni_manager_poll_duration_seconds{server="b"} 1.5' in t
     assert "moni_manager_poll_cycle_duration_seconds 2.0" in t
     assert "# TYPE moni_manager_poll_errors_total counter" in t
@@ -66,7 +66,7 @@ def test_metrics_skip_disabled_servers(mgr_app, mclient, mauth):
         conn.close()
     mgr_app.state.poll_stats.record("b", 1.5)
     t = mclient.get("/api/v1/metrics", headers=mauth).text
-    assert 'moni_manager_server_up{server="lokal"} 1' in t
+    assert 'moni_manager_server_up{server="local"} 1' in t
     assert 'server="b"' not in t
 
 

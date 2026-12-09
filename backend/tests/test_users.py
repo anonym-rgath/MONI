@@ -30,7 +30,7 @@ def test_duplicate_email_conflict(users):
         users.create("A@B.DE", "", "viewer", "local", password="y" * 12)
 
 
-@pytest.mark.parametrize("email", ["", "kein-at", "a@b", "a b@c.de", "a@b.de\n", "x" * 250 + "@b.de"])
+@pytest.mark.parametrize("email", ["", "no-at", "a@b", "a b@c.de", "a@b.de\n", "x" * 250 + "@b.de"])
 def test_invalid_email(users, email):
     with pytest.raises(ValueError, match="email"):
         users.create(email, "", "viewer", "local", password=PW)

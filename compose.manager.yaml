@@ -46,7 +46,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    # Standardmäßig nur localhost. 443 = HTTPS (MONI_TLS=on), 80 leitet dann auf https um bzw. ist bei MONI_TLS=off der Proxy-Eingang.
+    # Only localhost by default. 443 = HTTPS (MONI_TLS=on); 80 then redirects to https, or with MONI_TLS=off it is the proxy entry.
     ports:
       - "${MONI_MANAGER_BIND:-127.0.0.1}:${MONI_HTTPS_PORT:-8443}:443"
       - "${MONI_MANAGER_BIND:-127.0.0.1}:8080:80"
@@ -57,8 +57,8 @@ services:
   docker-socket-proxy:
     image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
     restart: unless-stopped
-    # Allowlist statt Bereichsfreigabe (D4): nur Liste, Inspect und Stats von Containern; kein logs/archive/exec, keine anderen Methoden.
-    # Nur der Moni-Dienst darf verbinden. Die Gruppe muss die Docker-Socket-Gruppe sein: DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+    # Allowlist instead of section access (D4): only list, inspect and stats of containers; no logs/archive/exec, no other methods.
+    # Only the Moni service may connect. The group must be the Docker socket group: DOCKER_GID=$(stat -c %g /var/run/docker.sock)
     user: "65534:${DOCKER_GID:?DOCKER_GID setzen: stat -c %g /var/run/docker.sock (Docker Desktop auf macOS: 0)}"
     read_only: true
     cap_drop:

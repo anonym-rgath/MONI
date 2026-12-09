@@ -1,4 +1,4 @@
-# Trivy-Ausnahmen (D10). Jede Ausnahme steht hier mit Begruendung und Ablaufdatum; "exp:" laesst Trivy
-# sie nach dem Datum selbst wieder melden. Danach Zeile loeschen (Fix liegt vor) oder neu begruendet verlaengern.
-# Ohne Eintrag bricht ein behebbarer CRITICAL- oder HIGH-Fund (--ignore-unfixed) die CI.
-# Format: CVE-JJJJ-NNNN exp:JJJJ-MM-TT   (Begruendung als Kommentar in der Zeile davor)
+# Trivy exceptions (D10). Every exception is listed here with a justification and expiry date; "exp:" makes Trivy
+# report it again by itself after the date. Then delete the line (fix available) or extend it with a new justification.
+# Without an entry, a fixable CRITICAL or HIGH finding (--ignore-unfixed) breaks CI.
+# Format: CVE-YYYY-NNNN exp:YYYY-MM-DD   (justification as a comment on the line before)

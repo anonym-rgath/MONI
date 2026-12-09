@@ -190,7 +190,7 @@ def _manager(args) -> int:
                 print(f"Server {srv.id} ({srv.name}) added.")
             elif args.cmd == "list":
                 for v in store.list():
-                    print(f"{v.id}  {v.name}  {v.url or 'lokal'}  {v.security}  {v.status}  {','.join(v.header_names) or '-'}")
+                    print(f"{v.id}  {v.name}  {v.url or 'local'}  {v.security}  {v.status}  {','.join(v.header_names) or '-'}")
             elif (old := store.get(args.id)) is None or not store.delete(args.id):
                 print(f"No server with ID {args.id}.", file=sys.stderr)
                 return 1

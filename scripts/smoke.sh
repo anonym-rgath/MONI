@@ -1,52 +1,52 @@
 #!/usr/bin/env bash
-# Smoke-/Security-Check des laufenden Stacks: smoke.sh agent|manager
+# Smoke/security check of the running stack: smoke.sh agent|manager
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=scripts/_rolle.sh
-source "$SCRIPT_DIR/_rolle.sh"
-rolle_waehlen "$@"
-# Nur damit Compose die Datei aufloest: diese Skripte duerfen nie `up` ausfuehren
-[ "$ROLLE" = manager ] && export MONI_SECRET_KEY="${MONI_SECRET_KEY:-unbenutzt}"
+# shellcheck source=scripts/_role.sh
+source "$SCRIPT_DIR/_role.sh"
+choose_role "$@"
+# Only so Compose can resolve the file: these scripts must never run `up`
+[ "$ROLE" = manager ] && export MONI_SECRET_KEY="${MONI_SECRET_KEY:-unused}"
 
-echo "Moni ${ROLLE} - Smoke/Security Check"
+echo "Moni ${ROLE} - smoke/security check"
 echo "===================================="
 
 cid="$(compose ps -q "$SERVICE")"
 proxy="$(compose ps -q docker-socket-proxy)"
-[ -n "$cid" ] || fail "$SERVICE laeuft nicht. Starte zuerst ./scripts/start.sh $ROLLE"
-[ -n "$proxy" ] || fail "docker-socket-proxy laeuft nicht"
-ok "Container laufen"
+[ -n "$cid" ] || fail "$SERVICE is not running. Start it first with ./scripts/start.sh $ROLE"
+[ -n "$proxy" ] || fail "docker-socket-proxy is not running"
+ok "containers are running"
 
-BASIS_URL="$(laufende_url)" || fail "Basis-URL nicht ermittelbar"
-url="${BASIS_URL}/api/v1"
+BASE_URL="$(running_url)" || fail "base URL cannot be determined"
+url="${BASE_URL}/api/v1"
 for endpoint in health ready; do
     good=0
     for _ in $(seq 1 30); do
         if curl -fsSk "$url/$endpoint" >/dev/null 2>&1; then good=1; break; fi
         sleep 1
     done
-    [ "$good" = 1 ] || fail "$url/$endpoint antwortet nicht (Readiness: 503 solange nicht bereit)"
-    ok "/api/v1/$endpoint antwortet"
+    [ "$good" = 1 ] || fail "$url/$endpoint does not answer (readiness: 503 while not ready)"
+    ok "/api/v1/$endpoint answers"
 done
 
 inspect="$(docker inspect --format 'User={{.Config.User}} ReadonlyRootfs={{.HostConfig.ReadonlyRootfs}} CapDrop={{json .HostConfig.CapDrop}} SecurityOpt={{json .HostConfig.SecurityOpt}}' "$cid")"
-[[ "$inspect" == User=app\ * ]] || fail "$SERVICE laeuft nicht als User app: $inspect"
-[[ "$inspect" == *'ReadonlyRootfs=true'* ]] || fail "Root-Dateisystem ist nicht read-only: $inspect"
-[[ "$inspect" == *'CapDrop=["ALL"]'* ]] || fail "Capabilities nicht vollstaendig entfernt: $inspect"
-[[ "$inspect" == *'no-new-privileges:true'* ]] || fail "no-new-privileges fehlt: $inspect"
-ok "$SERVICE Runtime-Haertung aktiv"
+[[ "$inspect" == User=app\ * ]] || fail "$SERVICE does not run as user app: $inspect"
+[[ "$inspect" == *'ReadonlyRootfs=true'* ]] || fail "root file system is not read-only: $inspect"
+[[ "$inspect" == *'CapDrop=["ALL"]'* ]] || fail "capabilities not fully dropped: $inspect"
+[[ "$inspect" == *'no-new-privileges:true'* ]] || fail "no-new-privileges is missing: $inspect"
+ok "$SERVICE runtime hardening active"
 
 pinspect="$(docker inspect --format 'SecurityOpt={{json .HostConfig.SecurityOpt}} Ports={{json .HostConfig.PortBindings}}' "$proxy")"
-[[ "$pinspect" == *'no-new-privileges:true'* ]] || fail "docker-socket-proxy ohne no-new-privileges: $pinspect"
-[[ "$pinspect" == *'Ports={}'* ]] || fail "docker-socket-proxy veroeffentlicht einen Port: $pinspect"
-ok "docker-socket-proxy gehaertet, ohne Port"
+[[ "$pinspect" == *'no-new-privileges:true'* ]] || fail "docker-socket-proxy without no-new-privileges: $pinspect"
+[[ "$pinspect" == *'Ports={}'* ]] || fail "docker-socket-proxy publishes a port: $pinspect"
+ok "docker-socket-proxy hardened, without a port"
 
 health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid")"
 case "$health" in
-    healthy) ok "Docker-Healthcheck ist healthy" ;;
-    starting) warn "Docker-Healthcheck ist noch starting" ;;
-    *) fail "Docker-Healthcheck ist nicht healthy: ${health:-unbekannt}" ;;
+    healthy) ok "Docker health check is healthy" ;;
+    starting) warn "Docker health check is still starting" ;;
+    *) fail "Docker health check is not healthy: ${health:-unknown}" ;;
 esac
 
 echo ""
-ok "Smoke/Security Check abgeschlossen"
+ok "smoke/security check completed"

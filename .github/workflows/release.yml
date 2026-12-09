@@ -1,18 +1,18 @@
-# Release-Workflow fuer MONI (D2, D3, D11, D14)
+# Release workflow for MONI (D2, D3, D11, D14)
 # ---------------------------------------------
-# Tag vX.Y.Z (auch vX.Y.Z-rc.1) loest das Release aus; sonst passiert nichts. Auf Pull Requests, die
-# diese Datei, das Dockerfile oder requirements-docker.txt aendern, laeuft nur der Trockenlauf
-# (Job "verify"): bauen, Smoke, Trivy. Kein Login, kein Push, keine Signatur, kein Release.
-#   verify   je Target (agent, manager) und Plattform (amd64, arm64): Einzelbuild mit load, Smoke
-#            (Imports im Container der Plattform), Trivy (scripts/ci/trivy.sh). Alles vor dem Push.
-#            arm64 laeuft unter QEMU. Der Layer-Cache liegt je Target und Plattform im GHA-Cache.
-#   publish  nur Tag-Push, nur nach verify: Multi-Arch-Build, Push NUR per Digest (ohne Tags) mit SBOM
-#            (SPDX) und Provenance (mode=max). Genau dieses Image wird je Plattform per Digest gezogen,
-#            Smoke und Trivy laufen darauf. Erst danach: cosign keyless ueber den Digest, Selbstpruefung
-#            mit cosign verify, dann Tags (D2: X.Y.Z, X.Y, X, latest; Pre-Release nur der eigene Tag)
-#            per imagetools auf denselben Index-Digest. Ein Fehler vorher laesst keinen Tag zurueck.
-#   release  nur Tag, nach publish beider Images: GitHub-Release mit dem CHANGELOG-Abschnitt.
-# Pruefen der Signatur: siehe CHANGELOG.md. Alle Actions per Commit-SHA gepinnt.
+# A tag vX.Y.Z (also vX.Y.Z-rc.1) triggers the release; otherwise nothing happens. On pull requests that
+# change this file, the Dockerfile or requirements-docker.txt only the dry run runs
+# (job "verify"): build, smoke test, Trivy. No login, no push, no signature, no release.
+#   verify   per target (agent, manager) and platform (amd64, arm64): single build with load, smoke test
+#            (imports in the container of the platform), Trivy (scripts/ci/trivy.sh). All before the push.
+#            arm64 runs under QEMU. The layer cache lives per target and platform in the GHA cache.
+#   publish  tag push only, only after verify: multi-arch build, push ONLY by digest (without tags) with SBOM
+#            (SPDX) and provenance (mode=max). Exactly this image is pulled by digest per platform,
+#            smoke test and Trivy run on it. Only then: cosign keyless over the digest, self-check
+#            with cosign verify, then tags (D2: X.Y.Z, X.Y, X, latest; pre-release only its own tag)
+#            with imagetools on the same index digest. A failure before that leaves no tag behind.
+#   release  tag only, after publish of both images: GitHub release with the CHANGELOG section.
+# Verifying the signature: see docs/installation.md. All actions pinned by commit SHA.
 
 name: Release
 
@@ -48,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Versionen pruefen
+      - name: Check versions
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             python3 scripts/ci/check_version.py "$GITHUB_REF_NAME"
@@ -73,8 +73,8 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}-${{ matrix.arch }}
 
-      # Argon2id kommt aus cryptography (kein eigenes Paket); moni.auth.passwords importiert es. pip fehlt im Image.
-      - name: Smoke (Imports auf linux/${{ matrix.arch }})
+      # Argon2id comes from cryptography (no separate package); moni.auth.passwords imports it. pip is missing in the image.
+      - name: Smoke test (imports on linux/${{ matrix.arch }})
         run: |
           docker run --rm --platform linux/${{ matrix.arch }} \
             "moni-${{ matrix.target }}:verify-${{ matrix.arch }}" \
@@ -106,7 +106,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Image-Name (klein geschrieben)
+      - name: Image name (lower case)
         id: name
         env:
           OWNER: ${{ github.repository_owner }}
@@ -118,7 +118,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Image-Tags (D2)
+      - name: Image tags (D2)
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -129,15 +129,15 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
-          # Titel und Beschreibung fest je Image, nicht aus der Repo-Beschreibung
+          # Title and description fixed per image, not from the repository description
           labels: |
             org.opencontainers.image.title=moni-${{ matrix.target }}
-            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'Moni-Agent: misst einen Linux-Host mit Docker und stellt die Daten per verschlüsselter API bereit' || 'Moni-Manager: Zentrale mit Weboberfläche für Verlauf und Alarme mehrerer Moni-Agents' }}
+            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'Moni agent: measures a Linux host with Docker and provides the data through an encrypted API' || 'Moni manager: central part with a web interface for history and alerts of several Moni agents' }}
           annotations: |
             org.opencontainers.image.title=moni-${{ matrix.target }}
-            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'Moni-Agent: misst einen Linux-Host mit Docker und stellt die Daten per verschlüsselter API bereit' || 'Moni-Manager: Zentrale mit Weboberfläche für Verlauf und Alarme mehrerer Moni-Agents' }}
+            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'Moni agent: measures a Linux host with Docker and provides the data through an encrypted API' || 'Moni manager: central part with a web interface for history and alerts of several Moni agents' }}
         env:
-          # Index-Annotations: GHCR zeigt bei Multi-Arch-Images die Beschreibung aus dem Index
+          # Index annotations: for multi-arch images GHCR shows the description from the index
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
 
       - name: Login GHCR
@@ -147,9 +147,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Push nur per Digest, ohne Tag: Ein Scan-Fehler unten laesst keinen Tag zurueck. Der Cache aus verify
-      # beschleunigt nur; gescannt wird unten das tatsaechlich gepushte Image.
-      - name: Build und Push per Digest (amd64, arm64)
+      # Push only by digest, without a tag: a scan failure below leaves no tag behind. The cache from verify
+      # only speeds things up; below, the image actually pushed is scanned.
+      - name: Build and push by digest (amd64, arm64)
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -165,8 +165,8 @@ jobs:
             type=gha,scope=${{ matrix.target }}-amd64
             type=gha,scope=${{ matrix.target }}-arm64
 
-      # Je Plattform nacheinander ziehen (derselbe Digest-Verweis), damit Smoke und Trivy das gepushte Image sehen.
-      - name: Smoke und Trivy auf dem gepushten Image
+      # Pull per platform one after the other (the same digest reference), so smoke test and Trivy see the pushed image.
+      - name: Smoke test and Trivy on the pushed image
         env:
           IMAGE: ${{ steps.name.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -175,7 +175,7 @@ jobs:
           for arch in amd64 arm64; do
             docker pull --platform "linux/$arch" "$IMAGE@$DIGEST"
             got=$(docker image inspect --platform "linux/$arch" --format '{{.Os}}/{{.Architecture}}' "$IMAGE@$DIGEST")
-            [ "$got" = "linux/$arch" ] || { echo "FEHLER: gezogenes Image ist $got, erwartet linux/$arch"; exit 1; }
+            [ "$got" = "linux/$arch" ] || { echo "ERROR: pulled image is $got, expected linux/$arch"; exit 1; }
             docker run --rm --platform "linux/$arch" "$IMAGE@$DIGEST" python -c "import moni.app, moni.auth.passwords; print('OK Imports')"
             scripts/ci/trivy.sh "$IMAGE@$DIGEST" "linux/$arch"
           done
@@ -185,13 +185,13 @@ jobs:
         with:
           cosign-release: v3.1.3
 
-      - name: Signieren (Digest, keyless)
+      - name: Sign (digest, keyless)
         env:
           IMAGE: ${{ steps.name.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
 
-      - name: Signatur pruefen (Selbstpruefung, D3)
+      - name: Verify signature (self-check, D3)
         env:
           IMAGE: ${{ steps.name.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -200,10 +200,10 @@ jobs:
           cosign verify "$IMAGE@$DIGEST" \
             --certificate-identity-regexp "^https://github.com/${REPO//./\\.}/\\.github/workflows/release\\.yml@refs/tags/v" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
-          echo "OK Signatur von $IMAGE@$DIGEST"
+          echo "OK signature of $IMAGE@$DIGEST"
 
-      # imagetools create kopiert den Index samt SBOM- und Provenance-Manifesten unveraendert (gleicher Digest).
-      - name: Tags setzen (D2) und Digest pruefen
+      # imagetools create copies the index including SBOM and provenance manifests unchanged (same digest).
+      - name: Set tags (D2) and check digest
         env:
           IMAGE: ${{ steps.name.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -212,17 +212,17 @@ jobs:
           set -euo pipefail
           args=()
           while IFS= read -r t; do [ -n "$t" ] && args+=(-t "$t"); done <<< "$TAGS"
-          [ "${#args[@]}" -gt 0 ] || { echo "FEHLER: keine Tags"; exit 1; }
+          [ "${#args[@]}" -gt 0 ] || { echo "ERROR: no tags"; exit 1; }
           docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
           while IFS= read -r t; do
             [ -n "$t" ] || continue
             got=$(docker buildx imagetools inspect "$t" --format '{{json .Manifest}}' | python3 -c "import json,sys; print(json.load(sys.stdin)['digest'])")
-            [ "$got" = "$DIGEST" ] || { echo "FEHLER: $t zeigt auf $got, erwartet $DIGEST"; exit 1; }
+            [ "$got" = "$DIGEST" ] || { echo "ERROR: $t points to $got, expected $DIGEST"; exit 1; }
             echo "OK $t -> $DIGEST"
           done <<< "$TAGS"
 
   release:
-    name: GitHub-Release
+    name: GitHub release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: publish
     runs-on: ubuntu-latest
@@ -234,15 +234,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Versionen pruefen
+      - name: Check versions
         run: python3 scripts/ci/check_version.py "$GITHUB_REF_NAME"
 
-      - name: Release-Notizen aus CHANGELOG.md
+      - name: Release notes from CHANGELOG.md
         run: |
           awk -v h="## [${GITHUB_REF_NAME#v}]" 'index($0, h) == 1 { f = 1; next } /^## \[/ { f = 0 } f' CHANGELOG.md > notes.md
-          [ -s notes.md ] || { echo "FEHLER: kein CHANGELOG-Abschnitt fuer $GITHUB_REF_NAME"; exit 1; }
+          [ -s notes.md ] || { echo "ERROR: no CHANGELOG section for $GITHUB_REF_NAME"; exit 1; }
 
-      - name: Release anlegen
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

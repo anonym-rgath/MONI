@@ -86,7 +86,7 @@ def test_unreadable_file_logs_error(tmp_path, caplog):
     finally:
         p.chmod(0o600)
 
-@pytest.mark.parametrize("patch", [{"expires_at": "kein-datum"}, {"hash": 5}, {"expires_at": 7}])
+@pytest.mark.parametrize("patch", [{"expires_at": "not-a-date"}, {"hash": 5}, {"expires_at": 7}])
 def test_semantically_corrupt_fails_closed(tmp_path, patch):
     st = TokenStore(tmp_path / "t.json")
     tok, plain = st.create("x")

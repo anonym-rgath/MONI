@@ -37,7 +37,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    # Standardmäßig nur localhost (sicherer). Für die mTLS-Anbindung durch den Manager: MONI_AGENT_BIND=0.0.0.0 (siehe .env.example).
+    # Only localhost by default (safer). For the mTLS connection from the manager: MONI_AGENT_BIND=0.0.0.0 (see .env.example).
     ports:
       - "${MONI_AGENT_BIND:-127.0.0.1}:9810:9810"
     networks:
@@ -47,8 +47,8 @@ services:
   docker-socket-proxy:
     image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
     restart: unless-stopped
-    # Allowlist statt Bereichsfreigabe (D4): nur Liste, Inspect und Stats von Containern; kein logs/archive/exec, keine anderen Methoden.
-    # Nur der Moni-Dienst darf verbinden. Die Gruppe muss die Docker-Socket-Gruppe sein: DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+    # Allowlist instead of section access (D4): only list, inspect and stats of containers; no logs/archive/exec, no other methods.
+    # Only the Moni service may connect. The group must be the Docker socket group: DOCKER_GID=$(stat -c %g /var/run/docker.sock)
     user: "65534:${DOCKER_GID:?DOCKER_GID setzen: stat -c %g /var/run/docker.sock (Docker Desktop auf macOS: 0)}"
     read_only: true
     cap_drop:

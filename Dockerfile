@@ -1,26 +1,26 @@
 # Multi-stage build for Moni
-# Frontend-Build läuft auf der Build-Plattform (Ergebnis ist architekturunabhängig, schneller bei Multi-Arch).
+# The frontend build runs on the build platform (the result is architecture-independent, faster for multi-arch).
 FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:7c6af15abe4e3de859690e7db171d0d711bf37d27528eddfe625b2fe89e097f8 AS frontend-builder
 
 WORKDIR /app/frontend
-# --ignore-scripts: keine Install-Skripte der Abhängigkeiten im Build
+# --ignore-scripts: no install scripts of the dependencies in the build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY frontend/ .
 RUN npm run build
 
-# Agent-Image: nur der Messdienst (kein nginx, kein Frontend)
+# Agent image: only the measuring service (no nginx, no frontend)
 FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS agent
 
 WORKDIR /app
 
-# Fixes aus Debian-Updates, die noch nicht im Basis-Image liegen (zlib1g, libzstd1: CVE-2026-124851; OpenSSL: CVE-2026-107494;
+# Fixes from Debian updates that are not yet in the base image (zlib1g, libzstd1: CVE-2026-124851; OpenSSL: CVE-2026-107494;
 # glibc: CVE-2026-136270);
-# entfällt mit einem neueren Digest
+# goes away with a newer digest
 RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
 
-# pip und setuptools werden zur Laufzeit nicht gebraucht; ohne sie entfallen ihre mitgelieferten Abhängigkeiten (Trivy)
+# pip and setuptools are not needed at runtime; without them their bundled dependencies go away (Trivy)
 COPY backend/requirements-docker.txt ./backend/
 RUN pip install --no-cache-dir --require-hashes --no-deps -r backend/requirements-docker.txt \
     && pip uninstall -y pip setuptools
@@ -38,14 +38,14 @@ USER app
 
 EXPOSE 9810
 
-# Nur Lebenszeichen: https ohne Zertifikatsprüfung (MONI_TLS=on), sonst http (MONI_TLS=off).
+# Only a sign of life: https without certificate verification (MONI_TLS=on), otherwise http (MONI_TLS=off).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import ssl, urllib.request as u; u.urlopen('https://127.0.0.1:9810/api/v1/health', timeout=3, context=ssl._create_unverified_context())" \
         || python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:9810/api/v1/health', timeout=3)"
 
 CMD ["python", "-m", "moni"]
 
-# Manager-Image: nginx (Frontend + /api-Proxy) und Manager-Backend unter supervisord
+# Manager image: nginx (frontend + /api proxy) and manager backend under supervisord
 FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS manager
 
 WORKDIR /app
@@ -70,7 +70,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -f /etc/nginx/sites-enabled/default \
     && rm -rf /var/lib/apt/lists/*
 
-# pip und setuptools werden zur Laufzeit nicht gebraucht; ohne sie entfallen ihre mitgelieferten Abhängigkeiten (Trivy)
+# pip and setuptools are not needed at runtime; without them their bundled dependencies go away (Trivy)
 COPY backend/requirements-docker.txt ./backend/
 RUN pip install --no-cache-dir --require-hashes --no-deps -r backend/requirements-docker.txt \
     && pip uninstall -y pip setuptools
@@ -114,17 +114,17 @@ stderr_logfile_maxbytes=0 \n\
 
 RUN mkdir -p /var/log/supervisor
 
-# Auch für `docker compose exec … python -m moni.cli`: ohne MONI_ROLE liefe die CLI in der Agent-Rolle
+# Also for `docker compose exec … python -m moni.cli`: without MONI_ROLE the CLI would run in the agent role
 ENV MONI_ROLE=manager MONI_DATA_DIR=/data PYTHONUNBUFFERED=1
 
 USER app
 
 EXPOSE 80 443
 
-# Ein Befehl für tls=on und off: -L folgt der Umleitung von Port 80; deren Ziel ist der veröffentlichte Port
-# (MONI_HTTPS_PORT), im Container lauscht nginx aber auf 443. Ohne Backend liefert nginx 502, die Prüfung schlägt fehl.
+# One command for tls=on and off: -L follows the redirect from port 80; its target is the published port
+# (MONI_HTTPS_PORT), but inside the container nginx listens on 443. Without a backend nginx returns 502 and the check fails.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsSkL --connect-to "127.0.0.1:${MONI_HTTPS_PORT:-8443}:127.0.0.1:443" http://127.0.0.1/api/v1/health
 
-# nginx-Konfiguration und HTTPS-Zertifikat entstehen beim Start aus den Settings (moni/manager/nginx.py)
+# The nginx configuration and HTTPS certificate are created at startup from the settings (moni/manager/nginx.py)
 CMD ["sh", "-c", "python -m moni.cli tls init && exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf"]
