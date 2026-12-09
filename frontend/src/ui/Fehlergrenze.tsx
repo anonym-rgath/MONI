@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 import { Knopf } from './Knopf'
 
 // Fängt Lade- und Renderfehler (z. B. React.lazy nach einem Deploy oder bei Netzabbruch), damit nicht die ganze App verschwindet.

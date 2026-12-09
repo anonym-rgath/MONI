@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useAlarme, useRegeln, useServer } from '../../api/abfragen'
 import type { Regel } from '../../api/typen'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/en'
 import { formatWert, istZustand, labelText } from '../../texte/metriken'
 import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'

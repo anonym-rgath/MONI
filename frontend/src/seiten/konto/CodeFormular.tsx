@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { Feld } from '../../ui/Feld'
 import { Formular } from '../../ui/Formular'
 import { Knopf } from '../../ui/Knopf'

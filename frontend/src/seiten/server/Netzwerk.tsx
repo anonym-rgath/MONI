@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { verlaufOptionen } from '../../api/abfragen'
 import type { Snapshot, TcpZaehler, Verlauf } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { formatWert } from '../../texte/metriken'
 import { Leerzustand } from '../../ui/Leerzustand'
 import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Tabelle'

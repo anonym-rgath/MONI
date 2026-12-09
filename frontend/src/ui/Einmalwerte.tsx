@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 import { Knopf } from './Knopf'
 
 // Einmalwerte liegen nur in den Props/im Zustand dieses Baums (D5): kein Cache, kein Speicher, keine Logs.

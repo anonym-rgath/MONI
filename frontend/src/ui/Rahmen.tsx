@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 import { Fehlergrenze } from './Fehlergrenze'
 import { seite } from './FokusNachWechsel'
 import { Seitenleiste } from './Seitenleiste'

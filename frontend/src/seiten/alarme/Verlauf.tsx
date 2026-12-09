@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAlarmVerlauf, useRegeln, useServer } from '../../api/abfragen'
 import type { Verlaufseintrag } from '../../api/typen'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/en'
 import { formatWert, labelText } from '../../texte/metriken'
 import { Hinweis } from '../../ui/Hinweis'
 import { Knopf } from '../../ui/Knopf'

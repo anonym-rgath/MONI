@@ -1,4 +1,4 @@
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 import { useDarstellung, type Wahl } from './Darstellung'
 
 const WAHLEN: { wahl: Wahl; text: 'rahmen.auto' | 'rahmen.hell' | 'rahmen.dunkel' }[] = [

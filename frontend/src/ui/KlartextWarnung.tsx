@@ -1,4 +1,4 @@
-import { t, type TextSchluessel } from '../texte/de'
+import { t, type TextSchluessel } from '../texte/en'
 import { Hinweis } from './Hinweis'
 
 // N6: http:// schickt Token bzw. Alarminhalte im Klartext; ohne ausdrücklichen Haken lässt der Browser das Formular nicht absenden.

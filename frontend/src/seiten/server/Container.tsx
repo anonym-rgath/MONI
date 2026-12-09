@@ -1,7 +1,7 @@
 import { Fragment, memo, useId, useState } from 'react'
 import { Link } from 'react-router'
 import type { Snapshot } from '../../api/typen'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/en'
 import { formatWert } from '../../texte/metriken'
 import { Leerzustand } from '../../ui/Leerzustand'
 import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Tabelle'

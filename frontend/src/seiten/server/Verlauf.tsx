@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import type { Snapshot } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { formatWert } from '../../texte/metriken'
 import { Diagramm } from './Diagramm'
 import { istZahl } from './Kennzahlen'

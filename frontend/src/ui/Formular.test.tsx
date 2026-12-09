@@ -25,13 +25,13 @@ describe('Formular', () => {
     const user = userEvent.setup()
     render(
       <Formular absenden="Senden" onSubmit={() => Promise.reject(new ApiFehler(400, 'Falsch.'))}>
-        <Feld label="Wert" defaultValue="" />
+        <Feld label="Value" defaultValue="" />
       </Formular>,
     )
-    await user.type(screen.getByLabelText('Wert'), 'abc')
+    await user.type(screen.getByLabelText('Value'), 'abc')
     await user.click(screen.getByRole('button', { name: 'Senden' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Falsch.')
-    expect(screen.getByLabelText('Wert')).toHaveValue('abc')
+    expect(screen.getByLabelText('Value')).toHaveValue('abc')
     expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled()
   })
 
@@ -39,7 +39,7 @@ describe('Formular', () => {
     let fertig = () => {}
     const bei = vi.fn(() => new Promise<void>((r) => { fertig = r }))
     const user = userEvent.setup()
-    render(<Formular absenden="Senden" onSubmit={bei}><Feld label="Wert" /></Formular>)
+    render(<Formular absenden="Senden" onSubmit={bei}><Feld label="Value" /></Formular>)
     const knopf = screen.getByRole('button', { name: 'Senden' })
     await user.click(knopf)
     await user.click(knopf)

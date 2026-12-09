@@ -1,6 +1,6 @@
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 
-const ZAHL = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
+const ZAHL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 export const FUELLUNG = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit' } as const
 const TEXT = { ok: 'text-text', warn: 'text-warn', crit: 'text-crit' } as const
 

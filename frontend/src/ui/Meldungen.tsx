@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ApiFehler } from '../api/client'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 import { Dialog } from './Dialog'
 import { Hinweis } from './Hinweis'
 import { Knopf } from './Knopf'

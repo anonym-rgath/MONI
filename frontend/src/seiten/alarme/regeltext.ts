@@ -1,5 +1,5 @@
 import type { Regel } from '../../api/typen'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/en'
 import { formatWert, istZustand, labelName, metrikName } from '../../texte/metriken'
 import { dauer } from '../../ui/Zeit'
 

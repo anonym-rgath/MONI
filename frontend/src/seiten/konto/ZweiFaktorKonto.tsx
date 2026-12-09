@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../api/client'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { Einmalwerte } from '../../ui/Einmalwerte'
 import { Formular } from '../../ui/Formular'
 import { Hinweis } from '../../ui/Hinweis'

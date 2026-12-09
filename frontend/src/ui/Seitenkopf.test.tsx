@@ -8,8 +8,8 @@ const zeige = (pfad: string) =>
     <MemoryRouter initialEntries={[pfad]}>
       <Seitenkopf
         titel="Benutzer"
-        brotkrumen={[{ text: 'Verwaltung', to: '/verwaltung/server' }, { text: 'Benutzer' }]}
-        reiter={[{ to: '/a', text: 'Offen', end: true, zusatz: '3' }, { to: '/a/verlauf', text: 'Verlauf' }]}
+        brotkrumen={[{ text: 'Administration', to: '/verwaltung/server' }, { text: 'Benutzer' }]}
+        reiter={[{ to: '/a', text: 'Open', end: true, zusatz: '3' }, { to: '/a/verlauf', text: 'History' }]}
         reiterLabel="Bereiche"
         aktionen={<button type="button">Neu</button>}
         unter={<p>Meta</p>}
@@ -20,21 +20,21 @@ const zeige = (pfad: string) =>
 describe('Seitenkopf', () => {
   test('Brotkrumen: Link und aktuelle Seite', () => {
     zeige('/a')
-    const nav = screen.getByRole('navigation', { name: 'Brotkrumen' })
-    expect(within(nav).getByRole('link', { name: 'Verwaltung' })).toHaveAttribute('href', '/verwaltung/server')
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumbs' })
+    expect(within(nav).getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/verwaltung/server')
     expect(within(nav).getByText('Benutzer')).toHaveAttribute('aria-current', 'page')
   })
 
   test('nur die letzte Brotkrume ist die aktuelle Seite', () => {
     render(
       <MemoryRouter>
-        <Seitenkopf titel="Benutzer" brotkrumen={[{ text: 'Verwaltung' }, { text: 'Benutzer' }]} />
+        <Seitenkopf titel="Benutzer" brotkrumen={[{ text: 'Administration' }, { text: 'Benutzer' }]} />
       </MemoryRouter>,
     )
-    const nav = screen.getByRole('navigation', { name: 'Brotkrumen' })
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumbs' })
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
     expect(within(nav).getByText('Benutzer')).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByText('Verwaltung')).not.toHaveAttribute('aria-current')
+    expect(within(nav).getByText('Administration')).not.toHaveAttribute('aria-current')
   })
 
   test('genau eine H1 als Fokusziel', () => {
@@ -47,8 +47,8 @@ describe('Seitenkopf', () => {
   test('Reiter markieren die aktive Route, Aktionen und Zusatz sind sichtbar', () => {
     zeige('/a/verlauf')
     const nav = screen.getByRole('navigation', { name: 'Bereiche' })
-    expect(within(nav).getByRole('link', { name: 'Verlauf' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: /Offen/ })).not.toHaveAttribute('aria-current')
+    expect(within(nav).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: /Open/ })).not.toHaveAttribute('aria-current')
     expect(within(nav).getByText('3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Neu' })).toBeInTheDocument()
     expect(screen.getByText('Meta')).toBeInTheDocument()

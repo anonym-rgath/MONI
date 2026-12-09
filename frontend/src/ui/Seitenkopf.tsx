@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 
 export interface Brotkrume { text: string; to?: string }
 export interface Reiter { to: string; text: string; end?: boolean; zusatz?: string }

@@ -1,7 +1,7 @@
 import { Link, useOutletContext } from 'react-router'
 import { useAlarme, useAlarmVerlauf, useRegeln } from '../../api/abfragen'
 import type { Snapshot } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { formatWert, labelText } from '../../texte/metriken'
 import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'

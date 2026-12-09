@@ -1,5 +1,5 @@
 import { useAudit } from '../../api/abfragen'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/en'
 import { Hinweis } from '../../ui/Hinweis'
 import { Knopf } from '../../ui/Knopf'
 import { fehlertext } from '../../ui/Meldungen'

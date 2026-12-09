@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest'
 import { sitzungAdmin, sitzungBetrachter, sitzungEnroll, sitzungMfa } from '../test/fixtures'
 import { zeigeApp } from '../test/render'
 import { server, sitzungAntwort } from '../test/server'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 
 const ort = () => screen.getByTestId('ort').textContent
 const h1 = (name: string) => screen.findByRole('heading', { level: 1, name })
@@ -42,8 +42,8 @@ describe('Routenwächter', () => {
   test('Betrachter bekommt auf /verwaltung/benutzer "Keine Berechtigung"', async () => {
     server.use(sitzungAntwort(sitzungBetrachter))
     zeigeApp('/verwaltung/benutzer')
-    expect(await h1('Keine Berechtigung')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Benutzer' })).not.toBeInTheDocument()
+    expect(await h1('Permission denied')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Users' })).not.toBeInTheDocument()
   })
 
   test('Keine Berechtigung setzt document.title', async () => {
@@ -56,7 +56,7 @@ describe('Routenwächter', () => {
   test('Admin sieht die Verwaltung', async () => {
     server.use(sitzungAntwort(sitzungAdmin))
     zeigeApp('/verwaltung/benutzer')
-    expect(await h1('Benutzer')).toBeInTheDocument()
+    expect(await h1('Users')).toBeInTheDocument()
   })
 
   test('jede Route aus D9 hat eine Seite mit H1', async () => {
@@ -75,30 +75,30 @@ describe('Routenwächter', () => {
     server.use(sitzungAntwort(sitzungAdmin))
     const user = userEvent.setup()
     zeigeApp('/')
-    const h1Start = await h1('Übersicht')
+    const h1Start = await h1('Overview')
     expect(h1Start).not.toHaveFocus()
-    expect(screen.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('aria-current', 'page')
-    await user.click(screen.getByRole('link', { name: /^Alarme/ }))
-    const h1Alarme = await h1('Alarme')
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    await user.click(screen.getByRole('link', { name: /^Alerts/ }))
+    const h1Alarme = await h1('Alerts')
     await waitFor(() => expect(h1Alarme).toHaveFocus())
-    expect(screen.getByRole('link', { name: /^Alarme/ })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Übersicht' })).not.toHaveAttribute('aria-current')
-    expect(document.title).toBe('Alarme – Moni')
+    expect(screen.getByRole('link', { name: /^Alerts/ })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
+    expect(document.title).toBe('Alerts – Moni')
   })
 
   test('der Fokus geht auch auf die H1 einer Seite ohne App-Rahmen', async () => {
     server.use(http.get('/api/v1/setup', () => HttpResponse.json({ required: true })))
     zeigeApp('/einrichtung', <Link to="/login">Zum Login</Link>)
-    await h1('Einrichtung')
+    await h1('Setup')
     await userEvent.setup().click(screen.getByRole('link', { name: 'Zum Login' }))
     // /login leitet bei nötigem Setup zurück; der Fokus liegt danach auf der H1 der Zielseite
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Einrichtung' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Setup' })).toHaveFocus())
   })
 
   test('Seitenrahmen mit Platzhalter hat keine axe-Verstöße', async () => {
     server.use(sitzungAntwort(sitzungAdmin))
     const { container } = zeigeApp('/')
-    await h1('Übersicht')
+    await h1('Overview')
     expect(await axe(container)).toHaveNoViolations()
   })
 })

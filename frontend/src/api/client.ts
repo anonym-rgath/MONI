@@ -1,4 +1,4 @@
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 
 const BASIS = '/api/v1'
 
