@@ -59,7 +59,7 @@ Status: `manager ps`, `agent ps`. Logs: `manager logs -f moni-manager`. Stoppen 
 Der Manager schreibt beim ersten Start ein einmaliges Setup-Token ins Log:
 
 ```
-manager logs moni-manager | grep -o 'Setup-Token [A-Za-z0-9_-]*' | tail -n1
+manager logs moni-manager | grep -o 'setup token [A-Za-z0-9_-]*' | tail -n1
 ```
 
 Ein einfaches `grep -i setup` träfe auch jede Browser-Anfrage an `/api/v1/setup` im Zugriffslog. Das Token ist ein
