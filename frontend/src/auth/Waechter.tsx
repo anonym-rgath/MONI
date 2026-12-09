@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import type { Stage } from '../api/typen'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 import { useTitel } from '../ui/useTitel'
 import { sicheresZiel, useSitzung } from './Sitzung'
 

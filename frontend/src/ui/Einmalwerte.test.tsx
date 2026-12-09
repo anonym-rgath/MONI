@@ -11,11 +11,11 @@ describe('Einmalwerte', () => {
   test('Weiter geht erst nach der Bestätigung', async () => {
     const fertig = vi.fn()
     const user = userEvent.setup()
-    render(<Einmalwerte titel="Wiederherstellungscodes" werte={werte} onFertig={fertig} />)
+    render(<Einmalwerte titel="Recovery codes" werte={werte} onFertig={fertig} />)
     expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
-    const weiter = screen.getByRole('button', { name: 'Weiter' })
+    const weiter = screen.getByRole('button', { name: 'Continue' })
     expect(weiter).toBeDisabled()
-    await user.click(screen.getByRole('checkbox', { name: 'Ich habe die Codes sicher gespeichert' }))
+    await user.click(screen.getByRole('checkbox', { name: 'I have stored the codes safely' }))
     expect(weiter).toBeEnabled()
     await user.click(weiter)
     expect(fertig).toHaveBeenCalledOnce()
@@ -27,9 +27,9 @@ describe('Einmalwerte', () => {
     render(<Einmalwerte titel="Codes" werte={werte} onFertig={() => {}} />)
     // userEvent.setup() ersetzt navigator.clipboard; erst danach überschreiben
     vi.stubGlobal('navigator', { clipboard: { writeText: schreiben } })
-    await user.click(screen.getByRole('button', { name: 'Kopieren' }))
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
     expect(schreiben).toHaveBeenCalledWith('aaaa-1111\nbbbb-2222')
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('In die Zwischenablage kopiert.'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied to the clipboard.'))
   })
 
   test('Statusbereich steht dauerhaft; ein zweites Kopieren leert und setzt den Text neu', async () => {
@@ -37,12 +37,12 @@ describe('Einmalwerte', () => {
     render(<Einmalwerte titel="Codes" werte={werte} onFertig={() => {}} />)
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent('')
-    const kopieren = () => screen.getByRole('button', { name: 'Kopieren' }).click()
+    const kopieren = () => screen.getByRole('button', { name: 'Copy' }).click()
     kopieren()
-    await waitFor(() => expect(status).toHaveTextContent('In die Zwischenablage kopiert.'))
+    await waitFor(() => expect(status).toHaveTextContent('Copied to the clipboard.'))
     kopieren()
     await waitFor(() => expect(status).toHaveTextContent(/^$/))
-    await waitFor(() => expect(status).toHaveTextContent('In die Zwischenablage kopiert.'))
+    await waitFor(() => expect(status).toHaveTextContent('Copied to the clipboard.'))
     expect(screen.getByRole('status')).toBe(status)
   })
 
@@ -55,8 +55,8 @@ describe('Einmalwerte', () => {
     const user = userEvent.setup()
     render(<Einmalwerte titel="Codes" werte={werte} onFertig={() => {}} />)
     vi.stubGlobal('navigator', {})
-    await user.click(screen.getByRole('button', { name: 'Kopieren' }))
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Kopieren ist hier nicht möglich'))
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copying is not possible here'))
   })
 
   test('Als Datei speichern: Blob, Dateiname, Object-URL wird wieder freigegeben', async () => {
@@ -67,10 +67,10 @@ describe('Einmalwerte', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { dateiname = this.download })
     const user = userEvent.setup()
     render(<Einmalwerte titel="Codes" werte={werte} onFertig={() => {}} />)
-    await user.click(screen.getByRole('button', { name: 'Als Datei speichern' }))
+    await user.click(screen.getByRole('button', { name: 'Save as file' }))
     const blob = (erzeugen.mock.calls[0] as unknown as [Blob])[0]
     expect(await blob.text()).toBe('aaaa-1111\nbbbb-2222\n')
-    expect(dateiname).toBe('moni-wiederherstellungscodes.txt')
+    expect(dateiname).toBe('moni-recovery-codes.txt')
     await waitFor(() => expect(freigeben).toHaveBeenCalledWith('blob:moni-test'))
   })
 })

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { Alarm, Regel, Server } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { formatWert, istZustand, labelText, metrikName } from '../../texte/metriken'
 import { dauer, lokal, sekundenSeit } from '../../ui/Zeit'
 import { offeneAlarme, zustand } from './dringlichkeit'

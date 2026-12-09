@@ -68,11 +68,11 @@ describe('API-Client', () => {
 
   test('andere Fehlerantwort ergibt den festen Text mit Status', async () => {
     server.use(http.get('/api/v1/servers', () => new HttpResponse('<html>kaputt</html>', { status: 502, headers: { 'Content-Type': 'text/html' } })))
-    await expect(api.get('/servers')).rejects.toMatchObject({ status: 502, detail: 'Der Manager hat unerwartet geantwortet (502).' })
+    await expect(api.get('/servers')).rejects.toMatchObject({ status: 502, detail: 'The manager sent an unexpected response (502).' })
   })
 
   test('Netzwerkfehler ergibt "Manager nicht erreichbar."', async () => {
     server.use(http.get('/api/v1/servers', () => HttpResponse.error()))
-    await expect(api.get('/servers')).rejects.toMatchObject({ status: 0, detail: 'Manager nicht erreichbar.' })
+    await expect(api.get('/servers')).rejects.toMatchObject({ status: 0, detail: 'Manager unreachable.' })
   })
 })

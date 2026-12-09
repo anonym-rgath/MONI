@@ -1,11 +1,11 @@
 import type { Snapshot } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { formatWert } from '../../texte/metriken'
 import { Leerzustand } from '../../ui/Leerzustand'
 import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Tabelle'
 import { istZahl } from './Kennzahlen'
 
-const ZAHL = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
+const ZAHL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const nv = t('server.nv')
 
 // Balken ist nur Beiwerk, die Zahl (bei Warnung oder Kritisch mit Wort) trägt die Aussage (D11).

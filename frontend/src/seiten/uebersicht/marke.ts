@@ -1,4 +1,4 @@
-import type { TextSchluessel } from '../../texte/de'
+import type { TextSchluessel } from '../../texte/en'
 import type { Ton } from '../../ui/Statusmarke'
 import type { Zustand } from './dringlichkeit'
 

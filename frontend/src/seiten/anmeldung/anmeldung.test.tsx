@@ -21,21 +21,21 @@ beforeEach(() => {
 })
 
 const anmelden = async (user: ReturnType<typeof userEvent.setup>, mail = 'robin@example.test', pw = 'geheim-1234') => {
-  await user.type(await screen.findByLabelText('E-Mail-Adresse'), mail)
-  await user.type(screen.getByLabelText('Passwort'), pw)
-  await user.click(screen.getByRole('button', { name: 'Weiter' }))
+  await user.type(await screen.findByLabelText('Email address'), mail)
+  await user.type(screen.getByLabelText('Password'), pw)
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
 }
 
 describe('Login', () => {
   test('Felder sind leer und tragen die richtigen autocomplete-Werte', async () => {
     zeigeApp('/login')
-    const mail = await screen.findByLabelText('E-Mail-Adresse')
+    const mail = await screen.findByLabelText('Email address')
     expect(mail).toHaveValue('')
     expect(mail).toHaveAttribute('autocomplete', 'username')
-    expect(screen.getByLabelText('Passwort')).toHaveValue('')
-    expect(screen.getByLabelText('Passwort')).toHaveAttribute('autocomplete', 'current-password')
+    expect(screen.getByLabelText('Password')).toHaveValue('')
+    expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password')
     expect(screen.getByRole('main')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Darstellung' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Appearance' })).toBeInTheDocument()
   })
 
   test('stage mfa führt zur Codeeingabe, enroll zur Einrichtung', async () => {
@@ -48,7 +48,7 @@ describe('Login', () => {
     const { unmount } = zeigeApp('/login')
     await anmelden(user)
     await waitFor(() => expect(ort()).toBe('/login/zweiter-faktor'))
-    expect(await h1('Zweiter Faktor')).toBeInTheDocument()
+    expect(await h1('Second factor')).toBeInTheDocument()
     unmount()
 
     aktuelle = null
@@ -72,7 +72,7 @@ describe('Login', () => {
     await waitFor(() => expect(ort()).toBe('/login/zweiter-faktor?weiter=%2Fkonto'))
   })
 
-  test.each([['/login?weiter=%2Fkonto', '/konto', 'Konto'], ['/login', '/', 'Übersicht']])('Passwort-Login mit Stage full von %s landet auf %s, nicht zurück im Login', async (start, ziel, titel) => {
+  test.each([['/login?weiter=%2Fkonto', '/konto', 'Account'], ['/login', '/', 'Overview']])('Passwort-Login mit Stage full von %s landet auf %s, nicht zurück im Login', async (start, ziel, titel) => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/login`, () => {
       aktuelle = sitzungAdmin
@@ -87,42 +87,42 @@ describe('Login', () => {
 
   test('falsches Passwort zeigt detail der API und behält die E-Mail', async () => {
     const user = userEvent.setup()
-    server.use(http.post(`${B}/auth/login`, () => problem(401, 'E-Mail oder Passwort falsch.')))
+    server.use(http.post(`${B}/auth/login`, () => problem(401, 'Sign-in failed')))
     zeigeApp('/login')
     await anmelden(user)
-    expect(await screen.findByRole('alert')).toHaveTextContent('E-Mail oder Passwort falsch.')
-    expect(screen.getByLabelText('E-Mail-Adresse')).toHaveValue('robin@example.test')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in failed')
+    expect(screen.getByLabelText('Email address')).toHaveValue('robin@example.test')
     expect(ort()).toBe('/login')
   })
 
   test('OIDC-Anbieter erscheinen als Links mit richtiger start-URL; ohne Anbieter keine Trennlinie', async () => {
     server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [{ id: 'google', label: 'Google' }, { id: 'ms/ü', label: 'Microsoft' }] })))
     const { unmount } = zeigeApp('/login')
-    expect(await screen.findByRole('link', { name: 'Mit Google anmelden' })).toHaveAttribute('href', '/api/v1/auth/oidc/start?provider=google')
-    expect(screen.getByRole('link', { name: 'Mit Microsoft anmelden' })).toHaveAttribute('href', '/api/v1/auth/oidc/start?provider=ms%2F%C3%BC')
-    expect(screen.getByText('oder')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', '/api/v1/auth/oidc/start?provider=google')
+    expect(screen.getByRole('link', { name: 'Sign in with Microsoft' })).toHaveAttribute('href', '/api/v1/auth/oidc/start?provider=ms%2F%C3%BC')
+    expect(screen.getByText('or')).toBeInTheDocument()
     unmount()
 
     server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [] })))
     zeigeApp('/login')
-    await screen.findByLabelText('E-Mail-Adresse')
-    expect(screen.queryByText('oder')).not.toBeInTheDocument()
+    await screen.findByLabelText('Email address')
+    expect(screen.queryByText('or')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /anmelden/ })).not.toBeInTheDocument()
   })
 
   test('error=oidc und abgelaufen=1 zeigen ihre Hinweise', async () => {
     const { unmount } = zeigeApp('/login?error=oidc')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Die Anmeldung über den Anbieter ist fehlgeschlagen. Versuche es erneut oder melde dich mit Passwort an.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in through the provider failed. Try again or sign in with your password.')
     unmount()
     zeigeApp('/login?abgelaufen=1')
-    expect(await screen.findByText('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.')).toBeInTheDocument()
+    expect(await screen.findByText('Your session has expired. Please sign in again.')).toBeInTheDocument()
   })
 
   test('wenn das Setup nötig ist, geht es zur Einrichtung', async () => {
     server.use(http.get(`${B}/setup`, () => HttpResponse.json({ required: true })))
     zeigeApp('/login')
     await waitFor(() => expect(ort()).toBe('/einrichtung'))
-    expect(await h1('Einrichtung')).toBeInTheDocument()
+    expect(await h1('Setup')).toBeInTheDocument()
   })
 
   test('Absenden ist während der Anfrage gesperrt', async () => {
@@ -133,11 +133,11 @@ describe('Login', () => {
     server.use(http.post(`${B}/auth/login`, async () => {
       anzahl++
       await sperre
-      return problem(401, 'E-Mail oder Passwort falsch.')
+      return problem(401, 'Sign-in failed')
     }))
     zeigeApp('/login')
     await anmelden(user)
-    const knopf = screen.getByRole('button', { name: /Weiter|Wird gesendet/ })
+    const knopf = screen.getByRole('button', { name: /Continue|Sending/ })
     await waitFor(() => expect(knopf).toBeDisabled())
     await user.click(knopf)
     frei()
@@ -148,12 +148,12 @@ describe('Login', () => {
   test('Anmeldeseite hat keine axe-Verstöße', async () => {
     server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [{ id: 'google', label: 'Google' }] })))
     const { container } = zeigeApp('/login?error=oidc')
-    await screen.findByRole('link', { name: 'Mit Google anmelden' })
+    await screen.findByRole('link', { name: 'Sign in with Google' })
     expect(await axe(container)).toHaveNoViolations()
   })
 })
 
-describe('Zweiter Faktor', () => {
+describe('Second factor', () => {
   beforeEach(() => { aktuelle = sitzungMfa })
 
   test('TOTP-Feld: numerisch, one-time-code; Erfolg führt zu weiter bzw. /', async () => {
@@ -164,25 +164,25 @@ describe('Zweiter Faktor', () => {
       return HttpResponse.json({ stage: 'full' })
     }))
     const { unmount } = zeigeApp('/login/zweiter-faktor?weiter=%2Fkonto')
-    const feld = await screen.findByLabelText('Code aus der Authenticator-App')
+    const feld = await screen.findByLabelText('Code from the authenticator app')
     expect(feld).toHaveAttribute('inputmode', 'numeric')
     expect(feld).toHaveAttribute('autocomplete', 'one-time-code')
     await user.type(feld, '123456')
-    await user.click(screen.getByRole('button', { name: 'Anmelden' }))
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(ort()).toBe('/konto'))
     unmount()
 
     aktuelle = sitzungMfa
     zeigeApp('/login/zweiter-faktor?weiter=%2F%2Fevil.test')
-    await user.type(await screen.findByLabelText('Code aus der Authenticator-App'), '123456')
-    await user.click(screen.getByRole('button', { name: 'Anmelden' }))
+    await user.type(await screen.findByLabelText('Code from the authenticator app'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(ort()).toBe('/'))
   })
 
   test('eingefügter Code mit Leerzeichen wird bereinigt', async () => {
     const user = userEvent.setup()
     zeigeApp('/login/zweiter-faktor')
-    const feld = await screen.findByLabelText('Code aus der Authenticator-App')
+    const feld = await screen.findByLabelText('Code from the authenticator app')
     await user.click(feld)
     await user.paste('123 456')
     expect(feld).toHaveValue('123456')
@@ -196,20 +196,20 @@ describe('Zweiter Faktor', () => {
       return problem(401, 'Sign-in failed', 'sign_in_failed') // fester Backend-Text für falsche Faktoren; meldet nicht ab (P6-R13)
     }))
     zeigeApp('/login/zweiter-faktor')
-    await user.click(await screen.findByRole('button', { name: 'Stattdessen Wiederherstellungscode verwenden' }))
-    expect(screen.queryByLabelText('Code aus der Authenticator-App')).not.toBeInTheDocument()
-    await user.type(screen.getByLabelText('Wiederherstellungscode'), 'abcd-1234')
-    await user.click(screen.getByRole('button', { name: 'Anmelden' }))
+    await user.click(await screen.findByRole('button', { name: 'Use a recovery code instead' }))
+    expect(screen.queryByLabelText('Code from the authenticator app')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Recovery code'), 'abcd-1234')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in failed')
     expect(gesendet).toEqual({ code: 'abcd-1234' })
-    expect(screen.getByLabelText('Wiederherstellungscode')).toHaveValue('abcd-1234')
-    await user.click(screen.getByRole('button', { name: 'Stattdessen Code aus der App verwenden' }))
-    expect(screen.getByLabelText('Code aus der Authenticator-App')).toHaveValue('')
+    expect(screen.getByLabelText('Recovery code')).toHaveValue('abcd-1234')
+    await user.click(screen.getByRole('button', { name: 'Use a code from the app instead' }))
+    expect(screen.getByLabelText('Code from the authenticator app')).toHaveValue('')
   })
 
   test('Seite hat keine axe-Verstöße', async () => {
     const { container } = zeigeApp('/login/zweiter-faktor')
-    await h1('Zweiter Faktor')
+    await h1('Second factor')
     expect(await axe(container)).toHaveNoViolations()
   })
 })
@@ -226,27 +226,27 @@ describe('Ersteinrichtung', () => {
       return HttpResponse.json({ stage: 'enroll' })
     }))
     zeigeApp('/einrichtung')
-    await user.type(await screen.findByLabelText('Setup-Token'), 'tok-123')
-    expect(screen.getByLabelText('Setup-Token')).toHaveAccessibleDescription('Das Setup-Token steht im Log des Managers.')
+    await user.type(await screen.findByLabelText('Setup token'), 'tok-123')
+    expect(screen.getByLabelText('Setup token')).toHaveAccessibleDescription('The setup token is in the manager log.')
     await user.type(screen.getByLabelText('Name'), 'Robin')
-    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'robin@example.test')
-    await user.type(screen.getByLabelText('Passwort'), 'geheim-1234-xyz')
-    await user.click(screen.getByRole('button', { name: 'Konto anlegen' }))
+    await user.type(screen.getByLabelText('Email address'), 'robin@example.test')
+    await user.type(screen.getByLabelText('Password'), 'geheim-1234-xyz')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
     await waitFor(() => expect(ort()).toBe('/einrichtung/zwei-faktor'))
     expect(gesendet).toEqual({ setup_token: 'tok-123', email: 'robin@example.test', name: 'Robin', password: 'geheim-1234-xyz' })
   })
 
   test('Fehler der API erscheint oben, Eingaben bleiben', async () => {
     const user = userEvent.setup()
-    server.use(http.post(`${B}/setup`, () => problem(403, 'Setup-Token ungültig.')))
+    server.use(http.post(`${B}/setup`, () => problem(403, 'Setup token is invalid')))
     zeigeApp('/einrichtung')
-    await user.type(await screen.findByLabelText('Setup-Token'), 'falsch')
+    await user.type(await screen.findByLabelText('Setup token'), 'falsch')
     await user.type(screen.getByLabelText('Name'), 'Robin')
-    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'robin@example.test')
-    await user.type(screen.getByLabelText('Passwort'), 'geheim-1234-xyz')
-    await user.click(screen.getByRole('button', { name: 'Konto anlegen' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Setup-Token ungültig.')
-    expect(screen.getByLabelText('Setup-Token')).toHaveValue('falsch')
+    await user.type(screen.getByLabelText('Email address'), 'robin@example.test')
+    await user.type(screen.getByLabelText('Password'), 'geheim-1234-xyz')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Setup token is invalid')
+    expect(screen.getByLabelText('Setup token')).toHaveValue('falsch')
   })
 
   test('ohne nötiges Setup geht es zum Login', async () => {
@@ -257,7 +257,7 @@ describe('Ersteinrichtung', () => {
 
   test('Seite hat keine axe-Verstöße', async () => {
     const { container } = zeigeApp('/einrichtung')
-    await h1('Einrichtung')
+    await h1('Setup')
     expect(await axe(container)).toHaveNoViolations()
   })
 })
@@ -289,26 +289,26 @@ describe('Zwei-Faktor einrichten', () => {
 
   test('QR-Code ist ein img mit Alt-Text, Secret steht als Text daneben', async () => {
     zeigeApp('/einrichtung/zwei-faktor')
-    const bild = await screen.findByRole('img', { name: 'QR-Code für die Authenticator-App' })
+    const bild = await screen.findByRole('img', { name: 'QR code for the authenticator app' })
     await waitFor(() => expect(bild).toHaveAttribute('src', expect.stringMatching(/^data:image\//)))
     expect(screen.getByText(SECRET)).toBeInTheDocument()
-    expect(screen.getByText('Geheimnis zum Abtippen')).toBeInTheDocument()
+    expect(screen.getByText('Secret to type in')).toBeInTheDocument()
   })
 
   test('Wiederherstellungscodes: Weiter erst nach Bestätigung; nach Verlassen nicht mehr im DOM oder Cache', async () => {
     const user = userEvent.setup()
     const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'info'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')]
     zeigeApp('/einrichtung/zwei-faktor', <Sonde />)
-    await user.type(await screen.findByLabelText('Code aus der App'), '654321')
-    await user.click(screen.getByRole('button', { name: 'Bestätigen' }))
+    await user.type(await screen.findByLabelText('Code from the app'), '654321')
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByText(CODES[0]!)).toBeInTheDocument()
     expect(screen.getByText(CODES[1]!)).toBeInTheDocument()
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument()
-    const weiter = screen.getByRole('button', { name: 'Weiter' })
+    const weiter = screen.getByRole('button', { name: 'Continue' })
     expect(weiter).toBeDisabled()
     expect(ort()).toBe('/einrichtung/zwei-faktor')
 
-    await user.click(screen.getByRole('checkbox', { name: 'Ich habe die Codes sicher gespeichert' }))
+    await user.click(screen.getByRole('checkbox', { name: 'I have stored the codes safely' }))
     aktuelle = sitzungAdmin
     await user.click(weiter)
     await waitFor(() => expect(ort()).toBe('/'))
@@ -329,19 +329,19 @@ describe('Zwei-Faktor einrichten', () => {
   test('Codes bleiben nach Fokuswechsel sichtbar, auch wenn die Sitzung full meldet; fokussiert die Überschrift', async () => {
     const user = userEvent.setup()
     zeigeApp('/einrichtung/zwei-faktor')
-    await user.click(await screen.findByLabelText('Code aus der App'))
+    await user.click(await screen.findByLabelText('Code from the app'))
     await user.paste('654 321')
-    expect(screen.getByLabelText('Code aus der App')).toHaveValue('654321')
-    await user.click(screen.getByRole('button', { name: 'Bestätigen' }))
+    expect(screen.getByLabelText('Code from the app')).toHaveValue('654321')
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByText(CODES[0]!)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Wiederherstellungscodes' })).toHaveFocus()
+    expect(screen.getByRole('heading', { level: 2, name: 'Recovery codes' })).toHaveFocus()
     aktuelle = sitzungAdmin
     act(() => { focusManager.setFocused(false); focusManager.setFocused(true) })
     await new Promise((r) => setTimeout(r, 150)) // Refetch der Sitzung abwarten
     expect(ort()).toBe('/einrichtung/zwei-faktor')
     expect(screen.getByText(CODES[0]!)).toBeInTheDocument()
-    await user.click(screen.getByRole('checkbox', { name: 'Ich habe die Codes sicher gespeichert' }))
-    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+    await user.click(screen.getByRole('checkbox', { name: 'I have stored the codes safely' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(ort()).toBe('/'))
   })
 
@@ -353,12 +353,12 @@ describe('Zwei-Faktor einrichten', () => {
 
   test('falscher Code zeigt detail der API; die Einrichtung bleibt stehen', async () => {
     const user = userEvent.setup()
-    server.use(http.post(`${B}/auth/totp/confirm`, () => problem(400, 'Code ungültig.')))
+    server.use(http.post(`${B}/auth/totp/confirm`, () => problem(400, 'Invalid code.')))
     zeigeApp('/einrichtung/zwei-faktor')
-    await user.type(await screen.findByLabelText('Code aus der App'), '000000')
-    await user.click(screen.getByRole('button', { name: 'Bestätigen' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Code ungültig.')
-    expect(screen.getByLabelText('Code aus der App')).toHaveValue('000000')
+    await user.type(await screen.findByLabelText('Code from the app'), '000000')
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code.')
+    expect(screen.getByLabelText('Code from the app')).toHaveValue('000000')
     expect(screen.getByText(SECRET)).toBeInTheDocument()
   })
 
@@ -367,8 +367,8 @@ describe('Zwei-Faktor einrichten', () => {
     const { container } = zeigeApp('/einrichtung/zwei-faktor')
     await screen.findByText(SECRET)
     expect(await axe(container)).toHaveNoViolations()
-    await user.type(screen.getByLabelText('Code aus der App'), '654321')
-    await user.click(screen.getByRole('button', { name: 'Bestätigen' }))
+    await user.type(screen.getByLabelText('Code from the app'), '654321')
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
     await screen.findByText(CODES[0]!)
     expect(await axe(container)).toHaveNoViolations()
   })

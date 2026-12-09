@@ -1,6 +1,6 @@
 import { LIVE_MS } from '../../api/abfragen'
 import type { Alarm, Server } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { formatWert } from '../../texte/metriken'
 import { sekundenSeit, vor } from '../../ui/Zeit'
 import { brauchtAufmerksamkeit } from './dringlichkeit'

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { DarstellungWahl } from '../../ui/DarstellungWahl'
 
 // Seitenrahmen der Anmeldeseiten: ohne App-Rahmen, mit Darstellungswahl wie im Entwurf.

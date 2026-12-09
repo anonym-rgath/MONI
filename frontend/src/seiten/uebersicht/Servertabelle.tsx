@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Alarm, Server } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { FUELLUNG } from '../../ui/Balken'
 import { Statusmarke } from '../../ui/Statusmarke'
 import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Tabelle'
@@ -14,7 +14,7 @@ import { Minikurve } from './Minikurve'
 // D12 Paket 5: Standardregeln für CPU, RAM, Speicher (Prozent) und Temperatur (°C)
 const PROZENT = { warn: 75, crit: 85 }
 const TEMPERATUR = { warn: 65, crit: 75 }
-const ZAHL = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
+const ZAHL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
 // balken: schmaler Balken (0–100 %) in der Stufenfarbe wie ui/Balken; children: weitere Zierde (Mini-Kurve). Beides aria-hidden, die Zahl bleibt Text.
 function Messwert({ wert, einheit, grenzen, ort, balken = false, children }: { wert: number | null | undefined; einheit: string; grenzen: { warn: number; crit: number }; ort?: string; balken?: boolean; children?: ReactNode }) {

@@ -21,7 +21,7 @@ export function zustand(server: Server, alarme: Alarm[], jetzt = Date.now()): Zu
 export const dringlichkeit = (server: Server, alarme: Alarm[], jetzt = Date.now()) => RANG[zustand(server, alarme, jetzt)]
 
 export const sortiere = (servers: Server[], alarme: Alarm[], jetzt = Date.now()) =>
-  [...servers].sort((a, b) => dringlichkeit(a, alarme, jetzt) - dringlichkeit(b, alarme, jetzt) || a.name.localeCompare(b.name, 'de'))
+  [...servers].sort((a, b) => dringlichkeit(a, alarme, jetzt) - dringlichkeit(b, alarme, jetzt) || a.name.localeCompare(b.name))
 
 // Ein Server braucht Aufmerksamkeit bei Fehler/nicht erreichbar oder offenem firing-Alarm (auch wenn stumm).
 export const brauchtAufmerksamkeit = (server: Server, alarme: Alarm[]) =>

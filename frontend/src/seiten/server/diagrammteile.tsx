@@ -14,7 +14,7 @@ const Marke = ({ i }: { i: number }) => (
   <svg width="16" height="8" aria-hidden="true"><line x1="0" y1="4" x2="16" y2="4" stroke={farbe(i)} strokeWidth="2" strokeDasharray={muster(i)} /></svg>
 )
 
-const uhrzeit = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+const uhrzeit = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
 
 // Zierde: die Zahlen stehen auch im aria-label des Diagramms. Die Reihe i steckt im dataKey "l{i}".
 export function InfoBox({ active, payload, label, format }: Partial<TooltipContentProps<number, string>> & { format: (wert: number, i: number) => string }) {

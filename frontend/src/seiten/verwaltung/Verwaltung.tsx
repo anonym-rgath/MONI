@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/en'
 import { Seitenkopf } from '../../ui/Seitenkopf'
 import { useTitel } from '../../ui/useTitel'
 

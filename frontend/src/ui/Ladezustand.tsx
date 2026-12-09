@@ -1,4 +1,4 @@
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 
 // Skelett für Karten; aria-busy plus Text für Screenreader.
 export function Ladezustand({ text = t('uebersicht.laden') }: { text?: string }) {

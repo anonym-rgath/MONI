@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 
 // Dauer in der größten passenden Einheit ("12 min"); negative Werte (Uhrenabweichung) zählen als 0.
 export function dauer(sekunden: number): string {
@@ -24,8 +24,8 @@ export function useJetzt(): number {
 
 export const sekundenSeit = (ms: number, jetzt: number) => (jetzt - ms) / 1000
 
-// Lokale Zeit im Format de-DE; nur die Uhrzeit, wenn es heute ist.
+// Local time in the browser's locale; only the time of day if it is today.
 export function lokal(ms: number, jetzt: number): string {
   const heute = new Date(jetzt).toDateString() === new Date(ms).toDateString()
-  return new Intl.DateTimeFormat('de-DE', heute ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }).format(ms)
+  return new Intl.DateTimeFormat(undefined, heute ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }).format(ms)
 }

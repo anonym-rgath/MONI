@@ -4,7 +4,7 @@ import { useAlarme, useServer } from '../api/abfragen'
 import { useSitzung } from '../auth/Sitzung'
 import { sortiere, zustand } from '../seiten/uebersicht/dringlichkeit'
 import { artKurz, MARKE } from '../seiten/uebersicht/marke'
-import { t, type TextSchluessel } from '../texte/de'
+import { t, type TextSchluessel } from '../texte/en'
 import type { Ton } from './Statusmarke'
 
 const PUNKT: Record<Ton, string> = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', neutral: 'bg-muted' }

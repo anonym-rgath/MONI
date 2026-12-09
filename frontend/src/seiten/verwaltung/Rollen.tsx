@@ -1,5 +1,5 @@
 import { useBenutzer } from '../../api/abfragen'
-import { t, type TextSchluessel } from '../../texte/de'
+import { t, type TextSchluessel } from '../../texte/en'
 import { Hinweis } from '../../ui/Hinweis'
 import { Ladezustand } from '../../ui/Ladezustand'
 import { fehlertext } from '../../ui/Meldungen'

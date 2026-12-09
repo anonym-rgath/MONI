@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { t } from '../texte/de'
+import { t } from '../texte/en'
 import { Hinweis } from './Hinweis'
 import { Knopf } from './Knopf'
 import { fehlertext } from './Meldungen'

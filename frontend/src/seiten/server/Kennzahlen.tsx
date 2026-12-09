@@ -1,9 +1,9 @@
 import type { Snapshot } from '../../api/typen'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { formatWert } from '../../texte/metriken'
 
 export const istZahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
-const ZAHL = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
+const ZAHL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
 interface Kachel { label: string; wert: string | null; unter?: string }
 

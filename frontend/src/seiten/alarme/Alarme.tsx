@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useAlarme } from '../../api/abfragen'
 import { useSitzung } from '../../auth/Sitzung'
-import { t } from '../../texte/de'
+import { t } from '../../texte/en'
 import { Seitenkopf, type Reiter } from '../../ui/Seitenkopf'
 
 // Rahmen aller Alarmseiten: Kopf mit Bereichsreitern (echte Routen, aria-current über NavLink).
