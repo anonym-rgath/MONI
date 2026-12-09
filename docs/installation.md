@@ -62,7 +62,7 @@ und eine Provenance-Attestierung. Den Ablauf, der sie erzeugt, beschreibt [Relea
 4. Den Setup-Token aus dem Log lesen (er steht dort einmalig, solange kein Admin existiert):
 
    ```
-   docker compose -f compose.manager.yaml logs moni-manager | grep "Setup-Token"
+   docker compose -f compose.manager.yaml logs moni-manager | grep "setup token"
    ```
 
 5. `https://localhost:8443` öffnen (Browserwarnung: das Zertifikat stammt aus der eigenen Manager-CA), den ersten

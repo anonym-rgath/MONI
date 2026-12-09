@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from _moni import HMAC_SECRET, Client, expect as _expect, fail as _fail, login_with_recovery, take_recovery, verify
 
 LABEL = "E2E-Alarm"
-RULE = "Server nicht erreichbar"
+RULE = "Server unreachable"
 METRIC = "moni_host_memory_usage_percent"
 events: list[dict] = []  # {"payload": dict, "sig_err": str | None}, vom Empfänger-Thread befüllt
 
