@@ -81,8 +81,8 @@ Fehler, die FastAPI selbst erzeugt (z. B. 404 für unbekannte Pfade, 405), haben
 | `not_signed_in` | 401 | Nicht angemeldet |
 | `oidc_consumer_issuer` | 422 | Microsoft: mandantenspezifische Issuer-URL nötig |
 | `paired_only` | 422 | Nur für gekoppelte Server |
-| `pairing_failed` | 409/500/502 | Kopplung fehlgeschlagen (`detail` nennt den Grund) |
-| `pairing_token_invalid` | 401 | Kopplungs-Token ungültig |
+| `pairing_failed` | 409/500/502/504 | Kopplung fehlgeschlagen (`detail` nennt den Grund) |
+| `pairing_token_invalid` | 401 | Kopplungs-Token ungültig (Agent und `POST /api/v1/servers`) |
 | `permission_denied` | 403 | Rolle reicht nicht |
 | `provider_not_found` | 404 | Anmeldeanbieter unbekannt |
 | `provider_unreachable` | 422 | Anmeldeanbieter nicht erreichbar |
