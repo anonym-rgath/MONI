@@ -1,7 +1,7 @@
 # Backup und Wiederherstellung
 
 Gesichert werden muss nur der **Manager**. Er hält alle Daten. Der Agent ist ersetzbar: Geht sein Volume
-verloren, koppeln Sie ihn neu ([Kopplung](kopplung.md#neu-koppeln-pair-reset)); nur seine API-Tokens
+verloren, koppeln Sie ihn neu ([Kopplung](pairing.md#neu-koppeln-pair-reset)); nur seine API-Tokens
 (`tokens.json`) sind dann weg.
 
 ## Was gehört dazu

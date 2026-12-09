@@ -11,7 +11,7 @@ Die Änderungen jeder Version stehen im [CHANGELOG](../CHANGELOG.md).
 - **Neue Compose-Dateien:** `compose.agent.yaml` und `compose.manager.yaml`, mit veröffentlichten, festen
   Image-Versionen von GHCR. Der Socket-Proxy ist in jeder Datei enthalten und gehört nicht mehr zu einem externen Projekt.
 - **Der Agent spricht standardmäßig TLS** (`MONI_TLS=on`) und wird per Kopplung mit dem Manager verbunden
-  ([Kopplung](kopplung.md)). Hinter einem Proxy setzen Sie `MONI_TLS=off` ([Proxy](proxy.md)).
+  ([Kopplung](pairing.md)). Hinter einem Proxy setzen Sie `MONI_TLS=off` ([Proxy](proxy.md)).
 - **`/api/metrics/*` entfallen.** Die Messwerte kommen über `/api/v1/…` und im Prometheus-Format über `/metrics`
   ([API](api.md)). Skripte, die die alten Pfade nutzen, müssen angepasst werden.
 - Cloudflare Access ist optional. Der Manager hat eigene Benutzerkonten mit Pflicht-2FA.

@@ -2,7 +2,7 @@
 
 Moni besteht aus zwei Rollen, die jeweils als Docker-Compose-Stack laufen: dem **Agent** (misst einen Host)
 und dem **Manager** (Weboberfläche, Verläufe, Alarme). Diese Seite beschreibt die Installation beider Rollen.
-Den Agent mit dem Manager zu verbinden steht in [Kopplung](kopplung.md).
+Den Agent mit dem Manager zu verbinden steht in [Kopplung](pairing.md).
 
 ## Voraussetzungen
 
@@ -105,7 +105,7 @@ MONI_PUBLIC_URL=https://agent.example.org:9810
 ```
 
 und lassen den Port 9810 per Firewall nur vom Manager zu. `MONI_PUBLIC_URL` wird in den Kopplungscode
-eingebettet; ohne sie geben Sie die URL beim Koppeln selbst an. Weiter mit [Kopplung](kopplung.md).
+eingebettet; ohne sie geben Sie die URL beim Koppeln selbst an. Weiter mit [Kopplung](pairing.md).
 
 Manager und Agent auf demselben Host sind möglich. Die Compose-Dateien tragen feste Projektnamen
 (`moni-manager` und `moni-agent`), damit sich beide Stacks nicht in die Quere kommen und `docker compose -f compose.<rolle>.yaml …`
@@ -221,4 +221,4 @@ Ungültige Werte verhindern den Start mit einer deutschen Fehlermeldung (`docker
 ./scripts/smoke.sh agent      # bzw. manager
 ```
 
-Weitere Skripte: [Betrieb](betrieb.md).
+Weitere Skripte: [Betrieb](operations.md).

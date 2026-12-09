@@ -14,7 +14,7 @@ Melden Sie Schwachstellen **nicht** in einem öffentlichen Issue, sondern vertra
 
 Bitte nennen Sie Version, Rolle (Agent oder Manager), Schritte zum Nachstellen und die Auswirkung. Hängen Sie keine
 echten Zugangsdaten oder Logs mit Geheimnissen an (für Logs nutzen Sie `scripts/diagnose.sh`, siehe
-[Betrieb](docs/betrieb.md)).
+[Betrieb](docs/operations.md)).
 
 **Reaktionszeit:** Wir bestätigen den Eingang in der Regel innerhalb von 7 Tagen und melden uns mit einer
 Einschätzung und einem Zeitplan. Moni wird in der Freizeit gepflegt, das ist eine Zusage nach bestem Bemühen, keine

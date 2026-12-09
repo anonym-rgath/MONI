@@ -62,20 +62,20 @@ docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli pair cod
 ```
 
 Den ausgegebenen Kopplungscode fügen Sie im Manager unter **Verwaltung, Server, Server koppeln** ein.
-Details: [Installation](docs/installation.md) und [Kopplung](docs/kopplung.md).
+Details: [Installation](docs/installation.md) und [Kopplung](docs/pairing.md).
 
 ## Dokumentation
 
 | Thema | Seite |
 |---|---|
 | Voraussetzungen, Variablen, Signatur prüfen, Socket-Proxy | [Installation](docs/installation.md) |
-| Agent und Manager verbinden, Zertifikate, Token-Modus | [Kopplung](docs/kopplung.md) |
+| Agent und Manager verbinden, Zertifikate, Token-Modus | [Kopplung](docs/pairing.md) |
 | Reverse-Proxy, Traefik, Cloudflare Tunnel, OIDC | [Proxy](docs/proxy.md) |
 | Tokens, Fehlerformat, Metriken, OpenAPI | [API](docs/api.md) |
-| Regeln, Kanäle, Webhook mit HMAC | [Alarme](docs/alarme.md) |
+| Regeln, Kanäle, Webhook mit HMAC | [Alarme](docs/alerts.md) |
 | Sicherung und Wiederherstellung | [Backup](docs/backup.md) |
 | Von 1.x und innerhalb von 2.x | [Upgrade](docs/upgrade.md) |
-| Skripte, Logs, Admin-Reset | [Betrieb](docs/betrieb.md) |
+| Skripte, Logs, Admin-Reset | [Betrieb](docs/operations.md) |
 | Release-Ablauf für Maintainer | [Release](docs/release.md) |
 | Änderungen je Version | [CHANGELOG](CHANGELOG.md) |
 

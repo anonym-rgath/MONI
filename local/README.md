@@ -29,19 +29,19 @@ Alle Befehle im Hauptordner des Repositorys ausführen.
 docker network create moni-lokal
 ```
 
-`lokal/.env` (nicht im Git) enthält einen eigenen Master-Schlüssel nur für diese Umgebung und `DOCKER_GID=0`
+`local/.env` (nicht im Git) enthält einen eigenen Master-Schlüssel nur für diese Umgebung und `DOCKER_GID=0`
 (Docker Desktop). Neu anlegen, falls sie fehlt:
 
 ```
 umask 077
-printf 'MONI_SECRET_KEY=%s\nDOCKER_GID=0\n' "$(docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate | tail -n1)" > lokal/.env
+printf 'MONI_SECRET_KEY=%s\nDOCKER_GID=0\n' "$(docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate | tail -n1)" > local/.env
 ```
 
 Damit die Befehle kurz bleiben, zwei Hilfsfunktionen für die aktuelle Shell:
 
 ```
-manager() { docker compose --env-file lokal/.env -f compose.manager.yaml -f lokal/compose.manager.lokal.yaml "$@"; }
-agent()   { docker compose --env-file lokal/.env -f compose.agent.yaml -f lokal/compose.agent.lokal.yaml "$@"; }
+manager() { docker compose --env-file local/.env -f compose.manager.yaml -f local/compose.manager.local.yaml "$@"; }
+agent()   { docker compose --env-file local/.env -f compose.agent.yaml -f local/compose.agent.local.yaml "$@"; }
 ```
 
 ## Starten und stoppen
@@ -81,7 +81,7 @@ In der Oberfläche **Verwaltung → Server → Server koppeln**: Name frei wähl
 `moni-pair-v1:…` einfügen. Was dabei passiert: Der Manager prüft den Fingerabdruck im Code gegen das vorläufige
 Zertifikat des Agents, der Agent erzeugt einen privaten Schlüssel (der den Agent nie verlässt) und eine
 Zertifikatsanfrage, die CA des Managers signiert sie. Ab dann spricht der Manager nur noch per mTLS mit dem Agent.
-Mehr dazu in [Kopplung](../docs/kopplung.md).
+Mehr dazu in [Kopplung](../docs/pairing.md).
 
 Nach etwa 15 Sekunden erscheinen die ersten Werte in der Übersicht.
 
@@ -114,5 +114,5 @@ Die interaktive API-Doku liegt unter <https://localhost:8443/api/v1/docs>.
 manager down -v
 agent down -v
 docker network rm moni-lokal
-rm lokal/.env
+rm local/.env
 ```

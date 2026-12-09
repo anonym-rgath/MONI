@@ -1,5 +1,5 @@
 # Override für eine lokale Testumgebung mit Docker Desktop (macOS/Windows), nur zum Ausprobieren.
-# Nutzung: siehe lokal/README.md. Produktiv immer nur compose.agent.yaml verwenden.
+# Nutzung: siehe local/README.md. Produktiv immer nur compose.agent.yaml verwenden.
 services:
   moni-agent:
     volumes: !override

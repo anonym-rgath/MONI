@@ -33,7 +33,7 @@ Folgen von `MONI_TLS=off`:
   sperren den Port per Firewall für alle anderen. Das Session-Cookie ist immer `Secure`, die Anmeldung im Browser braucht also
   HTTPS am Proxy.
 - **Agent:** lauscht auf Port 9810 per HTTP (`${MONI_AGENT_BIND:-127.0.0.1}:9810`). Es gibt kein mTLS und keine
-  Kopplung; der Manager nutzt den [Token-Modus](kopplung.md#token-modus-agent-ohne-mtls). Die Routen für
+  Kopplung; der Manager nutzt den [Token-Modus](pairing.md#token-modus-agent-ohne-mtls). Die Routen für
   Kopplung und Tokens am Agent entfallen (siehe [API](api.md)), Tokens legen Sie per CLI an.
 - Ohne mTLS ist die Verbindung schwächer abgesichert als im Standard; die Oberfläche zeigt je Server die Art der Kopplung.
 
@@ -101,7 +101,7 @@ ingress:
 Die Proxy-Adresse, die der Agent sieht, hängt davon ab, wie `cloudflared` läuft (auf dem Host, im Container).
 Prüfen Sie sie im Log und passen Sie `MONI_TRUSTED_PROXIES` an. Schützen Sie den Hostnamen zusätzlich mit
 Cloudflare Access (Service-Token). Der Manager sendet dessen Zugangsdaten als zusätzliche Header, siehe
-[Token-Modus](kopplung.md#token-modus-agent-ohne-mtls). So sind zwei Hürden aktiv: Access plus das Moni-Token.
+[Token-Modus](pairing.md#token-modus-agent-ohne-mtls). So sind zwei Hürden aktiv: Access plus das Moni-Token.
 
 ## OIDC braucht eine echte Domain
 

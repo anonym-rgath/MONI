@@ -19,7 +19,7 @@ Skripte und Fremdsysteme senden einen API-Token als `Authorization: Bearer <TOKE
 curl -H "Authorization: Bearer <TOKEN>" https://manager.example.org:8443/api/v1/servers
 ```
 
-(`-k` bzw. `--cacert` je nach Zertifikat, siehe [Kopplung](kopplung.md#ca-des-managers); `-k` prüft nichts und ist nur zum Ausprobieren gedacht, den CA-Download dort prüfen Sie per Fingerabdruck.) Die Weboberfläche des
+(`-k` bzw. `--cacert` je nach Zertifikat, siehe [Kopplung](pairing.md#ca-des-managers); `-k` prüft nichts und ist nur zum Ausprobieren gedacht, den CA-Download dort prüfen Sie per Fingerabdruck.) Die Weboberfläche des
 Managers nutzt stattdessen ein Session-Cookie mit CSRF-Schutz. `GET /api/v1/health` ist ohne Anmeldung erreichbar
 und liefert nur `ok`.
 
@@ -127,7 +127,7 @@ Deaktivierte Server fehlen in den Serien `moni_manager_server_up`, `moni_manager
 (läuft, misst aber nicht) erhöht den Zähler also genauso wie ein nicht erreichbarer.
 
 Prometheus-Beispiel (Token als Datei, der Agent mit eigenem Zertifikat; `ca_file` ist die CA aus
-[Kopplung](kopplung.md#ca-des-managers)):
+[Kopplung](pairing.md#ca-des-managers)):
 
 ```yaml
 scrape_configs:
