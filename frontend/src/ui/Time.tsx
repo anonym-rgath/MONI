@@ -1,31 +1,31 @@
 import { useEffect, useState } from 'react'
 import { t } from '../strings/en'
 
-// Dauer in der größten passenden Einheit ("12 min"); negative Werte (Uhrenabweichung) zählen als 0.
-export function dauer(sekunden: number): string {
-  const s = Math.max(0, Math.floor(sekunden))
-  if (s < 60) return t('zeit.sekunden', { n: s })
-  if (s < 3600) return t('zeit.minuten', { n: Math.floor(s / 60) })
-  if (s < 86400) return t('zeit.stunden', { n: Math.floor(s / 3600) })
-  const tage = Math.floor(s / 86400)
-  return tage === 1 ? t('zeit.tag') : t('zeit.tage', { n: tage })
+// Duration in the largest fitting unit ("12 min"); negative values (clock skew) count as 0.
+export function duration(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  if (s < 60) return t('time.seconds', { n: s })
+  if (s < 3600) return t('time.minutes', { n: Math.floor(s / 60) })
+  if (s < 86400) return t('time.hours', { n: Math.floor(s / 3600) })
+  const days = Math.floor(s / 86400)
+  return days === 1 ? t('time.day') : t('time.days', { n: days })
 }
-export const vor = (sekunden: number) => t('zeit.vor', { dauer: dauer(sekunden) })
+export const ago = (seconds: number) => t('time.ago', { duration: duration(seconds) })
 
-// Sekundentakt nur für die Anzeige; löst keine Abfrage aus.
-export function useJetzt(): number {
-  const [jetzt, setJetzt] = useState(() => Date.now())
+// One-second tick only for display; triggers no query.
+export function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const id = setInterval(() => setJetzt(Date.now()), 1000)
+    const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
   }, [])
-  return jetzt
+  return now
 }
 
-export const sekundenSeit = (ms: number, jetzt: number) => (jetzt - ms) / 1000
+export const secondsSince = (ms: number, now: number) => (now - ms) / 1000
 
 // Local time in the browser's locale; only the time of day if it is today.
-export function lokal(ms: number, jetzt: number): string {
-  const heute = new Date(jetzt).toDateString() === new Date(ms).toDateString()
-  return new Intl.DateTimeFormat(undefined, heute ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }).format(ms)
+export function local(ms: number, now: number): string {
+  const today = new Date(now).toDateString() === new Date(ms).toDateString()
+  return new Intl.DateTimeFormat(undefined, today ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }).format(ms)
 }

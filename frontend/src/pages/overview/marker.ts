@@ -1,21 +1,21 @@
-import type { TextSchluessel } from '../../strings/en'
-import type { Ton } from '../../ui/StatusBadge'
-import type { Zustand } from './urgency'
+import type { StringKey } from '../../strings/en'
+import type { Tone } from '../../ui/StatusBadge'
+import type { State } from './urgency'
 
-export const MARKE: Record<Zustand, { text: TextSchluessel; ton: Ton}> = {
-  fehler: { text: 'status.nichtErreichbar', ton: 'crit' },
-  kritisch: { text: 'status.kritisch', ton: 'crit' },
-  warnung: { text: 'status.warnung', ton: 'warn' },
-  ok: { text: 'status.ok', ton: 'ok' },
-  unbekannt: { text: 'status.unbekannt', ton: 'neutral' },
-  stumm: { text: 'status.stumm', ton: 'neutral' },
-  deaktiviert: { text: 'status.deaktiviert', ton: 'neutral' },
+export const MARKER: Record<State, { text: StringKey; tone: Tone}> = {
+  error: { text: 'status.unreachable', tone: 'crit' },
+  critical: { text: 'status.critical', tone: 'crit' },
+  warning: { text: 'status.warning', tone: 'warn' },
+  ok: { text: 'status.ok', tone: 'ok' },
+  unknown: { text: 'status.unknown', tone: 'neutral' },
+  muted: { text: 'status.muted', tone: 'neutral' },
+  disabled: { text: 'status.disabled', tone: 'neutral' },
 }
 
-// Art des Servers als Text ("Manager · lokal"); Seitenleiste und Tabelle zeigen dasselbe.
-export const art = (s: { is_local: boolean; security: string | null }): TextSchluessel =>
-  s.is_local ? 'karte.managerLokal' : s.security === 'mtls' ? 'karte.agentMtls' : 'karte.agentToken'
+// Server kind as text ("Manager · local"); sidebar and table show the same.
+export const kind = (s: { is_local: boolean; security: string | null }): StringKey =>
+  s.is_local ? 'card.managerLocal' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken'
 
-// Kurzform für die schmale Seitenleiste ("Manager", "mTLS", "Token").
-export const artKurz = (s: { is_local: boolean; security: string | null }): TextSchluessel =>
-  s.is_local ? 'karte.managerKurz' : s.security === 'mtls' ? 'karte.mtlsKurz' : 'karte.tokenKurz'
+// Short form for the narrow sidebar ("Manager", "mTLS", "Token").
+export const kindShort = (s: { is_local: boolean; security: string | null }): StringKey =>
+  s.is_local ? 'card.managerShort' : s.security === 'mtls' ? 'card.mtlsShort' : 'card.tokenShort'

@@ -5,30 +5,30 @@ import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Session } from '../../api/types'
-import { sitzungAdmin, sitzungEnroll, sitzungMfa } from '../../test/fixtures'
-import { zeigeApp } from '../../test/render'
+import { sessionAdmin, sessionEnroll, sessionMfa } from '../../test/fixtures'
+import { showApp } from '../../test/render'
 import { problem, server } from '../../test/server'
 
 const B = '/api/v1'
-const ort = () => screen.getByTestId('ort').textContent
+const location = () => screen.getByTestId('location').textContent
 const h1 = (name: string) => screen.findByRole('heading', { level: 1, name })
 
-// Die "Serversitzung": POST-Handler setzen sie, GET /auth/session liefert sie.
-let aktuelle: Session | null = null
+// The "server session": POST handlers set it, GET /auth/session returns it.
+let latest: Session | null = null
 beforeEach(() => {
-  aktuelle = null
-  server.use(http.get(`${B}/auth/session`, () => (aktuelle ? HttpResponse.json(aktuelle) : problem(401, 'Nicht angemeldet'))))
+  latest = null
+  server.use(http.get(`${B}/auth/session`, () => (latest ? HttpResponse.json(latest) : problem(401, 'Nicht angemeldet'))))
 })
 
-const anmelden = async (user: ReturnType<typeof userEvent.setup>, mail = 'robin@example.test', pw = 'geheim-1234') => {
+const signIn = async (user: ReturnType<typeof userEvent.setup>, mail = 'robin@example.test', pw = 'geheim-1234') => {
   await user.type(await screen.findByLabelText('Email address'), mail)
   await user.type(screen.getByLabelText('Password'), pw)
   await user.click(screen.getByRole('button', { name: 'Continue' }))
 }
 
 describe('Login', () => {
-  test('Felder sind leer und tragen die richtigen autocomplete-Werte', async () => {
-    zeigeApp('/login')
+  test('fields are empty and carry the right autocomplete values', async () => {
+    showApp('/login')
     const mail = await screen.findByLabelText('Email address')
     expect(mail).toHaveValue('')
     expect(mail).toHaveAttribute('autocomplete', 'username')
@@ -38,208 +38,208 @@ describe('Login', () => {
     expect(screen.getByRole('group', { name: 'Appearance' })).toBeInTheDocument()
   })
 
-  test('stage mfa führt zur Codeeingabe, enroll zur Einrichtung', async () => {
+  test('stage mfa leads to the code input, enroll to the setup', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/login`, async ({ request }) => {
       expect(await request.json()).toEqual({ email: 'robin@example.test', password: 'geheim-1234' })
-      aktuelle = sitzungMfa
+      latest = sessionMfa
       return HttpResponse.json({ stage: 'mfa' })
     }))
-    const { unmount } = zeigeApp('/login')
-    await anmelden(user)
-    await waitFor(() => expect(ort()).toBe('/login/zweiter-faktor'))
+    const { unmount } = showApp('/login')
+    await signIn(user)
+    await waitFor(() => expect(location()).toBe('/login/zweiter-faktor'))
     expect(await h1('Second factor')).toBeInTheDocument()
     unmount()
 
-    aktuelle = null
+    latest = null
     server.use(http.post(`${B}/auth/login`, () => {
-      aktuelle = sitzungEnroll
+      latest = sessionEnroll
       return HttpResponse.json({ stage: 'enroll' })
     }))
-    zeigeApp('/login')
-    await anmelden(user)
-    await waitFor(() => expect(ort()).toBe('/einrichtung/zwei-faktor'))
+    showApp('/login')
+    await signIn(user)
+    await waitFor(() => expect(location()).toBe('/einrichtung/zwei-faktor'))
   })
 
-  test('das Rücksprungziel bleibt über den zweiten Faktor erhalten', async () => {
+  test('the return target is kept across the second factor', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/login`, () => {
-      aktuelle = sitzungMfa
+      latest = sessionMfa
       return HttpResponse.json({ stage: 'mfa' })
     }))
-    zeigeApp('/login?weiter=%2Fkonto')
-    await anmelden(user)
-    await waitFor(() => expect(ort()).toBe('/login/zweiter-faktor?weiter=%2Fkonto'))
+    showApp('/login?weiter=%2Fkonto')
+    await signIn(user)
+    await waitFor(() => expect(location()).toBe('/login/zweiter-faktor?weiter=%2Fkonto'))
   })
 
-  test.each([['/login?weiter=%2Fkonto', '/konto', 'Account'], ['/login', '/', 'Overview']])('Passwort-Login mit Stage full von %s landet auf %s, nicht zurück im Login', async (start, ziel, titel) => {
+  test.each([['/login?weiter=%2Fkonto', '/konto', 'Account'], ['/login', '/', 'Overview']])('password login with stage full from %s lands on %s, not back in the login', async (start, target, title) => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/login`, () => {
-      aktuelle = sitzungAdmin
+      latest = sessionAdmin
       return HttpResponse.json({ stage: 'full' })
     }))
-    zeigeApp(start)
-    await anmelden(user)
-    expect(await h1(titel)).toBeInTheDocument()
+    showApp(start)
+    await signIn(user)
+    expect(await h1(title)).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(ort()).toBe(ziel)
+    expect(location()).toBe(target)
   })
 
-  test('falsches Passwort zeigt detail der API und behält die E-Mail', async () => {
+  test('a wrong password shows the API detail and keeps the email', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/login`, () => problem(401, 'Sign-in failed')))
-    zeigeApp('/login')
-    await anmelden(user)
+    showApp('/login')
+    await signIn(user)
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in failed')
     expect(screen.getByLabelText('Email address')).toHaveValue('robin@example.test')
-    expect(ort()).toBe('/login')
+    expect(location()).toBe('/login')
   })
 
-  test('OIDC-Anbieter erscheinen als Links mit richtiger start-URL; ohne Anbieter keine Trennlinie', async () => {
-    server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [{ id: 'google', label: 'Google' }, { id: 'ms/ü', label: 'Microsoft' }] })))
-    const { unmount } = zeigeApp('/login')
+  test('OIDC providers appear as links with the right start URL; without providers no divider', async () => {
+    server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [{ id: 'google', label: 'Google' }, { id: 'ms/\u00fc', label: 'Microsoft' }] })))
+    const { unmount } = showApp('/login')
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', '/api/v1/auth/oidc/start?provider=google')
     expect(screen.getByRole('link', { name: 'Sign in with Microsoft' })).toHaveAttribute('href', '/api/v1/auth/oidc/start?provider=ms%2F%C3%BC')
     expect(screen.getByText('or')).toBeInTheDocument()
     unmount()
 
     server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [] })))
-    zeigeApp('/login')
+    showApp('/login')
     await screen.findByLabelText('Email address')
     expect(screen.queryByText('or')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /anmelden/ })).not.toBeInTheDocument()
   })
 
-  test('error=oidc und abgelaufen=1 zeigen ihre Hinweise', async () => {
-    const { unmount } = zeigeApp('/login?error=oidc')
+  test('error=oidc and abgelaufen=1 show their notices', async () => {
+    const { unmount } = showApp('/login?error=oidc')
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in through the provider failed. Try again or sign in with your password.')
     unmount()
-    zeigeApp('/login?abgelaufen=1')
+    showApp('/login?abgelaufen=1')
     expect(await screen.findByText('Your session has expired. Please sign in again.')).toBeInTheDocument()
   })
 
-  test('wenn das Setup nötig ist, geht es zur Einrichtung', async () => {
+  test('when setup is needed, it goes to the setup', async () => {
     server.use(http.get(`${B}/setup`, () => HttpResponse.json({ required: true })))
-    zeigeApp('/login')
-    await waitFor(() => expect(ort()).toBe('/einrichtung'))
+    showApp('/login')
+    await waitFor(() => expect(location()).toBe('/einrichtung'))
     expect(await h1('Setup')).toBeInTheDocument()
   })
 
-  test('Absenden ist während der Anfrage gesperrt', async () => {
+  test('submit is locked during the request', async () => {
     const user = userEvent.setup()
-    let frei = () => {}
-    const sperre = new Promise<void>((r) => { frei = r })
-    let anzahl = 0
+    let free = () => {}
+    const lock = new Promise<void>((r) => { free = r })
+    let count = 0
     server.use(http.post(`${B}/auth/login`, async () => {
-      anzahl++
-      await sperre
+      count++
+      await lock
       return problem(401, 'Sign-in failed')
     }))
-    zeigeApp('/login')
-    await anmelden(user)
-    const knopf = screen.getByRole('button', { name: /Continue|Sending/ })
-    await waitFor(() => expect(knopf).toBeDisabled())
-    await user.click(knopf)
-    frei()
+    showApp('/login')
+    await signIn(user)
+    const button = screen.getByRole('button', { name: /Continue|Sending/ })
+    await waitFor(() => expect(button).toBeDisabled())
+    await user.click(button)
+    free()
     await screen.findByRole('alert')
-    expect(anzahl).toBe(1)
+    expect(count).toBe(1)
   })
 
-  test('Anmeldeseite hat keine axe-Verstöße', async () => {
+  test('the sign-in page has no axe violations', async () => {
     server.use(http.get(`${B}/auth/oidc`, () => HttpResponse.json({ providers: [{ id: 'google', label: 'Google' }] })))
-    const { container } = zeigeApp('/login?error=oidc')
+    const { container } = showApp('/login?error=oidc')
     await screen.findByRole('link', { name: 'Sign in with Google' })
     expect(await axe(container)).toHaveNoViolations()
   })
 })
 
 describe('Second factor', () => {
-  beforeEach(() => { aktuelle = sitzungMfa })
+  beforeEach(() => { latest = sessionMfa })
 
-  test('TOTP-Feld: numerisch, one-time-code; Erfolg führt zu weiter bzw. /', async () => {
+  test('TOTP field: numeric, one-time-code; success leads to weiter or /', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/login/mfa`, async ({ request }) => {
       expect(await request.json()).toEqual({ code: '123456' })
-      aktuelle = sitzungAdmin
+      latest = sessionAdmin
       return HttpResponse.json({ stage: 'full' })
     }))
-    const { unmount } = zeigeApp('/login/zweiter-faktor?weiter=%2Fkonto')
-    const feld = await screen.findByLabelText('Code from the authenticator app')
-    expect(feld).toHaveAttribute('inputmode', 'numeric')
-    expect(feld).toHaveAttribute('autocomplete', 'one-time-code')
-    await user.type(feld, '123456')
+    const { unmount } = showApp('/login/zweiter-faktor?weiter=%2Fkonto')
+    const field = await screen.findByLabelText('Code from the authenticator app')
+    expect(field).toHaveAttribute('inputmode', 'numeric')
+    expect(field).toHaveAttribute('autocomplete', 'one-time-code')
+    await user.type(field, '123456')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    await waitFor(() => expect(ort()).toBe('/konto'))
+    await waitFor(() => expect(location()).toBe('/konto'))
     unmount()
 
-    aktuelle = sitzungMfa
-    zeigeApp('/login/zweiter-faktor?weiter=%2F%2Fevil.test')
+    latest = sessionMfa
+    showApp('/login/zweiter-faktor?weiter=%2F%2Fevil.test')
     await user.type(await screen.findByLabelText('Code from the authenticator app'), '123456')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    await waitFor(() => expect(ort()).toBe('/'))
+    await waitFor(() => expect(location()).toBe('/'))
   })
 
-  test('eingefügter Code mit Leerzeichen wird bereinigt', async () => {
+  test('a pasted code with spaces is cleaned up', async () => {
     const user = userEvent.setup()
-    zeigeApp('/login/zweiter-faktor')
-    const feld = await screen.findByLabelText('Code from the authenticator app')
-    await user.click(feld)
+    showApp('/login/zweiter-faktor')
+    const field = await screen.findByLabelText('Code from the authenticator app')
+    await user.click(field)
     await user.paste('123 456')
-    expect(feld).toHaveValue('123456')
+    expect(field).toHaveValue('123456')
   })
 
-  test('Umschalter wechselt auf den Wiederherstellungscode und zurück', async () => {
+  test('the switch changes to the recovery code and back', async () => {
     const user = userEvent.setup()
-    let gesendet: unknown
+    let sent: unknown
     server.use(http.post(`${B}/auth/login/mfa`, async ({ request }) => {
-      gesendet = await request.json()
-      return problem(401, 'Sign-in failed', 'sign_in_failed') // fester Backend-Text für falsche Faktoren; meldet nicht ab (P6-R13)
+      sent = await request.json()
+      return problem(401, 'Sign-in failed', 'sign_in_failed') // fixed backend text for wrong factors; does not sign out (P6-R13)
     }))
-    zeigeApp('/login/zweiter-faktor')
+    showApp('/login/zweiter-faktor')
     await user.click(await screen.findByRole('button', { name: 'Use a recovery code instead' }))
     expect(screen.queryByLabelText('Code from the authenticator app')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Recovery code'), 'abcd-1234')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in failed')
-    expect(gesendet).toEqual({ code: 'abcd-1234' })
+    expect(sent).toEqual({ code: 'abcd-1234' })
     expect(screen.getByLabelText('Recovery code')).toHaveValue('abcd-1234')
     await user.click(screen.getByRole('button', { name: 'Use a code from the app instead' }))
     expect(screen.getByLabelText('Code from the authenticator app')).toHaveValue('')
   })
 
-  test('Seite hat keine axe-Verstöße', async () => {
-    const { container } = zeigeApp('/login/zweiter-faktor')
+  test('the page has no axe violations', async () => {
+    const { container } = showApp('/login/zweiter-faktor')
     await h1('Second factor')
     expect(await axe(container)).toHaveNoViolations()
   })
 })
 
-describe('Ersteinrichtung', () => {
+describe('Initial setup', () => {
   beforeEach(() => { server.use(http.get(`${B}/setup`, () => HttpResponse.json({ required: true }))) })
 
-  test('legt das Konto an und führt zur Zwei-Faktor-Einrichtung; Hinweis zum Setup-Token', async () => {
+  test('creates the account and leads to the two-factor setup; hint about the setup token', async () => {
     const user = userEvent.setup()
-    let gesendet: unknown
+    let sent: unknown
     server.use(http.post(`${B}/setup`, async ({ request }) => {
-      gesendet = await request.json()
-      aktuelle = sitzungEnroll
+      sent = await request.json()
+      latest = sessionEnroll
       return HttpResponse.json({ stage: 'enroll' })
     }))
-    zeigeApp('/einrichtung')
+    showApp('/einrichtung')
     await user.type(await screen.findByLabelText('Setup token'), 'tok-123')
     expect(screen.getByLabelText('Setup token')).toHaveAccessibleDescription('The setup token is in the manager log.')
     await user.type(screen.getByLabelText('Name'), 'Robin')
     await user.type(screen.getByLabelText('Email address'), 'robin@example.test')
     await user.type(screen.getByLabelText('Password'), 'geheim-1234-xyz')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
-    await waitFor(() => expect(ort()).toBe('/einrichtung/zwei-faktor'))
-    expect(gesendet).toEqual({ setup_token: 'tok-123', email: 'robin@example.test', name: 'Robin', password: 'geheim-1234-xyz' })
+    await waitFor(() => expect(location()).toBe('/einrichtung/zwei-faktor'))
+    expect(sent).toEqual({ setup_token: 'tok-123', email: 'robin@example.test', name: 'Robin', password: 'geheim-1234-xyz' })
   })
 
-  test('Fehler der API erscheint oben, Eingaben bleiben', async () => {
+  test('an API error appears at the top, inputs stay', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/setup`, () => problem(403, 'Setup token is invalid')))
-    zeigeApp('/einrichtung')
+    showApp('/einrichtung')
     await user.type(await screen.findByLabelText('Setup token'), 'falsch')
     await user.type(screen.getByLabelText('Name'), 'Robin')
     await user.type(screen.getByLabelText('Email address'), 'robin@example.test')
@@ -249,26 +249,26 @@ describe('Ersteinrichtung', () => {
     expect(screen.getByLabelText('Setup token')).toHaveValue('falsch')
   })
 
-  test('ohne nötiges Setup geht es zum Login', async () => {
+  test('without needed setup it goes to the login', async () => {
     server.use(http.get(`${B}/setup`, () => HttpResponse.json({ required: false })))
-    zeigeApp('/einrichtung')
-    await waitFor(() => expect(ort()).toBe('/login'))
+    showApp('/einrichtung')
+    await waitFor(() => expect(location()).toBe('/login'))
   })
 
-  test('Seite hat keine axe-Verstöße', async () => {
-    const { container } = zeigeApp('/einrichtung')
+  test('the page has no axe violations', async () => {
+    const { container } = showApp('/einrichtung')
     await h1('Setup')
     expect(await axe(container)).toHaveNoViolations()
   })
 })
 
-describe('Zwei-Faktor einrichten', () => {
+describe('Two-factor setup', () => {
   const SECRET = 'JBSWY3DPEHPK3PXQ'
   const CODES = ['aaaa-1111-zzzz', 'bbbb-2222-yyyy']
-  let leseCache = () => ''
-  function Sonde() {
+  let readCache = () => ''
+  function Probe() {
     const qc = useQueryClient()
-    leseCache = () =>
+    readCache = () =>
       JSON.stringify({
         q: qc.getQueryCache().getAll().map((q) => q.state.data),
         m: qc.getMutationCache().getAll().map((m) => [m.state.data, m.state.variables]),
@@ -277,7 +277,7 @@ describe('Zwei-Faktor einrichten', () => {
   }
 
   beforeEach(() => {
-    aktuelle = sitzungEnroll
+    latest = sessionEnroll
     server.use(
       http.post(`${B}/auth/totp/setup`, () => HttpResponse.json({ secret: SECRET, otpauth_uri: `otpauth://totp/Moni:robin?secret=${SECRET}&issuer=Moni` })),
       http.post(`${B}/auth/totp/confirm`, async ({ request }) => {
@@ -287,74 +287,74 @@ describe('Zwei-Faktor einrichten', () => {
     )
   })
 
-  test('QR-Code ist ein img mit Alt-Text, Secret steht als Text daneben', async () => {
-    zeigeApp('/einrichtung/zwei-faktor')
-    const bild = await screen.findByRole('img', { name: 'QR code for the authenticator app' })
-    await waitFor(() => expect(bild).toHaveAttribute('src', expect.stringMatching(/^data:image\//)))
+  test('the QR code is an img with alt text, the secret is text next to it', async () => {
+    showApp('/einrichtung/zwei-faktor')
+    const image = await screen.findByRole('img', { name: 'QR code for the authenticator app' })
+    await waitFor(() => expect(image).toHaveAttribute('src', expect.stringMatching(/^data:image\//)))
     expect(screen.getByText(SECRET)).toBeInTheDocument()
     expect(screen.getByText('Secret to type in')).toBeInTheDocument()
   })
 
-  test('Wiederherstellungscodes: Weiter erst nach Bestätigung; nach Verlassen nicht mehr im DOM oder Cache', async () => {
+  test('recovery codes: Continue only after confirmation; after leaving no longer in the DOM or cache', async () => {
     const user = userEvent.setup()
     const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'info'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')]
-    zeigeApp('/einrichtung/zwei-faktor', <Sonde />)
+    showApp('/einrichtung/zwei-faktor', <Probe />)
     await user.type(await screen.findByLabelText('Code from the app'), '654321')
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByText(CODES[0]!)).toBeInTheDocument()
     expect(screen.getByText(CODES[1]!)).toBeInTheDocument()
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument()
-    const weiter = screen.getByRole('button', { name: 'Continue' })
-    expect(weiter).toBeDisabled()
-    expect(ort()).toBe('/einrichtung/zwei-faktor')
+    const next = screen.getByRole('button', { name: 'Continue' })
+    expect(next).toBeDisabled()
+    expect(location()).toBe('/einrichtung/zwei-faktor')
 
     await user.click(screen.getByRole('checkbox', { name: 'I have stored the codes safely' }))
-    aktuelle = sitzungAdmin
-    await user.click(weiter)
-    await waitFor(() => expect(ort()).toBe('/'))
+    latest = sessionAdmin
+    await user.click(next)
+    await waitFor(() => expect(location()).toBe('/'))
 
     expect(document.body.textContent).not.toContain(CODES[0])
     expect(document.body.textContent).not.toContain(SECRET)
     await waitFor(() => {
-      const cache = leseCache()
+      const cache = readCache()
       expect(cache).not.toContain(CODES[0])
       expect(cache).not.toContain(SECRET)
       expect(cache).not.toContain('otpauth')
       expect(cache).not.toContain('654321')
     })
-    for (const speicher of [localStorage, sessionStorage]) expect(JSON.stringify({ ...speicher })).not.toContain(CODES[0])
+    for (const memory of [localStorage, sessionStorage]) expect(JSON.stringify({ ...memory })).not.toContain(CODES[0])
     for (const l of logs) expect(JSON.stringify(l.mock.calls)).not.toContain(CODES[0])
   })
 
-  test('Codes bleiben nach Fokuswechsel sichtbar, auch wenn die Sitzung full meldet; fokussiert die Überschrift', async () => {
+  test('codes stay visible after a focus change even when the session reports full; focuses the heading', async () => {
     const user = userEvent.setup()
-    zeigeApp('/einrichtung/zwei-faktor')
+    showApp('/einrichtung/zwei-faktor')
     await user.click(await screen.findByLabelText('Code from the app'))
     await user.paste('654 321')
     expect(screen.getByLabelText('Code from the app')).toHaveValue('654321')
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByText(CODES[0]!)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Recovery codes' })).toHaveFocus()
-    aktuelle = sitzungAdmin
+    latest = sessionAdmin
     act(() => { focusManager.setFocused(false); focusManager.setFocused(true) })
-    await new Promise((r) => setTimeout(r, 150)) // Refetch der Sitzung abwarten
-    expect(ort()).toBe('/einrichtung/zwei-faktor')
+    await new Promise((r) => setTimeout(r, 150)) // wait for the session refetch
+    expect(location()).toBe('/einrichtung/zwei-faktor')
     expect(screen.getByText(CODES[0]!)).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'I have stored the codes safely' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
-    await waitFor(() => expect(ort()).toBe('/'))
+    await waitFor(() => expect(location()).toBe('/'))
   })
 
-  test('ein Benutzer mit Stage full ohne offene Codes wird weggeleitet', async () => {
-    aktuelle = sitzungAdmin
-    zeigeApp('/einrichtung/zwei-faktor')
-    await waitFor(() => expect(ort()).toBe('/'))
+  test('a user with stage full without open codes is redirected', async () => {
+    latest = sessionAdmin
+    showApp('/einrichtung/zwei-faktor')
+    await waitFor(() => expect(location()).toBe('/'))
   })
 
-  test('falscher Code zeigt detail der API; die Einrichtung bleibt stehen', async () => {
+  test('a wrong code shows the API detail; the setup stays', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/totp/confirm`, () => problem(400, 'Invalid code.')))
-    zeigeApp('/einrichtung/zwei-faktor')
+    showApp('/einrichtung/zwei-faktor')
     await user.type(await screen.findByLabelText('Code from the app'), '000000')
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code.')
@@ -362,9 +362,9 @@ describe('Zwei-Faktor einrichten', () => {
     expect(screen.getByText(SECRET)).toBeInTheDocument()
   })
 
-  test('Seite hat keine axe-Verstöße', async () => {
+  test('the page has no axe violations', async () => {
     const user = userEvent.setup()
-    const { container } = zeigeApp('/einrichtung/zwei-faktor')
+    const { container } = showApp('/einrichtung/zwei-faktor')
     await screen.findByText(SECRET)
     expect(await axe(container)).toHaveNoViolations()
     await user.type(screen.getByLabelText('Code from the app'), '654321')

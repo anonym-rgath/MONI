@@ -1,38 +1,38 @@
 import { LIVE_MS } from '../../api/queries'
-import type { Alarm, Server } from '../../api/types'
+import type { Alert, Server } from '../../api/types'
 import { t } from '../../strings/en'
-import { formatWert } from '../../strings/metrics'
-import { sekundenSeit, vor } from '../../ui/Time'
+import { formatValue } from '../../strings/metrics'
+import { secondsSince, ago } from '../../ui/Time'
 import { brauchtAufmerksamkeit } from './urgency'
 
-function Kennzahl({ label, wert, unter }: { label: string; wert: string; unter: string }) {
+function Stat({ label, value, below }: { label: string; value: string; below: string }) {
   return (
-    <div className="flex flex-col gap-1 karte px-5 py-4">
+    <div className="flex flex-col gap-1 card px-5 py-4">
       <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className="num m-0 text-[28px] leading-tight font-medium">{wert}</dd>
-      <dd className="m-0 text-[13px] text-muted">{unter}</dd>
+      <dd className="num m-0 text-[28px] leading-tight font-medium">{value}</dd>
+      <dd className="m-0 text-[13px] text-muted">{below}</dd>
     </div>
   )
 }
 
-// aktualisiert: Zeitpunkt des letzten Abrufs der Serverliste (ms), 0 solange keiner erfolgt ist.
-export function Kennzahlleiste({ server, alarme, jetzt, aktualisiert }: { server: Server[]; alarme: Alarm[]; jetzt: number; aktualisiert: number }) {
-  const probleme = server.filter((s) => brauchtAufmerksamkeit(s, alarme)).length
-  const offen = alarme.filter((a) => a.state === 'firing')
-  const kritisch = offen.filter((a) => a.severity === 'critical').length
-  const mitDaten = server.filter((s) => s.summary?.containers_running != null && s.summary.containers_total != null)
-  const laufen = mitDaten.reduce((n, s) => n + s.summary!.containers_running!, 0)
-  const gesamt = mitDaten.reduce((n, s) => n + s.summary!.containers_total!, 0)
-  const netz = server.flatMap((s) => s.summary?.network_bytes_per_second ?? [])
+// updated: time of the last server list fetch (ms), 0 as long as none has happened.
+export function MetricsBar({ server, alerts, now, updated }: { server: Server[]; alerts: Alert[]; now: number; updated: number }) {
+  const problems = server.filter((s) => brauchtAufmerksamkeit(s, alerts)).length
+  const isOpen = alerts.filter((a) => a.state === 'firing')
+  const critical = isOpen.filter((a) => a.severity === 'critical').length
+  const withData = server.filter((s) => s.summary?.containers_running != null && s.summary.containers_total != null)
+  const run = withData.reduce((n, s) => n + s.summary!.containers_running!, 0)
+  const total = withData.reduce((n, s) => n + s.summary!.containers_total!, 0)
+  const net = server.flatMap((s) => s.summary?.network_bytes_per_second ?? [])
   return (
-    <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4" aria-label={t('uebersicht.kennlinien')}>
-      <Kennzahl label={t('uebersicht.kennServer')} wert={String(server.length)}
-        unter={probleme === 0 ? t('uebersicht.alleErreichbar') : t(probleme === 1 ? 'uebersicht.brauchtAufmerksamkeit' : 'uebersicht.brauchenAufmerksamkeit', { n: probleme })} />
-      <Kennzahl label={t('uebersicht.kennAlarme')} wert={String(offen.length)}
-        unter={kritisch > 0 ? t('uebersicht.alarmeKritisch', { n: kritisch }) : t('uebersicht.alarmeRuhig')} />
-      <Kennzahl label={t('uebersicht.kennContainer')} wert={mitDaten.length > 0 ? `${laufen}/${gesamt}` : t('karte.keineDaten')} unter={t('uebersicht.containerLaufen')} />
-      <Kennzahl label={t('uebersicht.kennNetz')} wert={netz.length > 0 ? `${formatWert('moni_network_receive_bytes', netz.reduce((a, b) => a + b, 0))}/s` : t('karte.keineDaten')} unter={t('uebersicht.kennNetzUnter')} />
-      <Kennzahl label={t('uebersicht.kennAktuell')} wert={aktualisiert > 0 ? vor(sekundenSeit(aktualisiert, jetzt)) : t('karte.keineDaten')} unter={t('uebersicht.kennAktuellUnter', { n: LIVE_MS / 1000 })} />
+    <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4" aria-label={t('overview.metrics')}>
+      <Stat label={t('overview.statServers')} value={String(server.length)}
+        below={problems === 0 ? t('overview.allReachable') : t(problems === 1 ? 'overview.needsAttention' : 'overview.needAttention', { n: problems })} />
+      <Stat label={t('overview.statAlerts')} value={String(isOpen.length)}
+        below={critical > 0 ? t('overview.alertsCritical', { n: critical }) : t('overview.alertsQuiet')} />
+      <Stat label={t('overview.statContainers')} value={withData.length > 0 ? `${run}/${total}` : t('card.noData')} below={t('overview.containersRunning')} />
+      <Stat label={t('overview.statNetwork')} value={net.length > 0 ? `${formatValue('moni_network_receive_bytes', net.reduce((a, b) => a + b, 0))}/s` : t('card.noData')} below={t('overview.statNetworkSub')} />
+      <Stat label={t('overview.statUpdated')} value={updated > 0 ? ago(secondsSince(updated, now)) : t('card.noData')} below={t('overview.statUpdatedSub', { n: LIVE_MS / 1000 })} />
     </dl>
   )
 }

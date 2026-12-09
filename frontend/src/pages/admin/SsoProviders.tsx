@@ -1,105 +1,105 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { schluessel, useOidcKonfig } from '../../api/queries'
+import { queryKeys, useOidcConfig } from '../../api/queries'
 import { api } from '../../api/client'
-import type { OidcAnbieter } from '../../api/types'
+import type { OidcProvider } from '../../api/types'
 import { t } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
-import { fehlertext, Meldung, Rueckfrage } from '../../ui/Messages'
-import { Ladezustand } from '../../ui/Loading'
-import { Leerzustand } from '../../ui/EmptyState'
-import { AnbieterFormular } from './ProviderForm'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
+import { errorText, Message, Confirm } from '../../ui/Messages'
+import { Loading } from '../../ui/Loading'
+import { EmptyState } from '../../ui/EmptyState'
+import { ProviderForm } from './ProviderForm'
 
-const redirectUri = (basis: string, id: string) => `${basis}/api/v1/auth/oidc/callback/${id}`
+const redirectUri = (base: string, id: string) => `${base}/api/v1/auth/oidc/callback/${id}`
 
-function PublicUrl({ wert, onGespeichert }: { wert: string; onGespeichert: () => void }) {
+function PublicUrl({ value, onSaved }: { value: string; onSaved: () => void }) {
   const qc = useQueryClient()
-  const [url, setUrl] = useState(wert)
-  async function senden() {
+  const [url, setUrl] = useState(value)
+  async function send() {
     await api.put('/auth/oidc/public-url', { public_url: url.trim() })
-    await qc.invalidateQueries({ queryKey: schluessel.oidcKonfig })
-    onGespeichert()
+    await qc.invalidateQueries({ queryKey: queryKeys.oidcConfig })
+    onSaved()
   }
   return (
     <section aria-labelledby="public-url-h" className="flex max-w-xl flex-col gap-3">
-      <h2 id="public-url-h" className="m-0 text-[1.0625rem] font-medium">{t('verwaltung.publicUrlTitel')}</h2>
-      <Formular onSubmit={senden} absenden={t('verwaltung.publicUrlSpeichern')}>
-        <Feld label={t('verwaltung.fPublicUrl')} hinweis={t('verwaltung.fPublicUrlHinweis')} value={url} onChange={(e) => setUrl(e.target.value)} required inputMode="url" autoComplete="off" spellCheck={false} />
-      </Formular>
+      <h2 id="public-url-h" className="m-0 text-[1.0625rem] font-medium">{t('admin.publicUrlTitle')}</h2>
+      <Form onSubmit={send} submit={t('admin.savePublicUrl')}>
+        <Field label={t('admin.fPublicUrl')} notice={t('admin.fPublicUrlHint')} value={url} onChange={(e) => setUrl(e.target.value)} required inputMode="url" autoComplete="off" spellCheck={false} />
+      </Form>
     </section>
   )
 }
 
-function Karte({ a, basis, onBearbeiten, onLoeschen, onMeldung }: { a: OidcAnbieter; basis: string | null; onBearbeiten: () => void; onLoeschen: () => void; onMeldung: (text: string) => void }) {
-  const uri = basis ? redirectUri(basis, a.id) : null
-  async function kopieren() {
+function Card({ a, base, onEdit, onDelete, onMessage }: { a: OidcProvider; base: string | null; onEdit: () => void; onDelete: () => void; onMessage: (text: string) => void }) {
+  const uri = base ? redirectUri(base, a.id) : null
+  async function copy() {
     try {
       await navigator.clipboard.writeText(uri ?? '')
-      onMeldung(t('verwaltung.kopiert'))
+      onMessage(t('admin.copied'))
     } catch {
-      onMeldung(t('verwaltung.kopierenFehlt')) // fehlende API oder abgelehnte Berechtigung
+      onMessage(t('admin.copyUnavailable')) // missing API or denied permission
     }
   }
   return (
-    <li className="flex flex-col gap-3 karte px-5 py-4.5">
+    <li className="flex flex-col gap-3 card px-5 py-4.5">
       <h3 className="m-0 text-base font-medium">{a.label}</h3>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-        <dt className="text-muted">{t('verwaltung.fKennung')}</dt><dd className="num m-0">{a.id}</dd>
-        <dt className="text-muted">{t('verwaltung.fIssuer')}</dt><dd className="num m-0 break-all">{a.issuer}</dd>
-        <dt className="text-muted">{t('verwaltung.fClientId')}</dt><dd className="num m-0 break-all">{a.client_id}</dd>
-        <dt className="text-muted">{t('verwaltung.redirectUri')}</dt>
-        <dd className="num m-0 break-all">{uri ?? t('verwaltung.redirectFehlt')}</dd>
+        <dt className="text-muted">{t('admin.fId')}</dt><dd className="num m-0">{a.id}</dd>
+        <dt className="text-muted">{t('admin.fIssuer')}</dt><dd className="num m-0 break-all">{a.issuer}</dd>
+        <dt className="text-muted">{t('admin.fClientId')}</dt><dd className="num m-0 break-all">{a.client_id}</dd>
+        <dt className="text-muted">{t('admin.redirectUri')}</dt>
+        <dd className="num m-0 break-all">{uri ?? t('admin.redirectMissing')}</dd>
       </dl>
       <div className="flex flex-wrap gap-2">
-        {uri && <Knopf onClick={() => void kopieren()}>{t('verwaltung.kopieren')}{' '}<span className="sr-only">{a.label}</span></Knopf>}
-        <Knopf onClick={onBearbeiten}>{t('verwaltung.anbieterBearbeiten')}{' '}<span className="sr-only">{a.label}</span></Knopf>
-        <Knopf onClick={onLoeschen}>{t('verwaltung.loeschen')}{' '}<span className="sr-only">{a.label}</span></Knopf>
+        {uri && <Button onClick={() => void copy()}>{t('admin.copy')}{' '}<span className="sr-only">{a.label}</span></Button>}
+        <Button onClick={onEdit}>{t('admin.editProvider')}{' '}<span className="sr-only">{a.label}</span></Button>
+        <Button onClick={onDelete}>{t('admin.delete')}{' '}<span className="sr-only">{a.label}</span></Button>
       </div>
     </li>
   )
 }
 
-export function Anmeldeanbieter() {
+export function SsoProviders() {
   const qc = useQueryClient()
-  const konfig = useOidcKonfig()
-  const [bearbeite, setBearbeite] = useState<OidcAnbieter | 'neu' | null>(null)
-  const [loesche, setLoesche] = useState<OidcAnbieter | null>(null)
-  const [meldung, setMeldung] = useState('')
-  const basis = konfig.data?.public_url ?? null
+  const config = useOidcConfig()
+  const [editing, setEditing] = useState<OidcProvider | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<OidcProvider | null>(null)
+  const [message, setMessage] = useState('')
+  const base = config.data?.public_url ?? null
 
   return (
     <div className="flex flex-col gap-6">
-      <Meldung text={meldung} />
-      {konfig.isError && <Hinweis art="fehler">{fehlertext(konfig.error)}</Hinweis>}
-      {konfig.isPending && <Ladezustand text={t('verwaltung.laden')} />}
-      {konfig.data && (
+      <Message text={message} />
+      {config.isError && <Notice kind="error">{errorText(config.error)}</Notice>}
+      {config.isPending && <Loading text={t('admin.loading')} />}
+      {config.data && (
         <>
-          <PublicUrl wert={konfig.data.public_url ?? ''} onGespeichert={() => setMeldung(t('verwaltung.publicUrlGespeichert'))} />
+          <PublicUrl value={config.data.public_url ?? ''} onSaved={() => setMessage(t('admin.publicUrlSaved'))} />
           <section aria-labelledby="anbieter-h" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="anbieter-h" className="m-0 text-[1.0625rem] font-medium">{t('verwaltung.anbieterTitel')}</h2>
-              <Knopf art="haupt" onClick={() => { setMeldung(''); setBearbeite('neu') }}>{t('verwaltung.anbieterAnlegen')}</Knopf>
+              <h2 id="anbieter-h" className="m-0 text-[1.0625rem] font-medium">{t('admin.providersTitle')}</h2>
+              <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('admin.createProvider')}</Button>
             </div>
-            {konfig.data.providers.length === 0 && <Leerzustand text={t('verwaltung.anbieterLeer')} />}
+            {config.data.providers.length === 0 && <EmptyState text={t('admin.providersEmpty')} />}
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-4 p-0">
-              {konfig.data.providers.map((a) => (
-                <Karte key={a.id} a={a} basis={basis} onMeldung={setMeldung} onBearbeiten={() => { setMeldung(''); setBearbeite(a) }} onLoeschen={() => { setMeldung(''); setLoesche(a) }} />
+              {config.data.providers.map((a) => (
+                <Card key={a.id} a={a} base={base} onMessage={setMessage} onEdit={() => { setMessage(''); setEditing(a) }} onDelete={() => { setMessage(''); setDeleting(a) }} />
               ))}
             </ul>
           </section>
         </>
       )}
 
-      <Dialog titel={t(bearbeite === 'neu' ? 'verwaltung.anbieterAnlegen' : 'verwaltung.anbieterBearbeitenTitel')} offen={bearbeite !== null} onClose={() => setBearbeite(null)}>
-        {bearbeite && <AnbieterFormular anbieter={bearbeite === 'neu' ? null : bearbeite} onAbbrechen={() => setBearbeite(null)} onFertig={() => { setBearbeite(null); setMeldung(t('verwaltung.gespeichert')) }} />}
+      <Dialog title={t(editing === 'new' ? 'admin.createProvider' : 'admin.editProviderTitle')} isOpen={editing !== null} onClose={() => setEditing(null)}>
+        {editing && <ProviderForm provider={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); setMessage(t('admin.saved')) }} />}
       </Dialog>
-      <Rueckfrage titel={t('verwaltung.anbieterLoeschenTitel')} text={loesche ? t('verwaltung.anbieterLoeschenText', { name: loesche.label }) : ''} aktion={t('verwaltung.loeschen')}
-        offen={loesche !== null} onClose={() => setLoesche(null)}
-        onBestaetigen={async () => { await api.delete(`/auth/oidc/providers/${loesche!.id}`); await qc.invalidateQueries({ queryKey: schluessel.oidcKonfig }); setMeldung(t('verwaltung.anbieterGeloescht')) }} />
+      <Confirm title={t('admin.deleteProviderTitle')} text={deleting ? t('admin.deleteProviderText', { name: deleting.label }) : ''} action={t('admin.delete')}
+        isOpen={deleting !== null} onClose={() => setDeleting(null)}
+        onConfirm={async () => { await api.delete(`/auth/oidc/providers/${deleting!.id}`); await qc.invalidateQueries({ queryKey: queryKeys.oidcConfig }); setMessage(t('admin.providerDeleted')) }} />
     </div>
   )
 }

@@ -1,69 +1,69 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router'
-import { useAlarme, useRegeln, useServer } from '../../api/queries'
-import { useSitzung } from '../../auth/Session'
-import { t, type TextSchluessel } from '../../strings/en'
-import { Hinweis } from '../../ui/Notice'
-import { Ladezustand } from '../../ui/Loading'
-import { Leerzustand } from '../../ui/EmptyState'
-import { Seitenkopf } from '../../ui/PageHeader'
-import { useTitel } from '../../ui/useTitle'
-import { sekundenSeit, useJetzt, vor } from '../../ui/Time'
-import { Zeitraum } from '../../ui/TimeRange'
-import { BEREICHE, type BereichId } from '../server/historyData'
-import { Aufmerksamkeit } from './Attention'
-import { brauchtAufmerksamkeit, sortiere } from './urgency'
-import { Kennzahlleiste } from './MetricsBar'
-import { Servertabelle } from './ServerTable'
+import { useAlerts, useRules, useServer } from '../../api/queries'
+import { useSession } from '../../auth/Session'
+import { t, type StringKey } from '../../strings/en'
+import { Notice } from '../../ui/Notice'
+import { Loading } from '../../ui/Loading'
+import { EmptyState } from '../../ui/EmptyState'
+import { PageHeader } from '../../ui/PageHeader'
+import { useTitle } from '../../ui/useTitle'
+import { secondsSince, useNow, ago } from '../../ui/Time'
+import { TimeRange } from '../../ui/TimeRange'
+import { SECTIONS, type SectionId } from '../server/historyData'
+import { Attention } from './Attention'
+import { brauchtAufmerksamkeit, sortRows } from './urgency'
+import { MetricsBar } from './MetricsBar'
+import { ServerTable } from './ServerTable'
 
-// Recharts steckt nur im Diagramm; es lädt erst bei Bedarf, damit der Hauptteil klein bleibt.
-const Lastdiagramm = lazy(() => import('./LoadChart').then((m) => ({ default: m.Lastdiagramm })))
+// Recharts lives only in the chart; it loads on demand so the main bundle stays small.
+const LoadChart = lazy(() => import('./LoadChart').then((m) => ({ default: m.LoadChart })))
 
-const KOPPELN = 'inline-flex min-h-11.5 items-center rounded-lg bg-accent px-4 font-medium text-on-accent'
-const Koppeln = () => <Link to="/verwaltung/server?koppeln=1" className={KOPPELN}>{t('uebersicht.koppeln')}</Link>
+const PAIR = 'inline-flex min-h-11.5 items-center rounded-lg bg-accent px-4 font-medium text-on-accent'
+const Pair = () => <Link to="/verwaltung/server?koppeln=1" className={PAIR}>{t('overview.pair')}</Link>
 
-export function Uebersicht() {
-  useTitel(t('rahmen.uebersicht'))
-  const { user } = useSitzung()
-  const jetzt = useJetzt()
+export function Overview() {
+  useTitle(t('frame.overview'))
+  const { user } = useSession()
+  const now = useNow()
   const servers = useServer()
-  const alarme = useAlarme()
-  const regeln = useRegeln()
-  const [bereich, setBereich] = useState<BereichId>('24h')
+  const alerts = useAlerts()
+  const rules = useRules()
+  const [range, setRange] = useState<SectionId>('24h')
   const admin = user?.role === 'admin'
-  const liste = servers.data
-  const fehler = servers.isError || alarme.isError
-  const a = alarme.data ?? []
-  const sortiert = liste ? sortiere(liste, a, jetzt) : []
-  const probleme = sortiert.filter((s) => brauchtAufmerksamkeit(s, a))
-  const uebrige = sortiert.filter((s) => !brauchtAufmerksamkeit(s, a))
-  const ms = BEREICHE.find((b) => b.id === bereich)!.ms
+  const list = servers.data
+  const error = servers.isError || alerts.isError
+  const a = alerts.data ?? []
+  const sorted = list ? sortRows(list, a, now) : []
+  const problems = sorted.filter((s) => brauchtAufmerksamkeit(s, a))
+  const others = sorted.filter((s) => !brauchtAufmerksamkeit(s, a))
+  const ms = SECTIONS.find((b) => b.id === range)!.ms
 
   return (
     <>
-      <Seitenkopf
-        titel={t('rahmen.uebersicht')}
-        unter={liste && servers.dataUpdatedAt > 0 && (
-          <p className="m-0 text-muted">{t('uebersicht.kopf', { n: liste.length, vor: vor(sekundenSeit(servers.dataUpdatedAt, jetzt)) })}</p>
+      <PageHeader
+        title={t('frame.overview')}
+        below={list && servers.dataUpdatedAt > 0 && (
+          <p className="m-0 text-muted">{t('overview.header', { n: list.length, ago: ago(secondsSince(servers.dataUpdatedAt, now)) })}</p>
         )}
-        aktionen={<>
-          <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={setBereich}
-            optionen={BEREICHE.map((b) => ({ id: b.id, text: t(`server.z${b.id}` as TextSchluessel) }))} />
-          {admin && <Koppeln />}
+        actions={<>
+          <TimeRange label={t('server.range')} value={range} onChoose={setRange}
+            options={SECTIONS.map((b) => ({ id: b.id, text: t(`server.range${b.id}` as StringKey) }))} />
+          {admin && <Pair />}
         </>}
       />
 
-      {fehler && <Hinweis art="fehler">{t('uebersicht.managerFehler')}</Hinweis>}
-      {servers.isPending && <Ladezustand />}
-      {liste?.length === 0 && <Leerzustand text={t('uebersicht.leer')}>{admin && <Koppeln />}</Leerzustand>}
-      {liste && liste.length > 0 && (
-        <div className={`flex flex-col gap-6 ${fehler ? 'opacity-60' : ''}`}>
-          <Kennzahlleiste server={liste} alarme={a} jetzt={jetzt} aktualisiert={servers.dataUpdatedAt} />
-          <Suspense fallback={<Ladezustand />}>
-            <Lastdiagramm server={sortiert} bereichMs={ms} zeitraumText={t(`server.l${bereich}` as TextSchluessel)} />
+      {error && <Notice kind="error">{t('overview.managerError')}</Notice>}
+      {servers.isPending && <Loading />}
+      {list?.length === 0 && <EmptyState text={t('overview.empty')}>{admin && <Pair />}</EmptyState>}
+      {list && list.length > 0 && (
+        <div className={`flex flex-col gap-6 ${error ? 'opacity-60' : ''}`}>
+          <MetricsBar server={list} alerts={a} now={now} updated={servers.dataUpdatedAt} />
+          <Suspense fallback={<Loading />}>
+            <LoadChart server={sorted} rangeMs={ms} rangeText={t(`server.last${range}` as StringKey)} />
           </Suspense>
-          <Aufmerksamkeit probleme={probleme} uebrige={uebrige} alarme={a} regeln={regeln.data ?? []} jetzt={jetzt} />
-          <Servertabelle server={liste} alarme={a} jetzt={jetzt} bereichMs={ms} />
+          <Attention problems={problems} others={others} alerts={a} rules={rules.data ?? []} now={now} />
+          <ServerTable server={list} alerts={a} now={now} rangeMs={ms} />
         </div>
       )}
     </>

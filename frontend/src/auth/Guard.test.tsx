@@ -4,100 +4,100 @@ import { http, HttpResponse } from 'msw'
 import { Link } from 'react-router'
 import { axe } from 'vitest-axe'
 import { describe, expect, test } from 'vitest'
-import { sitzungAdmin, sitzungBetrachter, sitzungEnroll, sitzungMfa } from '../test/fixtures'
-import { zeigeApp } from '../test/render'
-import { server, sitzungAntwort } from '../test/server'
+import { sessionAdmin, sessionViewer, sessionEnroll, sessionMfa } from '../test/fixtures'
+import { showApp } from '../test/render'
+import { server, sessionResponse } from '../test/server'
 import { t } from '../strings/en'
 
-const ort = () => screen.getByTestId('ort').textContent
+const location = () => screen.getByTestId('location').textContent
 const h1 = (name: string) => screen.findByRole('heading', { level: 1, name })
 
-describe('Routenwächter', () => {
-  test('Stage mfa wird auf /login/zweiter-faktor geleitet, enroll auf /einrichtung/zwei-faktor', async () => {
-    server.use(sitzungAntwort(sitzungMfa))
-    const { unmount } = zeigeApp('/konto')
-    await waitFor(() => expect(ort()).toBe('/login/zweiter-faktor'))
+describe('Route guard', () => {
+  test('stage mfa goes to /login/zweiter-faktor, enroll to /einrichtung/zwei-faktor', async () => {
+    server.use(sessionResponse(sessionMfa))
+    const { unmount } = showApp('/konto')
+    await waitFor(() => expect(location()).toBe('/login/zweiter-faktor'))
     unmount()
-    server.use(sitzungAntwort(sitzungEnroll))
-    zeigeApp('/')
-    await waitFor(() => expect(ort()).toBe('/einrichtung/zwei-faktor'))
+    server.use(sessionResponse(sessionEnroll))
+    showApp('/')
+    await waitFor(() => expect(location()).toBe('/einrichtung/zwei-faktor'))
   })
 
-  test('ohne Sitzung führt eine geschützte Seite zu /login mit Rücksprungziel', async () => {
-    zeigeApp('/alarme/regeln?x=1')
-    await waitFor(() => expect(ort()).toBe('/login?weiter=%2Falarme%2Fregeln%3Fx%3D1'))
+  test('without a session a protected page leads to /login with a return target', async () => {
+    showApp('/alarme/regeln?x=1')
+    await waitFor(() => expect(location()).toBe('/login?weiter=%2Falarme%2Fregeln%3Fx%3D1'))
   })
 
-  test('Tiefenlink ohne Sitzung: /server/3?x=1 wird zum Rücksprungziel', async () => {
-    zeigeApp('/server/3?x=1')
-    await waitFor(() => expect(ort()).toBe('/login?weiter=%2Fserver%2F3%3Fx%3D1'))
+  test('deep link without a session: /server/3?x=1 becomes the return target', async () => {
+    showApp('/server/3?x=1')
+    await waitFor(() => expect(location()).toBe('/login?weiter=%2Fserver%2F3%3Fx%3D1'))
   })
 
-  test('mit Stage full führen Anmeldeseiten zur Übersicht', async () => {
-    server.use(sitzungAntwort(sitzungAdmin))
-    zeigeApp('/login')
-    await waitFor(() => expect(ort()).toBe('/'))
+  test('with stage full the sign-in pages lead to the overview', async () => {
+    server.use(sessionResponse(sessionAdmin))
+    showApp('/login')
+    await waitFor(() => expect(location()).toBe('/'))
   })
 
-  test('Betrachter bekommt auf /verwaltung/benutzer "Keine Berechtigung"', async () => {
-    server.use(sitzungAntwort(sitzungBetrachter))
-    zeigeApp('/verwaltung/benutzer')
+  test('a viewer gets "Permission denied" on /verwaltung/benutzer', async () => {
+    server.use(sessionResponse(sessionViewer))
+    showApp('/verwaltung/benutzer')
     expect(await h1('Permission denied')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1, name: 'Users' })).not.toBeInTheDocument()
   })
 
-  test('Keine Berechtigung setzt document.title', async () => {
-    server.use(sitzungAntwort(sitzungBetrachter))
-    zeigeApp('/verwaltung/benutzer')
-    await h1(t('waechter.keineBerechtigung'))
-    expect(document.title).toBe(`${t('waechter.keineBerechtigung')} – ${t('app.titel')}`)
+  test('Permission denied sets document.title', async () => {
+    server.use(sessionResponse(sessionViewer))
+    showApp('/verwaltung/benutzer')
+    await h1(t('guard.noPermission'))
+    expect(document.title).toBe(`${t('guard.noPermission')} – ${t('app.title')}`)
   })
 
-  test('Admin sieht die Verwaltung', async () => {
-    server.use(sitzungAntwort(sitzungAdmin))
-    zeigeApp('/verwaltung/benutzer')
+  test('an admin sees the administration', async () => {
+    server.use(sessionResponse(sessionAdmin))
+    showApp('/verwaltung/benutzer')
     expect(await h1('Users')).toBeInTheDocument()
   })
 
-  test('jede Route aus D9 hat eine Seite mit H1', async () => {
-    server.use(sitzungAntwort(sitzungAdmin))
-    const pfade = ['/', '/server/1', '/alarme', '/alarme/verlauf', '/alarme/regeln', '/alarme/kanaele', '/verwaltung/server',
+  test('every route from D9 has a page with an H1', async () => {
+    server.use(sessionResponse(sessionAdmin))
+    const paths = ['/', '/server/1', '/alarme', '/alarme/verlauf', '/alarme/regeln', '/alarme/kanaele', '/verwaltung/server',
       '/verwaltung/benutzer', '/verwaltung/tokens', '/verwaltung/audit', '/verwaltung/anmeldung', '/konto']
-    for (const p of pfade) {
-      const { unmount } = zeigeApp(p)
+    for (const p of paths) {
+      const { unmount } = showApp(p)
       expect(await screen.findByRole('heading', { level: 1 })).toHaveAttribute('tabindex', '-1')
-      expect(ort()).toBe(p)
+      expect(location()).toBe(p)
       unmount()
     }
   })
 
-  test('Navigation markiert die aktive Seite und setzt den Fokus auf die H1 (nicht beim ersten Laden)', async () => {
-    server.use(sitzungAntwort(sitzungAdmin))
+  test('navigation marks the active page and moves focus to the H1 (not on the first load)', async () => {
+    server.use(sessionResponse(sessionAdmin))
     const user = userEvent.setup()
-    zeigeApp('/')
+    showApp('/')
     const h1Start = await h1('Overview')
     expect(h1Start).not.toHaveFocus()
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     await user.click(screen.getByRole('link', { name: /^Alerts/ }))
-    const h1Alarme = await h1('Alerts')
-    await waitFor(() => expect(h1Alarme).toHaveFocus())
+    const h1Alerts = await h1('Alerts')
+    await waitFor(() => expect(h1Alerts).toHaveFocus())
     expect(screen.getByRole('link', { name: /^Alerts/ })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
     expect(document.title).toBe('Alerts – Moni')
   })
 
-  test('der Fokus geht auch auf die H1 einer Seite ohne App-Rahmen', async () => {
+  test('focus also moves to the H1 of a page without the app frame', async () => {
     server.use(http.get('/api/v1/setup', () => HttpResponse.json({ required: true })))
-    zeigeApp('/einrichtung', <Link to="/login">Zum Login</Link>)
+    showApp('/einrichtung', <Link to="/login">To the login</Link>)
     await h1('Setup')
-    await userEvent.setup().click(screen.getByRole('link', { name: 'Zum Login' }))
-    // /login leitet bei nötigem Setup zurück; der Fokus liegt danach auf der H1 der Zielseite
+    await userEvent.setup().click(screen.getByRole('link', { name: 'To the login' }))
+    // /login redirects back when setup is needed; focus is then on the H1 of the target page
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Setup' })).toHaveFocus())
   })
 
-  test('Seitenrahmen mit Platzhalter hat keine axe-Verstöße', async () => {
-    server.use(sitzungAntwort(sitzungAdmin))
-    const { container } = zeigeApp('/')
+  test('page frame with placeholder has no axe violations', async () => {
+    server.use(sessionResponse(sessionAdmin))
+    const { container } = showApp('/')
     await h1('Overview')
     expect(await axe(container)).toHaveNoViolations()
   })

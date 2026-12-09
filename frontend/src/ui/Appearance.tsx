@@ -1,53 +1,53 @@
 import { createContext, use, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 
-export type Wahl = 'auto' | 'light' | 'dark'
-const SCHLUESSEL = 'moni.appearance' // einziger Eintrag im localStorage (D5)
-const WAHLEN: readonly Wahl[] = ['auto', 'light', 'dark']
-const HELL = '(prefers-color-scheme: light)'
+export type AppearanceChoice = 'auto' | 'light' | 'dark'
+const KEY = 'moni.appearance' // the only entry in localStorage (D5)
+const CHOICES: readonly AppearanceChoice[] = ['auto', 'light', 'dark']
+const LIGHT = '(prefers-color-scheme: light)'
 
-function lesen(): Wahl {
+function read(): AppearanceChoice {
   try {
-    const w = localStorage.getItem(SCHLUESSEL)
-    return WAHLEN.find((x) => x === w) ?? 'auto'
+    const w = localStorage.getItem(KEY)
+    return CHOICES.find((x) => x === w) ?? 'auto'
   } catch {
     return 'auto'
   }
 }
 
-const Kontext = createContext<{ wahl: Wahl; setzen: (w: Wahl) => void } | null>(null)
+const ContextValue = createContext<{ choice: AppearanceChoice; set: (w: AppearanceChoice) => void } | null>(null)
 
-export function DarstellungProvider({ children }: { children: ReactNode }) {
-  const [wahl, setWahl] = useState<Wahl>(lesen)
-  const [systemHell, setSystemHell] = useState(() => matchMedia(HELL).matches)
+export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const [choice, setChoice] = useState<AppearanceChoice>(read)
+  const [systemLight, setSystemLight] = useState(() => matchMedia(LIGHT).matches)
 
   useLayoutEffect(() => {
-    const mq = matchMedia(HELL)
-    const bei = () => setSystemHell(mq.matches)
-    bei()
-    mq.addEventListener('change', bei)
-    return () => mq.removeEventListener('change', bei)
+    const mq = matchMedia(LIGHT)
+    const onChange = () => setSystemLight(mq.matches)
+    onChange()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  const hell = wahl === 'auto' ? systemHell : wahl === 'light'
+  const light = choice === 'auto' ? systemLight : choice === 'light'
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = hell ? 'light' : 'dark'
-  }, [hell])
+    document.documentElement.dataset.theme = light ? 'light' : 'dark'
+  }, [light])
 
-  const setzen = useCallback((w: Wahl) => {
-    setWahl(w)
+  const set = useCallback((w: AppearanceChoice) => {
+    setChoice(w)
     try {
-      localStorage.setItem(SCHLUESSEL, w)
+      localStorage.setItem(KEY, w)
     } catch {
-      /* Komfortwert, ohne Speicher gilt die Wahl nur bis zum Neuladen */
+      /* convenience value; without storage the choice applies only until reload */
     }
   }, [])
 
-  const wert = useMemo(() => ({ wahl, setzen }), [wahl, setzen])
-  return <Kontext value={wert}>{children}</Kontext>
+  const value = useMemo(() => ({ choice, set }), [choice, set])
+  return <ContextValue value={value}>{children}</ContextValue>
 }
 
-export function useDarstellung() {
-  const k = use(Kontext)
+export function useAppearance() {
+  const k = use(ContextValue)
   if (!k) throw new Error('DarstellungProvider fehlt')
   return k
 }

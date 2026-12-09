@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { formatWert, labelText, METRIKEN } from './metrics'
+import { formatValue, labelText, METRICS } from './metrics'
 
-describe('formatWert', () => {
+describe('formatValue', () => {
   test.each([
     ['moni_host_cpu_usage_percent', 81.5, '81.5 %'],
     ['moni_host_temperature_celsius', 66, '66 °C'],
@@ -20,12 +20,12 @@ describe('formatWert', () => {
     ['moni_host_cpu_usage_percent', null, 'no data'],
     ['moni_host_cpu_usage_percent', NaN, 'no data'],
     ['unknown_metric', 3, '3'],
-  ])('%s %s -> %s', (m, w, text) => { expect(formatWert(m, w)).toBe(text) })
+  ])('%s %s -> %s', (m, w, text) => { expect(formatValue(m, w)).toBe(text) })
 
-  test('bytes_je_s appends /s', () => {
-    METRIKEN['t'] = { name: 't', einheit: 'bytes_je_s' }
-    expect(formatWert('t', 2048)).toBe('2.0 KB/s')
-    delete METRIKEN['t']
+  test('bytes_per_s appends /s', () => {
+    METRICS['t'] = { name: 't', unit: 'bytes_per_s' }
+    expect(formatValue('t', 2048)).toBe('2.0 KB/s')
+    delete METRICS['t']
   })
 })
 

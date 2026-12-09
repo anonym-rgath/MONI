@@ -1,69 +1,69 @@
 import { Link } from 'react-router'
-import type { Alarm, Regel, Server } from '../../api/types'
+import type { Alert, Rule, Server } from '../../api/types'
 import { t } from '../../strings/en'
-import { formatWert, istZustand, labelText, metrikName } from '../../strings/metrics'
-import { dauer, lokal, sekundenSeit } from '../../ui/Time'
-import { offeneAlarme, zustand } from './urgency'
+import { formatValue, isState, labelText, metricName } from '../../strings/metrics'
+import { duration, local, secondsSince } from '../../ui/Time'
+import { openAlerts, state } from './urgency'
 
-export interface Zeile { server: Server; schwere: 'kritisch' | 'warnung'; text: string; seit: number | null }
+export interface Row { server: Server; severity: 'critical' | 'warning'; text: string; since: number | null }
 
-export const stummBis = (s: Server, jetzt: number) => (s.muted_until && Date.parse(s.muted_until) > jetzt ? t('karte.stummBis', { zeit: lokal(Date.parse(s.muted_until), jetzt) }) : null)
+export const mutedUntil = (s: Server, now: number) => (s.muted_until && Date.parse(s.muted_until) > now ? t('card.mutedUntil', { time: local(Date.parse(s.muted_until), now) }) : null)
 
-export function zeile(server: Server, alarme: Alarm[], regeln: Regel[], jetzt: number): Zeile {
-  const z = zustand(server, alarme, jetzt)
-  if (z === 'fehler') {
+export function row(server: Server, alerts: Alert[], rules: Rule[], now: number): Row {
+  const z = state(server, alerts, now)
+  if (z === 'error') {
     const text = server.status === 'error'
-      ? (server.last_error ? t('uebersicht.fehlerMit', { fehler: server.last_error }) : t('uebersicht.fehler'))
-      : (server.failures === 1 ? t('uebersicht.nichtErreichbarAbruf') : server.failures > 1 ? t('uebersicht.nichtErreichbarAbrufe', { n: server.failures }) : t('uebersicht.nichtErreichbar'))
-    return { server, schwere: 'kritisch', text, seit: null }
+      ? (server.last_error ? t('overview.errorWith', { error: server.last_error }) : t('overview.error'))
+      : (server.failures === 1 ? t('overview.unreachablePoll') : server.failures > 1 ? t('overview.unreachablePolls', { n: server.failures }) : t('overview.unreachable'))
+    return { server, severity: 'critical', text, since: null }
   }
-  const offen = offeneAlarme(server.id, alarme)
-  const a = offen[0]!
-  const regel = regeln.find((r) => r.id === a.rule.id)
-  const metric = regel?.metric ?? ''
-  const ort = labelText(a.labels)
-  const schwelle = regel?.[a.severity]
-  // Ja/Nein-Metriken als Zustand ("Container photoprism: gestoppt"), nie als Zahl mit Schwelle.
-  const text = istZustand(metric)
-    ? t('uebersicht.zustandZeile', { wer: ort || metrikName(metric), zustand: formatWert(metric, a.value) }) + t('uebersicht.regelZusatz', { regel: a.rule.name })
-    : t('uebersicht.alarmZeile', {
-        regel: a.rule.name,
-        ort: ort ? t('uebersicht.alarmOrt', { ort }) : '',
-        wert: formatWert(metric, a.value),
-        schwelle: schwelle == null ? '' : t('uebersicht.alarmSchwelle', { schwelle: formatWert(metric, schwelle) }),
+  const isOpen = openAlerts(server.id, alerts)
+  const a = isOpen[0]!
+  const rule = rules.find((r) => r.id === a.rule.id)
+  const metric = rule?.metric ?? ''
+  const location = labelText(a.labels)
+  const threshold = rule?.[a.severity]
+  // Yes/no metrics as a state ("Container photoprism: stopped"), never as a number with a threshold.
+  const text = isState(metric)
+    ? t('overview.stateRow', { who: location || metricName(metric), state: formatValue(metric, a.value) }) + t('overview.ruleSuffix', { rule: a.rule.name })
+    : t('overview.alertRow', {
+        rule: a.rule.name,
+        location: location ? t('overview.alertLocation', { location }) : '',
+        value: formatValue(metric, a.value),
+        threshold: threshold == null ? '' : t('overview.alertThreshold', { threshold: formatValue(metric, threshold) }),
       })
-  return { server, schwere: z === 'kritisch' ? 'kritisch' : 'warnung', text: offen.length > 1 ? `${text} · ${t('uebersicht.weitere', { n: offen.length - 1 })}` : text, seit: a.since ? Date.parse(a.since) : null }
+  return { server, severity: z === 'critical' ? 'critical' : 'warning', text: isOpen.length > 1 ? `${text} · ${t('overview.more', { n: isOpen.length - 1 })}` : text, since: a.since ? Date.parse(a.since) : null }
 }
 
-const BOX = 'karte px-5 py-4.5'
-const FARBE = { kritisch: 'text-crit', warnung: 'text-warn' } as const
+const BOX = 'card px-5 py-4.5'
+const COLOR = { critical: 'text-crit', warning: 'text-warn' } as const
 
-// probleme und uebrige sind schon nach Dringlichkeit sortiert.
-export function Aufmerksamkeit({ probleme, uebrige, alarme, regeln, jetzt }: { probleme: Server[]; uebrige: Server[]; alarme: Alarm[]; regeln: Regel[]; jetzt: number }) {
-  if (probleme.length === 0) return <p role="status" className={`m-0 ${BOX}`}>{t('uebersicht.alleNormal')}</p>
-  const stumm = uebrige.filter((s) => zustand(s, alarme, jetzt) === 'stumm').length
+// problems and others are already sorted by urgency.
+export function Attention({ problems, others, alerts, rules, now }: { problems: Server[]; others: Server[]; alerts: Alert[]; rules: Rule[]; now: number }) {
+  if (problems.length === 0) return <p role="status" className={`m-0 ${BOX}`}>{t('overview.allNormal')}</p>
+  const muted = others.filter((s) => state(s, alerts, now) === 'muted').length
   return (
     <section aria-labelledby="att-h" className={`flex flex-col gap-3 ${BOX}`}>
       <h2 id="att-h" className="m-0 text-[1.0625rem] font-medium">
-        {probleme.length === 1 ? t('uebersicht.attentionEins') : t('uebersicht.attentionMehr', { n: probleme.length })}
+        {problems.length === 1 ? t('overview.attentionOne') : t('overview.attentionMany', { n: problems.length })}
       </h2>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {probleme.map((s) => {
-          const z = zeile(s, alarme, regeln, jetzt)
+        {problems.map((s) => {
+          const z = row(s, alerts, rules, now)
           return (
             <li key={s.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className={`min-w-24 font-medium ${FARBE[z.schwere]}`}>{t(z.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}</span>
+              <span className={`min-w-24 font-medium ${COLOR[z.severity]}`}>{t(z.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}</span>
               <Link to={`/server/${s.id}`} className="font-medium underline underline-offset-3">{s.name}</Link>
               <span>{z.text}</span>
-              {stummBis(s, jetzt) && <span className="text-muted">{stummBis(s, jetzt)}</span>}
-              {z.seit != null && <span className="text-muted">{t('uebersicht.seit', { dauer: dauer(sekundenSeit(z.seit, jetzt)) })}</span>}
+              {mutedUntil(s, now) && <span className="text-muted">{mutedUntil(s, now)}</span>}
+              {z.since != null && <span className="text-muted">{t('overview.since', { duration: duration(secondsSince(z.since, now)) })}</span>}
             </li>
           )
         })}
       </ul>
       <p className="m-0 text-muted">
-        {uebrige.length > 0 && <>{t(stumm > 0 ? 'uebersicht.uebrigeStumm' : 'uebersicht.uebrige', { n: uebrige.length, m: stumm })}{'. '}</>}
-        <Link to="/alarme" className="text-accent underline underline-offset-3">{t('uebersicht.alleAlarme')}</Link>
+        {others.length > 0 && <>{t(muted > 0 ? 'overview.othersMuted' : 'overview.others', { n: others.length, m: muted })}{'. '}</>}
+        <Link to="/alarme" className="text-accent underline underline-offset-3">{t('overview.allAlerts')}</Link>
       </p>
     </section>
   )

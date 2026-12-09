@@ -1,36 +1,36 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { t } from '../strings/en'
-import { Hinweis } from './Notice'
-import { Knopf } from './Button'
-import { fehlertext } from './Messages'
+import { Notice } from './Notice'
+import { Button } from './Button'
+import { errorText } from './Messages'
 
-// Sperrt den Absende-Knopf während der Anfrage, zeigt ApiFehler.detail oben; die Eingaben gehören den Kindern und bleiben stehen.
-export function Formular({ onSubmit, absenden, children }: { onSubmit: () => Promise<void> | void; absenden: string; children: ReactNode }) {
-  const [fehler, setFehler] = useState<string | null>(null)
-  const [laeuft, setLaeuft] = useState(false)
-  const sperre = useRef(false) // schneller als State: fängt auch zwei Absendungen im selben Tick
+// Locks the submit button during the request, shows ApiError.detail at the top; the inputs belong to the children and stay.
+export function Form({ onSubmit, submit, children }: { onSubmit: () => Promise<void> | void; submit: string; children: ReactNode }) {
+  const [error, setError] = useState<string | null>(null)
+  const [running, setRunning] = useState(false)
+  const lock = useRef(false) // faster than state: also catches two submits in the same tick
 
-  async function senden(e: FormEvent) {
+  async function send(e: FormEvent) {
     e.preventDefault()
-    if (sperre.current) return
-    sperre.current = true
-    setLaeuft(true)
-    setFehler(null)
+    if (lock.current) return
+    lock.current = true
+    setRunning(true)
+    setError(null)
     try {
       await onSubmit()
     } catch (err) {
-      setFehler(fehlertext(err))
+      setError(errorText(err))
     } finally {
-      sperre.current = false
-      setLaeuft(false)
+      lock.current = false
+      setRunning(false)
     }
   }
 
   return (
-    <form onSubmit={(e) => void senden(e)} className="flex flex-col gap-4.5">
-      {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+    <form onSubmit={(e) => void send(e)} className="flex flex-col gap-4.5">
+      {error && <Notice kind="error">{error}</Notice>}
       {children}
-      <Knopf art="haupt" type="submit" disabled={laeuft}>{laeuft ? t('formular.wirdGesendet') : absenden}</Knopf>
+      <Button kind="primary" type="submit" disabled={running}>{running ? t('form.sending') : submit}</Button>
     </form>
   )
 }

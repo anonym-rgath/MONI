@@ -1,138 +1,138 @@
 import { Link, Outlet, useLocation, useParams } from 'react-router'
-import { useAlarme, useRegeln, useServerEinzeln, useSnapshot } from '../../api/queries'
-import { ApiFehler } from '../../api/client'
-import { useSitzung } from '../../auth/Session'
-import { t, type TextSchluessel } from '../../strings/en'
-import { Fehlergrenze } from '../../ui/ErrorBoundary'
-import { Hinweis } from '../../ui/Notice'
-import { Ladezustand } from '../../ui/Loading'
-import { Leerzustand } from '../../ui/EmptyState'
-import { fehlertext, Meldung } from '../../ui/Messages'
-import { Seitenkopf, type Reiter } from '../../ui/PageHeader'
-import { Statusmarke } from '../../ui/StatusBadge'
-import { Zeitraum } from '../../ui/TimeRange'
-import { useTitel } from '../../ui/useTitle'
-import { lokal, sekundenSeit, useJetzt, vor } from '../../ui/Time'
+import { useAlerts, useRules, useSingleServer, useSnapshot } from '../../api/queries'
+import { ApiError } from '../../api/client'
+import { useSession } from '../../auth/Session'
+import { t, type StringKey } from '../../strings/en'
+import { ErrorBoundary } from '../../ui/ErrorBoundary'
+import { Notice } from '../../ui/Notice'
+import { Loading } from '../../ui/Loading'
+import { EmptyState } from '../../ui/EmptyState'
+import { errorText, Message } from '../../ui/Messages'
+import { PageHeader, type Tabs } from '../../ui/PageHeader'
+import { StatusBadge } from '../../ui/StatusBadge'
+import { TimeRange } from '../../ui/TimeRange'
+import { useTitle } from '../../ui/useTitle'
+import { local, secondsSince, useNow, ago } from '../../ui/Time'
 import { Suspense, useMemo, useState } from 'react'
-import { stummBis, zeile } from '../overview/Attention'
-import { brauchtAufmerksamkeit, zustand } from '../overview/urgency'
-import { MARKE } from '../overview/marker'
-import { Aktionen } from './Actions'
-import type { ServerKontext } from './Tabs'
-import { BEREICHE, type BereichId } from './historyData'
+import { mutedUntil, row } from '../overview/Attention'
+import { brauchtAufmerksamkeit, state } from '../overview/urgency'
+import { MARKER } from '../overview/marker'
+import { Actions } from './Actions'
+import type { ServerContext } from './Tabs'
+import { SECTIONS, type SectionId } from './historyData'
 
-const FARBE = { kritisch: 'text-crit', warnung: 'text-warn' } as const
+const COLOR = { critical: 'text-crit', warning: 'text-warn' } as const
 
-function Unbekannt() {
-  useTitel(t('server.nichtGefunden'))
+function Unknown() {
+  useTitle(t('server.notFound'))
   return (
     <>
-      <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{t('seiten.server')}</h1>
-      <Leerzustand text={t('server.nichtGefunden')}><Link to="/" className="text-accent underline underline-offset-3">{t('server.zurUebersicht')}</Link></Leerzustand>
+      <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{t('pages.servers')}</h1>
+      <EmptyState text={t('server.notFound')}><Link to="/" className="text-accent underline underline-offset-3">{t('server.backToOverview')}</Link></EmptyState>
     </>
   )
 }
 
-// Ungültige ids (nicht rein numerisch) lösen keine Anfrage aus.
-export function Serverdetail() {
+// Invalid ids (not purely numeric) trigger no request.
+export function ServerDetail() {
   const param = useParams().id ?? ''
-  return /^\d{1,9}$/.test(param) ? <Detail id={Number(param)} /> : <Unbekannt />
+  return /^\d{1,9}$/.test(param) ? <Detail id={Number(param)} /> : <Unknown />
 }
 
 function Detail({ id }: { id: number }) {
-  const { user } = useSitzung()
-  const jetzt = useJetzt()
-  const server = useServerEinzeln(id)
+  const { user } = useSession()
+  const now = useNow()
+  const server = useSingleServer(id)
   const snapshot = useSnapshot(id)
-  const alarme = useAlarme()
-  const regeln = useRegeln()
+  const alerts = useAlerts()
+  const rules = useRules()
   const { pathname } = useLocation()
-  const [bereich, setBereich] = useState<BereichId>('24h')
-  const [meldung, setMeldung] = useState('')
+  const [range, setRange] = useState<SectionId>('24h')
+  const [message, setMessage] = useState('')
   const s = server.data
   const snap = snapshot.data
-  const ms = BEREICHE.find((b) => b.id === bereich)!.ms
-  const kontext = useMemo<ServerKontext>(() => ({ id, snapshot: snap, bereich, bereichMs: ms }), [id, snap, bereich, ms])
-  useTitel(s?.name ?? t('seiten.server'))
+  const ms = SECTIONS.find((b) => b.id === range)!.ms
+  const context = useMemo<ServerContext>(() => ({ id, snapshot: snap, range, rangeMs: ms }), [id, snap, range, ms])
+  useTitle(s?.name ?? t('pages.servers'))
 
-  const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('seiten.server')}</h1>
+  const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('pages.servers')}</h1>
   if (!s) {
-    const fehlt = server.error instanceof ApiFehler && server.error.status === 404
+    const missing = server.error instanceof ApiError && server.error.status === 404
     return (
       <>
         {h1}
-        {server.isPending && <Ladezustand text={t('server.laden')} />}
+        {server.isPending && <Loading text={t('server.loading')} />}
         {server.isError && (
-          <Leerzustand text={fehlt ? t('server.nichtGefunden') : fehlertext(server.error)}>
-            <Link to="/" className="text-accent underline underline-offset-3">{t('server.zurUebersicht')}</Link>
-          </Leerzustand>
+          <EmptyState text={missing ? t('server.notFound') : errorText(server.error)}>
+            <Link to="/" className="text-accent underline underline-offset-3">{t('server.backToOverview')}</Link>
+          </EmptyState>
         )}
       </>
     )
   }
 
-  const a = alarme.data ?? []
-  const z = zustand(s, a, jetzt)
-  const marke = MARKE[z]
-  const problem = s.enabled && brauchtAufmerksamkeit(s, a) ? zeile(s, a, regeln.data ?? [], jetzt) : null
-  const sicherheit = s.is_local ? t('karte.managerLokal')
-    : s.security === 'mtls' ? (s.cert_not_after ? t('server.mtlsBis', { datum: lokal(Date.parse(s.cert_not_after), jetzt) }) : t('server.mtls'))
+  const a = alerts.data ?? []
+  const z = state(s, a, now)
+  const marker = MARKER[z]
+  const problem = s.enabled && brauchtAufmerksamkeit(s, a) ? row(s, a, rules.data ?? [], now) : null
+  const security = s.is_local ? t('card.managerLocal')
+    : s.security === 'mtls' ? (s.cert_not_after ? t('server.mtlsUntil', { date: local(Date.parse(s.cert_not_after), now) }) : t('server.mtls'))
     : s.security === 'token' ? t('server.token') : null
   const meta = [
     s.agent_version ? t('server.agent', { version: s.agent_version }) : null,
-    sicherheit,
+    security,
     s.url,
-    s.last_seen ? t('karte.zuletzt', { vor: vor(sekundenSeit(Date.parse(s.last_seen), jetzt)) }) : t('karte.nieGesehen'),
-    stummBis(s, jetzt),
+    s.last_seen ? t('card.lastSeen', { ago: ago(secondsSince(Date.parse(s.last_seen), now)) }) : t('card.neverSeen'),
+    mutedUntil(s, now),
   ].filter(Boolean).join(' · ')
 
-  const anzahl = snap?.containers?.length ?? 0
-  const reiter: Reiter[] = [
-    { to: `/server/${id}`, text: t('server.ueberblick'), end: true },
-    { to: `/server/${id}/container`, text: t('server.container'), zusatz: anzahl > 0 ? String(anzahl) : undefined },
-    { to: `/server/${id}/dateisysteme`, text: t('server.dateisysteme') },
-    { to: `/server/${id}/netzwerk`, text: t('server.netzwerk') },
-    { to: `/server/${id}/alarme`, text: t('rahmen.alarme') },
+  const count = snap?.containers?.length ?? 0
+  const tab: Tabs[] = [
+    { to: `/server/${id}`, text: t('server.summary'), end: true },
+    { to: `/server/${id}/container`, text: t('server.containers'), addition: count > 0 ? String(count) : undefined },
+    { to: `/server/${id}/dateisysteme`, text: t('server.fileSystems') },
+    { to: `/server/${id}/netzwerk`, text: t('server.network') },
+    { to: `/server/${id}/alarme`, text: t('frame.alerts') },
   ]
 
-  const zeitraumSichtbar = !/\/(dateisysteme|alarme)\/?$/.test(pathname) // dort ohne Wirkung
+  const rangeVisible = !/\/(dateisysteme|alarme)\/?$/.test(pathname) // no effect there
   const admin = user?.role === 'admin'
   return (
     <>
-      <Seitenkopf
-        titel={<span className="flex flex-wrap items-center gap-3">{s.name}<Statusmarke ton={marke.ton}>{t(marke.text)}</Statusmarke></span>}
-        brotkrumen={[{ text: t('rahmen.uebersicht'), to: '/' }, { text: s.name }]}
-        aktionen={(zeitraumSichtbar || admin) && (
+      <PageHeader
+        title={<span className="flex flex-wrap items-center gap-3">{s.name}<StatusBadge tone={marker.tone}>{t(marker.text)}</StatusBadge></span>}
+        breadcrumbs={[{ text: t('frame.overview'), to: '/' }, { text: s.name }]}
+        actions={(rangeVisible || admin) && (
           <>
-            {zeitraumSichtbar && (
-              <Zeitraum label={t('server.zeitraum')} wert={bereich} onWahl={setBereich}
-                optionen={BEREICHE.map((b) => ({ id: b.id, text: t(`server.z${b.id}` as TextSchluessel) }))} />
+            {rangeVisible && (
+              <TimeRange label={t('server.range')} value={range} onChoose={setRange}
+                options={SECTIONS.map((b) => ({ id: b.id, text: t(`server.range${b.id}` as StringKey) }))} />
             )}
-            {admin && <Aktionen server={s} stumm={Boolean(stummBis(s, jetzt))} onMeldung={setMeldung} />}
+            {admin && <Actions server={s} muted={Boolean(mutedUntil(s, now))} onMessage={setMessage} />}
           </>
         )}
-        unter={(
+        below={(
           <>
             <p className="m-0">
-              {problem ? <><span className={`font-medium ${FARBE[problem.schwere]}`}>{t(problem.schwere === 'kritisch' ? 'uebersicht.schwereKritisch' : 'uebersicht.schwereWarnung')}:</span> {problem.text}</>
-                : s.enabled ? t('server.keineProbleme') : t('server.ausgeschaltet')}
+              {problem ? <><span className={`font-medium ${COLOR[problem.severity]}`}>{t(problem.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}:</span> {problem.text}</>
+                : s.enabled ? t('server.noProblems') : t('server.disabledNotPolled')}
             </p>
             <p className="m-0 text-sm text-muted">{meta}</p>
           </>
         )}
-        reiter={reiter}
-        reiterLabel={t('server.reiterLabel')}
+        tab={tab}
+        tabLabel={t('server.tabsLabel')}
       />
-      <Meldung text={meldung} />
-      {server.isError && <Hinweis art="fehler">{t('uebersicht.managerFehler')}</Hinweis>}{/* alte Daten bleiben stehen, wie in der Übersicht */}
-      {s.last_error && !problem?.text.includes(s.last_error) && <Hinweis art="fehler">{s.last_error}</Hinweis>}{/* steht der Fehler schon in der Problemzeile, nicht doppelt */}
+      <Message text={message} />
+      {server.isError && <Notice kind="error">{t('overview.managerError')}</Notice>}{/* old data stays, as in the overview */}
+      {s.last_error && !problem?.text.includes(s.last_error) && <Notice kind="error">{s.last_error}</Notice>}{/* if the error is already in the problem line, do not repeat it */}
       {s.last_error && s.security === 'mtls' && (
-        <Hinweis>{t('server.pairVor')}<code className="num">{t('server.pairBefehl')}</code>{t('server.pairNach')}</Hinweis>
+        <Notice>{t('server.pairBefore')}<code className="num">{t('server.pairCommand')}</code>{t('server.pairAfter')}</Notice>
       )}
-      {/* ein werfender Reiter lässt Kopf und Reiter stehen; der Reiterwechsel setzt die Grenze zurück */}
-      <Fehlergrenze key={pathname}>
-        <Suspense fallback={<Ladezustand text={t('server.laden')} />}><Outlet context={kontext} /></Suspense>
-      </Fehlergrenze>
+      {/* a throwing tab leaves header and tabs in place; a tab change resets the boundary */}
+      <ErrorBoundary key={pathname}>
+        <Suspense fallback={<Loading text={t('server.loading')} />}><Outlet context={context} /></Suspense>
+      </ErrorBoundary>
     </>
   )
 }

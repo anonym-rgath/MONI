@@ -1,88 +1,88 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { schluessel } from '../../api/queries'
-import { ApiFehler, api } from '../../api/client'
+import { queryKeys } from '../../api/queries'
+import { ApiError, api } from '../../api/client'
 import { t } from '../../strings/en'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { Hinweis } from '../../ui/Notice'
-import { KlartextWarnung } from '../../ui/PlainTextWarning'
-import { Knopf } from '../../ui/Button'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Notice } from '../../ui/Notice'
+import { PlainTextWarning } from '../../ui/PlainTextWarning'
+import { Button } from '../../ui/Button'
 
 
-interface Zeile { id: number; name: string; wert: string }
+interface Row { id: number; name: string; value: string }
 
-// Inhalt des Koppeln-Dialogs. Zwei Wege: Kopplungscode (empfohlen, mTLS) oder Token mit URL (ohne mTLS).
-export function Koppeln({ onFertig, onAbbrechen }: { onFertig: () => void; onAbbrechen: () => void }) {
+// Content of the pairing dialog. Two ways: pairing code (recommended, mTLS) or token with URL (without mTLS).
+export function Pair({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const qc = useQueryClient()
-  const [art, setArt] = useState<'code' | 'token'>('code')
+  const [kind, setKind] = useState<'code' | 'token'>('code')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [url, setUrl] = useState('')
   const [token, setToken] = useState('')
-  const [klartext, setKlartext] = useState(false)
-  const [header, setHeader] = useState<Zeile[]>([])
-  const [naechste, setNaechste] = useState(1)
-  const [codeFehler, setCodeFehler] = useState<string | undefined>()
-  const codeFeld = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (codeFehler) codeFeld.current?.focus() }, [codeFehler]) // Fehler am Feld wahrnehmbar machen
-  const koppeln = useMutation({ mutationFn: (body: object) => api.post('/servers', body), gcTime: 0 }) // Token und Code gehören nicht in den Cache (D5)
+  const [plainText, setPlainText] = useState(false)
+  const [header, setHeader] = useState<Row[]>([])
+  const [next, setNext] = useState(1)
+  const [codeError, setCodeError] = useState<string | undefined>()
+  const codeField = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (codeError) codeField.current?.focus() }, [codeError]) // make the field error perceivable
+  const pair = useMutation({ mutationFn: (body: object) => api.post('/servers', body), gcTime: 0 }) // token and code do not belong in the cache (D5)
 
-  async function senden() {
-    setCodeFehler(undefined)
-    const body = art === 'code'
+  async function send() {
+    setCodeError(undefined)
+    const body = kind === 'code'
       ? { name: name.trim(), pairing_code: code.trim(), ...(url.trim() && { url: url.trim() }) }
-      : { name: name.trim(), url: url.trim(), token, ...(header.some((h) => h.name.trim()) && { headers: Object.fromEntries(header.filter((h) => h.name.trim()).map((h) => [h.name.trim(), h.wert])) }) }
+      : { name: name.trim(), url: url.trim(), token, ...(header.some((h) => h.name.trim()) && { headers: Object.fromEntries(header.filter((h) => h.name.trim()).map((h) => [h.name.trim(), h.value])) }) }
     try {
-      await koppeln.mutateAsync(body)
+      await pair.mutateAsync(body)
     } catch (e) {
-      if (art === 'code' && e instanceof ApiFehler && e.code === 'pairing_token_invalid') { setCodeFehler(e.detail); return } // D8: Fehler am Feld, keine Abmeldung
+      if (kind === 'code' && e instanceof ApiError && e.code === 'pairing_token_invalid') { setCodeError(e.detail); return } // D8: error at the field, no sign-out
       throw e
     }
-    await qc.invalidateQueries({ queryKey: schluessel.server, exact: true })
-    onFertig()
+    await qc.invalidateQueries({ queryKey: queryKeys.server, exact: true })
+    onDone()
   }
-  const aendern = (id: number, feld: 'name' | 'wert', v: string) => setHeader((h) => h.map((z) => (z.id === id ? { ...z, [feld]: v } : z)))
+  const change = (id: number, field: 'name' | 'value', v: string) => setHeader((h) => h.map((z) => (z.id === id ? { ...z, [field]: v } : z)))
 
   return (
     <>
-      <Formular onSubmit={senden} absenden={t('verwaltung.koppeln')}>
+      <Form onSubmit={send} submit={t('admin.pair')}>
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="mb-1 p-0 text-sm font-medium">{t('verwaltung.koppelnArt')}</legend>
+          <legend className="mb-1 p-0 text-sm font-medium">{t('admin.pairMethod')}</legend>
           {(['code', 'token'] as const).map((a) => (
             <label key={a} className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input type="radio" name="koppelart" checked={art === a} onChange={() => { setArt(a); setCodeFehler(undefined) }} className="size-5 accent-[var(--accent)]" />
-              {t(a === 'code' ? 'verwaltung.koppelnCode' : 'verwaltung.koppelnToken')}
+              <input type="radio" name="koppelart" checked={kind === a} onChange={() => { setKind(a); setCodeError(undefined) }} className="size-5 accent-[var(--accent)]" />
+              {t(a === 'code' ? 'admin.pairWithCode' : 'admin.pairWithToken')}
             </label>
           ))}
         </fieldset>
-        <Feld label={t('verwaltung.fName')} value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" />
-        {art === 'code' ? (
+        <Field label={t('admin.fName')} value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" />
+        {kind === 'code' ? (
           <>
-            <Feld label={t('verwaltung.fCode')} hinweis={t('verwaltung.fCodeHinweis')} fehler={codeFehler} ref={codeFeld} value={code} onChange={(e) => setCode(e.target.value)} required autoComplete="off" spellCheck={false} />
-            <Feld label={t('verwaltung.fUrlOptional')} hinweis={t('verwaltung.fUrlOptionalHinweis')} value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} />
+            <Field label={t('admin.fCode')} notice={t('admin.fCodeHint')} error={codeError} ref={codeField} value={code} onChange={(e) => setCode(e.target.value)} required autoComplete="off" spellCheck={false} />
+            <Field label={t('admin.fUrlOptional')} notice={t('admin.fUrlOptionalHint')} value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} />
           </>
         ) : (
           <>
-            <Hinweis>{t('verwaltung.proxyWarnung')}</Hinweis>
-            <Feld label={t('verwaltung.fUrl')} value={url} onChange={(e) => setUrl(e.target.value)} required inputMode="url" autoComplete="off" spellCheck={false} />
-            <KlartextWarnung url={url} text="formular.klartextAgent" bestaetigt={klartext} onChange={setKlartext} />
-            <Feld label={t('verwaltung.fToken')} type="password" value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="off" />
+            <Notice>{t('admin.proxyWarning')}</Notice>
+            <Field label={t('admin.fUrl')} value={url} onChange={(e) => setUrl(e.target.value)} required inputMode="url" autoComplete="off" spellCheck={false} />
+            <PlainTextWarning url={url} text="form.plainTextAgent" confirmed={plainText} onChange={setPlainText} />
+            <Field label={t('admin.fToken')} type="password" value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="off" />
             <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-              <legend className="mb-1 p-0 text-sm font-medium">{t('verwaltung.headerTitel')}</legend>
+              <legend className="mb-1 p-0 text-sm font-medium">{t('admin.headerTitle')}</legend>
               {header.map((h, i) => (
                 <div key={h.id} className="flex flex-wrap items-end gap-2">
-                  <Feld label={t('verwaltung.headerName', { n: i + 1 })} value={h.name} onChange={(e) => aendern(h.id, 'name', e.target.value)} autoComplete="off" spellCheck={false} />
-                  <Feld label={t('verwaltung.headerWert', { n: i + 1 })} type="password" value={h.wert} onChange={(e) => aendern(h.id, 'wert', e.target.value)} autoComplete="off" />
-                  <Knopf onClick={() => setHeader((r) => r.filter((z) => z.id !== h.id))}>{t('verwaltung.headerWeg', { n: i + 1 })}</Knopf>
+                  <Field label={t('admin.headerName', { n: i + 1 })} value={h.name} onChange={(e) => change(h.id, 'name', e.target.value)} autoComplete="off" spellCheck={false} />
+                  <Field label={t('admin.headerValue', { n: i + 1 })} type="password" value={h.value} onChange={(e) => change(h.id, 'value', e.target.value)} autoComplete="off" />
+                  <Button onClick={() => setHeader((r) => r.filter((z) => z.id !== h.id))}>{t('admin.headerRemove', { n: i + 1 })}</Button>
                 </div>
               ))}
-              <div><Knopf onClick={() => { setHeader((r) => [...r, { id: naechste, name: '', wert: '' }]); setNaechste(naechste + 1) }}>{t('verwaltung.headerPlus')}</Knopf></div>
+              <div><Button onClick={() => { setHeader((r) => [...r, { id: next, name: '', value: '' }]); setNext(next + 1) }}>{t('admin.headerAdd')}</Button></div>
             </fieldset>
           </>
         )}
-      </Formular>
-      <Knopf onClick={onAbbrechen}>{t('verwaltung.abbrechen')}</Knopf>
+      </Form>
+      <Button onClick={onCancel}>{t('admin.cancel')}</Button>
     </>
   )
 }

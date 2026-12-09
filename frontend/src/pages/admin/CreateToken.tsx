@@ -2,48 +2,48 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../../api/client'
 import { t } from '../../strings/en'
-import { Einmalwerte } from '../../ui/OneTimeValues'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { Knopf } from '../../ui/Button'
-import { Auswahl } from '../alerts/fields'
+import { OneTimeValues } from '../../ui/OneTimeValues'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Button } from '../../ui/Button'
+import { Selection } from '../alerts/fields'
 
-// Formular für API-Token (mit Bereich) und Agent-Token (ohne). Das Klartext-Token lebt nur im Zustand dieser Komponente (D5):
-// gcTime 0, kein setQueryData; die Liste wird nur ungültig gemacht. Beim Schließen verschwindet die Komponente samt Wert.
-// onAngezeigt: ab jetzt ist ein Einmalwert sichtbar; der Dialog sperrt sich, bis onFertig (nach der Bestätigung) kommt.
-// standardTage (nur API-Token, N7): vorbelegter Ablauf; wer das Feld leert, sendet ausdrücklich null = „nie“.
-export function TokenErstellen({ pfad, mitBereich, standardTage = '', titelNeu, onErstellt, onAngezeigt, onFertig, onAbbrechen }:
-  { pfad: string; mitBereich: boolean; standardTage?: string; titelNeu: string; onErstellt: () => Promise<unknown>; onAngezeigt: () => void; onFertig: () => void; onAbbrechen: () => void }) {
+// Form for API tokens (with scope) and agent tokens (without). The plain-text token lives only in this component's state (D5):
+// gcTime 0, no setQueryData; the list is only invalidated. On close the component disappears together with the value.
+// onShown: from now on a one-time value is visible; the dialog locks until onDone (after confirmation) arrives.
+// defaultDays (API tokens only, N7): preset expiry; clearing the field explicitly sends null = "never".
+export function CreateToken({ path, withSection, defaultDays = '', titleNew, onCreated, onShown, onDone, onCancel }:
+  { path: string; withSection: boolean; defaultDays?: string; titleNew: string; onCreated: () => Promise<unknown>; onShown: () => void; onDone: () => void; onCancel: () => void }) {
   const [name, setName] = useState('')
-  const [bereich, setBereich] = useState('read')
-  const [tage, setTage] = useState(standardTage)
-  const [wert, setWert] = useState<string | null>(null)
-  const erstellen = useMutation({ mutationFn: (body: object) => api.post<{ token: string }>(pfad, body), gcTime: 0 })
+  const [range, setRange] = useState('read')
+  const [days, setDays] = useState(defaultDays)
+  const [value, setValue] = useState<string | null>(null)
+  const create = useMutation({ mutationFn: (body: object) => api.post<{ token: string }>(path, body), gcTime: 0 })
 
-  async function senden() {
-    const res = await erstellen.mutateAsync({ name: name.trim(), ...(mitBereich && { scope: bereich }), ...(tage ? { expires_days: Number(tage) } : standardTage && { expires_days: null }) })
-    setWert(res.token)
-    onAngezeigt()
-    await onErstellt()
+  async function send() {
+    const res = await create.mutateAsync({ name: name.trim(), ...(withSection && { scope: range }), ...(days ? { expires_days: Number(days) } : defaultDays && { expires_days: null }) })
+    setValue(res.token)
+    onShown()
+    await onCreated()
   }
 
-  if (wert !== null) {
-    return <Einmalwerte titel={titelNeu} werte={[wert]} onFertig={onFertig} bestaetigung={t('verwaltung.tokenBestaetigung')} dateiname={t('verwaltung.tokenDatei')} />
+  if (value !== null) {
+    return <OneTimeValues title={titleNew} values={[value]} onDone={onDone} confirmation={t('admin.tokenConfirmation')} filename={t('admin.tokenFile')} />
   }
   return (
     <>
-    <Formular onSubmit={senden} absenden={t('verwaltung.tokenErstellen')}>
-      <Feld label={t('verwaltung.fName')} value={name} onChange={(e) => setName(e.target.value)} required maxLength={64} autoComplete="off" />
-      {mitBereich && (
-        <Auswahl label={t('verwaltung.fBereich')} value={bereich} onChange={(e) => setBereich(e.target.value)}>
-          <option value="read">{t('verwaltung.bereichLesen')}</option>
-          <option value="admin">{t('verwaltung.bereichAdmin')}</option>
-        </Auswahl>
+    <Form onSubmit={send} submit={t('admin.createToken')}>
+      <Field label={t('admin.fName')} value={name} onChange={(e) => setName(e.target.value)} required maxLength={64} autoComplete="off" />
+      {withSection && (
+        <Selection label={t('admin.fScope')} value={range} onChange={(e) => setRange(e.target.value)}>
+          <option value="read">{t('admin.scopeRead')}</option>
+          <option value="admin">{t('admin.scopeAdmin')}</option>
+        </Selection>
       )}
-      <Feld label={t(standardTage ? 'verwaltung.fAblaufApi' : 'verwaltung.fAblauf')} hinweis={t(standardTage ? 'verwaltung.fAblaufApiHinweis' : 'verwaltung.fAblaufHinweis')} type="number" min={1} max={3650} value={tage} onChange={(e) => setTage(e.target.value)} />
-      <p className="m-0 text-sm text-muted">{t('verwaltung.tokenHinweis')}</p>
-    </Formular>
-    <Knopf onClick={onAbbrechen}>{t('verwaltung.abbrechen')}</Knopf>
+      <Field label={t(defaultDays ? 'admin.fExpiresApi' : 'admin.fExpires')} notice={t(defaultDays ? 'admin.fExpiresApiHint' : 'admin.fExpiresHint')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} />
+      <p className="m-0 text-sm text-muted">{t('admin.tokenHint')}</p>
+    </Form>
+    <Button onClick={onCancel}>{t('admin.cancel')}</Button>
     </>
   )
 }

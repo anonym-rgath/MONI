@@ -1,22 +1,22 @@
-import type { Regel } from '../../api/types'
-import { t, type TextSchluessel } from '../../strings/en'
-import { formatWert, istZustand, labelName, metrikName } from '../../strings/metrics'
-import { dauer } from '../../ui/Time'
+import type { Rule } from '../../api/types'
+import { t, type StringKey } from '../../strings/en'
+import { formatValue, isState, labelName, metricName } from '../../strings/metrics'
+import { duration } from '../../ui/Time'
 
-const VERGLEICH: Record<Regel['op'], TextSchluessel> = {
-  '>': 'alarme.vergleichGroesser', '>=': 'alarme.vergleichGroesserGleich', '<': 'alarme.vergleichKleiner', '<=': 'alarme.vergleichKleinerGleich',
+const COMPARISON: Record<Rule['op'], StringKey> = {
+  '>': 'alerts.compareGreater', '>=': 'alerts.compareGreaterEqual', '<': 'alerts.compareLess', '<=': 'alerts.compareLessEqual',
 }
 
-// "Löst aus, wenn …": Klartext aus Metrik, Funktion und Vergleich. Ja/Nein-Metriken als Zustand, nie als Zahl mit Schwelle (P6-R8).
-export function bedingung(r: Regel): string {
-  const was = metrikName(r.metric)
-  if (istZustand(r.metric)) return t('alarme.bedingungZustand', { was, zustand: formatWert(r.metric, 0) })
+// "Fires when …": plain text from metric, function and comparison. Yes/no metrics as a state, never as a number with a threshold (P6-R8).
+export function condition(r: Rule): string {
+  const what = metricName(r.metric)
+  if (isState(r.metric)) return t('alerts.conditionState', { what, state: formatValue(r.metric, 0) })
   const text = r.func === 'increase' && r.window_seconds
-    ? t('alarme.bedingungZunahme', { was, fenster: dauer(r.window_seconds), vergleich: t(VERGLEICH[r.op]) })
-    : t('alarme.bedingungWert', { was, vergleich: t(VERGLEICH[r.op]) })
-  const je = r.key_labels.map(labelName).join(', ')
-  return je ? t('alarme.bedingungJe', { text, labels: je }) : text
+    ? t('alerts.conditionIncrease', { what, timeWindow: duration(r.window_seconds), comparison: t(COMPARISON[r.op]) })
+    : t('alerts.conditionValue', { what, comparison: t(COMPARISON[r.op]) })
+  const per = r.key_labels.map(labelName).join(', ')
+  return per ? t('alerts.conditionPer', { text, labels: per }) : text
 }
 
-export const schwelleText = (r: Regel, wert: number | null) =>
-  wert == null ? '–' : istZustand(r.metric) ? t('alarme.beiEintritt') : formatWert(r.metric, wert)
+export const thresholdText = (r: Rule, value: number | null) =>
+  value == null ? '–' : isState(r.metric) ? t('alerts.onEntry') : formatValue(r.metric, value)

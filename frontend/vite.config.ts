@@ -9,10 +9,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     sourcemap: false,
-    assetsInlineLimit: 0, // die CSP (font-src 'self') erlaubt keine data:-Schriften
+    assetsInlineLimit: 0, // the CSP (font-src 'self') allows no data: fonts
   },
   server: {
-    // nur Dev: der Manager läuft per HTTPS mit selbst signiertem Zertifikat
+    // dev only: the manager runs over HTTPS with a self-signed certificate
     proxy: { '/api': { target: 'https://localhost:8443', secure: false } },
   },
   test: {

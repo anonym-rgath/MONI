@@ -1,31 +1,31 @@
 import { useQueries } from '@tanstack/react-query'
 import { AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { useRegeln, verlaufOptionen } from '../../api/queries'
-import type { Regel } from '../../api/types'
+import { useRules, historyOptions } from '../../api/queries'
+import type { Rule } from '../../api/types'
 import { t } from '../../strings/en'
 import { labelText } from '../../strings/metrics'
-import { Hinweis } from '../../ui/Notice'
-import { fehlertext } from '../../ui/Messages'
-import { ACHSE, FARBEN, Flaechen, InfoBox, muster } from './chartParts'
-import { type Linie, mittel, punkteDerSerie, rateDerSerie, spitze, zeitFormat, zusammenfuehren } from './historyData'
+import { Notice } from '../../ui/Notice'
+import { errorText } from '../../ui/Messages'
+import { AXIS, COLORS, Areas, InfoBox, pattern } from './chartParts'
+import { type Line, medium, seriesPoints, seriesRate, peak, timeFormat, merge } from './historyData'
 
-export interface Reihe {
+export interface ChartSeries {
   metric: string
-  label?: string // "key:value" wie in der API
+  label?: string // "key:value" as in the API
   name: string
-  zaehler?: boolean // kumulativ: im Diagramm als Rate je Sekunde
-  format: (wert: number) => string
+  counter?: boolean // cumulative: drawn in the chart as a rate per second
+  format: (value: number) => string
 }
 
-const HOEHE = 220
+const HEIGHT = 220
 
-// Eigene Legende statt der von Recharts: Farbe und Strichmuster wie die Linie, nicht nur Farbe (D11).
-function Legende({ namen }: { namen: string[] }) {
+// Own legend instead of Recharts': color and dash pattern like the line, not only color (D11).
+function Legend({ names }: { names: string[] }) {
   return (
     <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-muted">
-      {namen.map((n, i) => (
+      {names.map((n, i) => (
         <li key={i} className="flex items-center gap-2">
-          <svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke={FARBEN[i % FARBEN.length]} strokeWidth="2" strokeDasharray={muster(i)} /></svg>
+          <svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke={COLORS[i % COLORS.length]} strokeWidth="2" strokeDasharray={pattern(i)} /></svg>
           {n}
         </li>
       ))}
@@ -33,79 +33,79 @@ function Legende({ namen }: { namen: string[] }) {
   )
 }
 
-// Schwelle aus der aktiven Regel (nur func "value", obere Schwelle), die für diesen Server und diese Reihe gilt:
-// label_filter muss zu den Labels der Reihe passen. Server-Regel vor globaler; Warnung vor kritisch.
-function schwelle(regeln: Regel[] | undefined, metric: string, serverId: number, labels: Record<string, string>): { wert: number; art: 'server.schwelleWarn' | 'server.schwelleKrit' } | null {
-  const passend = (regeln ?? []).filter((r) => r.enabled && r.func === 'value' && r.metric === metric && (r.server_id === null || r.server_id === serverId)
+// Threshold from the active rule (only func "value", upper threshold) that applies to this server and this series:
+// label_filter must match the labels of the series. Server rule before global; warning before critical.
+function threshold(rules: Rule[] | undefined, metric: string, serverId: number, labels: Record<string, string>): { value: number; kind: 'server.thresholdWarning' | 'server.thresholdCritical' } | null {
+  const matching = (rules ?? []).filter((r) => r.enabled && r.func === 'value' && r.metric === metric && (r.server_id === null || r.server_id === serverId)
     && (r.op === '>' || r.op === '>=') && Object.entries(r.label_filter).every(([k, v]) => labels[k] === v))
-  const r = passend.find((x) => x.server_id === serverId) ?? passend[0]
+  const r = matching.find((x) => x.server_id === serverId) ?? matching[0]
   if (!r) return null
-  if (r.warning !== null) return { wert: r.warning, art: 'server.schwelleWarn' }
-  return r.critical !== null ? { wert: r.critical, art: 'server.schwelleKrit' } : null
+  if (r.warning !== null) return { value: r.warning, kind: 'server.thresholdWarning' }
+  return r.critical !== null ? { value: r.critical, kind: 'server.thresholdCritical' } : null
 }
 
 const parseLabel = (l: string | undefined): Record<string, string> => { const [k, ...v] = (l ?? '').split(':'); return k ? { [k]: v.join(':') } : {} }
 
-// optional: ohne Daten im Zeitraum entfällt das Diagramm ganz (z. B. Temperatur ohne Sensor) statt einer leeren Kachel
-export function Diagramm({ serverId, titel, reihen, bereichMs, optional = false }: { serverId: number; titel: string; reihen: Reihe[]; bereichMs: number; optional?: boolean }) {
-  const regeln = useRegeln()
-  const abfragen = useQueries({ queries: reihen.map((r) => verlaufOptionen(serverId, r.metric, r.label, bereichMs)) })
-  const fehler = abfragen.find((q) => q.error)?.error
-  const laedt = abfragen.some((q) => q.isPending) && !fehler
+// optional: without data in the time range the chart is left out entirely (e.g. temperature without a sensor) instead of an empty tile
+export function Chart({ serverId, title, series, rangeMs, optional = false }: { serverId: number; title: string; series: ChartSeries[]; rangeMs: number; optional?: boolean }) {
+  const rules = useRules()
+  const fetches = useQueries({ queries: series.map((r) => historyOptions(serverId, r.metric, r.label, rangeMs)) })
+  const error = fetches.find((q) => q.error)?.error
+  const loading = fetches.some((q) => q.isPending) && !error
 
-  const linien: (Linie & { format: Reihe['format']; labels: Record<string, string> })[] = abfragen.flatMap((q, i) => {
-    const r = reihen[i]!
-    const serien = q.data?.series ?? []
-    return serien.map((s) => {
-      const punkte = punkteDerSerie(s.points)
-      return { name: serien.length > 1 ? (s.labels.zone ?? labelText(s.labels)) : r.name, punkte: r.zaehler ? rateDerSerie(punkte) : punkte, format: r.format, labels: { ...parseLabel(r.label), ...s.labels } }
+  const lines: (Line & { format: ChartSeries['format']; labels: Record<string, string> })[] = fetches.flatMap((q, i) => {
+    const r = series[i]!
+    const seriesList = q.data?.series ?? []
+    return seriesList.map((s) => {
+      const points = seriesPoints(s.points)
+      return { name: seriesList.length > 1 ? (s.labels.zone ?? labelText(s.labels)) : r.name, points: r.counter ? seriesRate(points) : points, format: r.format, labels: { ...parseLabel(r.label), ...s.labels } }
     })
-  }).filter((l) => l.punkte.length > 0)
-  const regel = linien[0] ? schwelle(regeln.data, reihen[0]!.metric, serverId, linien[0].labels) : null
-  const grenze = regel?.wert ?? null
-  const fmt = reihen[0]!.format
+  }).filter((l) => l.points.length > 0)
+  const rule = lines[0] ? threshold(rules.data, series[0]!.metric, serverId, lines[0].labels) : null
+  const bound = rule?.value ?? null
+  const fmt = series[0]!.format
 
-  const benannt = reihen.length > 1 || linien.length > 1
-  const teile = linien.map((l) => t(benannt ? 'server.dsName' : 'server.ds', { name: l.name, avg: l.format(mittel(l.punkte)), max: l.format(spitze(l.punkte)) }))
-  if (grenze !== null && linien.length > 0) {
-    teile.push(t(Math.max(...linien.map((l) => spitze(l.punkte))) >= grenze ? 'server.schwelleUeber' : 'server.schwelleUnter', { art: t(regel!.art), wert: fmt(grenze) }))
+  const named = series.length > 1 || lines.length > 1
+  const parts = lines.map((l) => t(named ? 'server.avgPeakNamed' : 'server.avgPeak', { name: l.name, avg: l.format(medium(l.points)), max: l.format(peak(l.points)) }))
+  if (bound !== null && lines.length > 0) {
+    parts.push(t(Math.max(...lines.map((l) => peak(l.points))) >= bound ? 'server.thresholdExceeded' : 'server.thresholdNotReached', { kind: t(rule!.kind), value: fmt(bound) }))
   }
-  const zusammenfassung = teile.join('; ')
-  const daten = zusammenfuehren(linien)
-  const zeit = zeitFormat(bereichMs, daten)
-  const letzter = linien[0]?.punkte.at(-1)
-  if (optional && !laedt && !fehler && linien.length === 0) return null
+  const overviewSummary = parts.join('; ')
+  const data = merge(lines)
+  const time = timeFormat(rangeMs, data)
+  const latest = lines[0]?.points.at(-1)
+  if (optional && !loading && !error && lines.length === 0) return null
 
   return (
-    <figure className="m-0 flex min-w-0 flex-col gap-3 karte p-4">
+    <figure className="m-0 flex min-w-0 flex-col gap-3 card p-4">
       <figcaption className="flex flex-col gap-1">
-        <h3 className="m-0 text-sm font-medium text-muted">{titel}</h3>
-        {fehler && <Hinweis art="fehler">{fehlertext(fehler)}</Hinweis>}
-        {laedt && <p className="m-0 text-sm text-muted">{t('server.verlaufLaedt')}</p>}
-        {!laedt && (zusammenfassung || !fehler) && (
+        <h3 className="m-0 text-sm font-medium text-muted">{title}</h3>
+        {error && <Notice kind="error">{errorText(error)}</Notice>}
+        {loading && <p className="m-0 text-sm text-muted">{t('server.historyLoading')}</p>}
+        {!loading && (overviewSummary || !error) && (
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            {letzter && <p className="num m-0 text-[28px] leading-tight font-medium">{benannt && <span className="mr-2 text-sm font-normal text-muted">{linien[0]!.name}</span>}{linien[0]!.format(letzter.avg)}</p>}
-            <p className="num m-0 text-sm text-muted">{zusammenfassung || t('server.keineVerlaufsdaten')}</p>
+            {latest && <p className="num m-0 text-[28px] leading-tight font-medium">{named && <span className="mr-2 text-sm font-normal text-muted">{lines[0]!.name}</span>}{lines[0]!.format(latest.avg)}</p>}
+            <p className="num m-0 text-sm text-muted">{overviewSummary || t('server.noHistoryData')}</p>
           </div>
         )}
       </figcaption>
-      {linien.length > 0 && (
-        <div role="img" aria-label={`${titel}. ${zusammenfassung}`}>
-          <ResponsiveContainer width="100%" height={HOEHE} initialDimension={{ width: 600, height: HOEHE }}>
-            <AreaChart data={daten} accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+      {lines.length > 0 && (
+        <div role="img" aria-label={`${title}. ${overviewSummary}`}>
+          <ResponsiveContainer width="100%" height={HEIGHT} initialDimension={{ width: 600, height: HEIGHT }}>
+            <AreaChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
-              <XAxis {...ACHSE} dataKey="ts" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => zeit.format(v)} />
-              <YAxis {...ACHSE} width={80} domain={[0, (m: number) => Math.max(m, grenze ?? 0)]} tickFormatter={(v: number) => fmt(v)} />
-              <Tooltip content={<InfoBox format={(w, i) => linien[i]!.format(w)} />} cursor={{ stroke: 'var(--text)', strokeOpacity: 0.18 }} />
-              {grenze !== null && (
-                <ReferenceLine y={grenze} stroke="var(--warn)" strokeDasharray="2 4" strokeWidth={2} label={{ value: t('server.schwelleLinie', { art: t(regel!.art), wert: fmt(grenze) }), position: 'insideTopRight', fill: 'var(--warn)', fontSize: 12 }} />
+              <XAxis {...AXIS} dataKey="ts" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => time.format(v)} />
+              <YAxis {...AXIS} width={80} domain={[0, (m: number) => Math.max(m, bound ?? 0)]} tickFormatter={(v: number) => fmt(v)} />
+              <Tooltip content={<InfoBox format={(w, i) => lines[i]!.format(w)} />} cursor={{ stroke: 'var(--text)', strokeOpacity: 0.18 }} />
+              {bound !== null && (
+                <ReferenceLine y={bound} stroke="var(--warn)" strokeDasharray="2 4" strokeWidth={2} label={{ value: t('server.thresholdLine', { kind: t(rule!.kind), value: fmt(bound) }), position: 'insideTopRight', fill: 'var(--warn)', fontSize: 12 }} />
               )}
-              <Flaechen linien={linien} />
+              <Areas lines={lines} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       )}
-      {linien.length > 1 && <Legende namen={linien.map((l) => l.name)} />}
+      {lines.length > 1 && <Legend names={lines.map((l) => l.name)} />}
     </figure>
   )
 }

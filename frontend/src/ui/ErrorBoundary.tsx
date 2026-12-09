@@ -1,17 +1,17 @@
 import { Component, type ReactNode } from 'react'
 import { t } from '../strings/en'
-import { Knopf } from './Button'
+import { Button } from './Button'
 
-// Fängt Lade- und Renderfehler (z. B. React.lazy nach einem Deploy oder bei Netzabbruch), damit nicht die ganze App verschwindet.
-export class Fehlergrenze extends Component<{ children: ReactNode }, { fehler: boolean }> {
-  state = { fehler: false }
-  static getDerivedStateFromError() { return { fehler: true } }
+// Catches load and render errors (e.g. React.lazy after a deploy or on network loss) so the whole app does not disappear.
+export class ErrorBoundary extends Component<{ children: ReactNode }, { error: boolean }> {
+  state = { error: false }
+  static getDerivedStateFromError() { return { error: true } }
   render() {
-    if (!this.state.fehler) return this.props.children
+    if (!this.state.error) return this.props.children
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 karte px-5 py-4">
-        <p className="m-0">{t('fehler.seiteLaden')}</p>
-        <Knopf art="haupt" onClick={() => location.reload()}>{t('fehler.neuLaden')}</Knopf>
+      <div role="alert" className="flex flex-wrap items-center gap-3 card px-5 py-4">
+        <p className="m-0">{t('error.pageLoad')}</p>
+        <Button kind="primary" onClick={() => location.reload()}>{t('error.reload')}</Button>
       </div>
     )
   }

@@ -1,60 +1,60 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { schluessel, useTokens } from '../../api/queries'
+import { queryKeys, useTokens } from '../../api/queries'
 import { api } from '../../api/client'
 import type { Token } from '../../api/types'
 import { t } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
-import { fehlertext, Meldung, Rueckfrage } from '../../ui/Messages'
-import { Ladezustand } from '../../ui/Loading'
-import { Leerzustand } from '../../ui/EmptyState'
-import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Table'
-import { zeitpunkt } from './helpers'
-import { TokenErstellen } from './CreateToken'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
+import { errorText, Message, Confirm } from '../../ui/Messages'
+import { Loading } from '../../ui/Loading'
+import { EmptyState } from '../../ui/EmptyState'
+import { Table, RowHeader, Cell } from '../../ui/Table'
+import { instant } from './helpers'
+import { CreateToken } from './CreateToken'
 
 export function Tokens() {
   const qc = useQueryClient()
   const tokens = useTokens()
-  const [neu, setNeu] = useState(false)
-  const [gesperrt, setGesperrt] = useState(false)
-  const [widerruf, setWiderruf] = useState<Token | null>(null)
-  const [meldung, setMeldung] = useState('')
-  const neuLaden = () => qc.invalidateQueries({ queryKey: schluessel.tokens })
+  const [fresh, setFresh] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const [revoke, setRevoke] = useState<Token | null>(null)
+  const [message, setMessage] = useState('')
+  const reload = () => qc.invalidateQueries({ queryKey: queryKeys.tokens })
 
   return (
     <div className="flex flex-col gap-4">
-      <Meldung text={meldung} />
-      {tokens.isError && <Hinweis art="fehler">{fehlertext(tokens.error)}</Hinweis>}
-      {tokens.isPending && <Ladezustand text={t('verwaltung.laden')} />}
+      <Message text={message} />
+      {tokens.isError && <Notice kind="error">{errorText(tokens.error)}</Notice>}
+      {tokens.isPending && <Loading text={t('admin.loading')} />}
       {tokens.data?.length === 0 && (
-        <Leerzustand text={t('verwaltung.tokenLeer')}><Knopf art="haupt" onClick={() => setNeu(true)}>{t('verwaltung.tokenErstellen')}</Knopf></Leerzustand>
+        <EmptyState text={t('admin.tokensEmpty')}><Button kind="primary" onClick={() => setFresh(true)}>{t('admin.createToken')}</Button></EmptyState>
       )}
       {tokens.data && tokens.data.length > 0 && (
-        <Tabelle id="tokens-h" titel={t('verwaltung.tokenListe')} kopf={[t('verwaltung.spName'), t('verwaltung.spBereich'), t('verwaltung.erstellt'), t('verwaltung.spErstelltVon'), t('verwaltung.spAblauf'), t('verwaltung.spZuletzt'), t('verwaltung.spAktionen')]}
-          aktion={<Knopf art="haupt" onClick={() => { setMeldung(''); setNeu(true) }}>{t('verwaltung.tokenErstellen')}</Knopf>}>
+        <Table id="tokens-h" title={t('admin.tokenList')} header={[t('admin.colName'), t('admin.colScope'), t('admin.created'), t('admin.colCreatedBy'), t('admin.colExpires'), t('admin.colLastUsed'), t('admin.colActions')]}
+          action={<Button kind="primary" onClick={() => { setMessage(''); setFresh(true) }}>{t('admin.createToken')}</Button>}>
           {tokens.data.map((k) => (
             <tr key={k.id} className="border-t border-border">
-              <Zeilenkopf>{k.name}</Zeilenkopf>
-              <Zelle>{t(k.scope === 'admin' ? 'verwaltung.bereichAdmin' : 'verwaltung.bereichLesen')}</Zelle>
-              <Zelle num>{zeitpunkt(k.created_at)}</Zelle>
-              <Zelle><span className="break-all">{k.created_by ?? t('verwaltung.ohneErsteller')}</span></Zelle>
-              <Zelle num>{k.expires_at ? zeitpunkt(k.expires_at) : t('verwaltung.nie')}</Zelle>
-              <Zelle num>{k.last_used_at ? zeitpunkt(k.last_used_at) : t('verwaltung.nie')}</Zelle>
-              <Zelle><Knopf onClick={() => { setMeldung(''); setWiderruf(k) }}>{t('verwaltung.widerrufen')}{' '}<span className="sr-only">{k.name}</span></Knopf></Zelle>
+              <RowHeader>{k.name}</RowHeader>
+              <Cell>{t(k.scope === 'admin' ? 'admin.scopeAdmin' : 'admin.scopeRead')}</Cell>
+              <Cell num>{instant(k.created_at)}</Cell>
+              <Cell><span className="break-all">{k.created_by ?? t('admin.noCreator')}</span></Cell>
+              <Cell num>{k.expires_at ? instant(k.expires_at) : t('admin.never')}</Cell>
+              <Cell num>{k.last_used_at ? instant(k.last_used_at) : t('admin.never')}</Cell>
+              <Cell><Button onClick={() => { setMessage(''); setRevoke(k) }}>{t('admin.revoke')}{' '}<span className="sr-only">{k.name}</span></Button></Cell>
             </tr>
           ))}
-        </Tabelle>
+        </Table>
       )}
 
-      <Dialog titel={t('verwaltung.tokenErstellen')} offen={neu} gesperrt={gesperrt} onClose={() => setNeu(false)}>
-        <TokenErstellen pfad="/tokens" mitBereich standardTage="90" titelNeu={t('verwaltung.tokenNeuTitel')} onErstellt={neuLaden} onAngezeigt={() => setGesperrt(true)}
-          onFertig={() => { setGesperrt(false); setNeu(false) }} onAbbrechen={() => setNeu(false)} />
+      <Dialog title={t('admin.createToken')} isOpen={fresh} locked={locked} onClose={() => setFresh(false)}>
+        <CreateToken path="/tokens" withSection defaultDays="90" titleNew={t('admin.newTokenTitle')} onCreated={reload} onShown={() => setLocked(true)}
+          onDone={() => { setLocked(false); setFresh(false) }} onCancel={() => setFresh(false)} />
       </Dialog>
-      <Rueckfrage titel={t('verwaltung.widerrufenTitel')} text={widerruf ? t('verwaltung.widerrufenText', { name: widerruf.name }) : ''} aktion={t('verwaltung.widerrufen')}
-        offen={widerruf !== null} onClose={() => setWiderruf(null)}
-        onBestaetigen={async () => { await api.delete(`/tokens/${widerruf!.id}`); await neuLaden(); setMeldung(t('verwaltung.widerrufen2')) }} />
+      <Confirm title={t('admin.revokeTitle')} text={revoke ? t('admin.revokeText', { name: revoke.name }) : ''} action={t('admin.revoke')}
+        isOpen={revoke !== null} onClose={() => setRevoke(null)}
+        onConfirm={async () => { await api.delete(`/tokens/${revoke!.id}`); await reload(); setMessage(t('admin.revoked')) }} />
     </div>
   )
 }

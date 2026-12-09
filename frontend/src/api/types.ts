@@ -1,20 +1,20 @@
-// Handgeschrieben nach den Antworten der Manager-API (backend/moni/**). Unbekannte Felder sind optional.
+// Hand-written from the manager API responses (backend/moni/**). Unknown fields are optional.
 export type Stage = 'none' | 'mfa' | 'enroll' | 'full'
-export type ApiRolle = 'admin' | 'viewer'
+export type ApiRole = 'admin' | 'viewer'
 
-export interface SitzungBenutzer {
+export interface SessionUser {
   id: number
   email: string
   name: string
-  role: ApiRolle
+  role: ApiRole
   kind: 'local' | 'oidc'
   totp_enabled: boolean
-  appearance?: 'auto' | 'light' | 'dark' // ab 3.0; ältere Manager liefern sie nicht
+  appearance?: 'auto' | 'light' | 'dark' // since 3.0; older managers do not send them
 }
 export interface Session {
   stage: Exclude<Stage, 'none'>
   csrf_token: string
-  user: SitzungBenutzer
+  user: SessionUser
 }
 
 export interface ServerSummary {
@@ -24,7 +24,7 @@ export interface ServerSummary {
   filesystem_max: { mountpoint: string; percent: number } | null
   containers_running: number | null
   containers_total: number | null
-  network_bytes_per_second?: number | null // ab 2.2
+  network_bytes_per_second?: number | null // from 2.2
 }
 export interface Server {
   id: number
@@ -43,10 +43,10 @@ export interface Server {
   cert_not_after: string | null
   muted_until: string | null
   summary?: ServerSummary | null // Task 4
-  agent_info?: Record<string, unknown> | null // nur im Einzelabruf
+  agent_info?: Record<string, unknown> | null // only in the single fetch
 }
 
-export interface TcpZaehler { established: number; listen: number; time_wait: number; close_wait: number; other: number }
+export interface TcpCounter { established: number; listen: number; time_wait: number; close_wait: number; other: number }
 export interface Snapshot {
   timestamp: string
   host?: {
@@ -57,9 +57,9 @@ export interface Snapshot {
     process_count?: number | null
     temperature?: { zones?: { name?: string; id?: string; celsius?: number | null }[] }
     filesystems?: { mountpoint?: string; device?: string; fstype?: string; total_bytes?: number | null; used_bytes?: number | null; usage_percent?: number | null }[]
-    // Pakete, Fehler, Verwerfungen: kumulativ, nur von Agent 2.2
+    // packets, errors, drops: cumulative, only from agent 2.2
     network?: { interface?: string; rx_bytes?: number | null; tx_bytes?: number | null; rx_packets?: number | null; tx_packets?: number | null; rx_errors?: number | null; tx_errors?: number | null; rx_dropped?: number | null; tx_dropped?: number | null }[]
-    tcp?: TcpZaehler | null
+    tcp?: TcpCounter | null
   }
   containers?: {
     id?: string
@@ -72,32 +72,32 @@ export interface Snapshot {
     memory_limit_bytes?: number | null
     restart_count?: number | null
     uptime_seconds?: number | null
-    tcp?: TcpZaehler | null
+    tcp?: TcpCounter | null
   }[]
   docker?: { reachable?: boolean; container_count?: number }
   warnings?: unknown[]
 }
 
-export interface Serie { metric: string; labels: Record<string, string> }
-// raw: [ts, wert]; sonst [ts, min, avg, max]
-export type Verlaufspunkt = [string, ...(number | null)[]]
-export interface Verlauf {
+export interface SeriesRef { metric: string; labels: Record<string, string> }
+// raw: [ts, value]; otherwise [ts, min, avg, max]
+export type HistoryPoint = [string, ...(number | null)[]]
+export interface History {
   resolution: 'raw' | '1m' | '1h'
-  series: { labels: Record<string, string>; points: Verlaufspunkt[] }[]
+  series: { labels: Record<string, string>; points: HistoryPoint[] }[]
 }
 
-export type Schweregrad = 'warning' | 'critical'
-export interface Alarm {
+export type Severity = 'warning' | 'critical'
+export interface Alert {
   rule: { id: number; name: string }
   server: { id: number; name: string }
   labels: Record<string, string>
   state: 'pending' | 'firing'
-  severity: Schweregrad
+  severity: Severity
   value: number | null
   since: string | null
   muted: boolean
 }
-export interface Verlaufseintrag {
+export interface HistoryEntry {
   id: number
   ts: string | null
   rule_id: number
@@ -106,15 +106,15 @@ export interface Verlaufseintrag {
   server_name: string
   labels: Record<string, string>
   event: string
-  severity: Schweregrad | null
+  severity: Severity | null
   value: number | null
   threshold: number | null
   reason: string | null
   muted: boolean
 }
-export interface Seite<T> { entries: T[]; next_before: number | null }
+export interface Page<T> { entries: T[]; next_before: number | null }
 
-export interface Regel {
+export interface Rule {
   id: number
   name: string
   metric: string
@@ -132,32 +132,32 @@ export interface Regel {
   created_at: string | null
   updated_at: string | null
 }
-export interface Kanal {
+export interface Channel {
   id: number
   name: string
   kind: 'webhook' | 'email' | string
   config: Record<string, unknown>
-  min_severity: Schweregrad
+  min_severity: Severity
   enabled: boolean
   created_at: string | null
   secret_set: boolean
   url_hint: string | null
 }
 
-export interface Benutzer {
+export interface Users {
   id: number
   email: string
   name: string
-  role: ApiRolle
+  role: ApiRole
   kind: 'local' | 'oidc'
   totp_enabled: boolean
   disabled: boolean
   locked: boolean
   oidc_bound: boolean
-  oidc_issuer: string | null // N2: einziger erlaubter Anbieter vor der ersten Anmeldung
+  oidc_issuer: string | null // N2: the only allowed provider before the first sign-in
   created_at: string
   last_login: string | null
-  enroll_until: string | null // N8: Frist für die 2FA-Einrichtung, null bei aktiver 2FA oder ohne Frist
+  enroll_until: string | null // N8: deadline for the 2FA setup, null with active 2FA or without a deadline
   enroll_expired: boolean
 }
 export interface Token {
@@ -166,9 +166,9 @@ export interface Token {
   scope: 'read' | 'admin'
   created_at: string
   expires_at: string | null
-  created_by: string | null // E-Mail; null = per CLI oder vor 2.1 angelegt
+  created_by: string | null // email; null = created via CLI or before 2.1
   last_used_at: string | null
-  token?: string // nur in der POST-Antwort (D5: nie in den Cache)
+  token?: string // only in the POST response (D5: never into the cache)
 }
 export interface AgentToken {
   id: string
@@ -178,7 +178,7 @@ export interface AgentToken {
   expires_at: string | null
   token?: string
 }
-export interface AuditEintrag {
+export interface AuditEntry {
   id: number
   ts: string
   actor: string | null
@@ -187,11 +187,11 @@ export interface AuditEintrag {
   ip: string | null
   details: Record<string, unknown> | null
 }
-export interface OidcAnbieter {
+export interface OidcProvider {
   id: string
   label: string
   issuer?: string
   client_id?: string
   client_secret_set?: boolean
 }
-export interface OidcKonfig { public_url: string | null; providers: OidcAnbieter[] }
+export interface OidcConfig { public_url: string | null; providers: OidcProvider[] }

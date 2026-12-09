@@ -4,58 +4,58 @@ import { lazy, Suspense } from 'react'
 import { MemoryRouter, Link, Route, Routes } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { serverSau, sitzungAdmin, sitzungMfa, snapshotSau } from '../test/fixtures'
-import { zeigeApp } from '../test/render'
-import { BASIS, server, sitzungAntwort } from '../test/server'
-import { FokusNachWechsel } from './FocusOnNavigate'
-import { Fehlergrenze } from './ErrorBoundary'
+import { serverSau, sessionAdmin, sessionMfa, snapshotSau } from '../test/fixtures'
+import { showApp } from '../test/render'
+import { BASE, server, sessionResponse } from '../test/server'
+import { FocusOnNavigate } from './FocusOnNavigate'
+import { ErrorBoundary } from './ErrorBoundary'
 
-// Je eine Seite im Rahmen und eine Anmeldeseite werfen beim Rendern.
-vi.mock('../pages/account/Account', () => ({ Konto: () => { throw new Error('kaputt') }, KontoDaten: () => null, KontoSicherheit: () => null, KontoEinstellungen: () => null }))
-vi.mock('../pages/signin/SecondFactor', () => ({ ZweiterFaktor: () => { throw new Error('kaputt') } }))
-// Ein Reiter des Serverdetails wirft, die anderen bleiben echt.
-vi.mock('../pages/server/Tabs', async (original) => ({ ...(await original<object>()), DateisystemeReiter: () => { throw new Error('kaputt') } }))
+// One page in the frame and one sign-in page each throw on render.
+vi.mock('../pages/account/Account', () => ({ Account: () => { throw new Error('kaputt') }, AccountDetails: () => null, AccountSecurity: () => null, AccountSettings: () => null }))
+vi.mock('../pages/signin/SecondFactor', () => ({ SecondFactor: () => { throw new Error('kaputt') } }))
+// One server detail tab throws, the others stay real.
+vi.mock('../pages/server/Tabs', async (original) => ({ ...(await original<object>()), FileSystemsTab: () => { throw new Error('kaputt') } }))
 
-test('fehlgeschlagenes Nachladen zeigt Hinweis mit Neu laden, die Navigation bleibt', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {}) // React meldet den gefangenen Fehler
-  const Kaputt = lazy(() => Promise.reject(new Error('Failed to fetch dynamically imported module')))
-  const neu = vi.fn()
-  vi.stubGlobal('location', { ...location, reload: neu })
+test('a failed lazy load shows a notice with reload, the navigation stays', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {}) // React reports the caught error
+  const Broken = lazy(() => Promise.reject(new Error('Failed to fetch dynamically imported module')))
+  const fresh = vi.fn()
+  vi.stubGlobal('location', { ...location, reload: fresh })
   render(
     <>
       <nav aria-label="Haupt">Navigation</nav>
-      <Fehlergrenze><Suspense fallback="lädt"><Kaputt /></Suspense></Fehlergrenze>
+      <ErrorBoundary><Suspense fallback="loading"><Broken /></Suspense></ErrorBoundary>
     </>,
   )
-  const hinweis = await screen.findByRole('alert')
-  expect(hinweis).toHaveTextContent('This page could not be loaded.')
+  const notice = await screen.findByRole('alert')
+  expect(notice).toHaveTextContent('This page could not be loaded.')
   expect(screen.getByRole('navigation', { name: 'Haupt' })).toBeInTheDocument()
   await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }))
-  expect(neu).toHaveBeenCalled()
+  expect(fresh).toHaveBeenCalled()
   vi.mocked(console.error).mockRestore()
 })
 
-test('Fokus geht auf die H1 einer nachladenden Seite', async () => {
-  const Spaet = lazy(() => new Promise<{ default: () => React.JSX.Element }>((ok) => setTimeout(() => ok({ default: () => <h1 tabIndex={-1}>Spät da</h1> }), 20)))
+test('focus moves to the H1 of a lazily loaded page', async () => {
+  const Late = lazy(() => new Promise<{ default: () => React.JSX.Element }>((ok) => setTimeout(() => ok({ default: () => <h1 tabIndex={-1}>Late arrival</h1> }), 20)))
   render(
     <MemoryRouter initialEntries={['/']}>
-      <FokusNachWechsel />
-      <Link to="/spaet">hin</Link>
+      <FocusOnNavigate />
+      <Link to="/spaet">there</Link>
       <Routes>
         <Route path="/" element={<h1 tabIndex={-1}>Start</h1>} />
-        <Route path="/spaet" element={<Suspense fallback={<p>lädt</p>}><Spaet /></Suspense>} />
+        <Route path="/spaet" element={<Suspense fallback={<p>loading</p>}><Late /></Suspense>} />
       </Routes>
     </MemoryRouter>,
   )
-  await userEvent.setup().click(screen.getByRole('link', { name: 'hin' }))
-  const h1 = await screen.findByRole('heading', { name: 'Spät da' })
+  await userEvent.setup().click(screen.getByRole('link', { name: 'there' }))
+  const h1 = await screen.findByRole('heading', { name: 'Late arrival' })
   await vi.waitFor(() => expect(h1).toHaveFocus())
 })
 
-test('Renderfehler einer Seite: Hinweis im Rahmen, Navigation bleibt, Seitenwechsel erholt sich', async () => {
+test('render error of a page: notice in the frame, navigation stays, switching pages recovers', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  server.use(sitzungAntwort(sitzungAdmin))
-  zeigeApp('/konto')
+  server.use(sessionResponse(sessionAdmin))
+  showApp('/konto')
   expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
   expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
   await userEvent.setup().click(screen.getByRole('link', { name: 'Overview' }))
@@ -64,28 +64,28 @@ test('Renderfehler einer Seite: Hinweis im Rahmen, Navigation bleibt, Seitenwech
   vi.mocked(console.error).mockRestore()
 })
 
-test('Renderfehler einer Anmeldeseite zeigt den Hinweis statt einer leeren App', async () => {
+test('render error of a sign-in page shows the notice instead of an empty app', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  server.use(sitzungAntwort(sitzungMfa))
-  zeigeApp('/login/zweiter-faktor')
+  server.use(sessionResponse(sessionMfa))
+  showApp('/login/zweiter-faktor')
   expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
   vi.mocked(console.error).mockRestore()
 })
 
-test('Renderfehler eines Reiters: Kopf und Reiter bleiben, Reiterwechsel erholt sich', async () => {
+test('render error of a tab: header and tabs stay, switching tabs recovers', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   server.use(
-    sitzungAntwort(sitzungAdmin),
-    http.get(`${BASIS}/servers/${serverSau.id}`, () => HttpResponse.json(serverSau)),
-    http.get(`${BASIS}/servers/${serverSau.id}/snapshot`, () => HttpResponse.json(snapshotSau)),
-    http.get(`${BASIS}/servers/${serverSau.id}/history`, () => HttpResponse.json({ resolution: 'raw', series: [] })),
-    http.get(`${BASIS}/alerts/history`, () => HttpResponse.json({ entries: [], next_before: null })),
+    sessionResponse(sessionAdmin),
+    http.get(`${BASE}/servers/${serverSau.id}`, () => HttpResponse.json(serverSau)),
+    http.get(`${BASE}/servers/${serverSau.id}/snapshot`, () => HttpResponse.json(snapshotSau)),
+    http.get(`${BASE}/servers/${serverSau.id}/history`, () => HttpResponse.json({ resolution: 'raw', series: [] })),
+    http.get(`${BASE}/alerts/history`, () => HttpResponse.json({ entries: [], next_before: null })),
   )
-  zeigeApp(`/server/${serverSau.id}/dateisysteme`)
+  showApp(`/server/${serverSau.id}/dateisysteme`)
   expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
   expect(screen.getByRole('heading', { level: 1, name: new RegExp(`^${serverSau.name}`) })).toBeInTheDocument()
-  const reiter = screen.getByRole('navigation', { name: 'Server sections' })
-  await userEvent.setup().click(within(reiter).getByRole('link', { name: 'Network' }))
+  const tab = screen.getByRole('navigation', { name: 'Server sections' })
+  await userEvent.setup().click(within(tab).getByRole('link', { name: 'Network' }))
   expect(await screen.findByRole('region', { name: /Network/ })).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   vi.mocked(console.error).mockRestore()

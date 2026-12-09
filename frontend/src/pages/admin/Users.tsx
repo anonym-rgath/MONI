@@ -1,103 +1,103 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { schluessel, useBenutzer } from '../../api/queries'
+import { queryKeys, useUsers } from '../../api/queries'
 import { api } from '../../api/client'
-import type { Benutzer as BenutzerEintrag } from '../../api/types'
-import { t, type TextSchluessel } from '../../strings/en'
+import type { Users as BenutzerEintrag } from '../../api/types'
+import { t, type StringKey } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
-import { fehlertext, Meldung, Rueckfrage } from '../../ui/Messages'
-import { Ladezustand } from '../../ui/Loading'
-import { Leerzustand } from '../../ui/EmptyState'
-import { Statusmarke } from '../../ui/StatusBadge'
-import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Table'
-import { BenutzerAnlegen, PasswortSetzen, RolleAendern } from './UserForms'
-import { zeitpunkt } from './helpers'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
+import { errorText, Message, Confirm } from '../../ui/Messages'
+import { Loading } from '../../ui/Loading'
+import { EmptyState } from '../../ui/EmptyState'
+import { StatusBadge } from '../../ui/StatusBadge'
+import { Table, RowHeader, Cell } from '../../ui/Table'
+import { CreateUser, SetPassword, ChangeRole } from './UserForms'
+import { instant } from './helpers'
 
-type Art = 'neu' | 'rolle' | 'passwort' | 'aus' | 'zweiFaktor' | 'loeschen'
-const SPALTEN: TextSchluessel[] = ['verwaltung.spName', 'verwaltung.spEmail', 'verwaltung.spRolle', 'verwaltung.spArt', 'verwaltung.spZweiFaktor', 'verwaltung.spStatus', 'verwaltung.spLetzte', 'verwaltung.spAktionen']
+type Kind = 'new' | 'role' | 'password' | 'disable' | 'twoFactor' | 'delete'
+const COLUMNS: StringKey[] = ['admin.colName', 'admin.colEmail', 'admin.colRole', 'admin.colKind', 'admin.colTwoFactor', 'admin.colStatus', 'admin.colLastSignIn', 'admin.colActions']
 
-export function Benutzer() {
+export function Users() {
   const qc = useQueryClient()
-  const liste = useBenutzer()
-  const [dialog, setDialog] = useState<{ art: Art; u?: BenutzerEintrag } | null>(null)
-  const [meldung, setMeldung] = useState('')
-  const neuLaden = () => qc.invalidateQueries({ queryKey: schluessel.benutzer })
+  const list = useUsers()
+  const [dialog, setDialog] = useState<{ kind: Kind; u?: BenutzerEintrag } | null>(null)
+  const [message, setMessage] = useState('')
+  const reload = () => qc.invalidateQueries({ queryKey: queryKeys.users })
   const u = dialog?.u
-  const anzeige = u ? u.name || u.email : ''
-  const schliessen = () => setDialog(null)
-  const fertig = (text: string) => () => { schliessen(); setMeldung(text) }
-  const oeffnen = (art: Art, ziel?: BenutzerEintrag) => { setMeldung(''); setDialog({ art, u: ziel }) }
+  const display = u ? u.name || u.email : ''
+  const close = () => setDialog(null)
+  const done = (text: string) => () => { close(); setMessage(text) }
+  const open = (kind: Kind, target?: BenutzerEintrag) => { setMessage(''); setDialog({ kind, u: target }) }
 
-  // Ohne Folgen, daher ohne Rückfrage: Aktivieren und Entsperren.
+  // No consequences, hence no confirmation: enable and unlock.
   const direkt = useMutation({
-    mutationFn: async (a: { u: BenutzerEintrag; weg: 'aktivieren' | 'entsperren' }) =>
-      a.weg === 'aktivieren' ? api.patch(`/users/${a.u.id}`, { disabled: false }) : api.post(`/users/${a.u.id}/unlock`),
-    onSuccess: async (_, a) => { await neuLaden(); setMeldung(a.weg === 'aktivieren' ? t('verwaltung.gespeichert') : t('verwaltung.benutzerEntsperrt')) },
+    mutationFn: async (a: { u: BenutzerEintrag; gone: 'aktivieren' | 'entsperren' }) =>
+      a.gone === 'aktivieren' ? api.patch(`/users/${a.u.id}`, { disabled: false }) : api.post(`/users/${a.u.id}/unlock`),
+    onSuccess: async (_, a) => { await reload(); setMessage(a.gone === 'aktivieren' ? t('admin.saved') : t('admin.userUnlocked')) },
     gcTime: 0,
   })
-  const bestaetigen = (aufruf: () => Promise<unknown>, text: string) => async () => { await aufruf(); await neuLaden(); setMeldung(text) }
+  const confirm = (call: () => Promise<unknown>, text: string) => async () => { await call(); await reload(); setMessage(text) }
 
   return (
     <div className="flex flex-col gap-4">
-      <Meldung text={meldung} />
-      {liste.isError && <Hinweis art="fehler">{fehlertext(liste.error)}</Hinweis>}
-      {direkt.error && <Hinweis art="fehler">{fehlertext(direkt.error)}</Hinweis>}
-      {liste.isPending && <Ladezustand text={t('verwaltung.laden')} />}
-      {liste.data?.length === 0 && <Leerzustand text={t('verwaltung.benutzerLeer')} />}
-      {liste.data && liste.data.length > 0 && (
-        <Tabelle id="benutzer-h" titel={t('verwaltung.benutzerListe')} kopf={SPALTEN.map((k) => t(k))}
-          aktion={<Knopf art="haupt" onClick={() => oeffnen('neu')}>{t('verwaltung.benutzerAnlegen')}</Knopf>}>
-          {liste.data.map((b) => {
-            const wer = <>{' '}<span className="sr-only">{b.name || b.email}</span></>
-            const status = b.disabled ? 'verwaltung.stDeaktiviert' : b.locked ? 'verwaltung.stGesperrt' : 'verwaltung.stAktiv'
+      <Message text={message} />
+      {list.isError && <Notice kind="error">{errorText(list.error)}</Notice>}
+      {direkt.error && <Notice kind="error">{errorText(direkt.error)}</Notice>}
+      {list.isPending && <Loading text={t('admin.loading')} />}
+      {list.data?.length === 0 && <EmptyState text={t('admin.usersEmpty')} />}
+      {list.data && list.data.length > 0 && (
+        <Table id="benutzer-h" title={t('admin.userList')} header={COLUMNS.map((k) => t(k))}
+          action={<Button kind="primary" onClick={() => open('new')}>{t('admin.createUser')}</Button>}>
+          {list.data.map((b) => {
+            const who = <>{' '}<span className="sr-only">{b.name || b.email}</span></>
+            const status = b.disabled ? 'admin.stDisabled' : b.locked ? 'admin.stLocked' : 'admin.stActive'
             return (
               <tr key={b.id} className="border-t border-border">
-                <Zeilenkopf>{b.name || b.email}</Zeilenkopf>
-                <Zelle>{b.email}</Zelle>
-                <Zelle>{t(b.role === 'admin' ? 'verwaltung.rolleAdmin' : 'verwaltung.rolleBetrachter')}</Zelle>
-                <Zelle>{t(b.kind === 'local' ? 'verwaltung.artLokal' : 'verwaltung.artOidc')}</Zelle>
-                <Zelle>{b.totp_enabled ? t('verwaltung.zfAn') : !b.enroll_until ? t('verwaltung.zfAus')
-                  : b.enroll_expired ? t('verwaltung.zfAbgelaufen') : t('verwaltung.zfFrist', { zeit: zeitpunkt(b.enroll_until) })}</Zelle>
-                <Zelle><Statusmarke ton={b.disabled || b.locked ? 'warn' : 'ok'}>{t(status)}</Statusmarke></Zelle>
-                <Zelle num>{b.last_login ? zeitpunkt(b.last_login) : t('verwaltung.nieAngemeldet')}</Zelle>
-                <Zelle>
+                <RowHeader>{b.name || b.email}</RowHeader>
+                <Cell>{b.email}</Cell>
+                <Cell>{t(b.role === 'admin' ? 'admin.roleAdmin' : 'admin.roleViewer')}</Cell>
+                <Cell>{t(b.kind === 'local' ? 'admin.kindLocal' : 'admin.kindOidc')}</Cell>
+                <Cell>{b.totp_enabled ? t('admin.tfOn') : !b.enroll_until ? t('admin.tfOff')
+                  : b.enroll_expired ? t('admin.tfExpired') : t('admin.tfDeadline', { time: instant(b.enroll_until) })}</Cell>
+                <Cell><StatusBadge tone={b.disabled || b.locked ? 'warn' : 'ok'}>{t(status)}</StatusBadge></Cell>
+                <Cell num>{b.last_login ? instant(b.last_login) : t('admin.neverSignedIn')}</Cell>
+                <Cell>
                   <div className="flex flex-wrap gap-2">
-                    <Knopf onClick={() => oeffnen('rolle', b)}>{t('verwaltung.rolleAendern')}{wer}</Knopf>
+                    <Button onClick={() => open('role', b)}>{t('admin.changeRole')}{who}</Button>
                     {b.disabled
-                      ? <Knopf disabled={direkt.isPending} onClick={() => { setMeldung(''); direkt.mutate({ u: b, weg: 'aktivieren' }) }}>{t('verwaltung.aktivieren')}{wer}</Knopf>
-                      : <Knopf onClick={() => oeffnen('aus', b)}>{t('verwaltung.deaktivieren')}{wer}</Knopf>}
-                    {b.locked && <Knopf disabled={direkt.isPending} onClick={() => { setMeldung(''); direkt.mutate({ u: b, weg: 'entsperren' }) }}>{t('verwaltung.entsperren')}{wer}</Knopf>}
-                    {b.kind === 'local' && <Knopf onClick={() => oeffnen('passwort', b)}>{t('verwaltung.passwort')}{wer}</Knopf>}
-                    {b.kind === 'local' && <Knopf onClick={() => oeffnen('zweiFaktor', b)}>{t('verwaltung.zweiFaktor')}{wer}</Knopf>}
-                    <Knopf onClick={() => oeffnen('loeschen', b)}>{t('verwaltung.loeschen')}{wer}</Knopf>
+                      ? <Button disabled={direkt.isPending} onClick={() => { setMessage(''); direkt.mutate({ u: b, gone: 'aktivieren' }) }}>{t('admin.enable')}{who}</Button>
+                      : <Button onClick={() => open('disable', b)}>{t('admin.disable')}{who}</Button>}
+                    {b.locked && <Button disabled={direkt.isPending} onClick={() => { setMessage(''); direkt.mutate({ u: b, gone: 'entsperren' }) }}>{t('admin.unlock')}{who}</Button>}
+                    {b.kind === 'local' && <Button onClick={() => open('password', b)}>{t('admin.resetPassword')}{who}</Button>}
+                    {b.kind === 'local' && <Button onClick={() => open('twoFactor', b)}>{t('admin.resetTwoFactor')}{who}</Button>}
+                    <Button onClick={() => open('delete', b)}>{t('admin.delete')}{who}</Button>
                   </div>
-                </Zelle>
+                </Cell>
               </tr>
             )
           })}
-        </Tabelle>
+        </Table>
       )}
 
-      <Dialog titel={t('verwaltung.benutzerAnlegen')} offen={dialog?.art === 'neu'} onClose={schliessen}>
-        <BenutzerAnlegen onAbbrechen={schliessen} onFertig={fertig(t('verwaltung.benutzerAngelegt'))} />
+      <Dialog title={t('admin.createUser')} isOpen={dialog?.kind === 'new'} onClose={close}>
+        <CreateUser onCancel={close} onDone={done(t('admin.userCreated'))} />
       </Dialog>
-      <Dialog titel={t('verwaltung.rolleTitel', { name: anzeige })} offen={dialog?.art === 'rolle'} onClose={schliessen}>
-        {u && <RolleAendern benutzer={u} onAbbrechen={schliessen} onFertig={fertig(t('verwaltung.gespeichert'))} />}
+      <Dialog title={t('admin.changeRoleTitle', { name: display })} isOpen={dialog?.kind === 'role'} onClose={close}>
+        {u && <ChangeRole users={u} onCancel={close} onDone={done(t('admin.saved'))} />}
       </Dialog>
-      <Dialog titel={t('verwaltung.passwort')} offen={dialog?.art === 'passwort'} onClose={schliessen}>
-        {u && <PasswortSetzen benutzer={u} onAbbrechen={schliessen} onFertig={fertig(t('verwaltung.passwortGesetzt'))} />}
+      <Dialog title={t('admin.resetPassword')} isOpen={dialog?.kind === 'password'} onClose={close}>
+        {u && <SetPassword users={u} onCancel={close} onDone={done(t('admin.passwordReset'))} />}
       </Dialog>
-      <Rueckfrage titel={t('verwaltung.deaktivierenTitel')} text={t('verwaltung.deaktivierenText', { name: anzeige })} aktion={t('verwaltung.deaktivieren')}
-        offen={dialog?.art === 'aus'} onClose={schliessen}
-        onBestaetigen={bestaetigen(() => api.patch(`/users/${u!.id}`, { disabled: true }), t('verwaltung.gespeichert'))} />
-      <Rueckfrage titel={t('verwaltung.zweiFaktorTitel')} text={t('verwaltung.zweiFaktorText', { name: anzeige })} aktion={t('verwaltung.zweiFaktor')}
-        offen={dialog?.art === 'zweiFaktor'} onClose={schliessen}
-        onBestaetigen={bestaetigen(() => api.post(`/users/${u!.id}/reset-2fa`), t('verwaltung.zweiFaktorZurueck'))} />
-      <Rueckfrage titel={t('verwaltung.loeschenTitel')} text={t('verwaltung.loeschenText', { name: anzeige })} aktion={t('verwaltung.loeschen')}
-        offen={dialog?.art === 'loeschen'} onClose={schliessen}
-        onBestaetigen={bestaetigen(() => api.delete(`/users/${u!.id}`), t('verwaltung.benutzerGeloescht'))} />
+      <Confirm title={t('admin.disableTitle')} text={t('admin.disableText', { name: display })} action={t('admin.disable')}
+        isOpen={dialog?.kind === 'disable'} onClose={close}
+        onConfirm={confirm(() => api.patch(`/users/${u!.id}`, { disabled: true }), t('admin.saved'))} />
+      <Confirm title={t('admin.resetTwoFactorTitle')} text={t('admin.resetTwoFactorText', { name: display })} action={t('admin.resetTwoFactor')}
+        isOpen={dialog?.kind === 'twoFactor'} onClose={close}
+        onConfirm={confirm(() => api.post(`/users/${u!.id}/reset-2fa`), t('admin.twoFactorReset'))} />
+      <Confirm title={t('admin.deleteTitle')} text={t('admin.deleteText', { name: display })} action={t('admin.delete')}
+        isOpen={dialog?.kind === 'delete'} onClose={close}
+        onConfirm={confirm(() => api.delete(`/users/${u!.id}`), t('admin.userDeleted'))} />
     </div>
   )
 }

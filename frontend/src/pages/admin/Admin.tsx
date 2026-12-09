@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
-import { t, type TextSchluessel } from '../../strings/en'
-import { Seitenkopf } from '../../ui/PageHeader'
-import { useTitel } from '../../ui/useTitle'
+import { t, type StringKey } from '../../strings/en'
+import { PageHeader } from '../../ui/PageHeader'
+import { useTitle } from '../../ui/useTitle'
 
-// Rahmen aller Verwaltungsseiten (nur Admins, die Route ist geschützt): Seitenkopf mit Brotkrumen; die Bereichsnavigation liegt in der Seitenleiste.
-export function Verwaltung({ titel, children }: { titel: TextSchluessel; children: ReactNode }) {
-  const text = t(titel)
-  useTitel(text)
+// Frame of all administration pages (admins only, the route is protected): page header with breadcrumbs; the section navigation lives in the sidebar.
+export function Admin({ title, children }: { title: StringKey; children: ReactNode }) {
+  const text = t(title)
+  useTitle(text)
   return (
     <>
-      <Seitenkopf titel={text} brotkrumen={[{ text: t('rahmen.verwaltung') }, { text }]} />
+      <PageHeader title={text} breadcrumbs={[{ text: t('frame.admin') }, { text }]} />
       {children}
     </>
   )

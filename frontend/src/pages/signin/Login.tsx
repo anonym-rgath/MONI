@@ -1,68 +1,68 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
-import { schluessel } from '../../api/queries'
+import { queryKeys } from '../../api/queries'
 import { api } from '../../api/client'
-import type { OidcAnbieter } from '../../api/types'
+import type { OidcProvider } from '../../api/types'
 import { t } from '../../strings/en'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { Hinweis } from '../../ui/Notice'
-import { useTitel } from '../../ui/useTitle'
-import { AnmeldeRahmen, Ueberschrift } from './SignInFrame'
-import { useNachSchritt } from './next'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Notice } from '../../ui/Notice'
+import { useTitle } from '../../ui/useTitle'
+import { SignInFrame, Heading } from './SignInFrame'
+import { useAfterStep } from './next'
 
-const linkKlasse = 'flex min-h-11 items-center justify-center rounded-lg border border-control font-medium'
+const linkClass = 'flex min-h-11 items-center justify-center rounded-lg border border-control font-medium'
 
 export function Login() {
-  useTitel(t('seiten.login'))
+  useTitle(t('pages.login'))
   const [params] = useSearchParams()
-  const nachSchritt = useNachSchritt()
+  const afterStep = useAfterStep()
   const [email, setEmail] = useState('')
-  const [passwort, setPasswort] = useState('')
-  const setup = useQuery({ queryKey: schluessel.setup, retry: false, queryFn: () => api.get<{ required: boolean }>('/setup') })
-  const oidc = useQuery({ queryKey: schluessel.oidcAnbieter, retry: false, queryFn: () => api.get<{ providers: OidcAnbieter[] }>('/auth/oidc') })
+  const [password, setPassword] = useState('')
+  const setup = useQuery({ queryKey: queryKeys.setup, retry: false, queryFn: () => api.get<{ required: boolean }>('/setup') })
+  const oidc = useQuery({ queryKey: queryKeys.oidcProviders, retry: false, queryFn: () => api.get<{ providers: OidcProvider[] }>('/auth/oidc') })
 
   if (setup.data?.required) return <Navigate to="/einrichtung" replace />
-  const anbieter = oidc.data?.providers ?? []
+  const provider = oidc.data?.providers ?? []
 
   return (
-    <AnmeldeRahmen>
-      <Ueberschrift>{t('seiten.login')}</Ueberschrift>
+    <SignInFrame>
+      <Heading>{t('pages.login')}</Heading>
       <div className="mb-4.5 flex flex-col gap-3">
-        {params.get('error') === 'oidc' && <Hinweis art="fehler">{t('anmeldung.fehlerOidc')}</Hinweis>}
-        {params.get('abgelaufen') === '1' && <Hinweis>{t('anmeldung.abgelaufen')}</Hinweis>}
-        {params.get('abmeldung') === 'offen' && <Hinweis art="fehler">{t('anmeldung.abmeldungOffen')}</Hinweis>}
+        {params.get('error') === 'oidc' && <Notice kind="error">{t('signIn.oidcFailed')}</Notice>}
+        {params.get('abgelaufen') === '1' && <Notice>{t('signIn.expired')}</Notice>}
+        {params.get('abmeldung') === 'offen' && <Notice kind="error">{t('signIn.signOutUnconfirmed')}</Notice>}
       </div>
       {setup.isPending ? (
-        <p role="status">{t('waechter.laden')}</p>
+        <p role="status">{t('guard.loading')}</p>
       ) : (
         <div className="flex flex-col gap-4.5">
-          <Formular
-            absenden={t('anmeldung.weiter')}
+          <Form
+            submit={t('signIn.continue')}
             onSubmit={async () => {
-              // Zugangsdaten gehen direkt über den Client, nie durch Mutations-Cache (D5)
-              await api.post('/auth/login', { email, password: passwort })
-              await nachSchritt()
+              // Credentials go straight through the client, never through the mutation cache (D5)
+              await api.post('/auth/login', { email, password })
+              await afterStep()
             }}
           >
-            <Feld label={t('anmeldung.email')} type="email" autoComplete="username" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Feld label={t('anmeldung.passwort')} type="password" autoComplete="current-password" required value={passwort} onChange={(e) => setPasswort(e.target.value)} />
-          </Formular>
-          {anbieter.length > 0 && (
+            <Field label={t('signIn.email')} type="email" autoComplete="username" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Field label={t('signIn.password')} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Form>
+          {provider.length > 0 && (
             <>
               <div aria-hidden="true" className="flex items-center gap-3 text-[0.8125rem] text-muted">
-                <span className="h-px flex-1 bg-border" />{t('anmeldung.oder')}<span className="h-px flex-1 bg-border" />
+                <span className="h-px flex-1 bg-border" />{t('signIn.or')}<span className="h-px flex-1 bg-border" />
               </div>
-              {anbieter.map((a) => (
-                <a key={a.id} href={`/api/v1/auth/oidc/start?provider=${encodeURIComponent(a.id)}`} className={linkKlasse}>
-                  {t('anmeldung.mitAnbieter', { label: a.label })}
+              {provider.map((a) => (
+                <a key={a.id} href={`/api/v1/auth/oidc/start?provider=${encodeURIComponent(a.id)}`} className={linkClass}>
+                  {t('signIn.withProvider', { label: a.label })}
                 </a>
               ))}
             </>
           )}
         </div>
       )}
-    </AnmeldeRahmen>
+    </SignInFrame>
   )
 }

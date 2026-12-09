@@ -1,141 +1,141 @@
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { erzeugeQueryClient, schluessel } from '../api/queries'
-import { ApiFehler, api, setzeAblauf, setzeCsrf } from '../api/client'
-import type { Session, SitzungBenutzer, Stage } from '../api/types'
-import { useDarstellung } from '../ui/Appearance'
+import { createQueryClient, queryKeys } from '../api/queries'
+import { ApiError, api, setExpiry, setCsrf } from '../api/client'
+import type { Session, SessionUser, Stage } from '../api/types'
+import { useAppearance } from '../ui/Appearance'
 
-// Warum die Sitzung hier endete: abgelaufen führt mit Hinweis und Rücksprungziel zur Anmeldung, abgemeldet ohne.
-// unbestaetigt: der Manager hat das Abmelden nicht bestätigt (Zeitüberschreitung, Netzfehler); es führt mit Warnhinweis zur Anmeldung.
-type Ende = 'abgelaufen' | 'abgemeldet' | 'unbestaetigt'
+// Why the session ended here: expired leads to sign-in with a notice and return target, signedOut without.
+// unconfirmed: the manager did not confirm the sign-out (timeout, network error); it leads to sign-in with a warning.
+type End = 'expired' | 'signedOut' | 'unconfirmed'
 
-interface SitzungWert {
+interface SessionValue {
   stage: Stage
-  user: SitzungBenutzer | null
+  user: SessionUser | null
   csrf: string
-  laden: boolean
-  fehler: ApiFehler | null // erster Abruf der Sitzung scheiterte anders als mit 401
-  ende: Ende | null
-  erneutVersuchen: () => void
-  abmelden: () => Promise<void>
+  load: boolean
+  error: ApiError | null // the first session fetch failed with something other than 401
+  end: End | null
+  retryNow: () => void
+  signOut: () => Promise<void>
 }
-const ABMELDE_FRIST_MS = 10_000
-const Kontext = createContext<SitzungWert | null>(null)
+const SIGNOUT_TIMEOUT_MS = 10_000
+const ContextValue = createContext<SessionValue | null>(null)
 
-// Open-Redirect-Schutz: nur Pfade innerhalb dieser Anwendung.
-// Steuerzeichen (Tab, CR, LF) entfernt der URL-Parser still; so würde aus "/\t/evil" ein fremdes Ziel.
+// Open redirect protection: only paths inside this application.
+// The URL parser silently removes control characters (tab, CR, LF); that would turn "/\t/evil" into a foreign target.
 // eslint-disable-next-line no-control-regex
-const UNZULAESSIG = /[\u0000-\u001F\u007F\\]/
-export function sicheresZiel(weiter: string | null): string | null {
-  if (!weiter || !weiter.startsWith('/') || UNZULAESSIG.test(weiter)) return null
+const INVALID = /[\u0000-\u001F\u007F\\]/
+export function safeTarget(next: string | null): string | null {
+  if (!next || !next.startsWith('/') || INVALID.test(next)) return null
   try {
-    const u = new URL(weiter, location.origin)
-    const ziel = u.pathname + u.search + u.hash
-    // "/.//evil" wird zu "//evil": nach dem Normalisieren darf kein protokollrelatives Ziel übrig sein.
-    return u.origin === location.origin && ziel.startsWith('/') && !/^\/[/\\]/.test(ziel) ? ziel : null
+    const u = new URL(next, location.origin)
+    const target = u.pathname + u.search + u.hash
+    // "/.//evil" becomes "//evil": after normalising, no protocol-relative target may remain.
+    return u.origin === location.origin && target.startsWith('/') && !/^\/[/\\]/.test(target) ? target : null
   } catch {
     return null
   }
 }
 
-export function SitzungProvider({ children }: { children: ReactNode }) {
-  const [qc] = useState(() => erzeugeQueryClient())
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [qc] = useState(() => createQueryClient())
   return (
     <QueryClientProvider client={qc}>
-      <Innen>{children}</Innen>
+      <Inner>{children}</Inner>
     </QueryClientProvider>
   )
 }
 
-function Innen({ children }: { children: ReactNode }) {
+function Inner({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
   const q = useQuery({
-    queryKey: schluessel.sitzung,
-    retry: false, // Fehler sofort zeigen, Wiederholen übernimmt der Knopf
+    queryKey: queryKeys.session,
+    retry: false, // show errors at once, the button handles retrying
     queryFn: async (): Promise<Session | null> => {
       try {
         const s = await api.get<Session>('/auth/session')
-        setzeCsrf(s.csrf_token)
+        setCsrf(s.csrf_token)
         return s
       } catch (e) {
-        if (!(e instanceof ApiFehler) || e.status !== 401) throw e
-        setzeCsrf('')
-        return null // 401 auf /auth/session heißt: keine Sitzung (Stage none); einen Ablauf meldet der Client selbst
+        if (!(e instanceof ApiError) || e.status !== 401) throw e
+        setCsrf('')
+        return null // 401 on /auth/session means: no session (stage none); the client reports an expiry itself
       }
     },
   })
 
-  // Die Darstellung gehört zum Konto: nach der Anmeldung gilt die gespeicherte Wahl auch auf diesem Gerät.
-  const { setzen } = useDarstellung()
-  const vomKonto = q.data?.user.appearance
-  useEffect(() => { if (vomKonto) setzen(vomKonto) }, [vomKonto, setzen])
+  // Appearance belongs to the account: after sign-in the stored choice also applies on this device.
+  const { set } = useAppearance()
+  const fromAccount = q.data?.user.appearance
+  useEffect(() => { if (fromAccount) set(fromAccount) }, [fromAccount, set])
 
-  const laden = q.isPending
+  const load = q.isPending
   const stage: Stage = q.data?.stage ?? 'none'
-  const [ende, setEnde] = useState<Ende | null>(null)
-  const [vorher, setVorher] = useState(stage)
-  if (stage !== vorher) { // Zustand aus dem vorigen Render: der Grund gilt bis zur nächsten Anmeldung
-    setVorher(stage)
-    if (stage !== 'none') setEnde(null)
+  const [end, setEnd] = useState<End | null>(null)
+  const [previous, setPrevious] = useState(stage)
+  if (stage !== previous) { // state from the previous render: the reason applies until the next sign-in
+    setPrevious(stage)
+    if (stage !== 'none') setEnd(null)
   }
-  const aktiv = useRef(stage) // für den Ablauf-Rückruf außerhalb des Renderns
-  useEffect(() => { aktiv.current = stage })
+  const active = useRef(stage) // for the expiry callback outside rendering
+  useEffect(() => { active.current = stage })
 
-  // Einzige Navigationsquelle ist der Wächter: erst den Grund festschreiben, dann Stage none; so baut er das Ziel in einem Schritt.
-  const beenden = useCallback((grund: Ende) => {
-    flushSync(() => setEnde(grund))
-    setzeCsrf('')
-    // Alles verwerfen. Die Sitzungsabfrage bleibt als Hülle stehen (Wert null = Stage none), weil ihr Beobachter sonst an einer gelöschten Abfrage hängt.
-    qc.setQueryData(schluessel.sitzung, null)
-    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== schluessel.sitzung[0] })
+  // The guard is the only navigation source: first record the reason, then stage none; that way it builds the target in one step.
+  const finish = useCallback((reason: End) => {
+    flushSync(() => setEnd(reason))
+    setCsrf('')
+    // Discard everything. The session query stays as a shell (value null = stage none), because its observer would otherwise hang on a deleted query.
+    qc.setQueryData(queryKeys.session, null)
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] })
     qc.getMutationCache().clear()
-    aktiv.current = 'none'
+    active.current = 'none'
   }, [qc])
 
-  const abmeldend = useRef(false) // ein 401 während des Abmeldens (auch auf den Logout selbst) ist kein Ablauf
+  const signingOut = useRef(false) // a 401 during sign-out (including on the logout itself) is not an expiry
   useEffect(() => {
-    setzeAblauf(() => { if (aktiv.current !== 'none' && !abmeldend.current) beenden('abgelaufen') })
-    return () => setzeAblauf(() => {})
-  }, [beenden])
+    setExpiry(() => { if (active.current !== 'none' && !signingOut.current) finish('expired') })
+    return () => setExpiry(() => {})
+  }, [finish])
 
-  const abmelden = useCallback(async () => {
-    abmeldend.current = true
-    const abbruch = new AbortController()
-    const frist = setTimeout(() => abbruch.abort(), ABMELDE_FRIST_MS)
-    let bestaetigt = true
+  const signOut = useCallback(async () => {
+    signingOut.current = true
+    const abort = new AbortController()
+    const deadline = setTimeout(() => abort.abort(), SIGNOUT_TIMEOUT_MS)
+    let confirmed = true
     try {
-      await api.post('/auth/logout', undefined, { signal: abbruch.signal })
+      await api.post('/auth/logout', undefined, { signal: abort.signal })
     } catch (e) {
-      // Lokal wird in jedem Fall abgemeldet. Antwortet der Manager aber nicht, bleibt die Serversitzung (HttpOnly-Cookie) gültig,
-      // und ein Neuladen meldet wieder an. Das zeigt die Anmeldeseite an. Ein 401 heißt: die Sitzung gab es serverseitig schon nicht mehr.
-      bestaetigt = e instanceof ApiFehler && e.status === 401
+      // Locally we always sign out. If the manager does not answer, the server session (HttpOnly cookie) stays valid,
+      // and a reload signs in again. The sign-in page shows that. A 401 means: the session was already gone on the server.
+      confirmed = e instanceof ApiError && e.status === 401
     } finally {
-      clearTimeout(frist)
-      abmeldend.current = false
+      clearTimeout(deadline)
+      signingOut.current = false
     }
-    beenden(bestaetigt ? 'abgemeldet' : 'unbestaetigt')
-  }, [beenden])
+    finish(confirmed ? 'signedOut' : 'unconfirmed')
+  }, [finish])
 
-  const wert = useMemo<SitzungWert>(
+  const value = useMemo<SessionValue>(
     () => ({
       stage,
       user: q.data?.user ?? null,
       csrf: q.data?.csrf_token ?? '',
-      laden,
-      fehler: q.data === undefined && q.error instanceof ApiFehler ? q.error : null,
-      ende,
-      erneutVersuchen: () => void q.refetch(),
-      abmelden,
+      load: load,
+      error: q.data === undefined && q.error instanceof ApiError ? q.error : null,
+      end: end,
+      retryNow: () => void q.refetch(),
+      signOut: signOut,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- q.refetch ist stabil, q selbst wechselt bei jedem Render
-    [stage, q.data, q.error, laden, ende, abmelden],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- q.refetch is stable, q itself changes on every render
+    [stage, q.data, q.error, load, end, signOut],
   )
-  return <Kontext value={wert}>{children}</Kontext>
+  return <ContextValue value={value}>{children}</ContextValue>
 }
 
-export function useSitzung() {
-  const k = use(Kontext)
+export function useSession() {
+  const k = use(ContextValue)
   if (!k) throw new Error('SitzungProvider fehlt')
   return k
 }

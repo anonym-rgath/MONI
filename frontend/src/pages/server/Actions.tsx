@@ -1,51 +1,51 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { schluessel } from '../../api/queries'
+import { queryKeys } from '../../api/queries'
 import { api } from '../../api/client'
 import type { Server } from '../../api/types'
 import { t } from '../../strings/en'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
-import { fehlertext, Rueckfrage } from '../../ui/Messages'
-import { lokal } from '../../ui/Time'
-import { StummDialog } from './MuteDialog'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
+import { errorText, Confirm } from '../../ui/Messages'
+import { local } from '../../ui/Time'
+import { MuteDialog } from './MuteDialog'
 
-// Nur für Admins (der Aufrufer prüft die Rolle). Ergebnisse gehen als Text an onMeldung (role="status" auf der Seite).
-export function Aktionen({ server, stumm, onMeldung }: { server: Server; stumm: boolean; onMeldung: (text: string) => void }) {
+// Admins only (the caller checks the role). Results go as text to onMessage (role="status" on the page).
+export function Actions({ server, muted, onMessage }: { server: Server; muted: boolean; onMessage: (text: string) => void }) {
   const qc = useQueryClient()
-  const [stummOffen, setStummOffen] = useState(false)
-  const [ausOffen, setAusOffen] = useState(false)
-  const neu = () => Promise.all([
-    qc.invalidateQueries({ queryKey: schluessel.serverEinzeln(server.id), exact: true }),
-    qc.invalidateQueries({ queryKey: schluessel.server, exact: true }),
+  const [muteOpen, setMuteOpen] = useState(false)
+  const [unmuteMode, setUnmuteMode] = useState(false)
+  const fresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: queryKeys.singleServer(server.id), exact: true }),
+    qc.invalidateQueries({ queryKey: queryKeys.server, exact: true }),
   ])
 
-  const aufheben = useMutation({
+  const unmute = useMutation({
     mutationFn: () => api.delete(`/servers/${server.id}/mute`),
-    onSuccess: async () => { await neu(); onMeldung(t('server.stummAufgehoben')) },
+    onSuccess: async () => { await fresh(); onMessage(t('server.unmuted')) },
   })
-  const schalten = useMutation({
+  const mute = useMutation({
     mutationFn: (enabled: boolean) => api.patch(`/servers/${server.id}`, { enabled }),
-    onSuccess: async (_, enabled) => { await neu(); onMeldung(t(enabled ? 'server.aktiviertMeldung' : 'server.deaktiviertMeldung')) },
+    onSuccess: async (_, enabled) => { await fresh(); onMessage(t(enabled ? 'server.enabledMessage' : 'server.disabledMessage')) },
   })
-  const fehler = ausOffen ? aufheben.error : (aufheben.error ?? schalten.error)
+  const error = unmuteMode ? unmute.error : (unmute.error ?? mute.error)
 
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
       <div className="flex flex-wrap gap-2">
-        {server.enabled && (stumm
-          ? <Knopf disabled={aufheben.isPending} onClick={() => aufheben.mutate()}>{t('server.stummAufheben')}</Knopf>
-          : <Knopf onClick={() => setStummOffen(true)}>{t('server.stummschalten')}</Knopf>)}
+        {server.enabled && (muted
+          ? <Button disabled={unmute.isPending} onClick={() => unmute.mutate()}>{t('server.unmute')}</Button>
+          : <Button onClick={() => setMuteOpen(true)}>{t('server.mute')}</Button>)}
         {server.enabled
-          ? <Knopf onClick={() => setAusOffen(true)}>{t('server.deaktivieren')}</Knopf>
-          : <Knopf disabled={schalten.isPending} onClick={() => schalten.mutate(true)}>{t('server.aktivieren')}</Knopf>}
+          ? <Button onClick={() => setUnmuteMode(true)}>{t('server.disable')}</Button>
+          : <Button disabled={mute.isPending} onClick={() => mute.mutate(true)}>{t('server.enable')}</Button>}
       </div>
-      {fehler && <Hinweis art="fehler">{fehlertext(fehler)}</Hinweis>}
+      {error && <Notice kind="error">{errorText(error)}</Notice>}
 
-      <StummDialog serverId={server.id} offen={stummOffen} onClose={() => setStummOffen(false)}
-        onErfolg={(bis) => { setStummOffen(false); onMeldung(t('server.stummGesetzt', { zeit: lokal(bis, Date.now()) })) }} />
-      <Rueckfrage titel={t('server.deaktivierenTitel')} text={t('server.deaktivierenText', { name: server.name })} aktion={t('server.deaktivieren')}
-        offen={ausOffen} onClose={() => setAusOffen(false)} onBestaetigen={async () => { await schalten.mutateAsync(false) }} />
+      <MuteDialog serverId={server.id} isOpen={muteOpen} onClose={() => setMuteOpen(false)}
+        onSuccess={(bis) => { setMuteOpen(false); onMessage(t('server.mutedUntil', { time: local(bis, Date.now()) })) }} />
+      <Confirm title={t('server.disableTitle')} text={t('server.disableText', { name: server.name })} action={t('server.disable')}
+        isOpen={unmuteMode} onClose={() => setUnmuteMode(false)} onConfirm={async () => { await mute.mutateAsync(false) }} />
     </div>
   )
 }

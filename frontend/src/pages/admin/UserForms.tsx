@@ -1,101 +1,101 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { schluessel, useOidcKonfig } from '../../api/queries'
+import { queryKeys, useOidcConfig } from '../../api/queries'
 import { api } from '../../api/client'
-import { useSitzung } from '../../auth/Session'
-import type { ApiRolle, Benutzer } from '../../api/types'
+import { useSession } from '../../auth/Session'
+import type { ApiRole, Users } from '../../api/types'
 import { t } from '../../strings/en'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
-import { Auswahl } from '../alerts/fields'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
+import { Selection } from '../alerts/fields'
 
-function Rollen({ wert, onChange }: { wert: ApiRolle; onChange: (r: ApiRolle) => void }) {
+function Roles({ value, onChange }: { value: ApiRole; onChange: (r: ApiRole) => void }) {
   return (
-    <Auswahl label={t('verwaltung.fRolle')} value={wert} onChange={(e) => onChange(e.target.value as ApiRolle)}>
-      <option value="viewer">{t('verwaltung.rolleBetrachter')}</option>
-      <option value="admin">{t('verwaltung.rolleAdmin')}</option>
-    </Auswahl>
+    <Selection label={t('admin.fRole')} value={value} onChange={(e) => onChange(e.target.value as ApiRole)}>
+      <option value="viewer">{t('admin.roleViewer')}</option>
+      <option value="admin">{t('admin.roleAdmin')}</option>
+    </Selection>
   )
 }
 
-// Startpasswort nur für lokale Konten, Anmeldeanbieter nur für OIDC-Konten (N2); die Rolle beginnt beim geringeren Recht.
-export function BenutzerAnlegen({ onFertig, onAbbrechen }: { onFertig: () => void; onAbbrechen: () => void }) {
+// initial password only for local accounts, SSO provider only for OIDC accounts (N2); the role starts with the lower permission.
+export function CreateUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const qc = useQueryClient()
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
-  const [rolle, setRolle] = useState<ApiRolle>('viewer')
-  const [konto, setKonto] = useState<'local' | 'oidc'>('local')
-  const [passwort, setPasswort] = useState('')
-  const anbieterListe = useOidcKonfig().data?.providers ?? []
-  const [gewaehlt, setGewaehlt] = useState('')
-  const anbieter = gewaehlt || (anbieterListe.length === 1 ? (anbieterListe[0]?.id ?? '') : '')
-  async function senden() {
-    await api.post('/users', { email: email.trim(), name: name.trim(), role: rolle, kind: konto,
-      ...(konto === 'local' ? { password: passwort } : { oidc_provider: anbieter }) })
-    await qc.invalidateQueries({ queryKey: schluessel.benutzer })
-    onFertig()
+  const [role, setRole] = useState<ApiRole>('viewer')
+  const [account, setAccount] = useState<'local' | 'oidc'>('local')
+  const [password, setPassword] = useState('')
+  const providerList = useOidcConfig().data?.providers ?? []
+  const [selected, setSelected] = useState('')
+  const provider = selected || (providerList.length === 1 ? (providerList[0]?.id ?? '') : '')
+  async function send() {
+    await api.post('/users', { email: email.trim(), name: name.trim(), role, kind: account,
+      ...(account === 'local' ? { password } : { oidc_provider: provider }) })
+    await qc.invalidateQueries({ queryKey: queryKeys.users })
+    onDone()
   }
   return (
     <>
-      <Formular onSubmit={senden} absenden={t('verwaltung.benutzerAnlegen')}>
-        <Feld label={t('verwaltung.fEmail')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
-        <Feld label={t('verwaltung.fName')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-        <Rollen wert={rolle} onChange={setRolle} />
-        <Auswahl label={t('verwaltung.fKonto')} value={konto} onChange={(e) => setKonto(e.target.value as 'local' | 'oidc')}>
-          <option value="local">{t('verwaltung.artLokal')}</option>
-          <option value="oidc">{t('verwaltung.artOidc')}</option>
-        </Auswahl>
-        {konto === 'local' && <Feld label={t('verwaltung.fPasswort')} hinweis={t('verwaltung.fPasswortHinweis')} type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} required autoComplete="new-password" />}
-        {konto === 'oidc' && anbieterListe.length === 0 && <Hinweis art="fehler">{t('verwaltung.keinAnbieter')}</Hinweis>}
-        {konto === 'oidc' && (
-          <Auswahl label={t('verwaltung.fAnbieter')} hinweis={t('verwaltung.fAnbieterHinweis')} value={anbieter} onChange={(e) => setGewaehlt(e.target.value)} required>
-            {anbieterListe.length !== 1 && <option value="">{t('verwaltung.anbieterWaehlen')}</option>}
-            {anbieterListe.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-          </Auswahl>
+      <Form onSubmit={send} submit={t('admin.createUser')}>
+        <Field label={t('admin.fEmail')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
+        <Field label={t('admin.fName')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+        <Roles value={role} onChange={setRole} />
+        <Selection label={t('admin.fAccount')} value={account} onChange={(e) => setAccount(e.target.value as 'local' | 'oidc')}>
+          <option value="local">{t('admin.kindLocal')}</option>
+          <option value="oidc">{t('admin.kindOidc')}</option>
+        </Selection>
+        {account === 'local' && <Field label={t('admin.fPassword')} notice={t('admin.fPasswordHint')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" />}
+        {account === 'oidc' && providerList.length === 0 && <Notice kind="error">{t('admin.noProvider')}</Notice>}
+        {account === 'oidc' && (
+          <Selection label={t('admin.fProvider')} notice={t('admin.fProviderHint')} value={provider} onChange={(e) => setSelected(e.target.value)} required>
+            {providerList.length !== 1 && <option value="">{t('admin.chooseProvider')}</option>}
+            {providerList.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </Selection>
         )}
-      </Formular>
-      <Knopf onClick={onAbbrechen}>{t('verwaltung.abbrechen')}</Knopf>
+      </Form>
+      <Button onClick={onCancel}>{t('admin.cancel')}</Button>
     </>
   )
 }
 
-export function RolleAendern({ benutzer, onFertig, onAbbrechen }: { benutzer: Benutzer; onFertig: () => void; onAbbrechen: () => void }) {
+export function ChangeRole({ users, onDone, onCancel }: { users: Users; onDone: () => void; onCancel: () => void }) {
   const qc = useQueryClient()
-  const { user } = useSitzung()
-  const [rolle, setRolle] = useState<ApiRolle>(benutzer.role)
-  async function senden() {
-    if (rolle !== benutzer.role) {
-      await api.patch(`/users/${benutzer.id}`, { role: rolle })
-      await qc.invalidateQueries({ queryKey: schluessel.benutzer })
-      if (benutzer.id === user?.id) await qc.invalidateQueries({ queryKey: schluessel.sitzung }) // eigene Rolle: Navigation und Rechte sofort anpassen
+  const { user } = useSession()
+  const [role, setRole] = useState<ApiRole>(users.role)
+  async function send() {
+    if (role !== users.role) {
+      await api.patch(`/users/${users.id}`, { role })
+      await qc.invalidateQueries({ queryKey: queryKeys.users })
+      if (users.id === user?.id) await qc.invalidateQueries({ queryKey: queryKeys.session }) // own role: adjust navigation and permissions at once
     }
-    onFertig()
+    onDone()
   }
   return (
     <>
-      <Formular onSubmit={senden} absenden={t('verwaltung.speichern')}>
-        <Rollen wert={rolle} onChange={setRolle} />
-      </Formular>
-      <Knopf onClick={onAbbrechen}>{t('verwaltung.abbrechen')}</Knopf>
+      <Form onSubmit={send} submit={t('admin.save')}>
+        <Roles value={role} onChange={setRole} />
+      </Form>
+      <Button onClick={onCancel}>{t('admin.cancel')}</Button>
     </>
   )
 }
 
-export function PasswortSetzen({ benutzer, onFertig, onAbbrechen }: { benutzer: Benutzer; onFertig: () => void; onAbbrechen: () => void }) {
-  const [passwort, setPasswort] = useState('')
-  async function senden() {
-    await api.post(`/users/${benutzer.id}/password`, { password: passwort })
-    onFertig()
+export function SetPassword({ users, onDone, onCancel }: { users: Users; onDone: () => void; onCancel: () => void }) {
+  const [password, setPassword] = useState('')
+  async function send() {
+    await api.post(`/users/${users.id}/password`, { password })
+    onDone()
   }
   return (
     <>
-      <p className="m-0">{t('verwaltung.passwortText', { name: benutzer.name || benutzer.email })}</p>
-      <Formular onSubmit={senden} absenden={t('verwaltung.passwort')}>
-        <Feld label={t('verwaltung.fPasswortNeu')} hinweis={t('verwaltung.fPasswortHinweis')} type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} required autoComplete="new-password" />
-      </Formular>
-      <Knopf onClick={onAbbrechen}>{t('verwaltung.abbrechen')}</Knopf>
+      <p className="m-0">{t('admin.resetPasswordText', { name: users.name || users.email })}</p>
+      <Form onSubmit={send} submit={t('admin.resetPassword')}>
+        <Field label={t('admin.fPasswordNew')} notice={t('admin.fPasswordHint')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" />
+      </Form>
+      <Button onClick={onCancel}>{t('admin.cancel')}</Button>
     </>
   )
 }

@@ -1,44 +1,44 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
-import { schluessel } from '../../api/queries'
+import { queryKeys } from '../../api/queries'
 import { api } from '../../api/client'
 import { t } from '../../strings/en'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { useTitel } from '../../ui/useTitle'
-import { AnmeldeRahmen, Ueberschrift } from './SignInFrame'
-import { useNachSchritt } from './next'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { useTitle } from '../../ui/useTitle'
+import { SignInFrame, Heading } from './SignInFrame'
+import { useAfterStep } from './next'
 
-export function Einrichtung() {
-  useTitel(t('seiten.einrichtung'))
+export function Setup() {
+  useTitle(t('pages.setup'))
   const qc = useQueryClient()
-  const nachSchritt = useNachSchritt()
+  const afterStep = useAfterStep()
   const [f, setF] = useState({ setup_token: '', name: '', email: '', password: '' })
-  const setup = useQuery({ queryKey: schluessel.setup, retry: false, queryFn: () => api.get<{ required: boolean }>('/setup') })
-  const feld = (name: keyof typeof f) => ({ value: f[name], onChange: (e: { target: { value: string } }) => setF({ ...f, [name]: e.target.value }), required: true })
+  const setup = useQuery({ queryKey: queryKeys.setup, retry: false, queryFn: () => api.get<{ required: boolean }>('/setup') })
+  const field = (name: keyof typeof f) => ({ value: f[name], onChange: (e: { target: { value: string } }) => setF({ ...f, [name]: e.target.value }), required: true })
 
   if (setup.data && !setup.data.required) return <Navigate to="/login" replace />
   return (
-    <AnmeldeRahmen>
-      <Ueberschrift>{t('seiten.einrichtung')}</Ueberschrift>
+    <SignInFrame>
+      <Heading>{t('pages.setup')}</Heading>
       {setup.isPending ? (
-        <p role="status">{t('waechter.laden')}</p>
+        <p role="status">{t('guard.loading')}</p>
       ) : (
-        <Formular
-          absenden={t('einrichtung.anlegen')}
+        <Form
+          submit={t('setup.create')}
           onSubmit={async () => {
             await api.post('/setup', f)
-            qc.removeQueries({ queryKey: schluessel.setup }) // sonst schickt der Login mit altem Wert zurück
-            await nachSchritt()
+            qc.removeQueries({ queryKey: queryKeys.setup }) // otherwise the login sends back with the old value
+            await afterStep()
           }}
         >
-          <Feld label={t('einrichtung.setupToken')} hinweis={t('einrichtung.setupTokenHinweis')} autoComplete="off" spellCheck={false} {...feld('setup_token')} />
-          <Feld label={t('einrichtung.name')} autoComplete="name" {...feld('name')} />
-          <Feld label={t('einrichtung.email')} type="email" autoComplete="username" spellCheck={false} {...feld('email')} />
-          <Feld label={t('einrichtung.passwort')} type="password" autoComplete="new-password" {...feld('password')} />
-        </Formular>
+          <Field label={t('setup.setupToken')} notice={t('setup.setupTokenHint')} autoComplete="off" spellCheck={false} {...field('setup_token')} />
+          <Field label={t('setup.name')} autoComplete="name" {...field('name')} />
+          <Field label={t('setup.email')} type="email" autoComplete="username" spellCheck={false} {...field('email')} />
+          <Field label={t('setup.password')} type="password" autoComplete="new-password" {...field('password')} />
+        </Form>
       )}
-    </AnmeldeRahmen>
+    </SignInFrame>
   )
 }

@@ -1,73 +1,73 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { schluessel, useRegeln, useServer } from '../../api/queries'
+import { queryKeys, useRules, useServer } from '../../api/queries'
 import { api } from '../../api/client'
-import type { Regel } from '../../api/types'
-import { useSitzung } from '../../auth/Session'
+import type { Rule } from '../../api/types'
+import { useSession } from '../../auth/Session'
 import { t } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
-import { fehlertext, Meldung, Rueckfrage } from '../../ui/Messages'
-import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Table'
-import { useTitel } from '../../ui/useTitle'
-import { dauer } from '../../ui/Time'
-import { RegelFormular } from './RuleForm'
-import { bedingung, schwelleText } from './ruleText'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
+import { errorText, Message, Confirm } from '../../ui/Messages'
+import { Table, RowHeader, Cell } from '../../ui/Table'
+import { useTitle } from '../../ui/useTitle'
+import { duration } from '../../ui/Time'
+import { RuleForm } from './RuleForm'
+import { condition, thresholdText } from './ruleText'
 
-const KOPF = ['alarme.regeln', 'alarme.spLoestAus', 'alarme.spWarnung', 'alarme.spKritisch', 'alarme.spDauer', 'alarme.spGiltFuer', 'alarme.spAktiv'] as const
+const HEADER = ['alerts.rules', 'alerts.colFiresWhen', 'alerts.colWarning', 'alerts.colCritical', 'alerts.colDuration', 'alerts.colAppliesTo', 'alerts.colActive'] as const
 
-export function Regeln() {
-  useTitel(t('seiten.alarmRegeln'))
-  const admin = useSitzung().user?.role === 'admin'
+export function Rules() {
+  useTitle(t('pages.alertRules'))
+  const admin = useSession().user?.role === 'admin'
   const qc = useQueryClient()
-  const regeln = useRegeln()
+  const rules = useRules()
   const server = useServer().data ?? []
-  const [bearbeite, setBearbeite] = useState<Regel | 'neu' | null>(null)
-  const [loesche, setLoesche] = useState<Regel | null>(null)
-  const [meldung, setMeldung] = useState('')
-  async function entfernen(r: Regel) {
+  const [editing, setEditing] = useState<Rule | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Rule | null>(null)
+  const [message, setMessage] = useState('')
+  async function remove(r: Rule) {
     await api.delete(`/alert-rules/${r.id}`)
-    await Promise.all([qc.invalidateQueries({ queryKey: schluessel.regeln }), qc.invalidateQueries({ queryKey: schluessel.alarme })])
-    setMeldung(t('alarme.regelGeloescht'))
+    await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.rules }), qc.invalidateQueries({ queryKey: queryKeys.alerts })])
+    setMessage(t('alerts.ruleDeleted'))
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <Meldung text={meldung} />
-      {regeln.isError && <Hinweis art="fehler">{fehlertext(regeln.error)}</Hinweis>}
-      <Tabelle id="regeln-h" titel={t('alarme.regeln')} kopf={[...KOPF.map((k) => t(k)), ...(admin ? [t('alarme.spAktionen')] : [])]}
-        aktion={admin && <Knopf art="haupt" onClick={() => { setMeldung(''); setBearbeite('neu') }}>{t('alarme.regelAnlegen')}</Knopf>}>
-        {(regeln.isPending || regeln.data?.length === 0) && (
-          <tr className="border-t border-border"><Zelle colSpan={KOPF.length + (admin ? 1 : 0)}>{t(regeln.isPending ? 'alarme.laden' : 'alarme.regelLeer')}</Zelle></tr>
+      <Message text={message} />
+      {rules.isError && <Notice kind="error">{errorText(rules.error)}</Notice>}
+      <Table id="regeln-h" title={t('alerts.rules')} header={[...HEADER.map((k) => t(k)), ...(admin ? [t('alerts.colActions')] : [])]}
+        action={admin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createRule')}</Button>}>
+        {(rules.isPending || rules.data?.length === 0) && (
+          <tr className="border-t border-border"><Cell colSpan={HEADER.length + (admin ? 1 : 0)}>{t(rules.isPending ? 'alerts.loading' : 'alerts.rulesEmpty')}</Cell></tr>
         )}
-        {regeln.data?.map((r) => (
+        {rules.data?.map((r) => (
           <tr key={r.id} className="border-t border-border">
-            <Zeilenkopf>{r.name}</Zeilenkopf>
-            <td className="px-4 py-2.5 text-muted">{bedingung(r)} <code className="num text-[0.8125rem]">{r.metric}</code></td>
-            <Zelle num>{schwelleText(r, r.warning)}</Zelle>
-            <Zelle num>{schwelleText(r, r.critical)}</Zelle>
-            <Zelle>{r.for_seconds === 0 ? t('alarme.sofort') : dauer(r.for_seconds)}</Zelle>
-            <Zelle>{r.server_id == null ? t('alarme.alleServerKlein') : (server.find((s) => s.id === r.server_id)?.name ?? t('alarme.serverNr', { id: r.server_id }))}</Zelle>
-            <Zelle>{t(r.enabled ? 'alarme.aktivJa' : 'alarme.aktivNein')}</Zelle>
+            <RowHeader>{r.name}</RowHeader>
+            <td className="px-4 py-2.5 text-muted">{condition(r)} <code className="num text-[0.8125rem]">{r.metric}</code></td>
+            <Cell num>{thresholdText(r, r.warning)}</Cell>
+            <Cell num>{thresholdText(r, r.critical)}</Cell>
+            <Cell>{r.for_seconds === 0 ? t('alerts.immediately') : duration(r.for_seconds)}</Cell>
+            <Cell>{r.server_id == null ? t('alerts.allServersLower') : (server.find((s) => s.id === r.server_id)?.name ?? t('alerts.serverNumber', { id: r.server_id }))}</Cell>
+            <Cell>{t(r.enabled ? 'alerts.activeYes' : 'alerts.activeNo')}</Cell>
             {admin && (
               <td className="px-4 py-1.5">
                 <div className="flex gap-2">
-                  <Knopf onClick={() => { setMeldung(''); setBearbeite(r) }}>{t('alarme.bearbeiten')}<span className="sr-only"> {r.name}</span></Knopf>
-                  <Knopf onClick={() => { setMeldung(''); setLoesche(r) }}>{t('alarme.loeschen')}<span className="sr-only"> {r.name}</span></Knopf>
+                  <Button onClick={() => { setMessage(''); setEditing(r) }}>{t('alerts.edit')}<span className="sr-only"> {r.name}</span></Button>
+                  <Button onClick={() => { setMessage(''); setDeleting(r) }}>{t('alerts.delete')}<span className="sr-only"> {r.name}</span></Button>
                 </div>
               </td>
             )}
           </tr>
         ))}
-      </Tabelle>
+      </Table>
 
-      <Dialog titel={t(bearbeite === 'neu' ? 'alarme.regelAnlegen' : 'alarme.regelBearbeiten')} offen={bearbeite !== null} onClose={() => setBearbeite(null)}>
-        {bearbeite && <RegelFormular regel={bearbeite === 'neu' ? null : bearbeite} onFertig={() => { setBearbeite(null); setMeldung(t('alarme.gespeichert')) }} />}
-        <Knopf onClick={() => setBearbeite(null)}>{t('alarme.abbrechen')}</Knopf>
+      <Dialog title={t(editing === 'new' ? 'alerts.createRule' : 'alerts.editRule')} isOpen={editing !== null} onClose={() => setEditing(null)}>
+        {editing && <RuleForm rule={editing === 'new' ? null : editing} onDone={() => { setEditing(null); setMessage(t('alerts.saved')) }} />}
+        <Button onClick={() => setEditing(null)}>{t('alerts.cancel')}</Button>
       </Dialog>
-      <Rueckfrage titel={t('alarme.loeschenTitel')} text={loesche ? t('alarme.loeschenText', { name: loesche.name }) : ''} aktion={t('alarme.loeschen')}
-        offen={loesche !== null} onClose={() => setLoesche(null)} onBestaetigen={() => entfernen(loesche!)} />
+      <Confirm title={t('alerts.deleteTitle')} text={deleting ? t('alerts.deleteText', { name: deleting.name }) : ''} action={t('alerts.delete')}
+        isOpen={deleting !== null} onClose={() => setDeleting(null)} onConfirm={() => remove(deleting!)} />
     </div>
   )
 }

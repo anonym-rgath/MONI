@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import type { Stage } from '../api/types'
 import { t } from '../strings/en'
-import { useTitel } from '../ui/useTitle'
-import { sicheresZiel, useSitzung } from './Session'
+import { useTitle } from '../ui/useTitle'
+import { safeTarget, useSession } from './Session'
 
 const START: Record<Stage, string> = {
   none: '/login',
@@ -12,37 +12,37 @@ const START: Record<Stage, string> = {
   full: '/',
 }
 
-function KeineBerechtigung() {
-  useTitel(t('waechter.keineBerechtigung'))
-  return <h1 tabIndex={-1} className="text-[1.625rem] leading-tight font-medium">{t('waechter.keineBerechtigung')}</h1>
+function NoPermission() {
+  useTitle(t('guard.noPermission'))
+  return <h1 tabIndex={-1} className="text-[1.625rem] leading-tight font-medium">{t('guard.noPermission')}</h1>
 }
 
-// Lässt nur durch, wenn die Sitzung genau in der verlangten Stage ist; sonst geht es zur passenden Seite der echten Stage.
-// offen: die Seite hält ungespeicherte Einmalwerte und bleibt trotz Stage-Wechsel stehen (verlassen nur über ihren eigenen Weg).
-export function Geschuetzt({ stage, rolle, offen = false, children }: { stage: Stage; rolle?: 'admin'; offen?: boolean; children: ReactNode }) {
-  const s = useSitzung()
+// Lets through only when the session is exactly in the required stage; otherwise it goes to the matching page of the actual stage.
+// open: the page holds unsaved one-time values and stays despite a stage change (left only through its own path).
+export function Protected({ stage, requiredRole, isOpen = false, children }: { stage: Stage; requiredRole?: 'admin'; isOpen?: boolean; children: ReactNode }) {
+  const s = useSession()
   const { pathname, search } = useLocation()
-  if (offen) return children
-  if (s.laden) return <p role="status">{t('waechter.laden')}</p>
-  if (s.fehler) {
+  if (isOpen) return children
+  if (s.load) return <p role="status">{t('guard.loading')}</p>
+  if (s.error) {
     return (
       <div role="alert">
-        <p>{s.fehler.detail}</p>
-        <button type="button" onClick={s.erneutVersuchen} className="min-h-10 cursor-pointer rounded-lg border border-control px-3 text-sm">{t('waechter.erneutVersuchen')}</button>
+        <p>{s.error.detail}</p>
+        <button type="button" onClick={s.retryNow} className="min-h-10 cursor-pointer rounded-lg border border-control px-3 text-sm">{t('guard.retry')}</button>
       </div>
     )
   }
   if (s.stage !== stage) {
-    const weiter = sicheresZiel(new URLSearchParams(search).get('weiter')) // Rücksprungziel der Anmeldeseiten überlebt jeden Stage-Wechsel
-    if (s.stage === 'full' && weiter) return <Navigate to={weiter} replace />
-    if (s.stage === 'none' && s.ende === 'abgemeldet') return <Navigate to={START.none} replace />
-    if (s.stage === 'none' && s.ende === 'unbestaetigt') return <Navigate to={`${START.none}?abmeldung=offen`} replace />
-    // Tiefenlink merken; auf einer Anmeldeseite ist das ihr eigenes weiter, nicht die Seite selbst
-    const tiefenlink = s.stage === 'none' ? (stage === 'full' ? sicheresZiel(pathname + search) : weiter) : null
-    const behalten = tiefenlink ?? (s.stage === 'none' || s.stage === 'full' ? null : weiter)
-    const abfrage = [s.stage === 'none' && s.ende === 'abgelaufen' ? 'abgelaufen=1' : '', behalten ? `weiter=${encodeURIComponent(behalten)}` : ''].filter(Boolean).join('&')
-    return <Navigate to={abfrage ? `${START[s.stage]}?${abfrage}` : START[s.stage]} replace />
+    const next = safeTarget(new URLSearchParams(search).get('weiter')) // the return target of the sign-in pages survives every stage change
+    if (s.stage === 'full' && next) return <Navigate to={next} replace />
+    if (s.stage === 'none' && s.end === 'signedOut') return <Navigate to={START.none} replace />
+    if (s.stage === 'none' && s.end === 'unconfirmed') return <Navigate to={`${START.none}?abmeldung=offen`} replace />
+    // remember the deep link; on a sign-in page that is its own next target, not the page itself
+    const deepLink = s.stage === 'none' ? (stage === 'full' ? safeTarget(pathname + search) : next) : null
+    const keep = deepLink ?? (s.stage === 'none' || s.stage === 'full' ? null : next)
+    const queryResult = [s.stage === 'none' && s.end === 'expired' ? 'abgelaufen=1' : '', keep ? `weiter=${encodeURIComponent(keep)}` : ''].filter(Boolean).join('&')
+    return <Navigate to={queryResult ? `${START[s.stage]}?${queryResult}` : START[s.stage]} replace />
   }
-  if (rolle && s.user?.role !== rolle) return <KeineBerechtigung />
+  if (requiredRole && s.user?.role !== requiredRole) return <NoPermission />
   return children
 }

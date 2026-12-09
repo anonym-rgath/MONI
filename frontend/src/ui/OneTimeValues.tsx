@@ -1,57 +1,57 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { t } from '../strings/en'
-import { Knopf } from './Button'
+import { Button } from './Button'
 
-// Einmalwerte liegen nur in den Props/im Zustand dieses Baums (D5): kein Cache, kein Speicher, keine Logs.
-// bestaetigung und dateiname passen den Text an andere Werte als Wiederherstellungscodes an (etwa Tokens).
-export function Einmalwerte({ titel, werte, onFertig, bestaetigung = t('einmalwerte.bestaetigung'), dateiname = t('einmalwerte.dateiname') }:
-  { titel: string; werte: string[]; onFertig: () => void; bestaetigung?: string; dateiname?: string }) {
-  const [bestaetigt, setBestaetigt] = useState(false)
-  const [meldung, setMeldung] = useState('')
+// One-time values live only in this tree's props/state (D5): no cache, no storage, no logs.
+// confirmation and filename adapt the text to values other than recovery codes (such as tokens).
+export function OneTimeValues({ title, values, onDone, confirmation = t('oneTime.confirmation'), filename = t('oneTime.filename') }:
+  { title: string; values: string[]; onDone: () => void; confirmation?: string; filename?: string }) {
+  const [confirmed, setConfirmed] = useState(false)
+  const [message, setMessage] = useState('')
   const box = useId()
-  const titelRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => titelRef.current?.focus(), []) // Wechsel der Ansicht ansagen
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => titleRef.current?.focus(), []) // announce the view change
 
-  // Erst leeren, dann setzen: so sagt der Screenreader auch ein zweites Kopieren an.
-  function melden(text: string) {
-    setMeldung('')
-    setTimeout(() => setMeldung(text), 50)
+  // Clear first, then set: that way the screen reader also announces a second copy.
+  function report(text: string) {
+    setMessage('')
+    setTimeout(() => setMessage(text), 50)
   }
 
-  async function kopieren() {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(werte.join('\n'))
-      melden(t('einmalwerte.kopiert'))
+      await navigator.clipboard.writeText(values.join('\n'))
+      report(t('oneTime.copied'))
     } catch {
-      melden(t('einmalwerte.kopierenFehlt')) // fehlende API oder abgelehnte Berechtigung
+      report(t('oneTime.copyUnavailable')) // missing API or denied permission
     }
   }
 
-  function speichern() {
-    const url = URL.createObjectURL(new Blob([werte.join('\n') + '\n'], { type: 'text/plain' }))
+  function save() {
+    const url = URL.createObjectURL(new Blob([values.join('\n') + '\n'], { type: 'text/plain' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = dateiname
+    a.download = filename
     a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0) // nach dem Klick, sonst kann der Download abbrechen
+    setTimeout(() => URL.revokeObjectURL(url), 0) // after the click, otherwise the download can abort
   }
 
   return (
     <section className="flex flex-col gap-4.5">
-      <h2 ref={titelRef} tabIndex={-1} className="text-[1.0625rem] font-medium">{titel}</h2>
+      <h2 ref={titleRef} tabIndex={-1} className="text-[1.0625rem] font-medium">{title}</h2>
       <ul className="num grid grid-cols-1 gap-1.5 rounded-lg bg-bg p-3 text-lg sm:grid-cols-2">
-        {werte.map((w) => <li key={w}>{w}</li>)}
+        {values.map((w) => <li key={w}>{w}</li>)}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Knopf onClick={() => void kopieren()}>{t('einmalwerte.kopieren')}</Knopf>
-        <Knopf onClick={speichern}>{t('einmalwerte.speichern')}</Knopf>
+        <Button onClick={() => void copy()}>{t('oneTime.copy')}</Button>
+        <Button onClick={save}>{t('oneTime.saveFile')}</Button>
       </div>
-      <p role="status" className="min-h-5 text-sm">{meldung}</p>
+      <p role="status" className="min-h-5 text-sm">{message}</p>
       <div className="flex items-center gap-2.5">
-        <input id={box} type="checkbox" checked={bestaetigt} onChange={(e) => setBestaetigt(e.target.checked)} className="size-5 accent-accent" />
-        <label htmlFor={box}>{bestaetigung}</label>
+        <input id={box} type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="size-5 accent-accent" />
+        <label htmlFor={box}>{confirmation}</label>
       </div>
-      <Knopf art="haupt" disabled={!bestaetigt} onClick={onFertig}>{t('einmalwerte.weiter')}</Knopf>
+      <Button kind="primary" disabled={!confirmed} onClick={onDone}>{t('oneTime.continue')}</Button>
     </section>
   )
 }

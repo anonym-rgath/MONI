@@ -1,109 +1,109 @@
 import { Link, useOutletContext } from 'react-router'
-import { useAlarme, useAlarmVerlauf, useRegeln } from '../../api/queries'
+import { useAlerts, useAlertHistory, useRules } from '../../api/queries'
 import type { Snapshot } from '../../api/types'
 import { t } from '../../strings/en'
-import { formatWert, labelText } from '../../strings/metrics'
-import { Hinweis } from '../../ui/Notice'
-import { Ladezustand } from '../../ui/Loading'
-import { Knopf } from '../../ui/Button'
-import { Leerzustand } from '../../ui/EmptyState'
-import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Table'
-import { dauer, lokal, sekundenSeit, useJetzt } from '../../ui/Time'
-import { offeneAlarme } from '../overview/urgency'
-import { EREIGNIS } from '../alerts/History'
+import { formatValue, labelText } from '../../strings/metrics'
+import { Notice } from '../../ui/Notice'
+import { Loading } from '../../ui/Loading'
+import { Button } from '../../ui/Button'
+import { EmptyState } from '../../ui/EmptyState'
+import { Table, RowHeader, Cell } from '../../ui/Table'
+import { duration, local, secondsSince, useNow } from '../../ui/Time'
+import { openAlerts } from '../overview/urgency'
+import { EVENT } from '../alerts/History'
 import { Container } from './Container'
-import { Dateisysteme } from './FileSystems'
-import { Kennzahlen } from './Metrics'
-import { Netzwerk } from './Network'
-import { Verlauf } from './History'
-import type { BereichId } from './historyData'
+import { FileSystems } from './FileSystems'
+import { Metrics } from './Metrics'
+import { Network } from './Network'
+import { History } from './History'
+import type { SectionId } from './historyData'
 
-export interface ServerKontext { id: number; snapshot: Snapshot | undefined; bereich: BereichId; bereichMs: number }
-export const useServerKontext = () => useOutletContext<ServerKontext>()
+export interface ServerContext { id: number; snapshot: Snapshot | undefined; range: SectionId; rangeMs: number }
+export const useServerContext = () => useOutletContext<ServerContext>()
 
-export function Ueberblick() {
-  const k = useServerKontext()
+export function Summary() {
+  const k = useServerContext()
   return (
     <>
-      <Kennzahlen snapshot={k.snapshot} />
-      <Verlauf serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} />
-      <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} vorschau={5} />
+      <Metrics snapshot={k.snapshot} />
+      <History serverId={k.id} snapshot={k.snapshot} range={k.range} />
+      <Container serverId={k.id} snapshot={k.snapshot} rangeMs={k.rangeMs} preview={5} />
     </>
   )
 }
 
-export function ContainerReiter() {
-  const k = useServerKontext()
-  // im Überblick nennt die Verlauf-Überschrift den Zeitraum schon
-  return <Container serverId={k.id} snapshot={k.snapshot} bereichMs={k.bereichMs} zeitraum={t('server.verlauf', { zeitraum: t(`server.l${k.bereich}`) })} />
+export function ContainersTab() {
+  const k = useServerContext()
+  // in the summary the history heading already names the time range
+  return <Container serverId={k.id} snapshot={k.snapshot} rangeMs={k.rangeMs} range={t('server.history', { range: t(`server.last${k.range}`) })} />
 }
 
-export function DateisystemeReiter() {
-  return <Dateisysteme snapshot={useServerKontext().snapshot} />
+export function FileSystemsTab() {
+  return <FileSystems snapshot={useServerContext().snapshot} />
 }
 
-export function NetzwerkReiter() {
-  const k = useServerKontext()
+export function NetworkTab() {
+  const k = useServerContext()
   return (
     <>
-      <Verlauf nurNetzwerk serverId={k.id} snapshot={k.snapshot} bereich={k.bereich} />
-      <Netzwerk serverId={k.id} snapshot={k.snapshot} />
+      <History networkOnly serverId={k.id} snapshot={k.snapshot} range={k.range} />
+      <Network serverId={k.id} snapshot={k.snapshot} />
     </>
   )
 }
 
-const FARBE = { critical: 'text-crit', warning: 'text-warn' } as const
+const COLOR = { critical: 'text-crit', warning: 'text-warn' } as const
 
-export function AlarmeReiter() {
-  const { id } = useServerKontext()
-  const jetzt = useJetzt()
-  const alarme = useAlarme()
-  const regeln = useRegeln().data ?? []
-  const verlauf = useAlarmVerlauf(id)
-  const offen = offeneAlarme(id, alarme.data ?? [])
-  const eintraege = verlauf.data?.pages.flatMap((p) => p.entries) ?? []
-  const metrik = (ruleId: number) => regeln.find((r) => r.id === ruleId)?.metric ?? ''
-  const schwere = (s: 'critical' | 'warning' | null) => (s ? t(s === 'critical' ? 'alarme.kritisch' : 'alarme.warnung') : t('alarme.ohneSchwere'))
+export function AlertsTab() {
+  const { id } = useServerContext()
+  const now = useNow()
+  const alerts = useAlerts()
+  const rules = useRules().data ?? []
+  const history = useAlertHistory(id)
+  const isOpen = openAlerts(id, alerts.data ?? [])
+  const entries = history.data?.pages.flatMap((p) => p.entries) ?? []
+  const metricInfo = (ruleId: number) => rules.find((r) => r.id === ruleId)?.metric ?? ''
+  const severity = (s: 'critical' | 'warning' | null) => (s ? t(s === 'critical' ? 'alerts.critical' : 'alerts.warning') : t('alerts.noSeverity'))
   return (
     <>
-      {(alarme.isError || verlauf.isError) && <Hinweis art="fehler">{t('alarme.fehler')}</Hinweis>}
-      {alarme.isPending && <Ladezustand text={t('alarme.laden')} />}
-      {alarme.data && (offen.length === 0 ? <Leerzustand text={t('alarme.keine')} /> : (
-        <Tabelle id="server-offen-h" titel={offen.length === 1 ? t('alarme.offenEins') : t('alarme.offenMehr', { n: offen.length })}
-          kopf={[t('alarme.spSchwere'), t('alarme.spRegel'), t('alarme.spWert'), t('alarme.spDetails')]}>
-          {offen.map((a) => (
+      {(alerts.isError || history.isError) && <Notice kind="error">{t('alerts.error')}</Notice>}
+      {alerts.isPending && <Loading text={t('alerts.loading')} />}
+      {alerts.data && (isOpen.length === 0 ? <EmptyState text={t('alerts.none')} /> : (
+        <Table id="server-offen-h" title={isOpen.length === 1 ? t('alerts.openOne') : t('alerts.openMany', { n: isOpen.length })}
+          header={[t('alerts.colSeverity'), t('alerts.colRule'), t('alerts.colValue'), t('alerts.colDetails')]}>
+          {isOpen.map((a) => (
             <tr key={`${a.rule.id}-${JSON.stringify(a.labels)}`} className="border-b border-border last:border-0">
-              <td className={`px-4 py-2.5 font-medium ${FARBE[a.severity]}`}>{schwere(a.severity)}</td>
-              <Zeilenkopf>{a.rule.name}</Zeilenkopf>
-              <Zelle num>{formatWert(metrik(a.rule.id), a.value)}</Zelle>
-              <Zelle>{[labelText(a.labels), a.since ? t('uebersicht.seit', { dauer: dauer(sekundenSeit(Date.parse(a.since), jetzt)) }) : ''].filter(Boolean).join(' · ')}</Zelle>
+              <td className={`px-4 py-2.5 font-medium ${COLOR[a.severity]}`}>{severity(a.severity)}</td>
+              <RowHeader>{a.rule.name}</RowHeader>
+              <Cell num>{formatValue(metricInfo(a.rule.id), a.value)}</Cell>
+              <Cell>{[labelText(a.labels), a.since ? t('overview.since', { duration: duration(secondsSince(Date.parse(a.since), now)) }) : ''].filter(Boolean).join(' · ')}</Cell>
             </tr>
           ))}
-        </Tabelle>
+        </Table>
       ))}
-      {verlauf.isPending && <Ladezustand text={t('alarme.verlaufLaden')} />}
-      {verlauf.data && (eintraege.length === 0 ? <Leerzustand text={t('alarme.verlaufLeer')} /> : (
-        <Tabelle id="server-verlauf-h" titel={t('alarme.verlauf')} kopf={[t('alarme.spZeit'), t('alarme.spEreignis'), t('alarme.spSchwere'), t('alarme.spRegel'), t('alarme.spWert'), t('alarme.spGrund')]}>
-          {eintraege.map((e) => (
+      {history.isPending && <Loading text={t('alerts.historyLoading')} />}
+      {history.data && (entries.length === 0 ? <EmptyState text={t('alerts.historyEmpty')} /> : (
+        <Table id="server-verlauf-h" title={t('alerts.history')} header={[t('alerts.colTime'), t('alerts.colEvent'), t('alerts.colSeverity'), t('alerts.colRule'), t('alerts.colValue'), t('alerts.colReason')]}>
+          {entries.map((e) => (
             <tr key={e.id} className="border-b border-border last:border-0">
-              <Zelle num>{e.ts ? lokal(Date.parse(e.ts), jetzt) : t('alarme.ohneSchwere')}</Zelle>
-              <Zeilenkopf>{EREIGNIS[e.event] ? t(EREIGNIS[e.event]!) : e.event}</Zeilenkopf>
-              <td className={`px-4 py-2.5 font-medium ${e.severity ? FARBE[e.severity] : 'text-muted'}`}>{schwere(e.severity)}</td>
-              <Zelle>{e.rule_name}</Zelle>
-              <Zelle num>{e.value == null ? t('alarme.ohneSchwere') : formatWert(metrik(e.rule_id), e.value)}</Zelle>
-              <Zelle>{[labelText(e.labels), e.reason].filter(Boolean).join(' · ')}</Zelle>
+              <Cell num>{e.ts ? local(Date.parse(e.ts), now) : t('alerts.noSeverity')}</Cell>
+              <RowHeader>{EVENT[e.event] ? t(EVENT[e.event]!) : e.event}</RowHeader>
+              <td className={`px-4 py-2.5 font-medium ${e.severity ? COLOR[e.severity] : 'text-muted'}`}>{severity(e.severity)}</td>
+              <Cell>{e.rule_name}</Cell>
+              <Cell num>{e.value == null ? t('alerts.noSeverity') : formatValue(metricInfo(e.rule_id), e.value)}</Cell>
+              <Cell>{[labelText(e.labels), e.reason].filter(Boolean).join(' · ')}</Cell>
             </tr>
           ))}
-        </Tabelle>
+        </Table>
       ))}
-      {verlauf.hasNextPage && (
+      {history.hasNextPage && (
         <div>
-          <Knopf disabled={verlauf.isFetchingNextPage} onClick={() => void verlauf.fetchNextPage()}>
-            {verlauf.isFetchingNextPage ? t('alarme.aelterLaden') : t('alarme.aeltere')}
-          </Knopf>
+          <Button disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
+            {history.isFetchingNextPage ? t('alerts.loadingOlder') : t('alerts.loadOlder')}
+          </Button>
         </div>
       )}
-      <p className="m-0"><Link to="/alarme" className="text-accent underline underline-offset-3">{t('server.alleAlarme')}</Link></p>
+      <p className="m-0"><Link to="/alarme" className="text-accent underline underline-offset-3">{t('server.allAlerts')}</Link></p>
     </>
   )
 }

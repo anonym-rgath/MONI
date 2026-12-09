@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { schluessel } from '../../api/queries'
+import { queryKeys } from '../../api/queries'
 
-// Nach jedem Anmeldeschritt nur die Sitzung neu laden. Navigiert wird nicht hier: der Wächter (P6-R13) leitet von jeder Seite
-// zur Seite der neuen Stage, bei full zum Rücksprungziel `weiter` oder zu /.
-export function useNachSchritt() {
+// After each sign-in step only reload the session. Navigation does not happen here: the guard (P6-R13) redirects from every page
+// to the page of the new stage, with full to the return target `weiter` or to /.
+export function useAfterStep() {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: schluessel.sitzung })
+  return () => qc.invalidateQueries({ queryKey: queryKeys.session })
 }

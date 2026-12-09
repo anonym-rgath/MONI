@@ -1,159 +1,159 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import { schluessel } from '../../api/queries'
+import { queryKeys } from '../../api/queries'
 import { api } from '../../api/client'
 import type { Session } from '../../api/types'
-import { useSitzung } from '../../auth/Session'
+import { useSession } from '../../auth/Session'
 import { t } from '../../strings/en'
-import { useDarstellung, type Wahl } from '../../ui/Appearance'
-import { Fehlergrenze } from '../../ui/ErrorBoundary'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { Hinweis } from '../../ui/Notice'
-import { fehlertext } from '../../ui/Messages'
-import { Seitenkopf } from '../../ui/PageHeader'
-import { useTitel } from '../../ui/useTitle'
-import { ZweiFaktorKonto } from './AccountTwoFactor'
+import { useAppearance, type AppearanceChoice } from '../../ui/Appearance'
+import { ErrorBoundary } from '../../ui/ErrorBoundary'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Notice } from '../../ui/Notice'
+import { errorText } from '../../ui/Messages'
+import { PageHeader } from '../../ui/PageHeader'
+import { useTitle } from '../../ui/useTitle'
+import { AccountTwoFactor } from './AccountTwoFactor'
 
-const WAHLEN: { wahl: Wahl; text: 'rahmen.auto' | 'rahmen.hell' | 'rahmen.dunkel'; vorschau: string }[] = [
-  { wahl: 'auto', text: 'rahmen.auto', vorschau: 'bg-linear-to-r from-vorschau-hell from-50% to-vorschau-dunkel to-50%' },
-  { wahl: 'light', text: 'rahmen.hell', vorschau: 'bg-vorschau-hell' },
-  { wahl: 'dark', text: 'rahmen.dunkel', vorschau: 'bg-vorschau-dunkel' },
+const CHOICES: { choice: AppearanceChoice; text: 'frame.auto' | 'frame.light' | 'frame.dark'; preview: string }[] = [
+  { choice: 'auto', text: 'frame.auto', preview: 'bg-linear-to-r from-preview-light from-50% to-preview-dark to-50%' },
+  { choice: 'light', text: 'frame.light', preview: 'bg-preview-light' },
+  { choice: 'dark', text: 'frame.dark', preview: 'bg-preview-dark' },
 ]
 
-export function Konto() {
-  useTitel(t('seiten.konto'))
-  const { user } = useSitzung()
+export function Account() {
+  useTitle(t('pages.account'))
+  const { user } = useSession()
   const { pathname } = useLocation()
   if (!user) return null
   return (
     <>
-      <Seitenkopf
-        titel={t('seiten.konto')}
-        reiter={[
-          { to: '/konto', text: t('konto.reiterDaten'), end: true },
-          { to: '/konto/sicherheit', text: t('konto.reiterSicherheit') },
-          { to: '/konto/einstellungen', text: t('konto.reiterEinstellungen') },
+      <PageHeader
+        title={t('pages.account')}
+        tab={[
+          { to: '/konto', text: t('account.tabDetails'), end: true },
+          { to: '/konto/sicherheit', text: t('account.tabSecurity') },
+          { to: '/konto/einstellungen', text: t('account.tabSettings') },
         ]}
-        reiterLabel={t('konto.reiterLabel')}
+        tabLabel={t('account.tabsLabel')}
       />
-      {/* wie im Serverdetail: Kopf und Reiter bleiben, ein Reiterwechsel setzt die Grenze zurück */}
-      <Fehlergrenze key={pathname}><Outlet /></Fehlergrenze>
+      {/* as in the server detail: header and tabs stay, a tab change resets the boundary */}
+      <ErrorBoundary key={pathname}><Outlet /></ErrorBoundary>
     </>
   )
 }
 
-// Links Titel und Satz, rechts die Karte; auf schmalen Bildschirmen untereinander.
-function Bereich({ titel, text, children }: { titel: string; text: string; children: ReactNode }) {
+// Title and sentence on the left, the card on the right; stacked on narrow screens.
+function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   const id = useId()
   return (
     <section aria-labelledby={id} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-8">
       <div className="flex flex-col gap-1">
-        <h2 id={id} className="m-0 text-[1.0625rem] font-medium">{titel}</h2>
+        <h2 id={id} className="m-0 text-[1.0625rem] font-medium">{title}</h2>
         <p className="m-0 text-sm text-muted">{text}</p>
       </div>
-      <div className="flex flex-col gap-4 karte p-5">{children}</div>
+      <div className="flex flex-col gap-4 card p-5">{children}</div>
     </section>
   )
 }
 
-const Zeilen = ({ zeilen }: { zeilen: [string, string][] }) => (
+const Rows = ({ rows }: { rows: [string, string][] }) => (
   <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
-    {zeilen.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0">{v}</dd></div>)}
+    {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0">{v}</dd></div>)}
   </dl>
 )
 
-export function KontoDaten() {
-  const { user } = useSitzung()
+export function AccountDetails() {
+  const { user } = useSession()
   if (!user) return null
   return (
     <>
-      <Bereich titel={t('konto.profil')} text={t('konto.profilText')}>
-        <Zeilen zeilen={[[t('konto.name'), user.name], [t('konto.email'), user.email]]} />
-      </Bereich>
-      <Bereich titel={t('konto.zugang')} text={t('konto.zugangText')}>
-        <Zeilen zeilen={[
-          [t('konto.rolle'), t(user.role === 'admin' ? 'rolle.admin' : 'rolle.betrachter')],
-          [t('konto.art'), t(user.kind === 'oidc' ? 'konto.artOidc' : 'konto.artLokal')],
+      <Section title={t('account.profile')} text={t('account.profileText')}>
+        <Rows rows={[[t('account.name'), user.name], [t('account.email'), user.email]]} />
+      </Section>
+      <Section title={t('account.access')} text={t('account.accessText')}>
+        <Rows rows={[
+          [t('account.role'), t(user.role === 'admin' ? 'role.admin' : 'role.viewer')],
+          [t('account.kind'), t(user.kind === 'oidc' ? 'account.kindOidc' : 'account.kindLocal')],
         ]} />
-      </Bereich>
+      </Section>
     </>
   )
 }
 
-export function KontoSicherheit() {
-  const { user } = useSitzung()
+export function AccountSecurity() {
+  const { user } = useSession()
   if (!user) return null
-  if (user.kind === 'oidc') return <Hinweis>{t('konto.oidcHinweis', { anbieter: t('konto.anbieterAllgemein') })}</Hinweis>
+  if (user.kind === 'oidc') return <Notice>{t('account.oidcHint', { provider: t('account.providerGeneric') })}</Notice>
   return (
     <>
-      <Bereich titel={t('konto.passwortTitel')} text={t('konto.passwortText')}><Passwort /></Bereich>
-      <Bereich titel={t('konto.zweiFaktorTitel')} text={t('konto.zweiFaktorText')}><ZweiFaktorKonto aktiv={user.totp_enabled} /></Bereich>
+      <Section title={t('account.passwordTitle')} text={t('account.passwordText')}><Password /></Section>
+      <Section title={t('account.twoFactorTitle')} text={t('account.twoFactorText')}><AccountTwoFactor active={user.totp_enabled} /></Section>
     </>
   )
 }
 
-export function KontoEinstellungen() {
-  return <Bereich titel={t('konto.darstellungTitel')} text={t('konto.darstellungText')}><Darstellung /></Bereich>
+export function AccountSettings() {
+  return <Section title={t('account.appearanceTitle')} text={t('account.appearanceText')}><Appearance /></Section>
 }
 
-function Passwort() {
-  const [aktuell, setAktuell] = useState('')
-  const [neu, setNeu] = useState('')
-  const [fertig, setFertig] = useState(false)
+function Password() {
+  const [current, setCurrent] = useState('')
+  const [fresh, setFresh] = useState('')
+  const [done, setDone] = useState(false)
   return (
     <>
-      {fertig && <Hinweis>{t('konto.passwortGeaendert')}</Hinweis>}
-      <Formular
-        absenden={t('konto.passwortTitel')}
+      {done && <Notice>{t('account.passwordChanged')}</Notice>}
+      <Form
+        submit={t('account.passwordTitle')}
         onSubmit={async () => {
-          setFertig(false)
-          await api.post('/account/password', { current_password: aktuell, new_password: neu })
-          setAktuell('')
-          setNeu('')
-          setFertig(true)
+          setDone(false)
+          await api.post('/account/password', { current_password: current, new_password: fresh })
+          setCurrent('')
+          setFresh('')
+          setDone(true)
         }}
       >
-        <Feld label={t('konto.passwortAktuell')} type="password" autoComplete="current-password" required value={aktuell} onChange={(e) => setAktuell(e.target.value)} />
-        <Feld label={t('konto.passwortNeu')} type="password" autoComplete="new-password" required hinweis={t('konto.passwortHinweis')} value={neu} onChange={(e) => setNeu(e.target.value)} />
-      </Formular>
+        <Field label={t('account.passwordCurrent')} type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <Field label={t('account.passwordNew')} type="password" autoComplete="new-password" required notice={t('account.passwordHint')} value={fresh} onChange={(e) => setFresh(e.target.value)} />
+      </Form>
     </>
   )
 }
 
-function Darstellung() {
-  const { wahl, setzen } = useDarstellung()
+function Appearance() {
+  const { choice, set } = useAppearance()
   const qc = useQueryClient()
-  const [meldung, setMeldung] = useState<{ fehler: boolean; text: string } | null>(null)
-  async function waehlen(w: Wahl) {
-    const vorher = wahl
-    setzen(w)
-    setMeldung(null)
+  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null)
+  async function choose(w: AppearanceChoice) {
+    const previous = choice
+    set(w)
+    setMessage(null)
     try {
       await api.put('/account/appearance', { appearance: w })
-      qc.setQueryData<Session | null>(schluessel.sitzung, (s) => s && { ...s, user: { ...s.user, appearance: w } })
-      setMeldung({ fehler: false, text: t('konto.darstellungGespeichert') })
+      qc.setQueryData<Session | null>(queryKeys.session, (s) => s && { ...s, user: { ...s.user, appearance: w } })
+      setMessage({ error: false, text: t('account.appearanceSaved') })
     } catch (e) {
-      setzen(vorher)
-      setMeldung({ fehler: true, text: fehlertext(e) })
+      set(previous)
+      setMessage({ error: true, text: errorText(e) })
     }
   }
   return (
     <>
-    <div role="group" aria-label={t('rahmen.darstellung')} className="grid grid-cols-3 gap-3">
-      {WAHLEN.map((o) => (
-        <label key={o.wahl} className="flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-border p-2 has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
-          <span aria-hidden="true" className={`h-12 rounded-md border border-border ${o.vorschau}`} />
+    <div role="group" aria-label={t('frame.appearance')} className="grid grid-cols-3 gap-3">
+      {CHOICES.map((o) => (
+        <label key={o.choice} className="flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-border p-2 has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
+          <span aria-hidden="true" className={`h-12 rounded-md border border-border ${o.preview}`} />
           <span className="flex items-center gap-2">
-            <input type="radio" name="darstellung" checked={wahl === o.wahl} onChange={() => void waehlen(o.wahl)} className="size-5 accent-accent" />
+            <input type="radio" name="darstellung" checked={choice === o.choice} onChange={() => void choose(o.choice)} className="size-5 accent-accent" />
             {t(o.text)}
           </span>
         </label>
       ))}
     </div>
-    {meldung?.fehler && <Hinweis art="fehler">{meldung.text}</Hinweis>}
-    <p role="status" className="m-0 min-h-5 text-sm text-muted">{meldung && !meldung.fehler ? meldung.text : ''}</p>
+    {message?.error && <Notice kind="error">{message.text}</Notice>}
+    <p role="status" className="m-0 min-h-5 text-sm text-muted">{message && !message.error ? message.text : ''}</p>
     </>
   )
 }

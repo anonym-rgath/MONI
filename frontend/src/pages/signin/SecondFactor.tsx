@@ -1,34 +1,34 @@
 import { useState } from 'react'
 import { api } from '../../api/client'
 import { t } from '../../strings/en'
-import { Feld } from '../../ui/Field'
-import { Formular } from '../../ui/Form'
-import { Knopf } from '../../ui/Button'
-import { useTitel } from '../../ui/useTitle'
-import { AnmeldeRahmen, Ueberschrift } from './SignInFrame'
-import { useNachSchritt } from './next'
+import { Field } from '../../ui/Field'
+import { Form } from '../../ui/Form'
+import { Button } from '../../ui/Button'
+import { useTitle } from '../../ui/useTitle'
+import { SignInFrame, Heading } from './SignInFrame'
+import { useAfterStep } from './next'
 
-export function ZweiterFaktor() {
-  useTitel(t('seiten.zweiterFaktor'))
-  const nachSchritt = useNachSchritt()
-  const [wiederherstellung, setWiederherstellung] = useState(false)
+export function SecondFactor() {
+  useTitle(t('pages.secondFactor'))
+  const afterStep = useAfterStep()
+  const [recovery, setRecovery] = useState(false)
   const [code, setCode] = useState('')
 
   return (
-    <AnmeldeRahmen>
-      <Ueberschrift>{t('seiten.zweiterFaktor')}</Ueberschrift>
-      <Formular
-        absenden={t('anmeldung.anmelden')}
+    <SignInFrame>
+      <Heading>{t('pages.secondFactor')}</Heading>
+      <Form
+        submit={t('signIn.signIn')}
         onSubmit={async () => {
           await api.post('/auth/login/mfa', { code: code.trim() })
-          await nachSchritt()
+          await afterStep()
         }}
       >
-        {wiederherstellung ? (
-          <Feld
+        {recovery ? (
+          <Field
             key="rc"
-            label={t('anmeldung.codeWiederherstellung')}
-            hinweis={t('anmeldung.codeWiederherstellungHinweis')}
+            label={t('signIn.recoveryCode')}
+            notice={t('signIn.recoveryCodeHint')}
             autoComplete="off"
             spellCheck={false}
             required
@@ -37,10 +37,10 @@ export function ZweiterFaktor() {
             onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))}
           />
         ) : (
-          <Feld
+          <Field
             key="totp"
-            label={t('anmeldung.codeApp')}
-            hinweis={t('anmeldung.codeHinweis')}
+            label={t('signIn.appCode')}
+            notice={t('signIn.codeHint')}
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9]*"
@@ -50,10 +50,10 @@ export function ZweiterFaktor() {
             onChange={(e) => setCode(e.target.value.replace(/\s/g, '').slice(0, 6))}
           />
         )}
-        <Knopf art="link" onClick={() => { setWiederherstellung(!wiederherstellung); setCode('') }}>
-          {t(wiederherstellung ? 'anmeldung.zuApp' : 'anmeldung.zuWiederherstellung')}
-        </Knopf>
-      </Formular>
-    </AnmeldeRahmen>
+        <Button kind="link" onClick={() => { setRecovery(!recovery); setCode('') }}>
+          {t(recovery ? 'signIn.useAppCode' : 'signIn.useRecoveryCode')}
+        </Button>
+      </Form>
+    </SignInFrame>
   )
 }

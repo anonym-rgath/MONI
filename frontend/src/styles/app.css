@@ -6,13 +6,13 @@
 @import 'tailwindcss';
 @import './tokens.css';
 
-/* Das Theme bildet nur die Tokens ab; Tailwinds Standardfarben entfallen. */
+/* The theme only maps the tokens; Tailwind's default colors are dropped. */
 @theme inline {
   --color-*: initial;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
-  --color-segment-an: var(--segment-an);
+  --color-segment-on: var(--segment-on);
   --color-border: var(--border);
   --color-control: var(--control);
   --color-text: var(--text);
@@ -27,8 +27,8 @@
   --color-crit: var(--crit);
   --color-crit-bg: var(--crit-bg);
   --color-track: var(--track);
-  --color-vorschau-hell: var(--vorschau-hell);
-  --color-vorschau-dunkel: var(--vorschau-dunkel);
+  --color-preview-light: var(--preview-light);
+  --color-preview-dark: var(--preview-dark);
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
@@ -58,12 +58,12 @@
   }
 }
 
-@utility karte {
+@utility card {
   border-radius: 16px;
   background: var(--surface);
   box-shadow:
-    0 0 0 1px var(--karte-rand),
-    0 1px 2px var(--karte-schatten);
+    0 0 0 1px var(--card-border),
+    0 1px 2px var(--card-shadow);
 }
 
 @utility num {

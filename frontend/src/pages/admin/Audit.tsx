@@ -1,44 +1,44 @@
 import { useAudit } from '../../api/queries'
-import { t, type TextSchluessel } from '../../strings/en'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
-import { fehlertext } from '../../ui/Messages'
-import { Ladezustand } from '../../ui/Loading'
-import { Leerzustand } from '../../ui/EmptyState'
-import { Tabelle, Zelle } from '../../ui/Table'
-import { zeitpunkt } from './helpers'
+import { t, type StringKey } from '../../strings/en'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
+import { errorText } from '../../ui/Messages'
+import { Loading } from '../../ui/Loading'
+import { EmptyState } from '../../ui/EmptyState'
+import { Table, Cell } from '../../ui/Table'
+import { instant } from './helpers'
 
-const SPALTEN: TextSchluessel[] = ['verwaltung.spZeit', 'verwaltung.spAkteur', 'verwaltung.spAktion', 'verwaltung.spZiel', 'verwaltung.spIp', 'verwaltung.spDetails']
-const ohne = () => t('verwaltung.ohne')
+const COLUMNS: StringKey[] = ['admin.colTime', 'admin.colActor', 'admin.colAction', 'admin.colTarget', 'admin.colIp', 'admin.colDetails']
+const without = () => t('admin.none')
 
-// Alle Felder sind Serverdaten und erscheinen nur als Text (D5): JSX maskiert, die Details als JSON-Text in <code>.
+// All fields are server data and appear only as text (D5): JSX escapes, the details as JSON text in <code>.
 export function Audit() {
   const audit = useAudit()
-  const eintraege = audit.data?.pages.flatMap((p) => p.entries) ?? []
+  const entries = audit.data?.pages.flatMap((p) => p.entries) ?? []
   return (
     <div className="flex flex-col gap-4">
-      {audit.isError && <Hinweis art="fehler">{fehlertext(audit.error)}</Hinweis>}
-      {audit.isPending && <Ladezustand text={t('verwaltung.laden')} />}
-      {audit.data && eintraege.length === 0 && <Leerzustand text={t('verwaltung.auditLeer')} />}
-      {eintraege.length > 0 && (
-        <Tabelle id="audit-h" titel={t('verwaltung.auditListe')} kopf={SPALTEN.map((k) => t(k))}>
-          {eintraege.map((e) => (
+      {audit.isError && <Notice kind="error">{errorText(audit.error)}</Notice>}
+      {audit.isPending && <Loading text={t('admin.loading')} />}
+      {audit.data && entries.length === 0 && <EmptyState text={t('admin.auditEmpty')} />}
+      {entries.length > 0 && (
+        <Table id="audit-h" title={t('admin.auditList')} header={COLUMNS.map((k) => t(k))}>
+          {entries.map((e) => (
             <tr key={e.id} className="border-t border-border">
-              <Zelle num>{zeitpunkt(e.ts)}</Zelle>
-              <Zelle>{e.actor ?? ohne()}</Zelle>
-              <Zelle><code className="num">{e.action}</code></Zelle>
-              <Zelle><span className="break-all">{e.target ?? ohne()}</span></Zelle>
-              <Zelle num>{e.ip ?? ohne()}</Zelle>
-              <Zelle>{e.details ? <code className="num text-sm break-all">{JSON.stringify(e.details)}</code> : ohne()}</Zelle>
+              <Cell num>{instant(e.ts)}</Cell>
+              <Cell>{e.actor ?? without()}</Cell>
+              <Cell><code className="num">{e.action}</code></Cell>
+              <Cell><span className="break-all">{e.target ?? without()}</span></Cell>
+              <Cell num>{e.ip ?? without()}</Cell>
+              <Cell>{e.details ? <code className="num text-sm break-all">{JSON.stringify(e.details)}</code> : without()}</Cell>
             </tr>
           ))}
-        </Tabelle>
+        </Table>
       )}
       {audit.hasNextPage && (
         <div>
-          <Knopf disabled={audit.isFetchingNextPage} onClick={() => void audit.fetchNextPage()}>
-            {audit.isFetchingNextPage ? t('verwaltung.laden') : t('verwaltung.aeltere')}
-          </Knopf>
+          <Button disabled={audit.isFetchingNextPage} onClick={() => void audit.fetchNextPage()}>
+            {audit.isFetchingNextPage ? t('admin.loading') : t('admin.loadOlder')}
+          </Button>
         </div>
       )}
     </div>

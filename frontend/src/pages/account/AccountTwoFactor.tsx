@@ -1,87 +1,87 @@
 import { useState } from 'react'
 import { api } from '../../api/client'
 import { t } from '../../strings/en'
-import { Einmalwerte } from '../../ui/OneTimeValues'
-import { Formular } from '../../ui/Form'
-import { Hinweis } from '../../ui/Notice'
-import { Knopf } from '../../ui/Button'
+import { OneTimeValues } from '../../ui/OneTimeValues'
+import { Form } from '../../ui/Form'
+import { Notice } from '../../ui/Notice'
+import { Button } from '../../ui/Button'
 import { QrSecret } from '../../ui/QrSecret'
-import { Feld } from '../../ui/Field'
-import { CodeFormular } from './CodeForm'
+import { Field } from '../../ui/Field'
+import { CodeForm } from './CodeForm'
 
-// Einmalwerte (Secret, URI, Codes) liegen nur in diesem Zustand (D5).
-type Schritt =
-  | { art: 'uebersicht' }
-  | { art: 'wechselnCode' }
-  | { art: 'wechselnQr'; secret: string; uri: string }
-  | { art: 'neueCodesCode' }
-  | { art: 'codes'; titel: string; codes: string[] }
+// One-time values (secret, URI, codes) live only in this state (D5).
+type Step =
+  | { kind: 'uebersicht' }
+  | { kind: 'wechselnCode' }
+  | { kind: 'wechselnQr'; secret: string; uri: string }
+  | { kind: 'neueCodesCode' }
+  | { kind: 'codes'; title: string; codes: string[] }
 
-const UEBERSICHT: Schritt = { art: 'uebersicht' }
+const OVERVIEW: Step = { kind: 'uebersicht' }
 
-export function ZweiFaktorKonto({ aktiv }: { aktiv: boolean }) {
-  const [schritt, setSchritt] = useState<Schritt>(UEBERSICHT)
+export function AccountTwoFactor({ active }: { active: boolean }) {
+  const [step, setStep] = useState<Step>(OVERVIEW)
   const [code, setCode] = useState('')
-  const zurueck = () => { setSchritt(UEBERSICHT); setCode('') }
+  const back = () => { setStep(OVERVIEW); setCode('') }
 
   return (
     <div className="flex flex-col gap-4">
-      {schritt.art === 'uebersicht' && (
+      {step.kind === 'uebersicht' && (
         <>
-          <p><span className="text-muted">{t('konto.status')}: </span>{aktiv ? t('konto.eingerichtet') : t('konto.nichtEingerichtet')}</p>
-          {aktiv && (
+          <p><span className="text-muted">{t('account.status')}: </span>{active ? t('account.enabled') : t('account.notEnabled')}</p>
+          {active && (
             <div className="flex flex-wrap gap-2">
-              <Knopf onClick={() => setSchritt({ art: 'wechselnCode' })}>{t('konto.wechseln')}</Knopf>
-              <Knopf onClick={() => setSchritt({ art: 'neueCodesCode' })}>{t('konto.neueCodes')}</Knopf>
+              <Button onClick={() => setStep({ kind: 'wechselnCode' })}>{t('account.change')}</Button>
+              <Button onClick={() => setStep({ kind: 'neueCodesCode' })}>{t('account.newCodes')}</Button>
             </div>
           )}
         </>
       )}
-      {schritt.art === 'wechselnCode' && (
+      {step.kind === 'wechselnCode' && (
         <>
-          <p className="text-sm text-muted">{t('konto.wechselnHinweis')}</p>
-          <CodeFormular
-            label={t('konto.codeAktuell')} hinweis={t('konto.codeAktuellHinweis')} absenden={t('konto.weiter')} onAbbrechen={zurueck}
+          <p className="text-sm text-muted">{t('account.changeHint')}</p>
+          <CodeForm
+            label={t('account.currentCode')} notice={t('account.currentCodeHint')} submit={t('account.continue')} onCancel={back}
             onCode={async (c) => {
               const r = await api.post<{ secret: string; otpauth_uri: string }>('/auth/totp/setup', { current_code: c })
-              setSchritt({ art: 'wechselnQr', secret: r.secret, uri: r.otpauth_uri })
+              setStep({ kind: 'wechselnQr', secret: r.secret, uri: r.otpauth_uri })
             }}
           />
         </>
       )}
-      {schritt.art === 'wechselnQr' && (
+      {step.kind === 'wechselnQr' && (
         <div className="flex flex-col gap-4.5">
-          <p>{t('zweiFaktor.einfuehrung')}</p>
-          <QrSecret secret={schritt.secret} uri={schritt.uri} />
-          <Formular
-            absenden={t('zweiFaktor.bestaetigen')}
+          <p>{t('twoFactor.intro')}</p>
+          <QrSecret secret={step.secret} uri={step.uri} />
+          <Form
+            submit={t('twoFactor.confirm')}
             onSubmit={async () => {
               const r = await api.post<{ recovery_codes: string[] }>('/auth/totp/confirm', { code: code.trim() })
               setCode('')
-              setSchritt({ art: 'codes', titel: t('zweiFaktor.codesTitel'), codes: r.recovery_codes })
+              setStep({ kind: 'codes', title: t('twoFactor.codesTitle'), codes: r.recovery_codes })
             }}
           >
-            <Feld label={t('zweiFaktor.code')} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" required className="num" value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, '').slice(0, 6))} />
-          </Formular>
-          <Knopf onClick={zurueck}>{t('konto.abbrechen')}</Knopf>
+            <Field label={t('twoFactor.code')} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" required className="num" value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, '').slice(0, 6))} />
+          </Form>
+          <Button onClick={back}>{t('account.cancel')}</Button>
         </div>
       )}
-      {schritt.art === 'neueCodesCode' && (
+      {step.kind === 'neueCodesCode' && (
         <>
-          <Hinweis>{t('konto.neueCodesWarnung')}</Hinweis>
-          <CodeFormular
-            label={t('konto.codeAktuell')} hinweis={t('konto.codeAktuellHinweis')} absenden={t('konto.erzeugen')} onAbbrechen={zurueck}
+          <Notice>{t('account.newCodesWarning')}</Notice>
+          <CodeForm
+            label={t('account.currentCode')} notice={t('account.currentCodeHint')} submit={t('account.generate')} onCancel={back}
             onCode={async (c) => {
               const r = await api.post<{ recovery_codes: string[] }>('/account/recovery-codes', { code: c })
-              setSchritt({ art: 'codes', titel: t('konto.neueCodesTitel'), codes: r.recovery_codes })
+              setStep({ kind: 'codes', title: t('account.newCodesTitle'), codes: r.recovery_codes })
             }}
           />
         </>
       )}
-      {schritt.art === 'codes' && (
+      {step.kind === 'codes' && (
         <>
-          <p className="text-sm text-muted">{t('zweiFaktor.codesHinweis')}</p>
-          <Einmalwerte titel={schritt.titel} werte={schritt.codes} onFertig={zurueck} />
+          <p className="text-sm text-muted">{t('twoFactor.codesHint')}</p>
+          <OneTimeValues title={step.title} values={step.codes} onDone={back} />
         </>
       )}
     </div>

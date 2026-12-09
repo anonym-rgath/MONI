@@ -1,58 +1,58 @@
 import { useRef, useState } from 'react'
-import { ApiFehler } from '../api/client'
+import { ApiError } from '../api/client'
 import { t } from '../strings/en'
 import { Dialog } from './Dialog'
-import { Hinweis } from './Notice'
-import { Knopf } from './Button'
+import { Notice } from './Notice'
+import { Button } from './Button'
 
-// Gemeinsame Helfer für Ergebnisse von Aktionen: Fehlertext, Statusmeldung und Rückfrage.
+// Shared helpers for action results: error text, status message and confirmation.
 
-// API-Texte (detail) erscheinen unverändert (D12); alles andere bekommt den allgemeinen Text.
-export const fehlertext = (e: unknown) => (e instanceof ApiFehler ? e.detail : t('fehler.allgemein'))
+// API texts (detail) appear unchanged (D12); everything else gets the generic text.
+export const errorText = (e: unknown) => (e instanceof ApiError ? e.detail : t('error.generic'))
 
-// Ergebnis einer Aktion; die Region steht immer im DOM, damit Screenreader den neuen Text ansagen (D11).
-export function Meldung({ text }: { text: string }) {
+// Result of an action; the region is always in the DOM so screen readers announce the new text (D11).
+export function Message({ text }: { text: string }) {
   return <div role="status">{text && <p className="m-0 rounded-lg bg-surface-2 px-3 py-2.5 text-sm">{text}</p>}</div>
 }
 
 
-// Der Inhalt allein, wenn der Dialog schon da ist (Agent-Tokens wechseln Ansichten in einem Dialog).
-export function RueckfrageInhalt({ text, aktion, onClose, onBestaetigen }: { text: string; aktion: string; onClose: () => void; onBestaetigen: () => Promise<void> }) {
-  const [fehler, setFehler] = useState<string | null>(null)
-  const [laeuft, setLaeuft] = useState(false)
-  const sperre = useRef(false) // wie im Formular: fängt auch zwei Klicks im selben Tick
-  async function los() {
-    if (sperre.current) return
-    sperre.current = true
-    setLaeuft(true)
-    setFehler(null)
+// The content alone, when the dialog already exists (agent tokens switch views inside one dialog).
+export function ConfirmContent({ text, action, onClose, onConfirm }: { text: string; action: string; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const [error, setError] = useState<string | null>(null)
+  const [running, setRunning] = useState(false)
+  const lock = useRef(false) // as in the form: also catches two clicks in the same tick
+  async function go() {
+    if (lock.current) return
+    lock.current = true
+    setRunning(true)
+    setError(null)
     try {
-      await onBestaetigen()
+      await onConfirm()
       onClose()
     } catch (e) {
-      setFehler(fehlertext(e))
-      setLaeuft(false)
-      sperre.current = false
+      setError(errorText(e))
+      setRunning(false)
+      lock.current = false
     }
   }
   return (
     <>
       <p className="m-0">{text}</p>
-      {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+      {error && <Notice kind="error">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
-        <Knopf art="haupt" disabled={laeuft} onClick={() => void los()}>{aktion}</Knopf>
-        <Knopf onClick={onClose}>{t('verwaltung.abbrechen')}</Knopf>
+        <Button kind="primary" disabled={running} onClick={() => void go()}>{action}</Button>
+        <Button onClick={onClose}>{t('admin.cancel')}</Button>
       </div>
     </>
   )
 }
 
-// Rückfrage vor Aktionen mit Folgen. Fehler der API (etwa der geschützte letzte Admin) stehen im Dialog; er schließt erst bei Erfolg.
-export function Rueckfrage({ titel, text, aktion, offen, onClose, onBestaetigen }:
-  { titel: string; text: string; aktion: string; offen: boolean; onClose: () => void; onBestaetigen: () => Promise<void> }) {
+// Confirmation before actions with consequences. API errors (such as the protected last admin) show in the dialog; it closes only on success.
+export function Confirm({ title, text, action, isOpen, onClose, onConfirm }:
+  { title: string; text: string; action: string; isOpen: boolean; onClose: () => void; onConfirm: () => Promise<void> }) {
   return (
-    <Dialog titel={titel} offen={offen} onClose={onClose}>
-      <RueckfrageInhalt text={text} aktion={aktion} onClose={onClose} onBestaetigen={onBestaetigen} />
+    <Dialog title={title} isOpen={isOpen} onClose={onClose}>
+      <ConfirmContent text={text} action={action} onClose={onClose} onConfirm={onConfirm} />
     </Dialog>
   )
 }

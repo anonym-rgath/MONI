@@ -1,32 +1,32 @@
 import { Area, type TooltipContentProps } from 'recharts'
-import type { Linie } from './historyData'
+import type { Line } from './historyData'
 
-// Zweite und weitere Reihen sind gestrichelt (D11); die Farben stammen aus den Tokens.
-// Ab der fünften Reihe wiederholen sich die Farben, dann mit eigenem Muster: bis 8 Reihen bleibt jede eindeutig.
-export const FARBEN = ['var(--accent)', 'var(--muted)', 'var(--warn)', 'var(--ok)']
-export const muster = (i: number) => (i === 0 ? undefined : i < FARBEN.length ? '6 4' : '2 3')
-const farbe = (i: number) => FARBEN[i % FARBEN.length]
+// Second and further series are dashed (D11); the colors come from the tokens.
+// From the fifth series on the colors repeat, then with their own pattern: up to 8 series each stays unique.
+export const COLORS = ['var(--accent)', 'var(--muted)', 'var(--warn)', 'var(--ok)']
+export const pattern = (i: number) => (i === 0 ? undefined : i < COLORS.length ? '6 4' : '2 3')
+const color = (i: number) => COLORS[i % COLORS.length]
 
-export const ACHSE = { axisLine: false, tickLine: false, tick: { fill: 'var(--muted)', fontSize: 11 } }
+export const AXIS = { axisLine: false, tickLine: false, tick: { fill: 'var(--muted)', fontSize: 11 } }
 
-// Marke wie die Linie: Farbe und Strichmuster, nie nur Farbe (D11).
-const Marke = ({ i }: { i: number }) => (
-  <svg width="16" height="8" aria-hidden="true"><line x1="0" y1="4" x2="16" y2="4" stroke={farbe(i)} strokeWidth="2" strokeDasharray={muster(i)} /></svg>
+// Marker like the line: color and dash pattern, never only color (D11).
+const Marker = ({ i }: { i: number }) => (
+  <svg width="16" height="8" aria-hidden="true"><line x1="0" y1="4" x2="16" y2="4" stroke={color(i)} strokeWidth="2" strokeDasharray={pattern(i)} /></svg>
 )
 
-const uhrzeit = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
+const timeOfDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
 
-// Zierde: die Zahlen stehen auch im aria-label des Diagramms. Die Reihe i steckt im dataKey "l{i}".
-export function InfoBox({ active, payload, label, format }: Partial<TooltipContentProps<number, string>> & { format: (wert: number, i: number) => string }) {
+// Decoration: the numbers are also in the chart's aria-label. Series i sits in dataKey "l{i}".
+export function InfoBox({ active, payload, label, format }: Partial<TooltipContentProps<number, string>> & { format: (value: number, i: number) => string }) {
   if (!active || !payload?.length) return null
   return (
-    <div className="rounded-md bg-surface px-3 py-2 text-xs text-text shadow-[0_0_0_1px_var(--karte-rand),0_4px_12px_var(--karte-schatten)]">
-      <p className="m-0 mb-1 text-muted">{uhrzeit.format(Number(label))}</p>
+    <div className="rounded-md bg-surface px-3 py-2 text-xs text-text shadow-[0_0_0_1px_var(--card-border),0_4px_12px_var(--card-shadow)]">
+      <p className="m-0 mb-1 text-muted">{timeOfDay.format(Number(label))}</p>
       {payload.filter((p) => p.value != null).map((p) => {
         const i = Number(String(p.dataKey).slice(1))
         return (
           <p key={i} className="m-0 flex items-center gap-2">
-            <Marke i={i} />{p.name}<span className="num ml-auto pl-3">{format(Number(p.value), i)}</span>
+            <Marker i={i} />{p.name}<span className="num ml-auto pl-3">{format(Number(p.value), i)}</span>
           </p>
         )
       })}
@@ -34,9 +34,9 @@ export function InfoBox({ active, payload, label, format }: Partial<TooltipConte
   )
 }
 
-export function Flaechen({ linien }: { linien: Linie[] }) {
-  return linien.map((l, i) => (
+export function Areas({ lines }: { lines: Line[] }) {
+  return lines.map((l, i) => (
     <Area key={i} dataKey={`l${i}`} name={l.name} type="monotone" connectNulls isAnimationActive={false} dot={false} activeDot={{ r: 4 }}
-      stroke={farbe(i)} fill={farbe(i)} fillOpacity={0.1} strokeWidth={2} strokeLinecap="round" strokeDasharray={muster(i)} />
+      stroke={color(i)} fill={color(i)} fillOpacity={0.1} strokeWidth={2} strokeLinecap="round" strokeDasharray={pattern(i)} />
   ))
 }

@@ -1,83 +1,83 @@
 import { Fragment, memo, useId, useState } from 'react'
 import { Link } from 'react-router'
 import type { Snapshot } from '../../api/types'
-import { t, type TextSchluessel } from '../../strings/en'
-import { formatWert } from '../../strings/metrics'
-import { Leerzustand } from '../../ui/EmptyState'
-import { Tabelle, Zeilenkopf, Zelle } from '../../ui/Table'
-import { dauer } from '../../ui/Time'
-import { Diagramm } from './Chart'
-import { istZahl } from './Metrics'
+import { t, type StringKey } from '../../strings/en'
+import { formatValue } from '../../strings/metrics'
+import { EmptyState } from '../../ui/EmptyState'
+import { Table, RowHeader, Cell } from '../../ui/Table'
+import { duration } from '../../ui/Time'
+import { Chart } from './Chart'
+import { isNumber } from './Metrics'
 
-type Dock = NonNullable<Snapshot['containers']>[number]
+type DockerContainer = NonNullable<Snapshot['containers']>[number]
 const nv = t('server.nv')
-const ZUSTAND: Record<string, TextSchluessel> = { running: 'server.zLaeuft', exited: 'server.zBeendet', paused: 'server.zPausiert', restarting: 'server.zNeustart', created: 'server.zErstellt' }
-const HEALTH: Record<string, TextSchluessel> = { healthy: 'server.hGesund', unhealthy: 'server.hKrank', starting: 'server.hStartet', none: 'server.hKeiner', unknown: 'server.hUnbekannt' }
-const text = (w: Record<string, TextSchluessel>, k: string | null | undefined, ersatz: TextSchluessel | null) => (k && w[k] ? t(w[k]) : (k ?? (ersatz ? t(ersatz) : nv)))
-const metrik = (metric: string, w: number | null | undefined) => (istZahl(w) ? formatWert(metric, w) : nv)
+const STATE: Record<string, StringKey> = { running: 'server.stateRunning', exited: 'server.stateExited', paused: 'server.statePaused', restarting: 'server.stateRestarting', created: 'server.stateCreated' }
+const HEALTH: Record<string, StringKey> = { healthy: 'server.healthHealthy', unhealthy: 'server.healthUnhealthy', starting: 'server.healthStarting', none: 'server.healthNone', unknown: 'server.healthUnknown' }
+const text = (w: Record<string, StringKey>, k: string | null | undefined, fallback: StringKey | null) => (k && w[k] ? t(w[k]) : (k ?? (fallback ? t(fallback) : nv)))
+const metricInfo = (metric: string, w: number | null | undefined) => (isNumber(w) ? formatValue(metric, w) : nv)
 
-function Verlaufszeile({ id, c, serverId, bereichMs }: { id: string; c: Dock; serverId: number; bereichMs: number }) {
+function HistoryRow({ id, c, serverId, rangeMs }: { id: string; c: DockerContainer; serverId: number; rangeMs: number }) {
   const name = c.name ?? ''
   const label = `name:${name}`
   return (
     <tr id={id} className="border-b border-border bg-bg last:border-0">
-      <Zelle colSpan={9}>
+      <Cell colSpan={9}>
         <dl className="m-0 mb-3 flex flex-wrap gap-x-8 gap-y-1 text-sm">
           {[
-            [t('server.cImage'), c.image],
-            [t('server.cId'), c.id],
-            [t('server.cLaeuftSeit'), istZahl(c.uptime_seconds) ? dauer(c.uptime_seconds) : null],
-            [t('server.cSpeicherLimit'), istZahl(c.memory_limit_bytes) ? formatWert('moni_container_memory_usage_bytes', c.memory_limit_bytes) : null],
+            [t('server.colImage'), c.image],
+            [t('server.colId'), c.id],
+            [t('server.colRunningFor'), isNumber(c.uptime_seconds) ? duration(c.uptime_seconds) : null],
+            [t('server.colMemoryLimit'), isNumber(c.memory_limit_bytes) ? formatValue('moni_container_memory_usage_bytes', c.memory_limit_bytes) : null],
           ].filter((x): x is [string, string] => Boolean(x[1])).map(([k, v]) => (
             <div key={k} className="flex gap-2"><dt className="text-muted">{k}</dt><dd className="num m-0">{v}</dd></div>
           ))}
         </dl>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4">
-          <Diagramm serverId={serverId} bereichMs={bereichMs} titel={t('server.diagrammContainerCpu', { name })} reihen={[{ metric: 'moni_container_cpu_usage_percent', label, name: t('server.cCpu'), format: (w) => formatWert('moni_container_cpu_usage_percent', w) }]} />
-          <Diagramm serverId={serverId} bereichMs={bereichMs} titel={t('server.diagrammContainerRam', { name })} reihen={[{ metric: 'moni_container_memory_usage_bytes', label, name: t('server.cRam'), format: (w) => formatWert('moni_container_memory_usage_bytes', w) }]} />
+          <Chart serverId={serverId} rangeMs={rangeMs} title={t('server.chartContainerCpu', { name })} series={[{ metric: 'moni_container_cpu_usage_percent', label, name: t('server.colCpu'), format: (w) => formatValue('moni_container_cpu_usage_percent', w) }]} />
+          <Chart serverId={serverId} rangeMs={rangeMs} title={t('server.chartContainerRam', { name })} series={[{ metric: 'moni_container_memory_usage_bytes', label, name: t('server.colRam'), format: (w) => formatValue('moni_container_memory_usage_bytes', w) }]} />
         </div>
-      </Zelle>
+      </Cell>
     </tr>
   )
 }
 
-// memo: der Sekundentakt der Seite (Altersangaben) soll die Diagramme nicht neu zeichnen; die Props sind stabil.
-export const Container = memo(function Container({ serverId, snapshot, bereichMs, zeitraum, vorschau }: { serverId: number; snapshot: Snapshot | undefined; bereichMs: number; zeitraum?: string; vorschau?: number }) {
-  const basis = useId()
-  const [offen, setOffen] = useState<ReadonlySet<string>>(new Set())
-  const alle = snapshot?.containers ?? []
-  const liste = vorschau === undefined ? alle : alle.slice(0, vorschau)
-  if (alle.length === 0) {
-    return <Leerzustand text={snapshot?.docker?.reachable ? t('server.keineContainer') : t('server.keineDocker')} />
+// memo: the page's one-second tick (age labels) should not redraw the charts; the props are stable.
+export const Container = memo(function Container({ serverId, snapshot, rangeMs, range, preview }: { serverId: number; snapshot: Snapshot | undefined; rangeMs: number; range?: string; preview?: number }) {
+  const base = useId()
+  const [isOpen, setIsOpen] = useState<ReadonlySet<string>>(new Set())
+  const all = snapshot?.containers ?? []
+  const list = preview === undefined ? all : all.slice(0, preview)
+  if (all.length === 0) {
+    return <EmptyState text={snapshot?.docker?.reachable ? t('server.noContainers') : t('server.noDocker')} />
   }
-  const umschalten = (name: string) => setOffen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n })
+  const toggle = (name: string) => setIsOpen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n })
   return (
-    <Tabelle id="container-h" titel={t('server.container')} unter={zeitraum}
-      aktion={alle.length > liste.length && <Link to={`/server/${serverId}/container`} className="text-sm text-accent underline underline-offset-3">{t('server.alleContainer', { n: alle.length })}</Link>} kopf={[t('server.cVerlauf'), t('server.cName'), t('server.cImage'), t('server.cZustand'), t('server.cHealth'), t('server.cCpu'), t('server.cRam'), t('server.cNeustarts'), t('server.cLaeuftSeit')]}>
-      {liste.map((c, i) => {
+    <Table id="container-h" title={t('server.containers')} below={range}
+      action={all.length > list.length && <Link to={`/server/${serverId}/container`} className="text-sm text-accent underline underline-offset-3">{t('server.allContainers', { n: all.length })}</Link>} header={[t('server.colHistory'), t('server.colName'), t('server.colImage'), t('server.colState'), t('server.colHealth'), t('server.colCpu'), t('server.colRam'), t('server.colRestarts'), t('server.colRunningFor')]}>
+      {list.map((c, i) => {
         const name = c.name ?? `${i}`
-        const zeile = `${basis}-${i}`
-        const auf = offen.has(name)
+        const row = `${base}-${i}`
+        const expanded = isOpen.has(name)
         return (
           <Fragment key={name}>
             <tr className="border-b border-border last:border-0">
-              <Zelle>
-                <button type="button" aria-expanded={auf} aria-controls={zeile} aria-label={t('server.verlaufVon', { name })} onClick={() => umschalten(name)}
-                  className="min-h-9 min-w-9 cursor-pointer rounded-lg border border-control text-sm"><span aria-hidden="true">{auf ? '−' : '+'}</span></button>
-              </Zelle>
-              <Zeilenkopf>{name}</Zeilenkopf>
-              <Zelle>{c.image ?? nv}</Zelle>
-              <Zelle>{text(ZUSTAND, c.status, null)}</Zelle>
-              <Zelle>{text(HEALTH, c.health, 'server.hKeiner')}</Zelle>
-              <Zelle num>{metrik('moni_container_cpu_usage_percent', c.cpu_percent)}</Zelle>
-              <Zelle num>{metrik('moni_container_memory_usage_bytes', c.memory_usage_bytes)}</Zelle>
-              <Zelle num>{metrik('moni_container_restarts', c.restart_count)}</Zelle>
-              <Zelle num>{istZahl(c.uptime_seconds) ? dauer(c.uptime_seconds) : nv}</Zelle>
+              <Cell>
+                <button type="button" aria-expanded={expanded} aria-controls={row} aria-label={t('server.historyOf', { name })} onClick={() => toggle(name)}
+                  className="min-h-9 min-w-9 cursor-pointer rounded-lg border border-control text-sm"><span aria-hidden="true">{expanded ? '−' : '+'}</span></button>
+              </Cell>
+              <RowHeader>{name}</RowHeader>
+              <Cell>{c.image ?? nv}</Cell>
+              <Cell>{text(STATE, c.status, null)}</Cell>
+              <Cell>{text(HEALTH, c.health, 'server.healthNone')}</Cell>
+              <Cell num>{metricInfo('moni_container_cpu_usage_percent', c.cpu_percent)}</Cell>
+              <Cell num>{metricInfo('moni_container_memory_usage_bytes', c.memory_usage_bytes)}</Cell>
+              <Cell num>{metricInfo('moni_container_restarts', c.restart_count)}</Cell>
+              <Cell num>{isNumber(c.uptime_seconds) ? duration(c.uptime_seconds) : nv}</Cell>
             </tr>
-            {auf && <Verlaufszeile id={zeile} c={c} bereichMs={bereichMs} serverId={serverId} />}
+            {expanded && <HistoryRow id={row} c={c} rangeMs={rangeMs} serverId={serverId} />}
           </Fragment>
         )
       })}
-    </Tabelle>
+    </Table>
   )
 })

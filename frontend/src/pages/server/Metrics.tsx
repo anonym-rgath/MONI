@@ -1,47 +1,47 @@
 import type { Snapshot } from '../../api/types'
 import { t } from '../../strings/en'
-import { formatWert } from '../../strings/metrics'
+import { formatValue } from '../../strings/metrics'
 
-export const istZahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
-const ZAHL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+export const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
-interface Kachel { label: string; wert: string | null; unter?: string }
+interface Tile { label: string; value: string | null; below?: string }
 
-function kacheln(s: Snapshot | undefined): Kachel[] {
+function tiles(s: Snapshot | undefined): Tile[] {
   const h = s?.host
   const cpu = h?.cpu?.usage_percent
   const last = h?.load?.load1
   const m = h?.memory
-  const ram = m?.usage_percent ?? (istZahl(m?.used_bytes) && istZahl(m?.total_bytes) && m.total_bytes > 0 ? (m.used_bytes / m.total_bytes) * 100 : undefined)
-  const heissest = (h?.temperature?.zones ?? []).filter((z) => istZahl(z.celsius)).sort((a, b) => b.celsius! - a.celsius!)[0]
-  const voll = (h?.filesystems ?? []).filter((f) => istZahl(f.usage_percent)).sort((a, b) => b.usage_percent! - a.usage_percent!)[0]
+  const ram = m?.usage_percent ?? (isNumber(m?.used_bytes) && isNumber(m?.total_bytes) && m.total_bytes > 0 ? (m.used_bytes / m.total_bytes) * 100 : undefined)
+  const hottest = (h?.temperature?.zones ?? []).filter((z) => isNumber(z.celsius)).sort((a, b) => b.celsius! - a.celsius!)[0]
+  const full = (h?.filesystems ?? []).filter((f) => isNumber(f.usage_percent)).sort((a, b) => b.usage_percent! - a.usage_percent!)[0]
   return [
     {
       label: t('server.cpu'),
-      wert: istZahl(cpu) ? formatWert('moni_host_cpu_usage_percent', cpu) : null,
-      unter: istZahl(h?.cpu?.cores) && istZahl(last) ? t('server.cpuUnter', { kerne: h.cpu.cores, last: ZAHL.format(last) }) : undefined,
+      value: isNumber(cpu) ? formatValue('moni_host_cpu_usage_percent', cpu) : null,
+      below: isNumber(h?.cpu?.cores) && isNumber(last) ? t('server.cpuSub', { cores: h.cpu.cores, last: NUMBER.format(last) }) : undefined,
     },
     {
       label: t('server.ram'),
-      wert: istZahl(ram) ? formatWert('moni_host_memory_usage_percent', ram) : null,
-      unter: istZahl(m?.used_bytes) && istZahl(m?.total_bytes) ? t('server.ramUnter', { genutzt: formatWert('moni_host_memory_used_bytes', m.used_bytes), gesamt: formatWert('moni_host_memory_total_bytes', m.total_bytes) }) : undefined,
+      value: isNumber(ram) ? formatValue('moni_host_memory_usage_percent', ram) : null,
+      below: isNumber(m?.used_bytes) && isNumber(m?.total_bytes) ? t('server.ramSub', { used: formatValue('moni_host_memory_used_bytes', m.used_bytes), total: formatValue('moni_host_memory_total_bytes', m.total_bytes) }) : undefined,
     },
-    { label: t('server.temperatur'), wert: heissest ? formatWert('moni_host_temperature_celsius', heissest.celsius) : null, unter: heissest?.name ? t('server.temperaturUnter', { zone: heissest.name }) : undefined },
-    { label: t('server.speicher'), wert: voll ? formatWert('moni_filesystem_usage_percent', voll.usage_percent) : null, unter: voll?.mountpoint },
-    { label: t('server.laufzeit'), wert: istZahl(h?.uptime_seconds) ? formatWert('moni_host_uptime_seconds', h.uptime_seconds) : null },
+    { label: t('server.temperature'), value: hottest ? formatValue('moni_host_temperature_celsius', hottest.celsius) : null, below: hottest?.name ? t('server.temperatureSub', { zone: hottest.name }) : undefined },
+    { label: t('server.storage'), value: full ? formatValue('moni_filesystem_usage_percent', full.usage_percent) : null, below: full?.mountpoint },
+    { label: t('server.uptime'), value: isNumber(h?.uptime_seconds) ? formatValue('moni_host_uptime_seconds', h.uptime_seconds) : null },
   ]
 }
 
-// Fehlende Werte heißen „nicht verfügbar“ (nie 0 oder leer).
-export function Kennzahlen({ snapshot }: { snapshot: Snapshot | undefined }) {
+// Missing values read "not available" (never 0 or empty).
+export function Metrics({ snapshot }: { snapshot: Snapshot | undefined }) {
   return (
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-3">
-      {kacheln(snapshot).map((k) => (
-        <div key={k.label} className="flex flex-col gap-0.5 karte px-4 py-3.5">
+      {tiles(snapshot).map((k) => (
+        <div key={k.label} className="flex flex-col gap-0.5 card px-4 py-3.5">
           <dt className="text-[0.8125rem] text-muted">{k.label}</dt>
-          <dd className={`m-0 text-[1.375rem] font-medium ${k.wert ? 'num' : 'text-muted'}`}>
-            {k.wert ?? t('server.nv')}
-            {k.unter && <span className="block truncate font-sans text-[0.8125rem] font-normal text-muted" title={k.unter}>{k.unter}</span>}
+          <dd className={`m-0 text-[1.375rem] font-medium ${k.value ? 'num' : 'text-muted'}`}>
+            {k.value ?? t('server.nv')}
+            {k.below && <span className="block truncate font-sans text-[0.8125rem] font-normal text-muted" title={k.below}>{k.below}</span>}
           </dd>
         </div>
       ))}
