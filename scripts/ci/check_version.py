@@ -62,7 +62,7 @@ def main(argv: list[str]) -> int:
             errors.append(f"CHANGELOG.md: section is still unreleased ({heading!r}), enter the date before tagging")
     for name, value in found.items():
         if value != expected:
-            errors.append(f"{name}: {value!r}, erwartet {expected!r}")
+            errors.append(f"{name}: {value!r}, expected {expected!r}")
     for e in errors:
         print("ERROR:", e)
     if not errors:
