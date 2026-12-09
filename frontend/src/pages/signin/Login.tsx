@@ -23,7 +23,7 @@ export function Login() {
   const setup = useQuery({ queryKey: queryKeys.setup, retry: false, queryFn: () => api.get<{ required: boolean }>('/setup') })
   const oidc = useQuery({ queryKey: queryKeys.oidcProviders, retry: false, queryFn: () => api.get<{ providers: OidcProvider[] }>('/auth/oidc') })
 
-  if (setup.data?.required) return <Navigate to="/einrichtung" replace />
+  if (setup.data?.required) return <Navigate to="/setup" replace />
   const provider = oidc.data?.providers ?? []
 
   return (
@@ -31,8 +31,8 @@ export function Login() {
       <Heading>{t('pages.login')}</Heading>
       <div className="mb-4.5 flex flex-col gap-3">
         {params.get('error') === 'oidc' && <Notice kind="error">{t('signIn.oidcFailed')}</Notice>}
-        {params.get('abgelaufen') === '1' && <Notice>{t('signIn.expired')}</Notice>}
-        {params.get('abmeldung') === 'offen' && <Notice kind="error">{t('signIn.signOutUnconfirmed')}</Notice>}
+        {params.get('expired') === '1' && <Notice>{t('signIn.expired')}</Notice>}
+        {params.get('signout') === 'pending' && <Notice kind="error">{t('signIn.signOutUnconfirmed')}</Notice>}
       </div>
       {setup.isPending ? (
         <p role="status">{t('guard.loading')}</p>

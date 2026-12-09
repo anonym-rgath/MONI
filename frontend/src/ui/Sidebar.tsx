@@ -9,11 +9,11 @@ import type { Tone } from './StatusBadge'
 
 const POINT: Record<Tone, string> = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', neutral: 'bg-muted' }
 const ADMIN: [string, StringKey][] = [
-  ['/verwaltung/benutzer', 'admin.navUsers'],
-  ['/verwaltung/rollen', 'admin.navRoles'],
-  ['/verwaltung/tokens', 'admin.navTokens'],
-  ['/verwaltung/audit', 'admin.navAudit'],
-  ['/verwaltung/anmeldung', 'admin.navSso'],
+  ['/admin/users', 'admin.navUsers'],
+  ['/admin/roles', 'admin.navRoles'],
+  ['/admin/tokens', 'admin.navTokens'],
+  ['/admin/audit', 'admin.navAudit'],
+  ['/admin/sso', 'admin.navSso'],
 ]
 const entry = 'flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-muted hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium aria-[current=page]:text-text md:min-h-9'
 
@@ -46,7 +46,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
   const [search, setSearch] = useState('')
   const [manual, setManual] = useState<boolean | null>(null)
   const admin = user?.role === 'admin'
-  const adminOpen = manual ?? pathname.startsWith('/verwaltung')
+  const adminOpen = manual ?? pathname.startsWith('/admin')
   const list = sortRows(servers, alerts).filter((s) => s.name.toLowerCase().includes(search.trim().toLowerCase()))
 
   const bar = useRef<HTMLElement>(null)
@@ -75,7 +75,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
       <Search value={search} onChange={setSearch} />
       <nav aria-label={t('frame.mainNav')} className="flex flex-col gap-0.5">
         <NavLink to="/" end className={entry} onClick={onClose}>{t('frame.overview')}</NavLink>
-        <NavLink to="/alarme" className={entry} onClick={onClose}>
+        <NavLink to="/alerts" className={entry} onClick={onClose}>
           {t('frame.alerts')}{' '}
           {openAlerts > 0 && (
             <span className="num ml-auto rounded-full bg-crit-bg px-2 text-[0.8125rem] font-medium text-crit">
@@ -105,7 +105,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
             })}
           </ul>
         )}
-        {admin && <Link to="/verwaltung/server?koppeln=1" className={entry} onClick={onClose}>{t('admin.pair')}</Link>}
+        {admin && <Link to="/admin/servers?pair=1" className={entry} onClick={onClose}>{t('admin.pair')}</Link>}
       </section>
       {admin && (
         <div className="flex flex-col gap-0.5">
@@ -123,7 +123,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
       )}
       <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
         {user && (
-          <NavLink to="/konto" className={entry} onClick={onClose}>
+          <NavLink to="/account" className={entry} onClick={onClose}>
             <span className="truncate">{t('frame.user', { name: user.name, role: t(user.role === 'admin' ? 'role.admin' : 'role.viewer') })}</span>
           </NavLink>
         )}

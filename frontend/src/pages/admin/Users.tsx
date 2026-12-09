@@ -47,7 +47,7 @@ export function Users() {
       {list.isPending && <Loading text={t('admin.loading')} />}
       {list.data?.length === 0 && <EmptyState text={t('admin.usersEmpty')} />}
       {list.data && list.data.length > 0 && (
-        <Table id="benutzer-h" title={t('admin.userList')} header={COLUMNS.map((k) => t(k))}
+        <Table id="users-h" title={t('admin.userList')} header={COLUMNS.map((k) => t(k))}
           action={<Button kind="primary" onClick={() => open('new')}>{t('admin.createUser')}</Button>}>
           {list.data.map((b) => {
             const who = <>{' '}<span className="sr-only">{b.name || b.email}</span></>

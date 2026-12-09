@@ -27,7 +27,7 @@ def main(base: str, pairing_code: str, agent_url: str, state_file: str) -> None:
     c = Client(base)
     csrf = login_with_recovery(c, "Kopplung", recovery)
     st, server = c.call("POST", "/api/v1/servers", {"name": "ci-agent", "pairing_code": pairing_code, "url": agent_url}, csrf=csrf)
-    expect("server koppeln", st, 201)
+    expect("pair server", st, 201)
     sid = server["id"]
     deadline = time.time() + 60  # own deadline per step
     while True:

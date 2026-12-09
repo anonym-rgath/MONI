@@ -8,7 +8,7 @@ const show = (path: string) =>
     <MemoryRouter initialEntries={[path]}>
       <PageHeader
         title="Users"
-        breadcrumbs={[{ text: 'Administration', to: '/verwaltung/server' }, { text: 'Users' }]}
+        breadcrumbs={[{ text: 'Administration', to: '/admin/servers' }, { text: 'Users' }]}
         tab={[{ to: '/a', text: 'Open', end: true, addition: '3' }, { to: '/a/verlauf', text: 'History' }]}
         tabLabel="Bereiche"
         actions={<button type="button">New</button>}
@@ -21,7 +21,7 @@ describe('Page header', () => {
   test('breadcrumbs: link and current page', () => {
     show('/a')
     const nav = screen.getByRole('navigation', { name: 'Breadcrumbs' })
-    expect(within(nav).getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/verwaltung/server')
+    expect(within(nav).getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/admin/servers')
     expect(within(nav).getByText('Users')).toHaveAttribute('aria-current', 'page')
   })
 

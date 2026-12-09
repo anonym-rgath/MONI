@@ -89,13 +89,13 @@ function Detail({ id }: { id: number }) {
   const count = snap?.containers?.length ?? 0
   const tab: Tabs[] = [
     { to: `/server/${id}`, text: t('server.summary'), end: true },
-    { to: `/server/${id}/container`, text: t('server.containers'), addition: count > 0 ? String(count) : undefined },
-    { to: `/server/${id}/dateisysteme`, text: t('server.fileSystems') },
-    { to: `/server/${id}/netzwerk`, text: t('server.network') },
-    { to: `/server/${id}/alarme`, text: t('frame.alerts') },
+    { to: `/server/${id}/containers`, text: t('server.containers'), addition: count > 0 ? String(count) : undefined },
+    { to: `/server/${id}/file-systems`, text: t('server.fileSystems') },
+    { to: `/server/${id}/network`, text: t('server.network') },
+    { to: `/server/${id}/alerts`, text: t('frame.alerts') },
   ]
 
-  const rangeVisible = !/\/(dateisysteme|alarme)\/?$/.test(pathname) // no effect there
+  const rangeVisible = !/\/(file-systems|alerts)\/?$/.test(pathname) // no effect there
   const admin = user?.role === 'admin'
   return (
     <>

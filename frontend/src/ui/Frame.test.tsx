@@ -30,7 +30,7 @@ describe('Appearance', () => {
   test('follows the system and can be overridden', async () => {
     const user = userEvent.setup()
     mockMatchMedia({ light: true })
-    await showFrame(sessionAdmin, undefined, '/konto/einstellungen')
+    await showFrame(sessionAdmin, undefined, '/account/settings')
     expect(document.documentElement.dataset.theme).toBe('light')
     await user.click(screen.getByRole('radio', { name: 'Dark' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
@@ -40,7 +40,7 @@ describe('Appearance', () => {
 
   test('Auto follows a change of the system setting', async () => {
     mockMatchMedia({ light: false })
-    await showFrame(sessionAdmin, undefined, '/konto/einstellungen')
+    await showFrame(sessionAdmin, undefined, '/account/settings')
     expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
     expect(document.documentElement.dataset.theme).toBe('dark')
     act(() => switchSystem(true))
@@ -52,7 +52,7 @@ describe('Appearance', () => {
   test('clicking Auto stores auto', async () => {
     const user = userEvent.setup()
     localStorage.setItem('moni.appearance', 'light')
-    await showFrame(sessionAdmin, undefined, '/konto/einstellungen')
+    await showFrame(sessionAdmin, undefined, '/account/settings')
     expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: 'Auto' }))
     expect(localStorage.getItem('moni.appearance')).toBe('auto')
@@ -64,7 +64,7 @@ describe('Appearance', () => {
     mockMatchMedia({ light: true })
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
-    await showFrame(sessionAdmin, undefined, '/konto/einstellungen')
+    await showFrame(sessionAdmin, undefined, '/account/settings')
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: 'Dark' }))  // writing fails, the choice still applies
@@ -74,7 +74,7 @@ describe('Appearance', () => {
   test('a stored choice takes precedence over the system', async () => {
     mockMatchMedia({ light: true })
     localStorage.setItem('moni.appearance', 'dark')
-    await showFrame(sessionAdmin, undefined, '/konto/einstellungen')
+    await showFrame(sessionAdmin, undefined, '/account/settings')
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 })
@@ -82,7 +82,7 @@ describe('Appearance', () => {
 describe('Frame', () => {
   test('the skip link leads to main and is the first tab stop', async () => {
     const user = userEvent.setup()
-    await showFrame(sessionAdmin, undefined, '/konto/einstellungen')
+    await showFrame(sessionAdmin, undefined, '/account/settings')
     await user.tab()
     const link = screen.getByRole('link', { name: 'Skip to content' })
     expect(link).toHaveFocus()
@@ -135,7 +135,7 @@ describe('Sidebar', () => {
     expect(within(group).getByRole('link', { name: /srv-rg/ })).toBeInTheDocument()
   })
 
-  test('administration expands and is open on /verwaltung/...', async () => {
+  test('administration expands and is open on /admin/...', async () => {
     const user = userEvent.setup()
     const { unmount } = await showFrame(sessionAdmin)
     const button = screen.getByRole('button', { name: 'Administration' })
@@ -144,7 +144,7 @@ describe('Sidebar', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getAllByRole('link')).toHaveLength(5)
     unmount()
-    await showFrame(sessionAdmin, [pi, srv], '/verwaltung/tokens')
+    await showFrame(sessionAdmin, [pi, srv], '/admin/tokens')
     expect(screen.getByRole('button', { name: 'Administration' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('link', { name: 'API tokens' })).toHaveAttribute('aria-current', 'page')
   })
@@ -157,7 +157,7 @@ describe('Sidebar', () => {
 
   test('an admin sees pair server in the sidebar', async () => {
     await showFrame(sessionAdmin)
-    expect(within(screen.getByRole('complementary')).getByRole('link', { name: 'Pair server' })).toHaveAttribute('href', '/verwaltung/server?koppeln=1')
+    expect(within(screen.getByRole('complementary')).getByRole('link', { name: 'Pair server' })).toHaveAttribute('href', '/admin/servers?pair=1')
   })
 
   test('without servers a notice instead of an empty list', async () => {
@@ -220,7 +220,7 @@ describe('Sidebar', () => {
 })
 
 test('the sidebar has no appearance choice; the user block stays active on account subpages', async () => {
-  await showFrame(sessionAdmin, undefined, '/konto/sicherheit')
+  await showFrame(sessionAdmin, undefined, '/account/security')
   const bar = screen.getByRole('complementary')
   expect(within(bar).queryByRole('group', { name: 'Appearance' })).not.toBeInTheDocument()
   expect(within(bar).getByRole('link', { name: 'Robin · Admin' })).toHaveAttribute('aria-current', 'page')
@@ -234,16 +234,16 @@ test('a click on the link of the open page moves focus to the heading', async ()
   await vi.waitFor(() => expect(h1).toHaveFocus())
 })
 
-test('mobile menu: a click on the user block from /konto/sicherheit moves focus to the heading', async () => {
+test('mobile menu: a click on the user block from /account/security moves focus to the heading', async () => {
   // jsdom does not know checkVisibility: visible is whatever is not inside the closed (class hidden) sidebar.
   Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value(this: Element) { return !this.closest('.hidden') } })
   try {
     const user = userEvent.setup()
-    await showFrame(sessionAdmin, undefined, '/konto/sicherheit')
+    await showFrame(sessionAdmin, undefined, '/account/security')
     const h1 = await screen.findByRole('heading', { level: 1, name: 'Account' })
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     await user.click(within(screen.getByRole('complementary')).getByRole('link', { name: 'Robin · Admin' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/konto')
+    expect(screen.getByTestId('location')).toHaveTextContent('/account')
     await vi.waitFor(() => expect(h1).toHaveFocus())
   } finally {
     delete (Element.prototype as Partial<Element>).checkVisibility

@@ -366,13 +366,13 @@ describe('Tabs', () => {
     expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test.each(['/dateisysteme', '/alarme'])('there is no time range on %s', async (tab) => {
+  test.each(['/file-systems', '/alerts'])('there is no time range on %s', async (tab) => {
     await show({}, sessionAdmin, tab)
     expect(screen.queryByRole('group', { name: 'Time range' })).not.toBeInTheDocument()
   })
 
-  test('opening /server/1/dateisysteme directly shows only the file systems', async () => {
-    await show({}, sessionAdmin, '/dateisysteme')
+  test('opening /server/1/file-systems directly shows only the file systems', async () => {
+    await show({}, sessionAdmin, '/file-systems')
     expect(await screen.findByRole('region', { name: 'File systems' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Containers' })).not.toBeInTheDocument()
     expect(screen.queryByText('CPU', { selector: 'dt' })).not.toBeInTheDocument()
@@ -383,26 +383,26 @@ describe('Tabs', () => {
     await show({ snapshot: many(7) })
     const cont = await screen.findByRole('region', { name: 'Containers' })
     expect(within(cont).getAllByRole('rowheader')).toHaveLength(5)
-    expect(screen.getByRole('link', { name: 'View all 7' })).toHaveAttribute('href', `/server/${serverSau.id}/container`)
+    expect(screen.getByRole('link', { name: 'View all 7' })).toHaveAttribute('href', `/server/${serverSau.id}/containers`)
   })
 
   test('the Containers tab shows all containers', async () => {
-    await show({ snapshot: many(7) }, sessionAdmin, '/container')
+    await show({ snapshot: many(7) }, sessionAdmin, '/containers')
     const cont = await screen.findByRole('region', { name: 'Containers' })
     expect(within(cont).getAllByRole('rowheader')).toHaveLength(7)
     expect(screen.queryByRole('link', { name: /View all \d+/ })).not.toBeInTheDocument()
   })
 
   test('the Containers tab names the history time range in words', async () => {
-    await show({ snapshot: many(2) }, sessionAdmin, '/container')
+    await show({ snapshot: many(2) }, sessionAdmin, '/containers')
     expect(await screen.findByText('History of the last 24 hours')).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: '7 days' }))
     expect(screen.getByText('History of the last 7 days')).toBeInTheDocument()
   })
 
-  test('unknown server in a tab too: /server/999/netzwerk', async () => {
+  test('unknown server in a tab too: /server/999/network', async () => {
     server.use(sessionResponse(sessionAdmin), http.get(`${BASE}/servers/999`, () => problem(404, 'gone')))
-    showApp('/server/999/netzwerk')
+    showApp('/server/999/network')
     expect(await screen.findByText('Server not found.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Network' })).not.toBeInTheDocument()
   })
@@ -410,12 +410,12 @@ describe('Tabs', () => {
   test('the Alerts tab shows only alerts of this server', async () => {
     const foreign: Alert = { ...alertSau, rule: { id: 5, name: 'Fremder Alarm' }, server: { id: 12, name: 'nas' } }
     const entry = (id: number, server_id: number, rule_name: string): HistoryEntry => ({ id, ts: new Date().toISOString(), rule_id: 1, rule_name, server_id, server_name: 'x', labels: {}, event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false })
-    await show({ alerts: [alertSau, foreign], historyEntries: [entry(1, serverSau.id, 'Eigenes Ereignis')] }, sessionAdmin, '/alarme')
+    await show({ alerts: [alertSau, foreign], historyEntries: [entry(1, serverSau.id, 'Eigenes Ereignis')] }, sessionAdmin, '/alerts')
     expect(await screen.findByRole('heading', { level: 2, name: '1 open alert' })).toBeInTheDocument()
     expect(screen.getAllByText('Dateisystem voll').length).toBeGreaterThan(0)
     expect(screen.queryByText('Fremder Alarm')).not.toBeInTheDocument()
     expect(await screen.findByText('Eigenes Ereignis')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'All alerts' })).toHaveAttribute('href', '/alarme')
+    expect(screen.getByRole('link', { name: 'All alerts' })).toHaveAttribute('href', '/alerts')
   })
 })
 
@@ -423,7 +423,7 @@ describe('Alerts tab history', () => {
   test('load older fetches the next page', async () => {
     const user = userEvent.setup()
     const entry = (id: number, rule_name: string): HistoryEntry => ({ id, ts: new Date().toISOString(), rule_id: 1, rule_name, server_id: serverSau.id, server_name: 'x', labels: {}, event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false })
-    await show({ historyPage: (before) => (before ? { entries: [entry(1, 'Zweite Seite')], next_before: null } : { entries: [entry(2, 'Erste Seite')], next_before: 2 }) }, sessionAdmin, '/alarme')
+    await show({ historyPage: (before) => (before ? { entries: [entry(1, 'Zweite Seite')], next_before: null } : { entries: [entry(2, 'Erste Seite')], next_before: 2 }) }, sessionAdmin, '/alerts')
     await user.click(await screen.findByRole('button', { name: 'Load older' }))
     expect(await screen.findByText('Zweite Seite')).toBeInTheDocument()
     expect(screen.getByText('Erste Seite')).toBeInTheDocument()
@@ -537,7 +537,7 @@ describe('Network tab', () => {
   const eth0 = (...values: number[]) => [{ labels: { interface: 'eth0' }, points: instants(...values) }]
   const rowOf = (name: string) => within(screen.getByRole('region', { name: 'Network' })).getByRole('rowheader', { name }).closest('tr')!
   const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map((z) => z.textContent)
-  const net = (d: Data = {}) => show(d, sessionAdmin, '/netzwerk')
+  const net = (d: Data = {}) => show(d, sessionAdmin, '/network')
 
   test('the Network tab shows packets, errors and drops per interface', async () => {
     await net({ seriesList: (m) => (m === 'moni_network_receive_errors' ? eth0(0, 4) : m === 'moni_network_transmit_errors' ? eth0(0, 1) : m === 'moni_network_receive_packets' ? eth0(0, 1500) : m === 'moni_network_transmit_packets' ? eth0(0, 750) : empty()) })

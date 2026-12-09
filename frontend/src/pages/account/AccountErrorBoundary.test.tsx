@@ -11,7 +11,7 @@ vi.mock('./AccountTwoFactor', () => ({ AccountTwoFactor: () => { throw new Error
 test('render error of an account tab: header and tabs stay, switching tabs recovers', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   server.use(sessionResponse(sessionAdmin))
-  showApp('/konto/sicherheit')
+  showApp('/account/security')
   expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
   expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument()
   const tab = screen.getByRole('navigation', { name: 'Account sections' })

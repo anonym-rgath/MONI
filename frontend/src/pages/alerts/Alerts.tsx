@@ -10,10 +10,10 @@ export function Alerts({ children }: { children: ReactNode }) {
   const alerts = useAlerts().data
   const isOpen = alerts?.filter((a) => a.state === 'firing').length
   const tab: Tabs[] = [
-    { to: '/alarme', end: true, text: isOpen === undefined ? t('alerts.navOpen') : t('alerts.navOpenCount', { n: isOpen }) },
-    { to: '/alarme/verlauf', text: t('alerts.navHistory') },
-    { to: '/alarme/regeln', text: t('alerts.navRules') },
-    ...(user?.role === 'admin' ? [{ to: '/alarme/kanaele', text: t('alerts.navChannels') }] : []),
+    { to: '/alerts', end: true, text: isOpen === undefined ? t('alerts.navOpen') : t('alerts.navOpenCount', { n: isOpen }) },
+    { to: '/alerts/history', text: t('alerts.navHistory') },
+    { to: '/alerts/rules', text: t('alerts.navRules') },
+    ...(user?.role === 'admin' ? [{ to: '/alerts/channels', text: t('alerts.navChannels') }] : []),
   ]
   return (
     <>

@@ -46,7 +46,7 @@ export function Network({ serverId, snapshot }: { serverId: number; snapshot: Sn
   return (
     <>
       {list.length === 0 ? <EmptyState text={t('server.noInterfaces')} /> : (
-        <Table id="netzwerk-h" title={t('server.network')} header={[t('server.interface'), t('server.receivedPerS'), t('server.sentPerS'), t('server.packetsPerS'), t('server.errors10'), t('server.dropped10'), t('server.total')]}>
+        <Table id="network-h" title={t('server.network')} header={[t('server.interface'), t('server.receivedPerS'), t('server.sentPerS'), t('server.packetsPerS'), t('server.errors10'), t('server.dropped10'), t('server.total')]}>
           {list.map((n, i) => (
             <tr key={`${n.interface}-${i}`} className="border-b border-border last:border-0">
               <RowHeader>{n.interface ?? nv}</RowHeader>

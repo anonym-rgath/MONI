@@ -53,7 +53,7 @@ export const Container = memo(function Container({ serverId, snapshot, rangeMs, 
   const toggle = (name: string) => setIsOpen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n })
   return (
     <Table id="container-h" title={t('server.containers')} below={range}
-      action={all.length > list.length && <Link to={`/server/${serverId}/container`} className="text-sm text-accent underline underline-offset-3">{t('server.allContainers', { n: all.length })}</Link>} header={[t('server.colHistory'), t('server.colName'), t('server.colImage'), t('server.colState'), t('server.colHealth'), t('server.colCpu'), t('server.colRam'), t('server.colRestarts'), t('server.colRunningFor')]}>
+      action={all.length > list.length && <Link to={`/server/${serverId}/containers`} className="text-sm text-accent underline underline-offset-3">{t('server.allContainers', { n: all.length })}</Link>} header={[t('server.colHistory'), t('server.colName'), t('server.colImage'), t('server.colState'), t('server.colHealth'), t('server.colCpu'), t('server.colRam'), t('server.colRestarts'), t('server.colRunningFor')]}>
       {list.map((c, i) => {
         const name = c.name ?? `${i}`
         const row = `${base}-${i}`
