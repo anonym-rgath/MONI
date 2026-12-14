@@ -19,7 +19,7 @@ const fmt = (metric: string) => (w: number) => formatValue(metric, w)
 
 // memo: the page's one-second tick (age labels) should not redraw the charts; the props are stable.
 // networkOnly: the Network tab shows only the network chart above the table, the time range switch sits in the header row.
-export const History = memo(function Verlauf({ serverId, snapshot, range, networkOnly = false }: { serverId: number; snapshot: Snapshot | undefined; range: SectionId; networkOnly?: boolean }) {
+export const History = memo(function History({ serverId, snapshot, range, networkOnly = false }: { serverId: number; snapshot: Snapshot | undefined; range: SectionId; networkOnly?: boolean }) {
   const ms = SECTIONS.find((b) => b.id === range)!.ms
   const net = primaryInterface(snapshot)
   const netChart = net ? (

@@ -22,8 +22,8 @@ export function Roles() {
         {ROLES.map((r) => {
           const members = list.data?.filter((b) => b.role === r.role) ?? []
           return (
-            <section key={r.role} aria-labelledby={`rolle-${r.role}`} className="flex flex-col gap-3 card p-5">
-              <h2 id={`rolle-${r.role}`} className="m-0 text-base font-semibold">{t(r.name)}</h2>
+            <section key={r.role} aria-labelledby={`role-${r.role}`} className="flex flex-col gap-3 card p-5">
+              <h2 id={`role-${r.role}`} className="m-0 text-base font-semibold">{t(r.name)}</h2>
               <p className="m-0 text-sm text-muted">{t(r.text)}</p>
               <h3 className="m-0 text-sm font-semibold">{t('admin.roleCan')}</h3>
               <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">

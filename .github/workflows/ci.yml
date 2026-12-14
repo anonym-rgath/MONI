@@ -137,7 +137,7 @@ jobs:
           curl -fsSk -H "Authorization: Bearer $TOKEN" https://127.0.0.1:9810/api/v1/snapshot > snap.json
           python3 -c "import json; s=json.load(open('snap.json')); assert s['docker']['reachable'], s['warnings']; assert s['host']['filesystems'], 'no file systems'; print('OK', len(s['containers']), 'containers')"
           curl -fsSk -H "Authorization: Bearer $TOKEN" https://127.0.0.1:9810/api/v1/info > info.json
-          python3 -c "import json; assert json.load(open('info.json'))['paired'] is False, 'unerwartet gekoppelt'"
+          python3 -c "import json; assert json.load(open('info.json'))['paired'] is False, 'unexpectedly paired'"
           # Write to files first: grep -q in a pipe can evaluate wrongly under pipefail because of SIGPIPE
           curl -fsSk -H "Authorization: Bearer $TOKEN" https://127.0.0.1:9810/metrics > metrics.txt
           grep -q '^moni_docker_up 1' metrics.txt

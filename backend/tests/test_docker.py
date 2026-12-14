@@ -141,7 +141,7 @@ def test_container_tcp_aus_pid(tmp_path):
 
 
 @pytest.mark.parametrize("mode", ["host", "container:abc"])
-def test_container_tcp_host_netzwerk_nicht_doppelt(tmp_path, mode):
+def test_container_tcp_host_network_not_counted_twice(tmp_path, mode):
     c = docker.container_metrics(Fake(_tcp_routes(mode=mode)), RUNNING, None, 2.5, 1.0, _tcp_proc(tmp_path))
     assert c["tcp"] is None
 

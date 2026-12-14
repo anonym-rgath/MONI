@@ -51,7 +51,7 @@ export function Pair({ onDone, onCancel }: { onDone: () => void; onCancel: () =>
           <legend className="mb-1 p-0 text-sm font-medium">{t('admin.pairMethod')}</legend>
           {(['code', 'token'] as const).map((a) => (
             <label key={a} className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input type="radio" name="koppelart" checked={kind === a} onChange={() => { setKind(a); setCodeError(undefined) }} className="size-5 accent-[var(--accent)]" />
+              <input type="radio" name="pair-kind" checked={kind === a} onChange={() => { setKind(a); setCodeError(undefined) }} className="size-5 accent-[var(--accent)]" />
               {t(a === 'code' ? 'admin.pairWithCode' : 'admin.pairWithToken')}
             </label>
           ))}

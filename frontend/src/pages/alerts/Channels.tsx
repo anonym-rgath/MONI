@@ -67,9 +67,9 @@ export function Channels() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby="kanaele-h" className="flex flex-col gap-3">
+      <section aria-labelledby="channels-h" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="kanaele-h" className="m-0 text-[1.0625rem] font-medium">{t('alerts.channels')}</h2>
+          <h2 id="channels-h" className="m-0 text-[1.0625rem] font-medium">{t('alerts.channels')}</h2>
           <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createChannel')}</Button>
         </div>
         <Message text={message} />
