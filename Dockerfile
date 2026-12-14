@@ -39,9 +39,9 @@ USER app
 EXPOSE 9810
 
 # Only a sign of life: https without certificate verification (MONI_TLS=on), otherwise http (MONI_TLS=off).
+# Pick the scheme from MONI_TLS: trying https first on a plain-http agent logs "Invalid HTTP request received" every run.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import ssl, urllib.request as u; u.urlopen('https://127.0.0.1:9810/api/v1/health', timeout=3, context=ssl._create_unverified_context())" \
-        || python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:9810/api/v1/health', timeout=3)"
+    CMD python -c "import os, ssl, urllib.request as u; off = os.environ.get('MONI_TLS', 'on') == 'off'; u.urlopen(('http' if off else 'https') + '://127.0.0.1:9810/api/v1/health', timeout=3, context=None if off else ssl._create_unverified_context())"
 
 CMD ["python", "-m", "moni"]
 
