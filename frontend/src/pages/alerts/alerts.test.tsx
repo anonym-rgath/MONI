@@ -9,7 +9,7 @@ import { showApp } from '../../test/render'
 import { BASE, problem, server, sessionResponse } from '../../test/server'
 
 const entry = (id: number, extra: Partial<HistoryEntry> = {}): HistoryEntry => ({
-  id, ts: '2026-11-11T09:14:00Z', rule_id: 1, rule_name: 'Dateisystem voll', server_id: 11, server_name: 'sau-index', labels: { mountpoint: '/var' },
+  id, ts: '2026-11-11T09:14:00Z', rule_id: 1, rule_name: 'File system full', server_id: 11, server_name: 'sau-index', labels: { mountpoint: '/var' },
   event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false, ...extra,
 })
 
@@ -65,15 +65,15 @@ describe('Section navigation', () => {
 
 describe('Open', () => {
   test('list with severity, rule · server, plain-text labels, value with threshold and muted server', async () => {
-    data({ alerts: [{ ...alertSau, muted: true }, { ...alertSau, rule: { id: 2, name: 'CPU hoch' }, server: { id: 10, name: 'pi' }, labels: {}, severity: 'critical', value: 93 }] })
+    data({ alerts: [{ ...alertSau, muted: true }, { ...alertSau, rule: { id: 2, name: 'CPU high' }, server: { id: 10, name: 'pi' }, labels: {}, severity: 'critical', value: 93 }] })
     await show('/alerts')
     const rows = await screen.findAllByRole('listitem')
-    const critical = rows.find((z) => z.textContent?.includes('CPU hoch'))!
+    const critical = rows.find((z) => z.textContent?.includes('CPU high'))!
     expect(critical).toHaveTextContent('Critical')
-    expect(critical).toHaveTextContent('CPU hoch · pi')
-    const warning = rows.find((z) => z.textContent?.includes('Dateisystem voll'))!
+    expect(critical).toHaveTextContent('CPU high · pi')
+    const warning = rows.find((z) => z.textContent?.includes('File system full'))!
     expect(warning).toHaveTextContent('Warning')
-    expect(warning).toHaveTextContent('Dateisystem voll · sau-index')
+    expect(warning).toHaveTextContent('File system full · sau-index')
     expect(warning).toHaveTextContent('Mount point /var')
     await waitFor(() => expect(warning).toHaveTextContent('81 % (from 75 %)'))
     expect(warning).toHaveTextContent('for 2 h')
@@ -118,7 +118,7 @@ describe('Rules', () => {
   test('table in plain text', async () => {
     data()
     await show('/alerts/rules')
-    const row = (await screen.findByRole('row', { name: /Dateisystem voll/ }))
+    const row = (await screen.findByRole('row', { name: /File system full/ }))
     expect(row).toHaveTextContent('the value of File system usage reaches or exceeds the threshold (per Mount point)')
     expect(row).toHaveTextContent('75 %')
     expect(row).toHaveTextContent('85 %')
@@ -131,7 +131,7 @@ describe('Rules', () => {
     data()
     const user = userEvent.setup()
     await show('/alerts/rules')
-    await user.click(await screen.findByRole('button', { name: /Edit.*Dateisystem voll/ }))
+    await user.click(await screen.findByRole('button', { name: /Edit.*File system full/ }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByLabelText('Minimum duration in minutes')).toHaveValue(5)
     await user.clear(within(dialog).getByLabelText('Minimum duration in minutes'))
@@ -152,7 +152,7 @@ describe('Rules', () => {
     data()
     const user = userEvent.setup()
     await show('/alerts/rules')
-    await user.click(await screen.findByRole('button', { name: /Edit.*Dateisystem voll/ }))
+    await user.click(await screen.findByRole('button', { name: /Edit.*File system full/ }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Filter'), 'mountpoint=/var')
     await user.type(within(dialog).getByLabelText('Group by labels'), ', device')
@@ -187,9 +187,9 @@ describe('Rules', () => {
     data()
     const user = userEvent.setup()
     await show('/alerts/rules')
-    await user.click(await screen.findByRole('button', { name: /Delete.*Dateisystem voll/ }))
+    await user.click(await screen.findByRole('button', { name: /Delete.*File system full/ }))
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Delete rule “Dateisystem voll”? Open alerts of this rule are resolved without notification.')
+    expect(dialog).toHaveTextContent('Delete rule “File system full”? Open alerts of this rule are resolved without notification.')
     expect(requests.filter((a) => a.method === 'DELETE')).toHaveLength(0)
     record('delete', '/alert-rules/1', () => new HttpResponse(null, { status: 204 }))
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
@@ -342,7 +342,7 @@ describe('Viewer', () => {
     data()
     server.use(http.get(`${BASE}/alert-channels`, () => problem(403, 'Permission denied')))
     await show('/alerts/rules', sessionViewer)
-    await screen.findByRole('row', { name: /Dateisystem voll/ })
+    await screen.findByRole('row', { name: /File system full/ })
     const nav = screen.getByRole('navigation', { name: 'Alert sections' })
     expect(within(nav).queryByRole('link', { name: 'Channels' })).not.toBeInTheDocument()
     expect(within(nav).getAllByRole('link')).toHaveLength(3)
@@ -364,9 +364,9 @@ describe('Accessibility', () => {
     const { container } = await show(path)
     await waitFor(() => expect(document.querySelectorAll('[aria-busy="true"]').length).toBe(0))
     await screen.findAllByText(/./, { selector: 'main *' })
-    if (path.endsWith('regeln')) await screen.findByRole('row', { name: /CPU hoch/ })
-    if (path.endsWith('kanaele')) await screen.findByRole('heading', { level: 3, name: 'ntfy' })
-    if (path.endsWith('verlauf')) await screen.findAllByRole('row', { name: /sau-index/ })
+    if (path.endsWith('rules')) await screen.findByRole('row', { name: /CPU high/ })
+    if (path.endsWith('channels')) await screen.findByRole('heading', { level: 3, name: 'ntfy' })
+    if (path.endsWith('history')) await screen.findAllByRole('row', { name: /sau-index/ })
     expect(await axe(container)).toHaveNoViolations()
   })
 

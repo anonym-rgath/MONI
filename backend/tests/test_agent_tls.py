@@ -71,7 +71,7 @@ def test_install_rejects_foreign_key_wrong_ca_wrong_eku(tmp_path):
         with pytest.raises(ValueError, match="^Certificate does not match$"):
             st.install(cert, ca_bytes, NOW)
     with pytest.raises(ValueError, match="^Certificate does not match$"):
-        st.install(_issue(ca, csr), ca_pem, NOW + timedelta(days=91))  # abgelaufen
+        st.install(_issue(ca, csr), ca_pem, NOW + timedelta(days=91))  # expired
     assert _files(tmp_path) == before and not st.paired and st.pairing_code("") == code
     assert st.context.verify_mode == ssl.CERT_NONE
     st.install(_issue(ca, csr), ca_pem, NOW)  # afterwards it works with the right certificate

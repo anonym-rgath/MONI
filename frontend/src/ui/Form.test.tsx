@@ -7,9 +7,9 @@ import { Form } from './Form'
 
 describe('Field', () => {
   test('label, hint and error are connected to the input', () => {
-    render(<Field label="Name" notice="Dein Anzeigename" error="Pflichtfeld" />)
+    render(<Field label="Name" notice="Your display name" error="Required" />)
     const field = screen.getByLabelText('Name')
-    expect(field).toHaveAccessibleDescription('Dein Anzeigename Pflichtfeld')
+    expect(field).toHaveAccessibleDescription('Your display name Required')
     expect(field).toBeInvalid()
   })
 

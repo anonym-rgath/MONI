@@ -258,7 +258,7 @@ def test_server_list_has_summary_from_snapshot(client, read_auth, local_id, conn
     assert client.get(f"/api/v1/servers/{local_id}", headers=read_auth).json()["summary"] == expect
 
 
-def test_summary_netzwerk(client, read_auth, local_id, conn, app):
+def test_summary_network(client, read_auth, local_id, conn, app):
     nets = [{"name": "eth0", "rx_bytes_per_second": 100, "tx_bytes_per_second": 50},
             {"name": "eth1", "rx_bytes_per_second": 10.0, "tx_bytes_per_second": 5},
             {"name": "lo", "rx_bytes_per_second": None, "tx_bytes_per_second": 7}]
@@ -272,7 +272,7 @@ def test_summary_netzwerk(client, read_auth, local_id, conn, app):
                                  [{"rx_bytes_per_second": 1e308, "tx_bytes_per_second": 1e308}],  # sum overflows
                                  [{"rx_bytes_per_second": 10**400, "tx_bytes_per_second": 1.0}],  # int too large for float
                                  [{"rx_bytes_per_second": -5, "tx_bytes_per_second": 1}]])
-def test_summary_netzwerk_unbrauchbar(client, read_auth, local_id, conn, app, net):
+def test_summary_network_unusable(client, read_auth, local_id, conn, app, net):
     _set_snapshot(conn, app, local_id, _snap(host={"network": net}))
     r = client.get("/api/v1/servers", headers=read_auth)
     summary = r.json()[0]["summary"]  # flatten rejects [1]: then the whole summary is null

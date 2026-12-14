@@ -41,16 +41,16 @@ export const serverVps: Server = {
 export const allServers = [serverPi, serverSau, serverNas, serverVps]
 
 export const ruleFileSystem: Rule = {
-  id: 1, name: 'Dateisystem voll', metric: 'moni_filesystem_usage_percent', func: 'value', window_seconds: null, op: '>=',
+  id: 1, name: 'File system full', metric: 'moni_filesystem_usage_percent', func: 'value', window_seconds: null, op: '>=',
   warning: 75, critical: 85, for_seconds: 300, key_labels: ['mountpoint'], label_filter: {}, require_prior_ok: false,
   server_id: null, enabled: true, created_at: null, updated_at: null,
 }
 export const alertSau: Alert = {
-  rule: { id: 1, name: 'Dateisystem voll' }, server: { id: 11, name: 'sau-index' }, labels: { mountpoint: '/var' },
+  rule: { id: 1, name: 'File system full' }, server: { id: 11, name: 'sau-index' }, labels: { mountpoint: '/var' },
   state: 'firing', severity: 'warning', value: 81, since: ago(2 * 3600), muted: false,
 }
 
-export const ruleCpu: Rule = { ...ruleFileSystem, id: 2, name: 'CPU hoch', metric: 'moni_host_cpu_usage_percent', func: 'value', warning: 75, critical: 90, key_labels: [] }
+export const ruleCpu: Rule = { ...ruleFileSystem, id: 2, name: 'CPU high', metric: 'moni_host_cpu_usage_percent', func: 'value', warning: 75, critical: 90, key_labels: [] }
 
 export const snapshotSau: Snapshot = {
   timestamp: '2026-11-11T10:00:00Z',

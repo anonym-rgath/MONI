@@ -36,7 +36,7 @@ export function Rules() {
     <div className="flex flex-col gap-3">
       <Message text={message} />
       {rules.isError && <Notice kind="error">{errorText(rules.error)}</Notice>}
-      <Table id="regeln-h" title={t('alerts.rules')} header={[...HEADER.map((k) => t(k)), ...(admin ? [t('alerts.colActions')] : [])]}
+      <Table id="rules-h" title={t('alerts.rules')} header={[...HEADER.map((k) => t(k)), ...(admin ? [t('alerts.colActions')] : [])]}
         action={admin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createRule')}</Button>}>
         {(rules.isPending || rules.data?.length === 0) && (
           <tr className="border-t border-border"><Cell colSpan={HEADER.length + (admin ? 1 : 0)}>{t(rules.isPending ? 'alerts.loading' : 'alerts.rulesEmpty')}</Cell></tr>

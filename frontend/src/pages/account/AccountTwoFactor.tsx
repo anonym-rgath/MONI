@@ -11,13 +11,13 @@ import { CodeForm } from './CodeForm'
 
 // One-time values (secret, URI, codes) live only in this state (D5).
 type Step =
-  | { kind: 'uebersicht' }
+  | { kind: 'overview' }
   | { kind: 'wechselnCode' }
   | { kind: 'wechselnQr'; secret: string; uri: string }
   | { kind: 'neueCodesCode' }
   | { kind: 'codes'; title: string; codes: string[] }
 
-const OVERVIEW: Step = { kind: 'uebersicht' }
+const OVERVIEW: Step = { kind: 'overview' }
 
 export function AccountTwoFactor({ active }: { active: boolean }) {
   const [step, setStep] = useState<Step>(OVERVIEW)
@@ -26,7 +26,7 @@ export function AccountTwoFactor({ active }: { active: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {step.kind === 'uebersicht' && (
+      {step.kind === 'overview' && (
         <>
           <p><span className="text-muted">{t('account.status')}: </span>{active ? t('account.enabled') : t('account.notEnabled')}</p>
           {active && (

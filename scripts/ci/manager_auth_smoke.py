@@ -17,18 +17,18 @@ def fail(step: str, detail: str = "") -> None:
 
 
 def expect(step: str, got: int, want: int) -> None:
-    _expect("Anmeldung", step, got, want)
+    _expect("sign-in", step, got, want)
 
 
 def main(base: str, token: str, state_file: str | None) -> None:
     c = Client(base)
     st, body = c.call("GET", "/api/v1/setup")
-    expect("setup abfragen", st, 200)
+    expect("query setup", st, 200)
     if body.get("required") is not True:
         fail("query setup", "required is not true")
     st, _ = c.call("POST", "/api/v1/setup", {"setup_token": "setup_falsch", "email": "x@example.org", "name": "x", "password": "x"})
     expect("setup with a wrong token", st, 403)
-    codes = setup_admin(c, "Anmeldung", token)
+    codes = setup_admin(c, "sign-in", token)
     if state_file:
         write_secret_file(state_file, "".join(c + "\n" for c in codes))
     st, sess = c.call("GET", "/api/v1/auth/session")

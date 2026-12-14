@@ -208,10 +208,10 @@ describe('invalid id', () => {
 
 describe('Server detail', () => {
   test('header with breadcrumbs, status, most urgent problem and metadata', async () => {
-    await show({ server: { ...serverSau, cert_not_after: '2027-02-08T00:00:00Z' }, alerts: [alertSau], rules: [{ ...ruleCpu, id: 1, metric: 'moni_filesystem_usage_percent', name: 'Dateisystem voll' }] })
+    await show({ server: { ...serverSau, cert_not_after: '2027-02-08T00:00:00Z' }, alerts: [alertSau], rules: [{ ...ruleCpu, id: 1, metric: 'moni_filesystem_usage_percent', name: 'File system full' }] })
     expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Overview/sau-index')
     expect(screen.getByText('sau-index', { selector: '[aria-current="page"]' })).toBeInTheDocument()
-    expect(await screen.findByText(/Dateisystem voll \(Mount point \/var\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/File system full \(Mount point \/var\)/)).toBeInTheDocument()
     expect(screen.getByText('Warning')).toBeInTheDocument()
     expect(screen.getByText(/Agent 2\.0\.0/)).toBeInTheDocument()
     expect(screen.getByText(/certificate valid until/)).toBeInTheDocument()
@@ -412,7 +412,7 @@ describe('Tabs', () => {
     const entry = (id: number, server_id: number, rule_name: string): HistoryEntry => ({ id, ts: new Date().toISOString(), rule_id: 1, rule_name, server_id, server_name: 'x', labels: {}, event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false })
     await show({ alerts: [alertSau, foreign], historyEntries: [entry(1, serverSau.id, 'Eigenes Ereignis')] }, sessionAdmin, '/alerts')
     expect(await screen.findByRole('heading', { level: 2, name: '1 open alert' })).toBeInTheDocument()
-    expect(screen.getAllByText('Dateisystem voll').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('File system full').length).toBeGreaterThan(0)
     expect(screen.queryByText('Fremder Alarm')).not.toBeInTheDocument()
     expect(await screen.findByText('Eigenes Ereignis')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'All alerts' })).toHaveAttribute('href', '/alerts')
@@ -423,10 +423,10 @@ describe('Alerts tab history', () => {
   test('load older fetches the next page', async () => {
     const user = userEvent.setup()
     const entry = (id: number, rule_name: string): HistoryEntry => ({ id, ts: new Date().toISOString(), rule_id: 1, rule_name, server_id: serverSau.id, server_name: 'x', labels: {}, event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false })
-    await show({ historyPage: (before) => (before ? { entries: [entry(1, 'Zweite Seite')], next_before: null } : { entries: [entry(2, 'Erste Seite')], next_before: 2 }) }, sessionAdmin, '/alerts')
+    await show({ historyPage: (before) => (before ? { entries: [entry(1, 'Second page')], next_before: null } : { entries: [entry(2, 'First page')], next_before: 2 }) }, sessionAdmin, '/alerts')
     await user.click(await screen.findByRole('button', { name: 'Load older' }))
-    expect(await screen.findByText('Zweite Seite')).toBeInTheDocument()
-    expect(screen.getByText('Erste Seite')).toBeInTheDocument()
+    expect(await screen.findByText('Second page')).toBeInTheDocument()
+    expect(screen.getByText('First page')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Load older' })).not.toBeInTheDocument()
   })
 })
