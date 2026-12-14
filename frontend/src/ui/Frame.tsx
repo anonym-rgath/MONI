@@ -21,13 +21,21 @@ export function Frame({ children }: { children: ReactNode }) {
     if (!isOpen) restoreFocus.current = false
     wasOpen.current = isOpen
   }, [isOpen])
+  // At desktop width the sidebar is always visible: an open overlay would leave the content inert.
+  useEffect(() => {
+    const desktop = matchMedia('(min-width: 48rem)')
+    const onChange = () => { if (desktop.matches) setIsOpen(false) }
+    desktop.addEventListener('change', onChange)
+    return () => desktop.removeEventListener('change', onChange)
+  }, [])
   return (
     <>
       <a className="skip" href="#content">{t('frame.skipToContent')}</a>
       <div className="md:flex">
         {isOpen && <button type="button" aria-label={t('frame.closeMenu')} onClick={cancel} className="fixed inset-0 z-10 cursor-pointer bg-text/30 md:hidden" />}
         <Sidebar isOpen={isOpen} onClose={close} onCancel={cancel} />
-        <div className="min-w-0 flex-1">
+        {/* while the menu is open, the content behind it is out of reach for Tab and screen readers */}
+        <div className="min-w-0 flex-1" inert={isOpen}>
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-5 py-2 md:hidden">
             <div className="num flex items-center gap-2.5 text-lg font-medium">
               <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-text" />

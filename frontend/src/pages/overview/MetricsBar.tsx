@@ -8,9 +8,9 @@ import { brauchtAufmerksamkeit } from './urgency'
 function Stat({ label, value, below }: { label: string; value: string; below: string }) {
   return (
     <div className="flex flex-col gap-1 card px-5 py-4">
-      <dt className="text-[13px] text-muted">{label}</dt>
+      <dt className="text-meta text-muted">{label}</dt>
       <dd className="num m-0 text-[28px] leading-tight font-medium">{value}</dd>
-      <dd className="m-0 text-[13px] text-muted">{below}</dd>
+      <dd className="m-0 text-meta text-muted">{below}</dd>
     </div>
   )
 }

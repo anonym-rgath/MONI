@@ -19,7 +19,7 @@ export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }
   return (
     <header className={`flex flex-col gap-2 border-b border-border${tab ? '' : ' pb-3'}`}>
       {breadcrumbs && (
-        <nav aria-label={t('frame.breadcrumbs')} className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+        <nav aria-label={t('frame.breadcrumbs')} className="flex flex-wrap items-center gap-1.5 text-meta text-muted">
           {breadcrumbs.map((b, i) => (
             <Fragment key={i}>
               {i > 0 && <span aria-hidden="true">/</span>}

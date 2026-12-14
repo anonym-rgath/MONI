@@ -26,7 +26,7 @@ function PublicUrl({ value, onSaved }: { value: string; onSaved: () => void }) {
   }
   return (
     <section aria-labelledby="public-url-h" className="flex max-w-xl flex-col gap-3">
-      <h2 id="public-url-h" className="m-0 text-[1.0625rem] font-medium">{t('admin.publicUrlTitle')}</h2>
+      <h2 id="public-url-h" className="m-0 text-title font-medium">{t('admin.publicUrlTitle')}</h2>
       <Form onSubmit={send} submit={t('admin.savePublicUrl')}>
         <Field label={t('admin.fPublicUrl')} notice={t('admin.fPublicUrlHint')} value={url} onChange={(e) => setUrl(e.target.value)} required inputMode="url" autoComplete="off" spellCheck={false} />
       </Form>
@@ -81,7 +81,7 @@ export function SsoProviders() {
           <PublicUrl value={config.data.public_url ?? ''} onSaved={() => setMessage(t('admin.publicUrlSaved'))} />
           <section aria-labelledby="anbieter-h" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="anbieter-h" className="m-0 text-[1.0625rem] font-medium">{t('admin.providersTitle')}</h2>
+              <h2 id="anbieter-h" className="m-0 text-title font-medium">{t('admin.providersTitle')}</h2>
               <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('admin.createProvider')}</Button>
             </div>
             {config.data.providers.length === 0 && <EmptyState text={t('admin.providersEmpty')} />}

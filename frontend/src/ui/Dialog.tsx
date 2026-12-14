@@ -29,11 +29,11 @@ export function Dialog({ title, isOpen, onClose, wide = false, locked = false, c
         onClose()
         if (trigger.current instanceof HTMLElement) trigger.current.focus()
       }}
-      className={`m-auto ${wide ? 'w-[min(92vw,46rem)]' : 'w-[min(92vw,30rem)]'} card max-h-[92vh] overflow-y-auto p-5 text-text backdrop:bg-[rgb(0_0_0/0.6)]`}
+      className={`m-auto ${wide ? 'w-[min(92vw,46rem)]' : 'w-[min(92vw,30rem)]'} card max-h-[92dvh] overflow-y-auto p-5 text-text backdrop:bg-[rgb(0_0_0/0.6)]`}
     >
       {isOpen && (
         <div className="flex flex-col gap-4">
-          <h2 id={titleId} className="m-0 text-[1.0625rem] font-medium">{title}</h2>
+          <h2 id={titleId} className="m-0 text-title font-medium">{title}</h2>
           {children}
         </div>
       )}

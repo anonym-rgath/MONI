@@ -38,10 +38,10 @@ export function Metrics({ snapshot }: { snapshot: Snapshot | undefined }) {
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-3">
       {tiles(snapshot).map((k) => (
         <div key={k.label} className="flex flex-col gap-0.5 card px-4 py-3.5">
-          <dt className="text-[0.8125rem] text-muted">{k.label}</dt>
+          <dt className="text-meta text-muted">{k.label}</dt>
           <dd className={`m-0 text-[1.375rem] font-medium ${k.value ? 'num' : 'text-muted'}`}>
             {k.value ?? t('server.nv')}
-            {k.below && <span className="block truncate font-sans text-[0.8125rem] font-normal text-muted" title={k.below}>{k.below}</span>}
+            {k.below && <span className="block truncate font-sans text-meta font-normal text-muted" title={k.below}>{k.below}</span>}
           </dd>
         </div>
       ))}

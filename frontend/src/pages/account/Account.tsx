@@ -50,7 +50,7 @@ function Section({ title, text, children }: { title: string; text: string; child
   return (
     <section aria-labelledby={id} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-8">
       <div className="flex flex-col gap-1">
-        <h2 id={id} className="m-0 text-[1.0625rem] font-medium">{title}</h2>
+        <h2 id={id} className="m-0 text-title font-medium">{title}</h2>
         <p className="m-0 text-sm text-muted">{text}</p>
       </div>
       <div className="flex flex-col gap-4 card p-5">{children}</div>

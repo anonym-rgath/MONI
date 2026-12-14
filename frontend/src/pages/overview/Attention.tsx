@@ -44,7 +44,7 @@ export function Attention({ problems, others, alerts, rules, now }: { problems: 
   const muted = others.filter((s) => state(s, alerts, now) === 'muted').length
   return (
     <section aria-labelledby="att-h" className={`flex flex-col gap-3 ${BOX}`}>
-      <h2 id="att-h" className="m-0 text-[1.0625rem] font-medium">
+      <h2 id="att-h" className="m-0 text-title font-medium">
         {problems.length === 1 ? t('overview.attentionOne') : t('overview.attentionMany', { n: problems.length })}
       </h2>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">

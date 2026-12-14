@@ -44,7 +44,7 @@ export function Rules() {
         {rules.data?.map((r) => (
           <tr key={r.id} className="border-t border-border">
             <RowHeader>{r.name}</RowHeader>
-            <td className="px-4 py-2.5 text-muted">{condition(r)} <code className="num text-[0.8125rem]">{r.metric}</code></td>
+            <td className="px-4 py-2.5 text-muted">{condition(r)} <code className="num text-meta">{r.metric}</code></td>
             <Cell num>{thresholdText(r, r.warning)}</Cell>
             <Cell num>{thresholdText(r, r.critical)}</Cell>
             <Cell>{r.for_seconds === 0 ? t('alerts.immediately') : duration(r.for_seconds)}</Cell>

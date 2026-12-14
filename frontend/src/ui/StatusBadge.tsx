@@ -3,5 +3,5 @@ const COLOR: Record<Tone, string> = { ok: 'bg-ok-bg text-ok', warn: 'bg-warn-bg 
 
 // Status always as text; the color only supports (D11).
 export function StatusBadge({ tone, id, children }: { tone: Tone; id?: string; children: string }) {
-  return <span id={id} className={`rounded-full px-2.5 py-0.5 text-[0.8125rem] font-medium ${COLOR[tone]}`}>{children}</span>
+  return <span id={id} className={`rounded-full px-2.5 py-0.5 text-meta font-medium ${COLOR[tone]}`}>{children}</span>
 }

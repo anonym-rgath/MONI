@@ -198,12 +198,20 @@ describe('Session', () => {
     showApp('/')
     const button = await screen.findByRole('button', { name: 'Sign out' })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    // AbortSignal.timeout runs on the engine's own clock, which fake timers do not reach: rebuild it on setTimeout
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const c = new AbortController()
+      setTimeout(() => c.abort(new DOMException('signal timed out', 'TimeoutError')), ms)
+      return c.signal
+    })
     try {
       fireEvent.click(button)
+      expect(timeout).toHaveBeenCalledWith(10_000)
       await vi.advanceTimersByTimeAsync(9_000)
       expect(location()).toBe('/')
       await vi.advanceTimersByTimeAsync(1_500)
     } finally {
+      timeout.mockRestore()
       vi.useRealTimers()
     }
     await waitFor(() => expect(location()).toBe('/login?signout=pending'))

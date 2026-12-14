@@ -67,7 +67,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
 
   return (
     <aside id="seitenleiste" ref={bar} aria-label={t('frame.sidebar')}
-      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-4 overflow-y-auto border-r border-border bg-surface p-3 pt-18 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:pt-3`}>
+      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-4 overflow-y-auto border-r border-border bg-surface p-3 pt-18 md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:pt-3`}>
       <div className="num flex items-center gap-2.5 px-2.5 pt-1 text-lg font-medium">
         <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-text" />
         <span>{t('app.name')}</span>
@@ -78,14 +78,14 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
         <NavLink to="/alerts" className={entry} onClick={onClose}>
           {t('frame.alerts')}{' '}
           {openAlerts > 0 && (
-            <span className="num ml-auto rounded-full bg-crit-bg px-2 text-[0.8125rem] font-medium text-crit">
+            <span className="num ml-auto rounded-full bg-crit-bg px-2 text-meta font-medium text-crit">
               {openAlerts} <span className="sr-only">{t('frame.alertsOpen')}</span>
             </span>
           )}
         </NavLink>
       </nav>
       <section className="flex flex-col gap-1">
-        <div id="seitenleiste-server" className="px-2.5 text-[0.8125rem] text-muted">{t('frame.serverGroup')}</div>
+        <div id="seitenleiste-server" className="px-2.5 text-meta text-muted">{t('frame.serverGroup')}</div>
         {servers.length === 0 ? (
           <p className="m-0 px-2.5 text-sm text-muted">{t('frame.noServers')}</p>
         ) : (
@@ -98,7 +98,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
                     <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${POINT[m.tone]}`} />
                     <span className="truncate">{s.name}</span>
                     <span className="sr-only">{t(m.text)}</span>
-                    <span className="ml-auto shrink-0 text-[0.8125rem] text-muted">{t(kindShort(s))}</span>
+                    <span className="ml-auto shrink-0 text-meta text-muted">{t(kindShort(s))}</span>
                   </NavLink>
                 </li>
               )

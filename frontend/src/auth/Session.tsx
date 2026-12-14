@@ -101,17 +101,14 @@ function Inner({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     signingOut.current = true
-    const abort = new AbortController()
-    const deadline = setTimeout(() => abort.abort(), SIGNOUT_TIMEOUT_MS)
     let confirmed = true
     try {
-      await api.post('/auth/logout', undefined, { signal: abort.signal })
+      await api.post('/auth/logout', undefined, { signal: AbortSignal.timeout(SIGNOUT_TIMEOUT_MS) })
     } catch (e) {
       // Locally we always sign out. If the manager does not answer, the server session (HttpOnly cookie) stays valid,
       // and a reload signs in again. The sign-in page shows that. A 401 means: the session was already gone on the server.
       confirmed = e instanceof ApiError && e.status === 401
     } finally {
-      clearTimeout(deadline)
       signingOut.current = false
     }
     finish(confirmed ? 'signedOut' : 'unconfirmed')

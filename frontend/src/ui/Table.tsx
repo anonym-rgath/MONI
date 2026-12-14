@@ -6,7 +6,7 @@ export function Table({ id, title, below, header, action, children }: { id: stri
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id={id} className="m-0 text-[1.0625rem] font-medium">{title}</h2>
+          <h2 id={id} className="m-0 text-title font-medium">{title}</h2>
           {below && <p className="m-0 text-sm text-muted">{below}</p>}
         </div>
         {action}

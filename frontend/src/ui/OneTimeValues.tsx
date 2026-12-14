@@ -38,7 +38,7 @@ export function OneTimeValues({ title, values, onDone, confirmation = t('oneTime
 
   return (
     <section className="flex flex-col gap-4.5">
-      <h2 ref={titleRef} tabIndex={-1} className="text-[1.0625rem] font-medium">{title}</h2>
+      <h2 ref={titleRef} tabIndex={-1} className="text-title font-medium">{title}</h2>
       <ul className="num grid grid-cols-1 gap-1.5 rounded-lg bg-bg p-3 text-lg sm:grid-cols-2">
         {values.map((w) => <li key={w}>{w}</li>)}
       </ul>

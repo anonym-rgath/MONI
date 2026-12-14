@@ -39,8 +39,8 @@ export function LoadChart({ server, rangeMs, rangeText }: { server: Server[]; ra
     <section aria-labelledby="last-h" className="flex min-w-0 flex-col gap-3 card p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
-          <h2 id="last-h" className="m-0 text-[1.0625rem] font-medium">{title}</h2>
-          <p className="m-0 text-[13px] text-muted">{below}</p>
+          <h2 id="last-h" className="m-0 text-title font-medium">{title}</h2>
+          <p className="m-0 text-meta text-muted">{below}</p>
         </div>
         <TimeRange label={t('overview.metric')} value={measurement} onChoose={setMeasurement}
           options={(Object.keys(MEASUREMENTS) as MeasurementId[]).map((id) => ({ id, text: t(MEASUREMENTS[id].text) }))} />

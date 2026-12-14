@@ -23,15 +23,15 @@ export function Roles() {
           const members = list.data?.filter((b) => b.role === r.role) ?? []
           return (
             <section key={r.role} aria-labelledby={`role-${r.role}`} className="flex flex-col gap-3 card p-5">
-              <h2 id={`role-${r.role}`} className="m-0 text-base font-semibold">{t(r.name)}</h2>
+              <h2 id={`role-${r.role}`} className="m-0 text-base font-medium">{t(r.name)}</h2>
               <p className="m-0 text-sm text-muted">{t(r.text)}</p>
-              <h3 className="m-0 text-sm font-semibold">{t('admin.roleCan')}</h3>
+              <h3 className="m-0 text-sm font-medium">{t('admin.roleCan')}</h3>
               <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
                 {r.may.map((d) => <li key={d}>{t(d)}</li>)}
               </ul>
               {list.data && (
                 <>
-                  <h3 className="m-0 text-sm font-semibold">{t('admin.roleMembers', { count: members.length })}</h3>
+                  <h3 className="m-0 text-sm font-medium">{t('admin.roleMembers', { count: members.length })}</h3>
                   {members.length === 0
                     ? <p className="m-0 text-sm text-muted">{t('admin.roleNobody')}</p>
                     : <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">

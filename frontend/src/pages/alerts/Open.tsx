@@ -28,7 +28,7 @@ export function Open() {
       {alerts.isPending && <Loading text={t('alerts.loading')} />}
       {alerts.data && (
         <>
-          <h2 id="offen-h" className="m-0 text-[1.0625rem] font-medium">{isOpen.length === 1 ? t('alerts.openOne') : t('alerts.openMany', { n: isOpen.length })}</h2>
+          <h2 id="offen-h" className="m-0 text-title font-medium">{isOpen.length === 1 ? t('alerts.openOne') : t('alerts.openMany', { n: isOpen.length })}</h2>
           {isOpen.length === 0 && <EmptyState text={t('alerts.none')} />}
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {isOpen.map((a) => {
@@ -53,7 +53,7 @@ export function Open() {
                   </div>
                   <span className="num text-text">{value}</span>
                   {a.since && <span className="min-w-27 text-muted">{t('overview.since', { duration: duration(secondsSince(Date.parse(a.since), now)) })}</span>}
-                  {muted && <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[0.8125rem] text-muted">{muted}</span>}
+                  {muted && <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-meta text-muted">{muted}</span>}
                 </li>
               )
             })}

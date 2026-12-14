@@ -51,7 +51,7 @@ export function Login() {
           </Form>
           {provider.length > 0 && (
             <>
-              <div aria-hidden="true" className="flex items-center gap-3 text-[0.8125rem] text-muted">
+              <div aria-hidden="true" className="flex items-center gap-3 text-meta text-muted">
                 <span className="h-px flex-1 bg-border" />{t('signIn.or')}<span className="h-px flex-1 bg-border" />
               </div>
               {provider.map((a) => (

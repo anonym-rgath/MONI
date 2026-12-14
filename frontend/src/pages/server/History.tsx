@@ -34,7 +34,7 @@ export const History = memo(function History({ serverId, snapshot, range, networ
   )
   return (
     <section aria-labelledby="verlauf-h" className="flex flex-col gap-3">
-      <h2 id="verlauf-h" className="m-0 text-[1.0625rem] font-medium">{t('server.history', { range: t(`server.last${range}`) })}</h2>
+      <h2 id="verlauf-h" className="m-0 text-title font-medium">{t('server.history', { range: t(`server.last${range}`) })}</h2>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-4">
         {networkOnly ? (
           <>

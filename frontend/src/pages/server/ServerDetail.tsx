@@ -27,7 +27,7 @@ function Unknown() {
   useTitle(t('server.notFound'))
   return (
     <>
-      <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{t('pages.servers')}</h1>
+      <h1 tabIndex={-1} className="m-0 text-2xl leading-tight font-medium">{t('pages.servers')}</h1>
       <EmptyState text={t('server.notFound')}><Link to="/" className="text-accent underline underline-offset-3">{t('server.backToOverview')}</Link></EmptyState>
     </>
   )
@@ -55,7 +55,7 @@ function Detail({ id }: { id: number }) {
   const context = useMemo<ServerContext>(() => ({ id, snapshot: snap, range, rangeMs: ms }), [id, snap, range, ms])
   useTitle(s?.name ?? t('pages.servers'))
 
-  const h1 = <h1 tabIndex={-1} className="m-0 text-[1.625rem] leading-tight font-medium">{s?.name ?? t('pages.servers')}</h1>
+  const h1 = <h1 tabIndex={-1} className="m-0 text-2xl leading-tight font-medium">{s?.name ?? t('pages.servers')}</h1>
   if (!s) {
     const missing = server.error instanceof ApiError && server.error.status === 404
     return (

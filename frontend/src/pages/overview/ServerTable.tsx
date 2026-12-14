@@ -66,7 +66,7 @@ export function ServerTable({ server, alerts, now, rangeMs }: { server: Server[]
             <RowHeader>
               <Link to={`/server/${s.id}`} className="flex min-h-11 flex-col justify-center">
                 <span>{s.name}</span>{' '}
-                <span className="text-[13px] font-normal text-muted">{t(kind(s))}</span>
+                <span className="text-meta font-normal text-muted">{t(kind(s))}</span>
               </Link>
             </RowHeader>
             <Cell><StatusBadge tone={m.tone}>{t(m.text)}</StatusBadge></Cell>

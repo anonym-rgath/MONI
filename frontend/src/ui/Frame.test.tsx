@@ -181,6 +181,27 @@ describe('Sidebar', () => {
     expect(button).toHaveFocus()
   })
 
+  test('an open menu makes the content inert; desktop width closes it', async () => {
+    const user = userEvent.setup()
+    let desktop = false
+    const listeners = new Set<() => void>()
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() { return query.includes('min-width') && desktop },
+      media: query,
+      addEventListener: (_: string, h: () => void) => listeners.add(h),
+      removeEventListener: (_: string, h: () => void) => listeners.delete(h),
+    }))
+    await showFrame(sessionAdmin)
+    const content = document.getElementById('content')!.parentElement!
+    expect(content).not.toHaveAttribute('inert')
+    await user.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(content).toHaveAttribute('inert')
+    desktop = true
+    act(() => listeners.forEach((h) => h()))
+    expect(content).not.toHaveAttribute('inert')
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   test('the backdrop closes the sidebar and focus returns to the menu button', async () => {
     const user = userEvent.setup()
     await showFrame(sessionAdmin)

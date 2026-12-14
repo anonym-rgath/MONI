@@ -21,7 +21,7 @@ export function state(server: Server, alerts: Alert[], now = Date.now()): State 
 export const urgency = (server: Server, alerts: Alert[], now = Date.now()) => RANG[state(server, alerts, now)]
 
 export const sortRows = (servers: Server[], alerts: Alert[], now = Date.now()) =>
-  [...servers].sort((a, b) => urgency(a, alerts, now) - urgency(b, alerts, now) || a.name.localeCompare(b.name))
+  servers.toSorted((a, b) => urgency(a, alerts, now) - urgency(b, alerts, now) || a.name.localeCompare(b.name))
 
 // A server needs attention on error/unreachable or an open firing alert (even when muted).
 export const brauchtAufmerksamkeit = (server: Server, alerts: Alert[]) =>
