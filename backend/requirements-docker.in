@@ -1,5 +1,5 @@
 # Direct runtime dependencies. requirements-docker.txt with hashes is generated from it (uv pip compile, see CONTRIBUTING.md).
 fastapi==0.165.0
-uvicorn==0.54.0
+uvicorn==0.55.0
 cryptography==50.0.2
 PyJWT==2.15.1
