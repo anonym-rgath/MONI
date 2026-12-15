@@ -71,7 +71,7 @@ def test_unreadable_blocks_produce_warnings():
 def test_ring_buffer_and_history(monkeypatch):
     c = collector.Collector(Settings.from_env({"MONI_COLLECT_INTERVAL": "15", "MONI_BUFFER_SECONDS": "60"}), client=object())
     times = iter([T0 + timedelta(seconds=15 * i) for i in range(6)])
-    monkeypatch.setattr(collector, "read_raw", lambda s, cl: raw(next(times)))
+    monkeypatch.setattr(collector, "read_raw", lambda *_: raw(next(times)))
     for _ in range(6): c.collect_once()
     pts, oldest = c.history(T0)
     assert len(pts) == 4 and oldest == "2026-11-04T12:00:30Z"
@@ -82,7 +82,7 @@ def test_ring_buffer_and_history(monkeypatch):
 def test_loop_survives_exception(monkeypatch):
     c = collector.Collector(Settings.from_env({"MONI_COLLECT_INTERVAL": "1", "MONI_BUFFER_SECONDS": "10"}), client=object())
     calls = {"n": 0}
-    def flaky(s, cl):
+    def flaky(*_):
         calls["n"] += 1
         if calls["n"] == 1: raise OSError("broken")
         return raw(T0 + timedelta(seconds=calls["n"]))
@@ -92,7 +92,7 @@ def test_loop_survives_exception(monkeypatch):
 
 def test_stop_ends_thread(monkeypatch):
     c = collector.Collector(Settings.from_env({"MONI_COLLECT_INTERVAL": "15", "MONI_BUFFER_SECONDS": "60"}), client=object())
-    monkeypatch.setattr(collector, "read_raw", lambda s, cl: raw(T0))
+    monkeypatch.setattr(collector, "read_raw", lambda *_: raw(T0))
     c.start()
     c.stop()
     assert not c._thread.is_alive()
@@ -100,14 +100,14 @@ def test_stop_ends_thread(monkeypatch):
 
 def test_history_ignores_subsecond_part(monkeypatch):
     c = collector.Collector(Settings.from_env({"MONI_COLLECT_INTERVAL": "15", "MONI_BUFFER_SECONDS": "60"}), client=object())
-    monkeypatch.setattr(collector, "read_raw", lambda s, cl: raw(T0 + timedelta(seconds=15, milliseconds=400)))
+    monkeypatch.setattr(collector, "read_raw", lambda *_: raw(T0 + timedelta(seconds=15, milliseconds=400)))
     c.collect_once()
     assert c.history(T0 + timedelta(seconds=15))[0] == []
     assert len(c.history(T0 + timedelta(seconds=14))[0]) == 1
 
 def test_start_is_idempotent(monkeypatch):
     c = collector.Collector(Settings.from_env({"MONI_COLLECT_INTERVAL": "15", "MONI_BUFFER_SECONDS": "60"}), client=object())
-    monkeypatch.setattr(collector, "read_raw", lambda s, cl: raw(T0))
+    monkeypatch.setattr(collector, "read_raw", lambda *_: raw(T0))
     c.start(); t = c._thread; c.start()
     assert c._thread is t
     c.stop()
@@ -133,7 +133,7 @@ def test_real_read_raw_with_unreachable_docker_and_two_cycles(tmp_path):
     assert len(c._buffer) == 2 and c.latest()["docker"]["reachable"] is False
 
 def test_failing_cycle_is_logged_and_survives(monkeypatch, caplog):
-    def boom(s, c): raise RuntimeError("broken")
+    def boom(*_): raise RuntimeError("broken")
     monkeypatch.setattr(collector, "read_raw", boom)
     c = collector.Collector(Settings.from_env({}), client=object())
     with caplog.at_level("ERROR", logger="moni.collector"):

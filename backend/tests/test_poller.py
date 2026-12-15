@@ -484,7 +484,7 @@ def test_real_agent_roundtrip(tmp_path, monkeypatch):  # integration over HTTP, 
 
     s = Settings.from_env({"MONI_DATA_DIR": str(tmp_path), "MONI_TLS": "off"})
     col = Collector(s, client=object())
-    monkeypatch.setattr(cmod, "read_raw", lambda st, cl: raw(datetime.now(timezone.utc)))
+    monkeypatch.setattr(cmod, "read_raw", lambda *_: raw(datetime.now(timezone.utc)))
     col.collect_once()
     _, plain = TokenStore(tmp_path / "tokens.json").create("manager")
     app = create_app(s, col)
@@ -713,7 +713,7 @@ def test_slow_poll_cycle_loses_no_local_points(settings, box, servers, conn, mon
     from moni import collector as cmod
     from moni.collector import Collector
     clock = [T]
-    monkeypatch.setattr(cmod, "read_raw", lambda s, c: raw(datetime.fromtimestamp(clock[0], timezone.utc)))
+    monkeypatch.setattr(cmod, "read_raw", lambda *_: raw(datetime.fromtimestamp(clock[0], timezone.utc)))
     col = Collector(settings, client=object())
     loc = servers.ensure_local("pi").id
     p = Poller(settings, box, col)
@@ -877,7 +877,7 @@ def paired_env(agent_tls_server, tmp_path, settings, box, servers, conn, monkeyp
     mp.ensure(_at(real))
     exp = pairing.pair(agent_tls_server.url, agent_tls_server.code, mp, _at(real - 61 * 86400), 5)
     sid = servers.add_mtls("pi", agent_tls_server.url, exp).id
-    monkeypatch.setattr(cmod, "read_raw", lambda st, cl: raw(datetime.now(timezone.utc)))
+    monkeypatch.setattr(cmod, "read_raw", lambda *_: raw(datetime.now(timezone.utc)))
     agent_tls_server.app.state.collector.collect_once()
     csrs = []
     real_csr = agent_tls_server.state.new_csr

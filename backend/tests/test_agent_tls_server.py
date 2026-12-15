@@ -118,7 +118,7 @@ def _status(server, path, ctx):
 def test_manager_cert_reaches_snapshot_on_real_server(agent_tls_server, ca, manager_ctx, plain_ctx, monkeypatch):
     from conftest import raw
     from moni import collector as cmod
-    monkeypatch.setattr(cmod, "read_raw", lambda s, c: raw(utcnow()))
+    monkeypatch.setattr(cmod, "read_raw", lambda *_: raw(utcnow()))
     agent_tls_server.app.state.collector.collect_once()
     _pair(agent_tls_server, ca)
     assert _status(agent_tls_server, "/api/v1/snapshot", manager_ctx) == 200

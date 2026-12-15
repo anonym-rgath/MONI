@@ -53,9 +53,13 @@ def _health(value: Any) -> str:
     return value if value in HEALTH_VALUES else "unknown"
 
 
-def _cpu_percent(stats: dict) -> float | None:
+def _cpu_percent(stats: dict, prev: dict | None = None) -> float | None:
+    """CPU share between the previous reading and now. With one-shot Docker sends no precpu_stats; then the
+    cpu_stats of our own previous cycle serve as the earlier reading (the share over the whole interval)."""
     cpu, pre = stats.get("cpu_stats", {}), stats.get("precpu_stats", {})
-    if not pre.get("system_cpu_usage"):  # one-shot: no previous value, only the average since start
+    if not pre.get("system_cpu_usage"):
+        pre = prev or {}
+    if not pre.get("system_cpu_usage"):  # first reading of this container: nothing to compare with yet
         return None
     cpu_usage = cpu.get("cpu_usage", {})
     cpu_delta = cpu_usage.get("total_usage", 0) - pre.get("cpu_usage", {}).get("total_usage", 0)
@@ -95,7 +99,9 @@ def _memory(stats: dict, host_total_mem_bytes: int | None) -> tuple[int | None, 
 
 
 def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int | None,
-                      stats_timeout: float, inspect_timeout: float, proc: str) -> dict:
+                      stats_timeout: float, inspect_timeout: float, proc: str,
+                      cpu_prev: dict | None = None, cpu_now: dict | None = None) -> dict:
+    """cpu_prev: cpu_stats per container id from the previous cycle; this container's current ones go to cpu_now."""
     full_id = c.get("Id", "")
     state = c.get("State", "unknown")
     names = c.get("Names") or ["/unknown"]
@@ -112,11 +118,15 @@ def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int |
     if state != "running":
         return m
 
+    # one-shot: Docker answers at once instead of sampling about a second for precpu_stats (API 1.41+; older
+    # engines ignore it and send precpu_stats as before). The plain call stays as a fallback.
     base = f"/containers/{full_id}/stats?stream=false"
-    stats = client.get(base, stats_timeout) or client.get(base + "&one-shot=true", stats_timeout)
+    stats = client.get(base + "&one-shot=true", stats_timeout) or client.get(base, stats_timeout)
     if stats:
         m["stats_available"] = True
-        m["cpu_percent"] = _cpu_percent(stats)
+        m["cpu_percent"] = _cpu_percent(stats, (cpu_prev or {}).get(full_id))
+        if cpu_now is not None and isinstance(stats.get("cpu_stats"), dict):
+            cpu_now[full_id] = stats["cpu_stats"]
         m["memory_usage_bytes"], m["memory_limit_bytes"], m["memory_percent"] = _memory(stats, host_total_mem_bytes)
         nets = (stats.get("networks") or {}).values()
         if nets:  # without networks (e.g. host network) it stays unknown
@@ -139,9 +149,12 @@ def container_metrics(client: DockerClient, c: dict, host_total_mem_bytes: int |
     return m
 
 
-def collect_containers(client: DockerClient, settings: Settings,
-                       host_total_mem_bytes: int | None) -> tuple[list[dict], dict, list[str]]:
-    """Never raises: errors of single containers are logged, the rest is kept."""
+def collect_containers(client: DockerClient, settings: Settings, host_total_mem_bytes: int | None,
+                       cpu_prev: dict | None = None) -> tuple[list[dict], dict, list[str]]:
+    """Never raises: errors of single containers are logged, the rest is kept.
+
+    cpu_prev holds the containers' cpu_stats of the previous call and is replaced in place by the current ones.
+    """
     status = {"reachable": False, "container_count": 0, "running_count": 0, "stats_available_count": 0,
               "health": {"healthy": 0, "unhealthy": 0, "starting": 0, "none": 0}}
     data = client.get("/containers/json?all=true", settings.docker_stats_timeout)
@@ -150,17 +163,21 @@ def collect_containers(client: DockerClient, settings: Settings,
     status["reachable"] = True
 
     containers: list[dict] = []
+    cpu_now: dict = {}  # one key per container, each written by one worker only
     if data:
         def work(c: dict) -> dict | None:
             try:
                 return container_metrics(client, c, host_total_mem_bytes,
                                          settings.docker_stats_timeout, settings.docker_inspect_timeout,
-                                         settings.host_proc)
+                                         settings.host_proc, cpu_prev, cpu_now)
             except Exception as e:  # one broken container must not break the measurement
                 log.warning("Container measurement failed: %s", e)
                 return None
         with ThreadPoolExecutor(max_workers=max(1, min(settings.max_docker_workers, len(data)))) as ex:
             containers = [m for m in ex.map(work, data) if m is not None]
+    if cpu_prev is not None:  # removed containers drop out
+        cpu_prev.clear()
+        cpu_prev.update(cpu_now)
 
     running = [c for c in containers if c["status"] == "running"]
     status["container_count"] = len(containers)

@@ -149,3 +149,54 @@ def test_container_tcp_host_network_not_counted_twice(tmp_path, mode):
 def test_container_tcp_gestoppt(tmp_path):
     c = docker.container_metrics(Fake(_tcp_routes()), RUNNING | {"State": "exited"}, None, 2.5, 1.0, _tcp_proc(tmp_path))
     assert c["tcp"] is None
+
+class Recorder(Fake):
+    def __init__(self, routes):
+        super().__init__(routes)
+        self.calls = []
+    def get(self, endpoint, timeout):
+        self.calls.append(endpoint)
+        return super().get(endpoint, timeout)
+
+def test_stats_ask_for_one_shot_first():
+    r = Recorder({"/containers/" + "a" * 64 + "/stats": stats()})
+    docker.container_metrics(r, RUNNING, None, 2.5, 1.0, "/nonexistent")
+    assert r.calls[0] == "/containers/" + "a" * 64 + "/stats?stream=false&one-shot=true"
+
+def test_stats_fall_back_to_plain_call():
+    class OldEngine(Recorder):
+        def get(self, endpoint, timeout):
+            self.calls.append(endpoint)
+            return None if "one-shot" in endpoint else stats() if "/stats" in endpoint else None
+    r = OldEngine({})
+    c = docker.container_metrics(r, RUNNING, None, 2.5, 1.0, "/nonexistent")
+    assert r.calls[:2] == ["/containers/" + "a" * 64 + "/stats?stream=false&one-shot=true",
+                           "/containers/" + "a" * 64 + "/stats?stream=false"]
+    assert c["cpu_percent"] == 40.0
+
+def test_one_shot_cpu_from_previous_cycle():
+    s = stats(); s["precpu_stats"] = {}
+    prev = {"a" * 64: {"cpu_usage": {"total_usage": 300}, "system_cpu_usage": 1500}}
+    now = {}
+    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": s}), RUNNING, None, 2.5, 1.0,
+                                 "/nonexistent", prev, now)
+    assert c["cpu_percent"] == 40.0  # (400-300)/(2000-1500) * 2 cpus
+    assert now == {"a" * 64: s["cpu_stats"]}
+
+def test_engine_precpu_wins_over_previous_cycle():
+    prev = {"a" * 64: {"cpu_usage": {"total_usage": 0}, "system_cpu_usage": 1}}
+    c = docker.container_metrics(Fake({"/containers/" + "a" * 64 + "/stats": stats()}), RUNNING, None, 2.5, 1.0,
+                                 "/nonexistent", prev, {})
+    assert c["cpu_percent"] == 40.0
+
+def test_collect_keeps_cpu_counters_for_next_cycle_and_drops_removed():
+    s = stats(); s["precpu_stats"] = {}
+    routes = {"/containers/json": [RUNNING], "/containers/" + "a" * 64 + "/stats": s}
+    memo = {"gone": {"system_cpu_usage": 1}}
+    cs, _, _ = docker.collect_containers(Fake(routes), Settings.from_env({}), None, memo)
+    assert cs[0]["cpu_percent"] is None  # first reading
+    assert memo == {"a" * 64: s["cpu_stats"]}
+    s2 = {**s, "cpu_stats": {"cpu_usage": {"total_usage": 600}, "system_cpu_usage": 2500, "online_cpus": 2}}
+    routes["/containers/" + "a" * 64 + "/stats"] = s2
+    cs, _, _ = docker.collect_containers(Fake(routes), Settings.from_env({}), None, memo)
+    assert cs[0]["cpu_percent"] == 80.0  # (600-400)/(2500-2000) * 2

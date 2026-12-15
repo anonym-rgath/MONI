@@ -13,10 +13,11 @@ SCHEMA_VERSION = 1
 log = logging.getLogger("moni.collector")
 
 
-def read_raw(settings: Settings, client: DockerClient) -> dict:
+def read_raw(settings: Settings, client: DockerClient, cpu_prev: dict | None = None) -> dict:
+    """cpu_prev: container CPU counters of the previous call, updated in place (see collect_containers)."""
     proc = settings.host_proc
     memory = hostmod.read_memory(proc)
-    containers, docker_status, warnings = collect_containers(client, settings, memory["total_bytes"])
+    containers, docker_status, warnings = collect_containers(client, settings, memory["total_bytes"], cpu_prev)
     return {
         "taken_at": utcnow(),
         "cpu_times": hostmod.read_cpu_times(proc),
@@ -104,11 +105,12 @@ class Collector:
             maxlen=max(1, settings.buffer_seconds // settings.collect_interval_seconds))
         self._lock = threading.Lock()
         self._prev_raw: dict | None = None
+        self._cpu_prev: dict = {}  # only the collector thread touches it
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def collect_once(self) -> dict:
-        cur = read_raw(self._settings, self._client)
+        cur = read_raw(self._settings, self._client, self._cpu_prev)
         snap = derive(self._prev_raw, cur)
         self._prev_raw = cur
         with self._lock:

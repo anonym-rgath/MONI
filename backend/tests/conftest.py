@@ -61,7 +61,7 @@ def collector(settings):
 @pytest.fixture
 def measured(collector, monkeypatch):
     from moni import collector as cmod
-    monkeypatch.setattr(cmod, "read_raw", lambda s, c: raw(datetime.now(timezone.utc)))
+    monkeypatch.setattr(cmod, "read_raw", lambda *_: raw(datetime.now(timezone.utc)))
     collector.collect_once()
     return collector
 

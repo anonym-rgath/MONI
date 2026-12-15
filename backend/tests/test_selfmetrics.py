@@ -114,7 +114,7 @@ def test_ready_agent_before_and_after_first_snapshot(client, collector, monkeypa
     from moni import collector as cmod
     r = client.get("/api/v1/ready")
     assert r.status_code == 503 and r.json()["detail"] == "Not ready yet"
-    monkeypatch.setattr(cmod, "read_raw", lambda s, c: raw(datetime.now(timezone.utc)))
+    monkeypatch.setattr(cmod, "read_raw", lambda *_: raw(datetime.now(timezone.utc)))
     collector.collect_once()
     r = client.get("/api/v1/ready")
     assert (r.status_code, r.json()) == (200, {"status": "ready"})
