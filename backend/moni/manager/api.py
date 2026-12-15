@@ -17,7 +17,7 @@ from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
 from moni.collect.host import read_hostname
 from moni.errors import ApiProblem, problem
-from moni.manager import db, pairing, selfmetrics, tsdb
+from moni.manager import db, insights, pairing, selfmetrics, tsdb
 from moni.metrics_model import flatten
 from moni.manager.pairing import PairingError
 from moni.manager.poller import AgentClient, AgentError
@@ -280,6 +280,32 @@ def history(request: Request, server_id: ServerId, metric: str, from_: str | Non
             return tsdb.query(conn, server_id, metric, int(start.timestamp()), int(end.timestamp()), resolution, labels or None)
         except ValueError as e:
             raise ApiProblem(422, "invalid_input", str(e)) from None
+
+
+@router.get("/servers/{server_id}/availability", dependencies=[read])
+def availability(request: Request, server_id: ServerId, days: Annotated[int, Query(ge=1, le=90)] = 30):
+    """Minutes with stored data per UTC hour; `since` is the later of window start and the time the server was added.
+
+    The window is capped at the minute retention, since older minutes no longer exist.
+    """
+    end = int(utcnow().timestamp())
+    days = min(days, request.app.state.settings.retention_minute_days)
+    start = end - days * 86400
+    with _store(request) as (conn, store):
+        s = _get(store, server_id)
+        hours = insights.coverage(conn, server_id, start, end)
+    since = max(start, s.created_at or start)
+    return {"from": iso(datetime.fromtimestamp(start, timezone.utc)), "to": iso(datetime.fromtimestamp(end, timezone.utc)),
+            "since": iso(datetime.fromtimestamp(since, timezone.utc)), "minutes_per_hour": hours}
+
+
+@router.get("/servers/{server_id}/forecast", dependencies=[read])
+def forecast(request: Request, server_id: ServerId):
+    """Per file system: current use, linear growth over the last 14 days and expected days until full."""
+    now = int(utcnow().timestamp())
+    with _store(request) as (conn, store):
+        _get(store, server_id)
+        return {"days": insights.FORECAST_DAYS, "filesystems": insights.forecast(conn, server_id, now)}
 
 
 # --- Agent tokens via the manager (D9): only for mTLS servers, never tokens in the log or audit ----------------------

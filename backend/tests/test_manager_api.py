@@ -294,3 +294,22 @@ def test_summary_null_without_snapshot_and_null_fields_for_missing_metrics(clien
 def test_manager_api_docs_off_by_default(mgr_client):
     for p in ("/api/v1/openapi.json", "/api/v1/docs"):
         assert mgr_client.get(p).status_code in (401, 404), p
+
+
+def test_availability_and_forecast(client, read_auth, local_id, conn):
+    from datetime import datetime, timezone
+    from moni.timeutil import iso
+    now = int(datetime.now(timezone.utc).timestamp())
+    tsdb.write_snapshots(conn, local_id, [{"timestamp": iso(datetime.fromtimestamp(now - 120, timezone.utc)), "host": {"cpu": {"usage_percent": 3.0},
+                                           "filesystems": [{"mountpoint": "/", "total_bytes": 100, "used_bytes": 40, "usage_percent": 40.0}]}}])
+    conn.commit()
+    a = client.get(f"/api/v1/servers/{local_id}/availability", headers=read_auth)
+    assert a.status_code == 200
+    body = a.json()
+    assert set(body) == {"from", "to", "since", "minutes_per_hour"} and sum(n for _, n in body["minutes_per_hour"]) == 1
+    f = client.get(f"/api/v1/servers/{local_id}/forecast", headers=read_auth).json()
+    assert f["days"] == 14 and f["filesystems"][0]["mountpoint"] == "/" and f["filesystems"][0]["enough_data"] is False
+    assert client.get(f"/api/v1/servers/{local_id}/availability?days=0", headers=read_auth).status_code == 422
+    assert client.get("/api/v1/servers/999/availability", headers=read_auth).status_code == 404
+    assert client.get("/api/v1/servers/999/forecast", headers=read_auth).status_code == 404
+    assert client.get(f"/api/v1/servers/{local_id}/forecast").status_code == 401
