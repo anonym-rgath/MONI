@@ -31,10 +31,11 @@ chmod 600 .env
 ## Verify the image signature
 
 All images are signed with cosign (keyless via GitHub OIDC). Verify the signature before you start an image for the
-first time:
+first time. `<VERSION>` here and below is the version you install: the image default in `compose.agent.yaml` and
+`compose.manager.yaml` of your checkout, which is the release tag without the `v`.
 
 ```
-cosign verify ghcr.io/anonym-rgath/moni-agent:2.0.2 \
+cosign verify ghcr.io/anonym-rgath/moni-agent:<VERSION> \
   --certificate-identity-regexp '^https://github.com/anonym-rgath/MONI/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -50,7 +51,7 @@ attestation. The process that creates them is described in [Release](release.md)
 1. Generate the master key:
 
    ```
-   docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate
+   docker run --rm ghcr.io/anonym-rgath/moni-manager:<VERSION> python -m moni.cli secret generate
    ```
 
 2. Put the printed value into `.env` as `MONI_SECRET_KEY=`.
@@ -171,13 +172,14 @@ and set `MONI_AGENT_IMAGE=moni-agent:local` or `MONI_MANAGER_IMAGE=moni-manager:
 
 ## Variables
 
-They are set in `.env` (Compose passes them to the container). Without an entry the default applies.
+They are set in `.env` (Compose passes them to the container). Without an entry the default applies. `<VERSION>` is the
+version of your checkout (see [above](#verify-the-image-signature)).
 
 | Variable | Role | Default | Meaning |
 |---|---|---|---|
 | `MONI_SECRET_KEY` | manager | – (required) | Master key, see [above](#master-key) |
-| `MONI_MANAGER_IMAGE` | manager | `ghcr.io/anonym-rgath/moni-manager:2.0.2` | Manager image |
-| `MONI_AGENT_IMAGE` | agent | `ghcr.io/anonym-rgath/moni-agent:2.0.2` | Agent image |
+| `MONI_MANAGER_IMAGE` | manager | `ghcr.io/anonym-rgath/moni-manager:<VERSION>` | Manager image |
+| `MONI_AGENT_IMAGE` | agent | `ghcr.io/anonym-rgath/moni-agent:<VERSION>` | Agent image |
 | `DOCKER_GID` | both | – (required) | Group of the Docker socket, see [above](#docker_gid) |
 | `MONI_TLS` | both | `on` | `on`: HTTPS (agent with mTLS, manager with its own certificate). `off`: only behind a trusted proxy, see [Proxy](proxy.md) |
 | `MONI_TRUSTED_PROXIES` | both | empty | IPs/CIDRs of trusted proxies, comma-separated. Only effective with `MONI_TLS=off`; with `on` it is ignored (warning in the log) |

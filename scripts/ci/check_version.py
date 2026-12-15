@@ -2,8 +2,9 @@
 """Version check (D1): check_version.py [TAG]
 
 Reads the version from backend/moni/__init__.py, frontend/package.json and -lock.json (both places), the first "## ["
-section of CHANGELOG.md (hence no "[Unreleased]" section) and the image defaults in compose.agent.yaml
-and compose.manager.yaml. Exit 0 if all are equal, otherwise exit 1 with the list of differences.
+versioned section of CHANGELOG.md and the image defaults in compose.agent.yaml and compose.manager.yaml.
+A "## [Unreleased]" section on top collects changes between releases (every PR adds its entry there); it is
+skipped without TAG, and with TAG it is an error: the release PR renames it to the version. Exit 0 if all are equal, otherwise exit 1 with the list of differences.
 
 With TAG (e.g. v3.0.0): TAG == "v" + version, exactly. Pre-releases are therefore also in
 all sources (v3.0.0-rc.1 -> "3.0.0-rc.1"); the release workflow then publishes them (D2) only with
@@ -35,7 +36,7 @@ def sources() -> dict[str, str | None]:
         "frontend/package.json": pkg.get("version"),
         "frontend/package-lock.json (version)": lock.get("version"),
         "frontend/package-lock.json (packages[\"\"])": lock.get("packages", {}).get("", {}).get("version"),
-        "CHANGELOG.md": _first(r"^## \[([^\]]+)\]", "CHANGELOG.md", re.M),
+        "CHANGELOG.md": _first(r"^## \[(?!Unreleased\])([^\]]+)\]", "CHANGELOG.md", re.M),
         "compose.agent.yaml": _first(r"\$\{MONI_AGENT_IMAGE:-ghcr\.io/anonym-rgath/moni-agent:([^}]+)\}", "compose.agent.yaml"),
         "compose.manager.yaml": _first(r"\$\{MONI_MANAGER_IMAGE:-ghcr\.io/anonym-rgath/moni-manager:([^}]+)\}", "compose.manager.yaml"),
     }
@@ -58,7 +59,9 @@ def main(argv: list[str]) -> int:
         expected = found["moni/__init__.py"] or ""
     if argv:
         heading = _first(r"^(## \[[^\]]+\][^\n]*)", "CHANGELOG.md", re.M) or ""
-        if "unreleased" in heading.lower():
+        if heading.startswith("## [Unreleased]"):
+            errors.append("CHANGELOG.md: [Unreleased] is still on top, rename it to the version before tagging")
+        elif "unreleased" in heading.lower():
             errors.append(f"CHANGELOG.md: section is still unreleased ({heading!r}), enter the date before tagging")
     for name, value in found.items():
         if value != expected:

@@ -97,7 +97,7 @@ Procedure: install the new stack, pair the agent, check that it works (`./script
 1. Read the [CHANGELOG](../CHANGELOG.md), especially "Breaking Changes".
 2. Back up ([Backup](backup.md)).
 3. Raise the image version: in `.env` set `MONI_MANAGER_IMAGE` or `MONI_AGENT_IMAGE` to the new tag (example:
-   `ghcr.io/anonym-rgath/moni-manager:2.1.0`) or check out the repository at the new tag, whose Compose files carry the
+   `ghcr.io/anonym-rgath/moni-manager:<VERSION>`) or check out the repository at the new tag, whose Compose files carry the
    new version as the default. Verify the signature ([Installation](installation.md#verify-the-image-signature)).
 4. Update: `./scripts/redeploy.sh manager` (or `agent`). The script pulls the image, restarts and runs the smoke test.
 5. The **database migrations run automatically at startup**; before that the manager creates a backup copy

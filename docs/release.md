@@ -28,7 +28,9 @@ signature, no release.
 
 1. Raise the version, the same everywhere: `backend/moni/__init__.py`, `frontend/package.json` (and
    `package-lock.json`), the top section in `CHANGELOG.md`, the image defaults in `compose.agent.yaml` and
-   `compose.manager.yaml`.
+   `compose.manager.yaml`. In `CHANGELOG.md` rename `## [Unreleased]`, where every PR since the last release added
+   its entry, to the version, write a short summary line under it, and add the Dependabot updates merged since the
+   last release under "Dependencies" (Dependabot PRs do not touch the CHANGELOG themselves).
 2. **Put a date in the CHANGELOG section** (`## [3.0.0] – 2026-12-15`). With a tag, `check_version.py` rejects the
    heading "unreleased".
 3. **Regenerate OpenAPI**; the documents contain the version ([API](api.md#regenerating-openapi)).
@@ -58,8 +60,8 @@ pre-release.
    `git tag v3.0.0-rc.1 && git push origin v3.0.0-rc.1`.
 4. **Check after the run:**
    - All jobs green, especially `publish` (pull by digest, Trivy, `imagetools`).
-   - `cosign verify ghcr.io/anonym-rgath/moni-agent:3.0.0-rc.1 …` (and `moni-manager`) as in the
-     [installation guide](installation.md#verify-the-image-signature), with the tag adjusted.
+   - `cosign verify ghcr.io/anonym-rgath/moni-agent:<VERSION> …` with `<VERSION>` = `3.0.0-rc.1` (and
+     `moni-manager`) as in the [installation guide](installation.md#verify-the-image-signature).
    - Under **Packages** only the tag `3.0.0-rc.1` exists, no `latest`, no `3.0`, no `3`.
    - The release is marked as **pre-release**.
 5. **Back to `3.0.0`:** set all five sources and the OpenAPI files back to `3.0.0`, check the CHANGELOG date, run

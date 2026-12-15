@@ -6,6 +6,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Added
+
+- Audit log: readable event names, grouping by day, filters by area (`category`) and text (`q`) on
+  `GET /api/v1/audit`, and CSV export (`GET /api/v1/audit/export`, itself audited). New events
+  `access.token_rejected` and `access.denied` (at most once per minute per caller, action and IP),
+  `agent_cert.renewed` and `agent_cert.renewal_failed`, `system.started` with the version. Sign-ins record a coarse
+  device instead of the User-Agent; changes to users, servers, rules, channels and alert settings carry before and
+  after values, secrets only as hidden ([Operations](docs/operations.md#audit-log)).
+- History: optional `max_points` on `GET /api/v1/servers/{id}/history`; thinned points carry min, mean and max and the
+  response says `step_seconds` ([API](docs/api.md#history)). The interface asks for 800 points.
+
+### Changed
+
+- Manager: nginx compresses `/assets/` and the history, availability and forecast responses and caches hashed assets
+  for a year; every other response stays uncompressed (BREACH). Snapshots are written in one batch per server.
+- Agent: asks Docker for one-shot container stats, so a cycle no longer waits about a second per container. A
+  container has no CPU value in its first cycle.
+- Interface: the overview chart and sparklines no longer redraw every second.
+
+### Dependencies
+
+- uvicorn 0.55.0; in the release workflow `sigstore/cosign-installer` 4.1.4; for the frontend build cross-spawn 7.1.2 and the
+  minimatch pin 11.0.10.
+
 ## [3.0.0-rc.6] – 2026-12-15
 
 Fourth release candidate of 3.0. New design and two new views. No migration.

@@ -21,7 +21,7 @@ def _copy_sources(tmp_path, monkeypatch):
 
 def test_unreleased_changelog_fails_with_tag_only(tmp_path, monkeypatch, capsys):
     changelog = _copy_sources(tmp_path, monkeypatch)
-    text = changelog.read_text(encoding="utf-8")
+    text = re.sub(r"(?ms)^## \[Unreleased\].*?(?=^## \[)", "", changelog.read_text(encoding="utf-8"))  # as at release time
     head = rf"(?m)^(## \[{re.escape(V)}\] – ).*$"
     changelog.write_text(re.sub(head, r"\1unreleased", text), encoding="utf-8")
     assert check_version.main([]) == 0
@@ -29,6 +29,16 @@ def test_unreleased_changelog_fails_with_tag_only(tmp_path, monkeypatch, capsys)
     assert "unreleased" in capsys.readouterr().out
     changelog.write_text(re.sub(head, r"\g<1>2026-12-01", text), encoding="utf-8")
     assert check_version.main([f"v{V}"]) == 0
+
+
+def test_unreleased_section_on_top_is_skipped_without_tag(tmp_path, monkeypatch, capsys):
+    changelog = _copy_sources(tmp_path, monkeypatch)
+    text = changelog.read_text(encoding="utf-8")
+    first = text.index("\n## [")
+    changelog.write_text(text[:first] + "\n## [Unreleased]\n\n### Added\n\n- Something.\n" + text[first:], encoding="utf-8")
+    assert check_version.main([]) == 0
+    assert check_version.main([f"v{V}"]) == 1
+    assert "[Unreleased] is still on top" in capsys.readouterr().out
 
 
 def test_versions_agree(capsys):
@@ -46,8 +56,8 @@ def test_tag_without_v_fails():
 
 def test_changelog_top_section_is_version():
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    sections = re.split(r"(?m)^## \[", text)
-    assert sections[1].startswith(f"{V}]")
+    sections = [s for s in re.split(r"(?m)^## \[", text)[1:] if not s.startswith("Unreleased]")]
+    assert sections[0].startswith(f"{V}]")
     # D1: the 2.0.0 section names the breaking changes compared with 1.x
     v200 = next(s for s in sections if s.startswith("2.0.0]"))
     assert "### Breaking Changes" in v200 and "/api/metrics" in v200
