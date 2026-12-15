@@ -11,7 +11,9 @@ import { useTitle } from '../../ui/useTitle'
 import { secondsSince, useNow, ago } from '../../ui/Time'
 import { TimeRange } from '../../ui/TimeRange'
 import { SECTIONS, type SectionId } from '../server/historyData'
+import { Icon } from '../../ui/Icon'
 import { Attention } from './Attention'
+import { FullestDisk } from './FullestDisk'
 import { brauchtAufmerksamkeit, sortRows } from './urgency'
 import { MetricsBar } from './MetricsBar'
 import { ServerTable } from './ServerTable'
@@ -19,8 +21,8 @@ import { ServerTable } from './ServerTable'
 // Recharts lives only in the chart; it loads on demand so the main bundle stays small.
 const LoadChart = lazy(() => import('./LoadChart').then((m) => ({ default: m.LoadChart })))
 
-const PAIR = 'inline-flex min-h-11.5 items-center rounded-lg bg-accent px-4 font-medium text-on-accent'
-const Pair = () => <Link to="/admin/servers?pair=1" className={PAIR}>{t('overview.pair')}</Link>
+const PAIR = 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 font-medium text-on-primary md:min-h-10'
+const Pair = () => <Link to="/admin/servers?pair=1" className={PAIR}><Icon name="plus" size={16} />{t('overview.pair')}</Link>
 
 export function Overview() {
   useTitle(t('frame.overview'))
@@ -58,10 +60,15 @@ export function Overview() {
       {list?.length === 0 && <EmptyState text={t('overview.empty')}>{admin && <Pair />}</EmptyState>}
       {list && list.length > 0 && (
         <div className={`flex flex-col gap-6 ${error ? 'opacity-60' : ''}`}>
-          <MetricsBar server={list} alerts={a} now={now} updated={servers.dataUpdatedAt} />
-          <Suspense fallback={<Loading />}>
-            <LoadChart server={sorted} rangeMs={ms} rangeText={t(`server.last${range}` as StringKey)} />
-          </Suspense>
+          <MetricsBar server={list} alerts={a} />
+          <div className="flex flex-wrap gap-4">
+            <div className="flex min-w-0 flex-[2_1_560px]">
+              <Suspense fallback={<Loading />}>
+                <LoadChart server={sorted} rangeMs={ms} rangeText={t(`server.last${range}` as StringKey)} />
+              </Suspense>
+            </div>
+            <FullestDisk server={list} />
+          </div>
           <Attention problems={problems} others={others} alerts={a} rules={rules.data ?? []} now={now} />
           <ServerTable server={list} alerts={a} now={now} rangeMs={ms} />
         </div>

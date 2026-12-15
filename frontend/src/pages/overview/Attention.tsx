@@ -3,6 +3,7 @@ import type { Alert, Rule, Server } from '../../api/types'
 import { t } from '../../strings/en'
 import { formatValue, isState, labelText, metricName } from '../../strings/metrics'
 import { duration, local, secondsSince } from '../../ui/Time'
+import { Icon } from '../../ui/Icon'
 import { openAlerts, state } from './urgency'
 
 export interface Row { server: Server; severity: 'critical' | 'warning'; text: string; since: number | null }
@@ -36,23 +37,30 @@ export function row(server: Server, alerts: Alert[], rules: Rule[], now: number)
 }
 
 const BOX = 'card px-5 py-4.5'
+const DOT = { critical: 'bg-crit', warning: 'bg-warn' } as const
 const COLOR = { critical: 'text-crit-text', warning: 'text-warn-text' } as const
 
 // problems and others are already sorted by urgency.
 export function Attention({ problems, others, alerts, rules, now }: { problems: Server[]; others: Server[]; alerts: Alert[]; rules: Rule[]; now: number }) {
-  if (problems.length === 0) return <p role="status" className={`m-0 ${BOX}`}>{t('overview.allNormal')}</p>
+  if (problems.length === 0) return (
+    <p role="status" className={`m-0 flex items-center gap-3 ${BOX}`}>
+      <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-ok-bg text-ok-text"><Icon name="checkc" size={16} /></span>
+      {t('overview.allNormal')}
+    </p>
+  )
   const muted = others.filter((s) => state(s, alerts, now) === 'muted').length
   return (
     <section aria-labelledby="att-h" className={`flex flex-col gap-3 ${BOX}`}>
-      <h2 id="att-h" className="m-0 text-title font-medium">
+      <h2 id="att-h" className="m-0 flex items-center gap-3 text-title font-semibold tracking-tight">
+        <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-warn-bg text-warn-text"><Icon name="alert" size={16} /></span>
         {problems.length === 1 ? t('overview.attentionOne') : t('overview.attentionMany', { n: problems.length })}
       </h2>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul className="m-0 flex list-none flex-col p-0">
         {problems.map((s) => {
           const z = row(s, alerts, rules, now)
           return (
-            <li key={s.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className={`min-w-24 font-medium ${COLOR[z.severity]}`}>{t(z.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}</span>
+            <li key={s.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border py-2.5 first:border-t-0">
+              <span className={`inline-flex min-w-24 items-center gap-2 font-medium ${COLOR[z.severity]}`}><span aria-hidden="true" className={`size-2 rounded-full ${DOT[z.severity]}`} />{t(z.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}</span>
               <Link to={`/server/${s.id}`} className="font-medium underline underline-offset-3">{s.name}</Link>
               <span>{z.text}</span>
               {mutedUntil(s, now) && <span className="text-muted">{mutedUntil(s, now)}</span>}
@@ -63,7 +71,7 @@ export function Attention({ problems, others, alerts, rules, now }: { problems: 
       </ul>
       <p className="m-0 text-muted">
         {others.length > 0 && <>{t(muted > 0 ? 'overview.othersMuted' : 'overview.others', { n: others.length, m: muted })}{'. '}</>}
-        <Link to="/alerts" className="text-accent underline underline-offset-3">{t('overview.allAlerts')}</Link>
+        <Link to="/alerts" className="font-medium text-text underline underline-offset-3">{t('overview.allAlerts')}</Link>
       </p>
     </section>
   )

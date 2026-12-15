@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CPU_METRIC, historyOptions } from '../../api/queries'
 import type { Server } from '../../api/types'
@@ -18,11 +18,12 @@ const MEASUREMENTS = {
   net: { metrics: ['moni_network_receive_bytes', 'moni_network_transmit_bytes'], title: 'overview.chartTitleNetwork', text: 'card.network', kind: 'sum', net: true },
 } as const
 type MeasurementId = keyof typeof MEASUREMENTS
-const HEIGHT = 240
+const HEIGHT = 260
 
 // server already arrives sorted by urgency; only the first MAX_LINES are drawn.
 export function LoadChart({ server, rangeMs, rangeText }: { server: Server[]; rangeMs: number; rangeText: string }) {
   const [measurement, setMeasurement] = useState<MeasurementId>('cpu')
+  const fadeId = useId()
   const { metrics, title: titleKey, kind, net } = MEASUREMENTS[measurement]
   const title = t(titleKey)
   const fmt = (w: number) => (net ? `${formatValue(metrics[0], w)}/s` : formatValue(metrics[0], w))
@@ -36,10 +37,10 @@ export function LoadChart({ server, rangeMs, rangeText }: { server: Server[]; ra
   const time = timeFormat(rangeMs, data)
   const below = t('overview.chartSub', { range: rangeText })
   return (
-    <section aria-labelledby="last-h" className="flex min-w-0 flex-col gap-3 card p-4">
+    <section aria-labelledby="last-h" className="flex min-w-0 flex-1 flex-col gap-4 card p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
-          <h2 id="last-h" className="m-0 text-title font-medium">{title}</h2>
+          <h2 id="last-h" className="m-0 text-title font-semibold tracking-tight">{title}</h2>
           <p className="m-0 text-meta text-muted">{below}</p>
         </div>
         <TimeRange label={t('overview.metric')} value={measurement} onChoose={setMeasurement}
@@ -68,7 +69,7 @@ export function LoadChart({ server, rangeMs, rangeText }: { server: Server[]; ra
               <XAxis {...AXIS} dataKey="ts" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => time.format(v)} />
               <YAxis {...AXIS} width={net ? 80 : 56} domain={net ? [0, 'auto'] : [0, 100]} tickFormatter={fmt} />
               <Tooltip content={<InfoBox format={(w) => fmt(w)} />} cursor={{ stroke: 'var(--text)', strokeOpacity: 0.18 }} />
-              <Areas lines={lines} />
+              <Areas lines={lines} fadeId={fadeId} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

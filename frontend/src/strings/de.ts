@@ -166,6 +166,12 @@ export const de: Strings = {
     muted: 'Stummgeschaltet',
     disabled: 'Deaktiviert',
   },
+  columns: {
+    button: 'Spalten',
+    count: '{n}/{m}',
+    legend: 'Spalten anzeigen',
+    reset: 'Auf Standard zurücksetzen',
+  },
   overview: {
     header: '{n} Server · aktualisiert {ago}',
     pair: 'Server koppeln',
@@ -198,8 +204,6 @@ export const de: Strings = {
     statContainers: 'Container',
     statNetwork: 'Netzwerk',
     statNetworkSub: 'Empfangen und gesendet, alle Server',
-    statUpdated: 'Zuletzt aktualisiert',
-    statUpdatedSub: 'automatisch alle {n} Sekunden',
     allReachable: 'alle erreichbar',
     needAttention: '{n} brauchen Aufmerksamkeit',
     needsAttention: '{n} braucht Aufmerksamkeit',
@@ -221,6 +225,11 @@ export const de: Strings = {
     colName: 'Name',
     colStatus: 'Status',
     colLastSeen: 'Zuletzt',
+    badgeOk: 'OK',
+    badgeLive: 'Live',
+    fullestTitle: 'Vollstes Dateisystem',
+    fullestWhere: '{server} · {mountpoint}',
+    fullestLimit: 'Warnung ab {warn}, kritisch ab {crit}',
   },
   server: {
     tabsLabel: 'Bereiche des Servers',

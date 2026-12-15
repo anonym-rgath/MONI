@@ -14,6 +14,9 @@
   --color-surface-inverse: var(--surface-inverse);
   --color-on-inverse: var(--on-inverse);
   --color-muted-inverse: var(--muted-inverse);
+  --color-feature: var(--feature);
+  --color-on-feature: var(--on-feature);
+  --color-muted-feature: var(--muted-feature);
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
   --color-brand: var(--brand);

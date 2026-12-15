@@ -28,7 +28,7 @@ export function Open() {
       {alerts.isPending && <Loading text={t('alerts.loading')} />}
       {alerts.data && (
         <>
-          <h2 id="offen-h" className="m-0 text-title font-medium">{isOpen.length === 1 ? t('alerts.openOne') : t('alerts.openMany', { n: isOpen.length })}</h2>
+          <h2 id="offen-h" className="m-0 text-title font-semibold tracking-tight">{isOpen.length === 1 ? t('alerts.openOne') : t('alerts.openMany', { n: isOpen.length })}</h2>
           {isOpen.length === 0 && <EmptyState text={t('alerts.none')} />}
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {isOpen.map((a) => {

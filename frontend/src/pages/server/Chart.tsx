@@ -1,4 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
+import { useId } from 'react'
 import { AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useRules, historyOptions } from '../../api/queries'
 import type { Rule } from '../../api/types'
@@ -17,7 +18,7 @@ export interface ChartSeries {
   format: (value: number) => string
 }
 
-const HEIGHT = 220
+const HEIGHT = 240 // design system: a chart gets at least 240 px plot height
 
 // Own legend instead of Recharts': color and dash pattern like the line, not only color (D11).
 function Legend({ names }: { names: string[] }) {
@@ -49,6 +50,7 @@ const parseLabel = (l: string | undefined): Record<string, string> => { const [k
 // optional: without data in the time range the chart is left out entirely (e.g. temperature without a sensor) instead of an empty tile
 export function Chart({ serverId, title, series, rangeMs, optional = false }: { serverId: number; title: string; series: ChartSeries[]; rangeMs: number; optional?: boolean }) {
   const rules = useRules()
+  const fadeId = useId()
   const fetches = useQueries({ queries: series.map((r) => historyOptions(serverId, r.metric, r.label, rangeMs)) })
   const error = fetches.find((q) => q.error)?.error
   const loading = fetches.some((q) => q.isPending) && !error
@@ -77,15 +79,15 @@ export function Chart({ serverId, title, series, rangeMs, optional = false }: { 
   if (optional && !loading && !error && lines.length === 0) return null
 
   return (
-    <figure className="m-0 flex min-w-0 flex-col gap-3 card p-4">
+    <figure className="m-0 flex min-w-0 flex-col gap-4 card p-5">
       <figcaption className="flex flex-col gap-1">
-        <h3 className="m-0 text-sm font-medium text-muted">{title}</h3>
+        <h3 className="m-0 text-title font-semibold tracking-tight">{title}</h3>
         {error && <Notice kind="error">{errorText(error)}</Notice>}
         {loading && <p className="m-0 text-sm text-muted">{t('server.historyLoading')}</p>}
         {!loading && (overviewSummary || !error) && (
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            {latest && <p className="num m-0 text-[28px] leading-tight font-medium">{named && <span className="mr-2 text-sm font-normal text-muted">{lines[0]!.name}</span>}{lines[0]!.format(latest.avg)}</p>}
-            <p className="num m-0 text-sm text-muted">{overviewSummary || t('server.noHistoryData')}</p>
+            {latest && <p className="num m-0 text-[1.375rem] leading-tight font-medium tracking-tight">{named && <span className="mr-2 text-sm font-normal text-muted">{lines[0]!.name}</span>}{lines[0]!.format(latest.avg)}</p>}
+            <p className="num m-0 text-meta text-muted">{overviewSummary || t('server.noHistoryData')}</p>
           </div>
         )}
       </figcaption>
@@ -98,9 +100,9 @@ export function Chart({ serverId, title, series, rangeMs, optional = false }: { 
               <YAxis {...AXIS} width={80} domain={[0, (m: number) => Math.max(m, bound ?? 0)]} tickFormatter={(v: number) => fmt(v)} />
               <Tooltip content={<InfoBox format={(w, i) => lines[i]!.format(w)} />} cursor={{ stroke: 'var(--text)', strokeOpacity: 0.18 }} />
               {bound !== null && (
-                <ReferenceLine y={bound} stroke="var(--warn)" strokeDasharray="2 4" strokeWidth={2} label={{ value: t('server.thresholdLine', { kind: t(rule!.kind), value: fmt(bound) }), position: 'insideTopRight', fill: 'var(--warn)', fontSize: 12 }} />
+                <ReferenceLine y={bound} stroke="var(--warn-text)" strokeDasharray="6 5" strokeWidth={1.5} label={{ value: t('server.thresholdLine', { kind: t(rule!.kind), value: fmt(bound) }), position: 'insideTopRight', fill: 'var(--warn-text)', fontSize: 12, fontWeight: 500 }} />
               )}
-              <Areas lines={lines} />
+              <Areas lines={lines} fadeId={fadeId} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

@@ -14,7 +14,7 @@ const START: Record<Stage, string> = {
 
 function NoPermission() {
   useTitle(t('guard.noPermission'))
-  return <h1 tabIndex={-1} className="text-2xl leading-tight font-medium">{t('guard.noPermission')}</h1>
+  return <h1 tabIndex={-1} className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('guard.noPermission')}</h1>
 }
 
 // Lets through only when the session is exactly in the required stage; otherwise it goes to the matching page of the actual stage.

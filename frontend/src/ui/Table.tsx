@@ -12,7 +12,7 @@ export function Table({ id, title, below, header, action, children }: { id: stri
         {action}
       </div>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-reachable (WCAG 2.1.1) */}
-      <div role="region" aria-labelledby={id} tabIndex={0} className="overflow-x-auto card p-2">
+      <div role="region" aria-labelledby={id} tabIndex={0} className="relative overflow-x-auto card p-2">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="text-muted">

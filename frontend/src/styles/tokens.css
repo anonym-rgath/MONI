@@ -19,6 +19,10 @@
   --muted: #64646d;
   --on-inverse: #f4f4f5;
   --muted-inverse: #a1a1aa;
+  /* feature card (gauge): dark in both themes */
+  --feature: #111113;
+  --on-feature: #f4f4f5;
+  --muted-feature: #a1a1aa;
   --primary: #111113;
   --on-primary: #ffffff;
   --accent: #4f46e5;
@@ -64,6 +68,9 @@
   --muted: #a1a1aa;
   --on-inverse: #111113;
   --muted-inverse: #52525b;
+  --feature: #1f1f23;
+  --on-feature: #f4f4f5;
+  --muted-feature: #a1a1aa;
   --primary: #f4f4f5;
   --on-primary: #111113;
   --accent: #818cf8;
@@ -111,6 +118,9 @@
     --muted: #a1a1aa;
     --on-inverse: #111113;
     --muted-inverse: #52525b;
+  --feature: #1f1f23;
+  --on-feature: #f4f4f5;
+  --muted-feature: #a1a1aa;
     --primary: #f4f4f5;
     --on-primary: #111113;
     --accent: #818cf8;

@@ -20,9 +20,11 @@ const data = (servers: Server[] = allServers, alerts: Alert[] = [alertSau]) => {
   )
 }
 const HISTORY = [10, 20, 30].map((v, i) => [new Date(Date.now() - (3 - i) * 60_000).toISOString(), v])
+// Shows every optional column of the server table (by default only name, status, CPU, RAM and storage).
+const allColumns = () => localStorage.setItem('moni.columns.servers', JSON.stringify(['status', 'cpu', 'ram', 'storage', 'temperature', 'containers', 'lastSeen']))
 // table row of a server via the name link
 const rowOf = async (name: string) => (await within(screen.getByRole('main')).findByRole('link', { name: new RegExp(`^${name} `) })).closest('tr')!
-const card = (label: string) => screen.getByText(label, { selector: 'dt' }).closest('div')!
+const card = (label: string) => screen.getByText(label, { selector: '[data-stat-label]' }).closest<HTMLElement>('[data-stat]')!
 const show = async (s = sessionAdmin) => {
   server.use(sessionResponse(s))
   const r = showApp('/')
@@ -60,7 +62,7 @@ describe('Alert rows in plain text', () => {
     data([{ ...s, id: a.server.id }], [a])
     WITH_RULES(rules)
     await show()
-    const li = (await within(await screen.findByRole('main')).findAllByRole('listitem')).find((x) => x.textContent?.includes('Critical') || x.textContent?.includes('Warning'))!
+    const li = (await within(await screen.findByRole('main')).findAllByRole('listitem')).find((x) => !x.hasAttribute('data-stat') && (x.textContent?.includes('Critical') || x.textContent?.includes('Warning')))!
     // rules load after the servers; wait briefly until the row is final
     await waitFor(() => expect(li.textContent).toMatch(/Rule \d|unreachable|stopped|health check/))
     return li
@@ -90,6 +92,7 @@ describe('Alert rows in plain text', () => {
   })
 
   test('a muted server with a firing alert stays in the list and shows the mute', async () => {
+    allColumns()
     const muted = { ...serverPi, id: 11, name: 'sau-index', muted_until: new Date(Date.now() + 3600_000).toISOString() }
     data([muted], [alertSau])
     await show()
@@ -127,6 +130,7 @@ describe('Overview', () => {
   })
 
   test('a row without summary shows "no data" instead of NaN', async () => {
+    allColumns()
     data()
     await show()
     const tr = await rowOf('vps-backup')
@@ -146,6 +150,7 @@ describe('Overview', () => {
   })
 
   test('row shows the number, with a word for a warning, plus location, containers and mute', async () => {
+    allColumns()
     data()
     await show()
     const sau = await rowOf('sau-index')
@@ -180,8 +185,6 @@ describe('Overview', () => {
     expect(card('Servers')).toHaveTextContent('2 need attention')
     expect(within(card('Open alerts')).getByText('1')).toBeInTheDocument()
     expect(within(card('Containers')).getByText('28/29')).toBeInTheDocument()
-    expect(card('Last updated')).toHaveTextContent(/\d+ s ago/)
-    expect(card('Last updated')).toHaveTextContent('automatically every 15 seconds')
   })
 
   test('metrics: all reachable, containers without data', async () => {
@@ -313,6 +316,7 @@ describe('Overview', () => {
   })
 
   test('temperature: warning from 65, critical from 75, no value means no data', async () => {
+    allColumns()
     const byMethod = (c: number | null) => ({ ...serverPi, summary: { ...serverPi.summary!, temperature_max_c: c } })
     data([byMethod(70)], [])
     const { unmount } = await show()
@@ -425,5 +429,70 @@ describe('Overview', () => {
     await show()
     expect(document.title).toBe('Overview – Moni')
     expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('tabindex', '-1')
+  })
+})
+
+describe('Server table columns', () => {
+  const headers = () => within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)
+
+  test('shows five default columns; the picker adds one and remembers it', async () => {
+    data()
+    await show()
+    await rowOf('pi')
+    expect(headers()).toEqual(['Name', 'Status', 'CPU', 'RAM', 'Storage'])
+    await userEvent.click(screen.getByRole('button', { name: /Columns/ }))
+    expect(screen.getByRole('checkbox', { name: 'Name' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Temperature' }))
+    expect(headers()).toEqual(['Name', 'Status', 'CPU', 'RAM', 'Storage', 'Temperature'])
+    expect(JSON.parse(localStorage.getItem('moni.columns.servers')!)).toContain('temperature')
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }))
+    expect(headers()).toEqual(['Name', 'Status', 'CPU', 'RAM', 'Storage'])
+    expect(localStorage.getItem('moni.columns.servers')).toBeNull()
+  })
+
+  test('Escape closes the picker and returns focus to its button', async () => {
+    data()
+    await show()
+    await rowOf('pi')
+    const button = screen.getByRole('button', { name: /Columns/ })
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveFocus()
+  })
+
+  test.each(['["gone","also-gone"]', '{not json', '"cpu"'])('stored value %s falls back to the defaults', async (stored) => {
+    localStorage.setItem('moni.columns.servers', stored)
+    data()
+    await show()
+    await rowOf('pi')
+    expect(headers()).toEqual(['Name', 'Status', 'CPU', 'RAM', 'Storage'])
+  })
+
+  test('a stored choice keeps table order and always includes Name', async () => {
+    localStorage.setItem('moni.columns.servers', '["lastSeen","cpu"]')
+    data()
+    await show()
+    await rowOf('pi')
+    expect(headers()).toEqual(['Name', 'CPU', 'Last seen'])
+  })
+})
+
+describe('Fullest file system', () => {
+  test('names the fullest mount across all servers with value and limits', async () => {
+    data()
+    await show()
+    const section = await screen.findByRole('region', { name: 'Fullest file system' })
+    const fullest = [...allServers].sort((a, b) => (b.summary?.filesystem_max?.percent ?? -1) - (a.summary?.filesystem_max?.percent ?? -1))[0]!
+    expect(section).toHaveTextContent(`${fullest.name} · ${fullest.summary!.filesystem_max!.mountpoint}`)
+    expect(section).toHaveTextContent('Warning from 75 %, critical from 85 %')
+  })
+
+  test('is left out when no server reports a file system', async () => {
+    data([{ ...serverPi, summary: null }], [])
+    await show()
+    await rowOf('pi')
+    expect(screen.queryByRole('region', { name: 'Fullest file system' })).not.toBeInTheDocument()
   })
 })

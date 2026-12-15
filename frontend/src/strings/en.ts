@@ -164,6 +164,12 @@ export const en = {
     muted: 'Muted',
     disabled: 'Disabled',
   },
+  columns: {
+    button: 'Columns',
+    count: '{n}/{m}',
+    legend: 'Show columns',
+    reset: 'Reset to default',
+  },
   overview: {
     header: '{n} servers · updated {ago}',
     pair: 'Pair server',
@@ -196,8 +202,6 @@ export const en = {
     statContainers: 'Containers',
     statNetwork: 'Network',
     statNetworkSub: 'Received and sent, all servers',
-    statUpdated: 'Last updated',
-    statUpdatedSub: 'automatically every {n} seconds',
     allReachable: 'all reachable',
     needAttention: '{n} need attention',
     needsAttention: '{n} needs attention',
@@ -219,6 +223,11 @@ export const en = {
     colName: 'Name',
     colStatus: 'Status',
     colLastSeen: 'Last seen',
+    badgeOk: 'OK',
+    badgeLive: 'Live',
+    fullestTitle: 'Fullest file system',
+    fullestWhere: '{server} · {mountpoint}',
+    fullestLimit: 'Warning from {warn}, critical from {crit}',
   },
   server: {
     tabsLabel: 'Server sections',

@@ -20,8 +20,8 @@ const timeOfDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeS
 export function InfoBox({ active, payload, label, format }: Partial<TooltipContentProps<number, string>> & { format: (value: number, i: number) => string }) {
   if (!active || !payload?.length) return null
   return (
-    <div className="rounded-md bg-surface px-3 py-2 text-xs text-text shadow-[0_0_0_1px_var(--card-border),0_4px_12px_var(--card-shadow)]">
-      <p className="m-0 mb-1 text-muted">{timeOfDay.format(Number(label))}</p>
+    <div className="pop rounded-lg bg-surface-inverse px-3 py-2 text-meta text-on-inverse">
+      <p className="m-0 mb-1 text-muted-inverse">{timeOfDay.format(Number(label))}</p>
       {payload.filter((p) => p.value != null).map((p) => {
         const i = Number(String(p.dataKey).slice(1))
         return (
@@ -34,9 +34,20 @@ export function InfoBox({ active, payload, label, format }: Partial<TooltipConte
   )
 }
 
-export function Areas({ lines }: { lines: Line[] }) {
-  return lines.map((l, i) => (
-    <Area key={i} dataKey={`l${i}`} name={l.name} type="monotone" connectNulls isAnimationActive={false} dot={false} activeDot={{ r: 4 }}
-      stroke={color(i)} fill={color(i)} fillOpacity={0.1} strokeWidth={2} strokeLinecap="round" strokeDasharray={pattern(i)} />
-  ))
+// The first series fades from its colour to transparent (the only gradient the design system allows); further series
+// only get a faint fill so lines stay readable. fadeId: unique per chart (useId), it names the gradient.
+export function Areas({ lines, fadeId }: { lines: Line[]; fadeId: string }) {
+  return [
+    <defs key="defs">
+      <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor={color(0)} stopOpacity={0.22} />
+        <stop offset="1" stopColor={color(0)} stopOpacity={0} />
+      </linearGradient>
+    </defs>,
+    ...lines.map((l, i) => (
+      <Area key={i} dataKey={`l${i}`} name={l.name} type="monotone" connectNulls isAnimationActive={false} dot={false}
+        activeDot={{ r: 5, strokeWidth: 3, stroke: color(i), fill: 'var(--surface)' }}
+        stroke={color(i)} fill={i === 0 ? `url(#${fadeId})` : color(i)} fillOpacity={i === 0 ? 1 : 0.06} strokeWidth={i === 0 ? 2.5 : 2} strokeLinecap="round" strokeDasharray={pattern(i)} />
+    )),
+  ]
 }

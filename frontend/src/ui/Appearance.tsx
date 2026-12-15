@@ -1,7 +1,7 @@
 import { createContext, use, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type AppearanceChoice = 'auto' | 'light' | 'dark'
-const KEY = 'moni.appearance' // the only entry in localStorage (D5)
+const KEY = 'moni.appearance' // comfort values only in localStorage, never secrets (D5); see also ui/Columns
 const CHOICES: readonly AppearanceChoice[] = ['auto', 'light', 'dark']
 const LIGHT = '(prefers-color-scheme: light)'
 

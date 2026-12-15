@@ -4,6 +4,7 @@ import type { Alert, Server } from '../../api/types'
 import { t } from '../../strings/en'
 import { FILL } from '../../ui/Bar'
 import { StatusBadge } from '../../ui/StatusBadge'
+import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { secondsSince, ago } from '../../ui/Time'
 import { mutedUntil } from './Attention'
@@ -26,7 +27,7 @@ function Measurement({ value, unit, bounds, location, bar = false, children }: {
       <span className="inline-flex items-center gap-2.5">
         {children}
         {bar && (
-          <span aria-hidden="true" className="h-1.5 w-12 shrink-0 overflow-hidden rounded-[3px] bg-track">
+          <span aria-hidden="true" className="h-2 w-14 shrink-0 overflow-hidden rounded-full bg-track">
             <span className={`block h-full ${FILL[tier]}`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
           </span>
         )}
@@ -37,22 +38,39 @@ function Measurement({ value, unit, bounds, location, bar = false, children }: {
   )
 }
 
-const FILTER = 'min-h-11 cursor-pointer rounded-lg border border-control px-3 text-sm aria-pressed:bg-surface-2 aria-pressed:font-medium'
+const FILTER = 'min-h-11 cursor-pointer rounded-lg px-3 text-meta font-medium text-muted sm:min-h-8 aria-pressed:bg-segment-on aria-pressed:text-text aria-pressed:shadow-[0_0_0_1px_var(--card-border),0_2px_6px_var(--raised-shadow)]'
+
+// Design system "DataTable": Name always, four more by default; the rest on request.
+const COLUMNS: Column[] = [
+  { id: 'name', label: t('overview.colName'), required: true },
+  { id: 'status', label: t('overview.colStatus') },
+  { id: 'cpu', label: t('card.cpu') },
+  { id: 'ram', label: t('card.ram') },
+  { id: 'storage', label: t('card.storage') },
+  { id: 'temperature', label: t('card.temperature') },
+  { id: 'containers', label: t('overview.statContainers') },
+  { id: 'lastSeen', label: t('overview.colLastSeen') },
+]
+const DEFAULTS = ['name', 'status', 'cpu', 'ram', 'storage']
 
 export function ServerTable({ server, alerts, now, rangeMs }: { server: Server[]; alerts: Alert[]; now: number; rangeMs: number }) {
   const [problemsOnly, setProblemsOnly] = useState(false)
+  const columns = useColumns('servers', COLUMNS, DEFAULTS)
   const sorted = sortRows(server, alerts, now)
   const problems = sorted.filter((s) => brauchtAufmerksamkeit(s, alerts))
   const rows = problemsOnly ? problems : sorted
-  const header = [t('overview.colName'), t('overview.colStatus'), t('card.cpu'), t('card.ram'), t('card.storage'), t('card.temperature'), t('overview.statContainers'), t('overview.colLastSeen')]
-  const filter = (
-    <div role="group" aria-label={t('overview.filter')} className="flex flex-wrap gap-1">
-      <button type="button" aria-pressed={!problemsOnly} onClick={() => setProblemsOnly(false)} className={FILTER}>{t('overview.filterAll', { n: sorted.length })}</button>
-      <button type="button" aria-pressed={problemsOnly} onClick={() => setProblemsOnly(true)} className={FILTER}>{t('overview.filterProblems', { n: problems.length })}</button>
+  const header = COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)
+  const action = (
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label={t('overview.filter')} className="flex gap-0.5 rounded-xl bg-surface-2 p-0.75 shadow-[inset_0_0_0_1px_var(--card-border)]">
+        <button type="button" aria-pressed={!problemsOnly} onClick={() => setProblemsOnly(false)} className={FILTER}>{t('overview.filterAll', { n: sorted.length })}</button>
+        <button type="button" aria-pressed={problemsOnly} onClick={() => setProblemsOnly(true)} className={FILTER}>{t('overview.filterProblems', { n: problems.length })}</button>
+      </div>
+      <ColumnPicker all={COLUMNS} columns={columns} />
     </div>
   )
   return (
-    <Table id="server-h" title={t('overview.serverList')} header={header} action={filter}>
+    <Table id="server-h" title={t('overview.serverList')} header={header} action={action}>
       {rows.map((s) => {
         const z = state(s, alerts, now)
         const m = MARKER[z]
@@ -69,13 +87,13 @@ export function ServerTable({ server, alerts, now, rangeMs }: { server: Server[]
                 <span className="text-meta font-normal text-muted">{t(kind(s))}</span>
               </Link>
             </RowHeader>
-            <Cell><StatusBadge tone={m.tone}>{t(m.text)}</StatusBadge></Cell>
-            <Measurement value={sm?.cpu_percent} unit="%" bounds={PERCENT}><Sparkline serverId={s.id} rangeMs={rangeMs} /></Measurement>
-            <Measurement value={sm?.memory_percent} unit="%" bounds={PERCENT} bar />
-            <Measurement value={sm?.filesystem_max?.percent} unit="%" bounds={PERCENT} location={sm?.filesystem_max?.mountpoint} bar />
-            <Measurement value={sm?.temperature_max_c} unit="°C" bounds={TEMPERATURE} />
-            <Cell num>{container ?? <span className="text-muted">{t('card.noData')}</span>}</Cell>
-            <Cell><span className="text-muted">{latestAt}</span></Cell>
+            {columns.has('status') && <Cell><StatusBadge tone={m.tone}>{t(m.text)}</StatusBadge></Cell>}
+            {columns.has('cpu') && <Measurement value={sm?.cpu_percent} unit="%" bounds={PERCENT}><Sparkline serverId={s.id} rangeMs={rangeMs} /></Measurement>}
+            {columns.has('ram') && <Measurement value={sm?.memory_percent} unit="%" bounds={PERCENT} bar />}
+            {columns.has('storage') && <Measurement value={sm?.filesystem_max?.percent} unit="%" bounds={PERCENT} location={sm?.filesystem_max?.mountpoint} bar />}
+            {columns.has('temperature') && <Measurement value={sm?.temperature_max_c} unit="°C" bounds={TEMPERATURE} />}
+            {columns.has('containers') && <Cell num>{container ?? <span className="text-muted">{t('card.noData')}</span>}</Cell>}
+            {columns.has('lastSeen') && <Cell><span className="text-muted">{latestAt}</span></Cell>}
           </tr>
         )
       })}
