@@ -1,6 +1,6 @@
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { ApiError, api } from './client'
-import type { AgentToken, Alert, AuditEntry, Users, Channel, OidcConfig, Rule, Page, Server, Snapshot, Token, History, HistoryEntry } from './types'
+import type { AgentToken, Availability, Forecast, Alert, AuditEntry, Users, Channel, OidcConfig, Rule, Page, Server, Snapshot, Token, History, HistoryEntry } from './types'
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -14,6 +14,8 @@ export const queryKeys = {
   server: ['server'] as const,
   singleServer: (id: number) => ['server', id] as const,
   snapshot: (id: number) => ['server', id, 'snapshot'] as const,
+  availability: (id: number) => ['server', id, 'availability'] as const,
+  forecast: (id: number) => ['server', id, 'forecast'] as const,
   alerts: ['alerts'] as const,
   rules: ['rules'] as const,
   channels: ['channels'] as const,
@@ -59,6 +61,13 @@ export const historyOptions = (id: number, metric: string, label: string | undef
   },
   refetchInterval: HISTORY_MS,
 })
+
+// Derived from days of history: they change slowly, so every 5 minutes is enough.
+export const INSIGHT_MS = 300_000
+export const useAvailability = (id: number) =>
+  useQuery({ queryKey: queryKeys.availability(id), queryFn: () => api.get<Availability>(`/servers/${id}/availability`, { days: 30 }), refetchInterval: INSIGHT_MS, staleTime: INSIGHT_MS })
+export const useForecast = (id: number) =>
+  useQuery({ queryKey: queryKeys.forecast(id), queryFn: () => api.get<Forecast>(`/servers/${id}/forecast`), refetchInterval: INSIGHT_MS, staleTime: INSIGHT_MS })
 
 export const HISTORY_PAGE = 50
 // Paging with before=next_before; the server filter is part of the key, so a change starts again at the first page.

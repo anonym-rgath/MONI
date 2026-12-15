@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
 import { describe, expect, test, vi } from 'vitest'
-import type { Alert, Rule, Server, Snapshot, HistoryEntry, HistoryPoint } from '../../api/types'
+import type { Alert, Availability, Forecast, Rule, Server, Snapshot, HistoryEntry, HistoryPoint } from '../../api/types'
 import { alertSau, ruleCpu, serverOne, serverSau, sessionAdmin, sessionViewer, snapshotSau } from '../../test/fixtures'
 import { showApp } from '../../test/render'
 import { BASE, problem, server, sessionResponse } from '../../test/server'
@@ -21,7 +21,7 @@ vi.mock('./Chart', async (original) => {
 
 const points = (...values: number[]): HistoryPoint[] => values.map((w, i) => [new Date(Date.UTC(2026, 10, 11, 9, i)).toISOString(), w])
 
-interface Data { error?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; rules?: Rule[]; alerts?: Alert[]; history?: (metric: string, label: string | null) => HistoryPoint[]; seriesList?: (metric: string) => { labels: Record<string, string>; points: HistoryPoint[] }[] | undefined; historyEntries?: HistoryEntry[]; historyPage?: (before: string | null) => { entries: HistoryEntry[]; next_before: number | null } }
+interface Data { error?: (metric: string) => boolean; server?: Server; snapshot?: Snapshot | null; rules?: Rule[]; alerts?: Alert[]; history?: (metric: string, label: string | null) => HistoryPoint[]; seriesList?: (metric: string) => { labels: Record<string, string>; points: HistoryPoint[] }[] | undefined; historyEntries?: HistoryEntry[]; historyPage?: (before: string | null) => { entries: HistoryEntry[]; next_before: number | null }; availability?: Availability; forecast?: Forecast }
 const requests: URL[] = []
 
 function data(d: Data = {}) {
@@ -32,6 +32,8 @@ function data(d: Data = {}) {
     http.get(`${BASE}/servers/${s.id}/snapshot`, () => (d.snapshot === null ? problem(404, 'No snapshot yet') : HttpResponse.json(d.snapshot ?? snapshotSau))),
     http.get(`${BASE}/alert-rules`, () => HttpResponse.json(d.rules ?? [ruleCpu])),
     http.get(`${BASE}/alerts`, () => HttpResponse.json(d.alerts ?? [])),
+    http.get(`${BASE}/servers/${s.id}/availability`, () => HttpResponse.json(d.availability ?? { from: '2026-10-12T09:00:00Z', to: '2026-11-11T09:00:00Z', since: '2026-10-12T09:00:00Z', minutes_per_hour: [] })),
+    http.get(`${BASE}/servers/${s.id}/forecast`, () => HttpResponse.json(d.forecast ?? { days: 14, filesystems: [] })),
     http.get(`${BASE}/alerts/history`, ({ request }) => HttpResponse.json(d.historyPage ? d.historyPage(new URL(request.url).searchParams.get('before')) : { entries: d.historyEntries ?? [], next_before: null })),
     http.get(`${BASE}/servers/${s.id}/history`, ({ request }) => {
       const u = new URL(request.url)
@@ -261,7 +263,7 @@ describe('Server detail', () => {
     const region = await screen.findByRole('region', { name: 'File systems' })
     expect(region).toHaveAttribute('tabindex', '0')
     expect(within(region).getByRole('rowheader', { name: '/var' })).toBeInTheDocument()
-    expect(within(region).getAllByRole('columnheader').length).toBe(5)
+    expect(within(region).getAllByRole('columnheader').length).toBe(6)
     await user.click(screen.getByRole('link', { name: 'Network' }))
     const net = await screen.findByRole('region', { name: 'Network' })
     expect(within(net).getByRole('rowheader', { name: 'eth0' })).toBeInTheDocument()
@@ -620,5 +622,46 @@ describe('Container columns', () => {
     await user.click(button)
     const cell = document.getElementById(button.getAttribute('aria-controls')!)!.querySelector('td')!
     expect(cell).toHaveAttribute('colspan', '5')
+  })
+})
+
+describe('Availability and storage forecast', () => {
+  const fs = (extra: Partial<Forecast['filesystems'][number]>): Forecast['filesystems'][number] => ({
+    mountpoint: '/var', labels: { mountpoint: '/var' }, size_bytes: 100 * 1024 ** 3, used_bytes: 81 * 1024 ** 3, percent: 81,
+    enough_data: true, growth_bytes_per_day: 1024 ** 3, days_until_full: 19, full_at: '2026-11-30T09:00:00Z', ...extra,
+  })
+
+  test('the summary shows overall availability and the soonest full file system', async () => {
+    const to = new Date()
+    const from = new Date(to.getTime() - 30 * 86400_000)
+    const hour = new Date(to.getTime() - 3 * 3600_000)
+    hour.setUTCMinutes(0, 0, 0)
+    await show({
+      availability: { from: from.toISOString(), to: to.toISOString(), since: new Date(to.getTime() - 4 * 3600_000).toISOString(), minutes_per_hour: [[hour.toISOString(), 60]] },
+      forecast: { days: 14, filesystems: [fs({ mountpoint: '/', labels: { mountpoint: '/' }, enough_data: false, growth_bytes_per_day: null, days_until_full: null, full_at: null, percent: 44 }), fs({})] },
+    })
+    const avail = await screen.findByRole('region', { name: 'Availability' })
+    expect(await within(avail).findByRole('img', { name: /Availability per day, last 30 days: .* overall/ })).toBeInTheDocument()
+    const forecast = screen.getByRole('region', { name: 'Storage forecast' })
+    const items = within(forecast).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('/var')
+    expect(items[0]).toHaveTextContent(/full in about 19 days around/)
+    expect(items[1]).toHaveTextContent('not enough data yet')
+  })
+
+  test('without data: availability says so, the forecast card stays away', async () => {
+    await show()
+    const avail = await screen.findByRole('region', { name: 'Availability' })
+    expect(await within(avail).findByText('No data yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Storage forecast' })).not.toBeInTheDocument()
+  })
+
+  test('the file systems tab shows the forecast per mount point', async () => {
+    const user = userEvent.setup()
+    await show({ forecast: { days: 14, filesystems: [fs({ days_until_full: 5, full_at: null })] } })
+    await user.click(screen.getByRole('link', { name: 'File systems' }))
+    const region = await screen.findByRole('region', { name: 'File systems' })
+    const row = within(region).getByRole('rowheader', { name: '/var' }).closest('tr')!
+    await waitFor(() => expect(row).toHaveTextContent('full in about 5 days'))
   })
 })

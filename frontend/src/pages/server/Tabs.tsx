@@ -14,6 +14,7 @@ import { openAlerts } from '../overview/urgency'
 import { EVENT } from '../alerts/History'
 import { Container } from './Container'
 import { FileSystems } from './FileSystems'
+import { AvailabilityCard, ForecastCard } from './Insights'
 import { Metrics } from './Metrics'
 import { Network } from './Network'
 import { History } from './History'
@@ -27,6 +28,10 @@ export function Summary() {
   return (
     <>
       <Metrics snapshot={k.snapshot} />
+      <div className="flex flex-wrap gap-4">
+        <AvailabilityCard serverId={k.id} />
+        <ForecastCard serverId={k.id} />
+      </div>
       <History serverId={k.id} snapshot={k.snapshot} range={k.range} />
       <Container serverId={k.id} snapshot={k.snapshot} rangeMs={k.rangeMs} preview={5} />
     </>
@@ -40,7 +45,8 @@ export function ContainersTab() {
 }
 
 export function FileSystemsTab() {
-  return <FileSystems snapshot={useServerContext().snapshot} />
+  const k = useServerContext()
+  return <FileSystems serverId={k.id} snapshot={k.snapshot} />
 }
 
 export function NetworkTab() {

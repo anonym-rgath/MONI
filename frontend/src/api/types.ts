@@ -195,3 +195,19 @@ export interface OidcProvider {
   client_secret_set?: boolean
 }
 export interface OidcConfig { public_url: string | null; providers: OidcProvider[] }
+
+// GET /servers/{id}/availability: minutes with stored data per UTC hour; since = window start or the time the server was added.
+export interface Availability { from: string; to: string; since: string; minutes_per_hour: [string, number][] }
+// GET /servers/{id}/forecast: linear growth over the last `days` days per file system.
+export interface DiskForecast {
+  mountpoint: string | null
+  labels: Record<string, string>
+  size_bytes: number
+  used_bytes: number
+  percent: number
+  enough_data: boolean
+  growth_bytes_per_day: number | null
+  days_until_full: number | null
+  full_at: string | null
+}
+export interface Forecast { days: number; filesystems: DiskForecast[] }
