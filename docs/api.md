@@ -114,6 +114,36 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 `/api/v1/ready` is public and without details. On the agent 200 means that a first measurement exists; on the manager
 that the database answers and the polling service runs.
 
+The agent's host metrics (`/metrics`). The manager stores the same series and alert rules use these names. Counters
+marked "cumulative" count since the interface or container started; use `increase` in rules and `rate()` in
+Prometheus.
+
+| Name | Labels | Meaning |
+|---|---|---|
+| `moni_host_cpu_usage_percent` | – | Host CPU usage in percent |
+| `moni_host_load1`, `moni_host_load5`, `moni_host_load15` | – | Load average over 1, 5, 15 minutes |
+| `moni_host_memory_total_bytes`, `moni_host_memory_used_bytes` | – | Total and used memory |
+| `moni_host_memory_usage_percent` | – | Memory usage in percent |
+| `moni_host_swap_used_bytes` | – | Used swap |
+| `moni_host_uptime_seconds`, `moni_host_processes` | – | Uptime, number of processes |
+| `moni_host_temperature_celsius` | `zone`, `id` | Temperature per zone |
+| `moni_filesystem_size_bytes`, `moni_filesystem_used_bytes`, `moni_filesystem_usage_percent` | `mountpoint`, `device`, `fstype` | Size, use and usage per file system |
+| `moni_network_receive_bytes`, `moni_network_transmit_bytes` | `interface` | Bytes per interface (cumulative) |
+| `moni_network_receive_packets`, `moni_network_transmit_packets` | `interface` | Packets per interface (cumulative) |
+| `moni_network_receive_errors`, `moni_network_transmit_errors` | `interface` | Errors per interface (cumulative) |
+| `moni_network_receive_drops`, `moni_network_transmit_drops` | `interface` | Dropped packets per interface (cumulative) |
+| `moni_tcp_connections` | `state` | Host TCP connections per state |
+| `moni_container_up` | `name`, `image`, `status` | 1 if the container is running |
+| `moni_container_cpu_usage_percent` | `name` | Container CPU usage; missing in the first cycle after the agent or container starts |
+| `moni_container_memory_usage_bytes` | `name` | Container memory usage |
+| `moni_container_network_receive_bytes`, `moni_container_network_transmit_bytes` | `name` | Container traffic (cumulative) |
+| `moni_container_tcp_connections` | `name`, `state` | Container TCP connections per state |
+| `moni_container_restarts` | `name` | Restarts of the container |
+| `moni_container_healthy` | `name` | 1 if the health check reports healthy (only containers with a health check) |
+| `moni_docker_up` | – | 1 if the Docker API is reachable |
+| `moni_snapshot_timestamp_seconds` | – | Time of the snapshot (Unix seconds) |
+| `moni_build_info` | `role`, `version` | Always 1 |
+
 The manager's own metrics (`/api/v1/metrics`):
 
 | Name | Type | Labels | Meaning |
@@ -183,6 +213,13 @@ Two read routes derive views from the stored history; they need scope `read`:
 - `GET /api/v1/servers/{id}/forecast` returns per file system the current size and use, the linear growth per day
   over the last 14 days (hourly averages) and `days_until_full`, only for file systems in the last snapshot. With less than two days of data `enough_data` is
   false; a file system that does not grow has no date.
+
+## Audit log
+
+`GET /api/v1/audit` (admin) returns the audit log page by page (`limit`, `before`), optionally filtered with
+`category=signin|users|servers|alerting|tokens|system` and a substring `q`. `GET /api/v1/audit/export` with the same
+filters returns the entries as CSV (`text/csv`, at most 100,000 rows); the export itself is recorded as
+`audit.exported`. Events, before/after values and hidden fields: [Operations](operations.md#audit-log).
 
 ## Regenerating OpenAPI
 

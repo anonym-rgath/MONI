@@ -36,7 +36,8 @@ The manager measures its own host directly; no agent is needed there.
 ## Quick start
 
 Requirements: Linux with Docker and the Compose plugin. Before the first start, check the
-[image signature](docs/installation.md#verify-the-image-signature).
+[image signature](docs/installation.md#verify-the-image-signature). `<VERSION>` below is the version you install: the
+image default in `compose.manager.yaml` of your checkout (a release tag, see the [CHANGELOG](CHANGELOG.md)).
 
 Also add `DOCKER_GID=<value>` to `.env` (`stat -c %g /var/run/docker.sock`, Docker Desktop on macOS: `0`), so that
 your own `docker compose` calls work too; the scripts set it themselves.
@@ -46,7 +47,7 @@ your own `docker compose` calls work too; the scripts set it themselves.
 ```
 git clone https://github.com/anonym-rgath/MONI.git && cd MONI
 cp .env.example .env && chmod 600 .env
-docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate   # put the output into .env as MONI_SECRET_KEY
+docker run --rm ghcr.io/anonym-rgath/moni-manager:<VERSION> python -m moni.cli secret generate   # put the output into .env as MONI_SECRET_KEY
 ./scripts/start.sh manager
 docker compose -f compose.manager.yaml logs moni-manager | grep "setup token"
 ```

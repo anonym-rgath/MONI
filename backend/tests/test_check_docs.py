@@ -58,3 +58,14 @@ def test_duplicate_headings_get_suffix(tmp_path):
 
 def test_real_repo_docs_are_consistent(capsys):
     assert check_docs.main() == 0, capsys.readouterr().out
+
+
+def test_fixed_image_version_fails(tmp_path, capsys):
+    root = _repo(tmp_path, "```\ndocker run ghcr.io/anonym-rgath/moni-manager:3.0.0 x\n```\n")
+    assert check_docs.main(root) == 1
+    assert "README.md:2: fixed image version" in capsys.readouterr().out
+
+
+def test_image_version_placeholder_passes(tmp_path):
+    root = _repo(tmp_path, "`ghcr.io/anonym-rgath/moni-agent:<VERSION>`\n")
+    assert check_docs.main(root) == 0

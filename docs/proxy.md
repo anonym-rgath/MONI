@@ -37,6 +37,11 @@ Consequences of `MONI_TLS=off`:
   are missing (see [API](api.md)); create tokens with the CLI.
 - Without mTLS the connection is less protected than by default; the interface shows the kind of pairing per server.
 
+**Compression and caching:** the manager's nginx already compresses `/assets/` and the measurement routes `history`,
+`availability` and `forecast`, and it caches the hashed files under `/assets/` for a year while `index.html` is always
+revalidated. Do not switch on compression for the rest of `/api` in the proxy: those responses carry sessions, CSRF
+tokens or secrets next to echoed input and stay uncompressed on purpose (BREACH, see [API](api.md#history)).
+
 ## Fixed certificate paths in the manager (TLS on)
 
 With `MONI_TLS=on` nginx in the manager image terminates TLS itself. It uses `/data/tls/https.crt` and
@@ -102,6 +107,10 @@ The proxy address the agent sees depends on how `cloudflared` runs (on the host,
 and adjust `MONI_TRUSTED_PROXIES`. Also protect the host name with Cloudflare Access (service token). The manager
 sends its credentials as additional headers, see [token mode](pairing.md#token-mode-agent-without-mtls). That way two
 hurdles are active: Access plus the Moni token.
+
+The manager polls with the User-Agent `moni/<version>`, which Cloudflare's Browser Integrity Check lets through (a
+generic `Python-urllib` was blocked with error 1010). If a rule of yours still blocks it, set your own `User-Agent` as
+an additional header; it takes precedence.
 
 ## OIDC needs a real domain
 

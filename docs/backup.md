@@ -40,11 +40,14 @@ all agents must be paired again). Copying the whole volume is simpler:
 
 ### Whole volume with the manager stopped
 
+`<VERSION>` in the commands on this page is the manager version you run (the image default in `compose.manager.yaml`
+or `MONI_MANAGER_IMAGE` in `.env`).
+
 ```
 ./scripts/stop.sh manager
 docker volume ls | grep moni-manager-data       # volume name: moni-manager_moni-manager-data
 docker run --rm --user root -v moni-manager_moni-manager-data:/data:ro -v "$PWD":/backup \
-  --entrypoint sh ghcr.io/anonym-rgath/moni-manager:2.0.2 \
+  --entrypoint sh ghcr.io/anonym-rgath/moni-manager:<VERSION> \
   -c 'umask 077 && tar czf /backup/moni-data-$(date +%F).tgz -C /data .'
 ./scripts/start.sh manager
 ```
@@ -64,7 +67,7 @@ keep it like a secret.
 
    ```
    docker run --rm --user root -v moni-manager_moni-manager-data:/data:ro -v "$PWD":/backup \
-     --entrypoint sh ghcr.io/anonym-rgath/moni-manager:2.0.2 \
+     --entrypoint sh ghcr.io/anonym-rgath/moni-manager:<VERSION> \
      -c 'umask 077 && tar czf /backup/moni-before-restore-$(date +%F-%H%M).tgz -C /data .'
    ```
 
@@ -73,7 +76,7 @@ keep it like a secret.
 
    ```
    docker run --rm --user root -v moni-manager_moni-manager-data:/data -v "$PWD":/backup \
-     --entrypoint sh ghcr.io/anonym-rgath/moni-manager:2.0.2 \
+     --entrypoint sh ghcr.io/anonym-rgath/moni-manager:<VERSION> \
      -c "rm -rf /data/* /data/.[!.]* && tar xzf /backup/moni-data-<DATE>.tgz -C /data && chown -R app:app /data"
    ```
 

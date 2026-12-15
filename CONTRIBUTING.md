@@ -37,6 +37,23 @@ Every change in behavior gets a test, every bug fix one that fails without the f
 `-W error::DeprecationWarning`: warnings are errors. CI runs the tests too; failures show up there at the latest in
 the pull request.
 
+## Documentation goes with the change
+
+A pull request that changes behavior, the API, configuration, operation or the interface updates the documentation
+**in the same pull request**, not later:
+
+- `CHANGELOG.md`: an entry under `## [Unreleased]` at the top (Added, Changed, Fixed, Security, Dependencies). The
+  release PR renames the section to the version. Dependabot PRs are the exception; the release PR lists them.
+- `docs/api.md` for new or changed routes, parameters, response fields, error codes and metrics, and the regenerated
+  files in `docs/api/`.
+- `docs/installation.md` for new `MONI_*` variables, `docs/operations.md` for scripts, logs, audit events and CLI,
+  `docs/alerts.md` for rules and channels, `docs/proxy.md` for proxy, TLS and caching behavior, `docs/upgrade.md`
+  for anything an operator must do or know when updating, `README.md` when the overview or quick start changes.
+- Image references in the documentation use `<VERSION>`, never a fixed version.
+
+If nothing needs to change, say so in the pull request ("Docs: not affected, because …"). `scripts/ci/check_docs.py`
+checks links, variables and image versions; the content is up to the author and the review.
+
 ## Style
 
 - The language of the user interface, error messages, comments and documentation is **English**. Use the terms from

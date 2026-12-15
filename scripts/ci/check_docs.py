@@ -5,7 +5,9 @@ Exit 0 if
   (a) every relative link in README.md, SECURITY.md, CONTRIBUTING.md and docs/*.md points to an existing
       file and an anchor (#heading) to a heading of the target page, and
   (b) every variable MONI_* that occurs in compose.*.yaml or backend/moni/config.py is listed in
-      docs/installation.md.
+      docs/installation.md, and
+  (c) README.md and docs/*.md name no fixed Moni image version (ghcr.io/anonym-rgath/moni-…:1.2.3); they use
+      <VERSION>, so the pages do not go stale with every release.
 Otherwise exit 1 with the list of errors. Code blocks and inline code are not checked for links.
 """
 from __future__ import annotations
@@ -83,8 +85,17 @@ def check_vars(root: Path) -> list[str]:
     return [f"docs/installation.md: Variable {v} fehlt" for v in sorted(found) if v not in set(_VAR.findall(doc))]
 
 
+_IMAGE = re.compile(r"ghcr\.io/anonym-rgath/moni-(?:agent|manager):v?\d")
+
+
+def check_image_versions(root: Path) -> list[str]:
+    return [f"{f.relative_to(root)}:{n}: fixed image version, use <VERSION>"
+            for f in doc_files(root) for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+            if _IMAGE.search(line)]
+
+
 def main(root: Path = ROOT) -> int:
-    errors = check_links(root) + check_vars(root)
+    errors = check_links(root) + check_vars(root) + check_image_versions(root)
     for e in errors:
         print(e)
     if not errors:
