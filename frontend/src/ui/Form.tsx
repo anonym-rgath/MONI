@@ -30,7 +30,7 @@ export function Form({ onSubmit, submit, children }: { onSubmit: () => Promise<v
     <form onSubmit={(e) => void send(e)} className="flex flex-col gap-4.5">
       {error && <Notice kind="error">{error}</Notice>}
       {children}
-      <Button kind="primary" type="submit" disabled={running}>{running ? t('form.sending') : submit}</Button>
+      <Button kind="primary" type="submit" disabled={running} className="sm:self-start">{running ? t('form.sending') : submit}</Button>
     </form>
   )
 }

@@ -1,6 +1,6 @@
 import { useId, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
-const RAND = 'rounded-lg border border-control bg-bg px-3 text-text'
+const RAND = 'field'
 
 export function Selection({ label, notice, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; notice?: string; children: ReactNode }) {
   const id = useId()
@@ -29,7 +29,7 @@ export function Section({ label, notice, error, ...rest }: TextareaHTMLAttribute
 export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-[var(--accent)]" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-[var(--primary)]" />
       {label}
     </label>
   )

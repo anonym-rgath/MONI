@@ -7,6 +7,8 @@ import { Notice } from '../../ui/Notice'
 import { Button } from '../../ui/Button'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
+import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
+import { StatusBadge } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { useTitle } from '../../ui/useTitle'
 import { local, useNow } from '../../ui/Time'
@@ -15,12 +17,23 @@ import { Selection } from './fields'
 export const EVENT: Record<string, StringKey> = {
   firing: 'alerts.eventFiring', resolved: 'alerts.eventResolved', changed: 'alerts.eventChanged', reminder: 'alerts.eventReminder',
 }
-const HEADER: StringKey[] = ['alerts.colTime', 'alerts.colEvent', 'alerts.colSeverity', 'alerts.colRule', 'alerts.colServer', 'alerts.colValue', 'alerts.colReason']
+// Design system "DataTable": the event names the row; five columns by default, value and reason on request.
+const COLUMNS: Column[] = [
+  { id: 'time', label: t('alerts.colTime') },
+  { id: 'event', label: t('alerts.colEvent'), required: true },
+  { id: 'severity', label: t('alerts.colSeverity') },
+  { id: 'rule', label: t('alerts.colRule') },
+  { id: 'server', label: t('alerts.colServer') },
+  { id: 'value', label: t('alerts.colValue') },
+  { id: 'reason', label: t('alerts.colReason') },
+]
+const DEFAULTS = ['time', 'event', 'severity', 'rule', 'server']
 
 export function History() {
   useTitle(t('pages.alertHistory'))
   const now = useNow()
   const [filter, setFilter] = useState<number | null>(null)
+  const columns = useColumns('alertHistory', COLUMNS, DEFAULTS)
   const history = useAlertHistory(filter)
   const server = useServer().data ?? []
   const rules = useRules().data ?? []
@@ -38,21 +51,21 @@ export function History() {
       {history.isPending && <Loading text={t('alerts.historyLoading')} />}
       {history.data && entries.length === 0 && <EmptyState text={t('alerts.historyEmpty')} />}
       {entries.length > 0 && (
-        <Table id="verlauf-h" title={t('alerts.history')} header={HEADER.map((k) => t(k))}>
+        <Table id="verlauf-h" title={t('alerts.history')} header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)} action={<ColumnPicker all={COLUMNS} columns={columns} />}>
           {entries.map((e) => {
             const metric = rules.find((r) => r.id === e.rule_id)?.metric ?? ''
             const reason = [labelText(e.labels), e.reason].filter(Boolean).join(' · ')
             return (
               <tr key={e.id} className="border-t border-border">
-                <Cell num>{e.ts ? local(Date.parse(e.ts), now) : t('alerts.noSeverity')}</Cell>
+                {columns.has('time') && <Cell num>{e.ts ? local(Date.parse(e.ts), now) : t('alerts.noSeverity')}</Cell>}
                 <RowHeader>{EVENT[e.event] ? t(EVENT[e.event]!) : e.event}</RowHeader>
-                <td className={`px-4 py-2.5 font-medium ${e.severity === 'critical' ? 'text-crit-text' : e.severity === 'warning' ? 'text-warn-text' : 'text-muted'}`}>
-                  {e.severity ? t(e.severity === 'critical' ? 'alerts.critical' : 'alerts.warning') : t('alerts.noSeverity')}
-                </td>
-                <Cell>{e.rule_name}</Cell>
-                <Cell>{e.server_name}</Cell>
-                <Cell num>{e.value == null ? t('alerts.noSeverity') : formatValue(metric, e.value)}</Cell>
-                <Cell>{reason}</Cell>
+                {columns.has('severity') && (
+                  <Cell>{e.severity ? <StatusBadge tone={e.severity === 'critical' ? 'crit' : 'warn'}>{t(e.severity === 'critical' ? 'alerts.critical' : 'alerts.warning')}</StatusBadge> : <span className="text-muted">{t('alerts.noSeverity')}</span>}</Cell>
+                )}
+                {columns.has('rule') && <Cell>{e.rule_name}</Cell>}
+                {columns.has('server') && <Cell>{e.server_name}</Cell>}
+                {columns.has('value') && <Cell num>{e.value == null ? t('alerts.noSeverity') : formatValue(metric, e.value)}</Cell>}
+                {columns.has('reason') && <Cell>{reason}</Cell>}
               </tr>
             )
           })}

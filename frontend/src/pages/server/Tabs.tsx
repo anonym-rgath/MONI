@@ -7,6 +7,7 @@ import { Notice } from '../../ui/Notice'
 import { Loading } from '../../ui/Loading'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
+import { StatusBadge } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { duration, local, secondsSince, useNow } from '../../ui/Time'
 import { openAlerts } from '../overview/urgency'
@@ -52,7 +53,7 @@ export function NetworkTab() {
   )
 }
 
-const COLOR = { critical: 'text-crit-text', warning: 'text-warn-text' } as const
+const TONE = { critical: 'crit', warning: 'warn' } as const
 
 export function AlertsTab() {
   const { id } = useServerContext()
@@ -73,7 +74,7 @@ export function AlertsTab() {
           header={[t('alerts.colSeverity'), t('alerts.colRule'), t('alerts.colValue'), t('alerts.colDetails')]}>
           {isOpen.map((a) => (
             <tr key={`${a.rule.id}-${JSON.stringify(a.labels)}`} className="border-b border-border last:border-0">
-              <td className={`px-4 py-2.5 font-medium ${COLOR[a.severity]}`}>{severity(a.severity)}</td>
+              <Cell><StatusBadge tone={TONE[a.severity]}>{severity(a.severity)}</StatusBadge></Cell>
               <RowHeader>{a.rule.name}</RowHeader>
               <Cell num>{formatValue(metricInfo(a.rule.id), a.value)}</Cell>
               <Cell>{[labelText(a.labels), a.since ? t('overview.since', { duration: duration(secondsSince(Date.parse(a.since), now)) }) : ''].filter(Boolean).join(' · ')}</Cell>
@@ -88,7 +89,7 @@ export function AlertsTab() {
             <tr key={e.id} className="border-b border-border last:border-0">
               <Cell num>{e.ts ? local(Date.parse(e.ts), now) : t('alerts.noSeverity')}</Cell>
               <RowHeader>{EVENT[e.event] ? t(EVENT[e.event]!) : e.event}</RowHeader>
-              <td className={`px-4 py-2.5 font-medium ${e.severity ? COLOR[e.severity] : 'text-muted'}`}>{severity(e.severity)}</td>
+              <Cell>{e.severity ? <StatusBadge tone={TONE[e.severity]}>{severity(e.severity)}</StatusBadge> : <span className="text-muted">{severity(null)}</span>}</Cell>
               <Cell>{e.rule_name}</Cell>
               <Cell num>{e.value == null ? t('alerts.noSeverity') : formatValue(metricInfo(e.rule_id), e.value)}</Cell>
               <Cell>{[labelText(e.labels), e.reason].filter(Boolean).join(' · ')}</Cell>

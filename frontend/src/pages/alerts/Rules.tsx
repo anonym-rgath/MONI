@@ -9,19 +9,33 @@ import { Dialog } from '../../ui/Dialog'
 import { Notice } from '../../ui/Notice'
 import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
+import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
+import { StatusBadge } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { useTitle } from '../../ui/useTitle'
 import { duration } from '../../ui/Time'
 import { RuleForm } from './RuleForm'
 import { condition, thresholdText } from './ruleText'
 
-const HEADER = ['alerts.rules', 'alerts.colFiresWhen', 'alerts.colWarning', 'alerts.colCritical', 'alerts.colDuration', 'alerts.colAppliesTo', 'alerts.colActive'] as const
+// Design system "DataTable": name always, four more by default; minimum duration and scope on request.
+const COLUMNS: Column[] = [
+  { id: 'name', label: t('alerts.rules'), required: true },
+  { id: 'condition', label: t('alerts.colFiresWhen') },
+  { id: 'warning', label: t('alerts.colWarning') },
+  { id: 'critical', label: t('alerts.colCritical') },
+  { id: 'duration', label: t('alerts.colDuration') },
+  { id: 'appliesTo', label: t('alerts.colAppliesTo') },
+  { id: 'active', label: t('alerts.colActive') },
+]
+const DEFAULTS = ['name', 'condition', 'warning', 'critical', 'active']
 
 export function Rules() {
   useTitle(t('pages.alertRules'))
   const admin = useSession().user?.role === 'admin'
   const qc = useQueryClient()
   const rules = useRules()
+  const columns = useColumns('rules', COLUMNS, DEFAULTS)
+  const span = columns.shown.length + (admin ? 1 : 0)
   const server = useServer().data ?? []
   const [editing, setEditing] = useState<Rule | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Rule | null>(null)
@@ -36,22 +50,27 @@ export function Rules() {
     <div className="flex flex-col gap-3">
       <Message text={message} />
       {rules.isError && <Notice kind="error">{errorText(rules.error)}</Notice>}
-      <Table id="rules-h" title={t('alerts.rules')} header={[...HEADER.map((k) => t(k)), ...(admin ? [t('alerts.colActions')] : [])]}
-        action={admin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createRule')}</Button>}>
+      <Table id="rules-h" title={t('alerts.rules')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('alerts.colActions')] : [])]}
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <ColumnPicker all={COLUMNS} columns={columns} />
+            {admin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createRule')}</Button>}
+          </div>
+        )}>
         {(rules.isPending || rules.data?.length === 0) && (
-          <tr className="border-t border-border"><Cell colSpan={HEADER.length + (admin ? 1 : 0)}>{t(rules.isPending ? 'alerts.loading' : 'alerts.rulesEmpty')}</Cell></tr>
+          <tr className="border-t border-border"><Cell colSpan={span}>{t(rules.isPending ? 'alerts.loading' : 'alerts.rulesEmpty')}</Cell></tr>
         )}
         {rules.data?.map((r) => (
           <tr key={r.id} className="border-t border-border">
             <RowHeader>{r.name}</RowHeader>
-            <td className="px-4 py-2.5 text-muted">{condition(r)} <code className="num text-meta">{r.metric}</code></td>
-            <Cell num>{thresholdText(r, r.warning)}</Cell>
-            <Cell num>{thresholdText(r, r.critical)}</Cell>
-            <Cell>{r.for_seconds === 0 ? t('alerts.immediately') : duration(r.for_seconds)}</Cell>
-            <Cell>{r.server_id == null ? t('alerts.allServersLower') : (server.find((s) => s.id === r.server_id)?.name ?? t('alerts.serverNumber', { id: r.server_id }))}</Cell>
-            <Cell>{t(r.enabled ? 'alerts.activeYes' : 'alerts.activeNo')}</Cell>
+            {columns.has('condition') && <td className="min-w-60 px-3 py-3.5 text-muted">{condition(r)} <code className="code text-meta">{r.metric}</code></td>}
+            {columns.has('warning') && <Cell num>{thresholdText(r, r.warning)}</Cell>}
+            {columns.has('critical') && <Cell num>{thresholdText(r, r.critical)}</Cell>}
+            {columns.has('duration') && <Cell>{r.for_seconds === 0 ? t('alerts.immediately') : duration(r.for_seconds)}</Cell>}
+            {columns.has('appliesTo') && <Cell>{r.server_id == null ? t('alerts.allServersLower') : (server.find((s) => s.id === r.server_id)?.name ?? t('alerts.serverNumber', { id: r.server_id }))}</Cell>}
+            {columns.has('active') && <Cell><StatusBadge tone={r.enabled ? 'ok' : 'neutral'}>{t(r.enabled ? 'alerts.activeYes' : 'alerts.activeNo')}</StatusBadge></Cell>}
             {admin && (
-              <td className="px-4 py-1.5">
+              <td className="px-3 py-2">
                 <div className="flex gap-2">
                   <Button onClick={() => { setMessage(''); setEditing(r) }}>{t('alerts.edit')}<span className="sr-only"> {r.name}</span></Button>
                   <Button onClick={() => { setMessage(''); setDeleting(r) }}>{t('alerts.delete')}<span className="sr-only"> {r.name}</span></Button>

@@ -8,7 +8,7 @@ export function PlainTextWarning({ url, text, confirmed, onChange }: { url: stri
     <>
       <Notice kind="error">{t(text)}</Notice>
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <input type="checkbox" required checked={confirmed} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-[var(--accent)]" />
+        <input type="checkbox" required checked={confirmed} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-[var(--primary)]" />
         {t('form.plainTextConfirm')}
       </label>
     </>

@@ -20,7 +20,7 @@ export function Field({ label, notice, error, id, className = '', ...rest }: Fie
         id={fieldId}
         aria-describedby={description}
         aria-invalid={error ? true : undefined}
-        className={`min-h-11 rounded-lg border border-control bg-bg px-3 text-text ${className}`}
+        className={`min-h-11 field ${className}`}
       />
       {notice && <span id={`${fieldId}-hint`} className="text-sm text-muted">{notice}</span>}
       {error && <span id={`${fieldId}-error`} className="text-sm text-crit-text">{error}</span>}

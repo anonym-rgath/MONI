@@ -57,7 +57,7 @@ function Content({ serverId, onClose, onSuccess }: { serverId: number; onClose: 
           <legend className="mb-1 text-sm font-medium">{t('server.muteDuration')}</legend>
           {OPTIONS.map((o) => (
             <label key={o.id} className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input type="radio" name="duration" value={o.id} checked={choice === o.id} onChange={() => { setChoice(o.id); setError(undefined) }} className="size-5 accent-[var(--accent)]" />
+              <input type="radio" name="duration" value={o.id} checked={choice === o.id} onChange={() => { setChoice(o.id); setError(undefined) }} className="size-5 accent-[var(--primary)]" />
               {t(o.text)}
             </label>
           ))}

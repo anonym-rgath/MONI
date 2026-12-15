@@ -115,7 +115,16 @@ describe('History', () => {
 })
 
 describe('Rules', () => {
+  test('rules show five columns by default; duration and scope on request', async () => {
+    data()
+    await show('/alerts/rules')
+    const table = await screen.findByRole('table')
+    await screen.findByRole('row', { name: /File system full/ })
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Rules', 'Fires when …', 'Warning from', 'Critical from', 'Active', 'Actions'])
+  })
+
   test('table in plain text', async () => {
+    localStorage.setItem('moni.columns.rules', JSON.stringify(['condition', 'warning', 'critical', 'duration', 'appliesTo', 'active']))
     data()
     await show('/alerts/rules')
     const row = (await screen.findByRole('row', { name: /File system full/ }))
