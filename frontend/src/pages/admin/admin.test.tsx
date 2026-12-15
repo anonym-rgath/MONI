@@ -598,6 +598,26 @@ describe('Audit', () => {
     expect(screen.getByRole('rowheader', { name: 'Today' })).toBeInTheDocument()
   })
 
+  test('before/after values, hidden secrets, new events and the export link', async () => {
+    data({ audit: () => ({ entries: [
+      entry(3, { action: 'rule.updated', target: 'CPU', details: { changes: { warning: { from: 70, to: 80 }, enabled: { from: true, to: false } } } }),
+      entry(2, { action: 'channel.updated', target: 'Hook', details: { changes: { url: { hidden: true } } } }),
+      entry(1, { actor: 'system', action: 'system.started', target: null, ip: null, details: { version: '3.0.0', previous: '3.0.0-rc.6' } }),
+    ], next_before: null }) })
+    const user = userEvent.setup()
+    await show('/admin/audit', 'Audit log')
+    const rule = await screen.findByRole('row', { name: /Alert rule changed/ })
+    expect(rule).toHaveTextContent('Warning 70 → 80')
+    expect(rule).toHaveTextContent('Enabled yes → no')
+    expect(screen.getByRole('row', { name: /Alert channel changed/ })).toHaveTextContent('URL changed (value hidden)')
+    const start = screen.getByRole('row', { name: /Manager started/ })
+    expect(start).toHaveTextContent('Moni (automatic)')
+    expect(start).toHaveTextContent('Previous 3.0.0-rc.6')
+    expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/v1/audit/export')
+    await user.click(within(screen.getByRole('group', { name: 'Filter by area' })).getByRole('button', { name: 'System' }))
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/v1/audit/export?category=system'))
+  })
+
   test('area filter and search go to the server', async () => {
     data()
     const user = userEvent.setup()

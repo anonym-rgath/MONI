@@ -399,7 +399,7 @@ class Poller:
             try:
                 client = self._client_factory(url, "", {}, self._settings.poll_timeout_seconds,
                                               ssl_context=self._pki.client_context())
-                done.append((sid, renew(client, url, self._pki, at)))
+                done.append((sid, name, renew(client, url, self._pki, at), None))
                 log.info("Certificate for %s renewed", name)
                 continue
             except (AgentError, PairingError) as e:
@@ -409,17 +409,20 @@ class Poller:
             except Exception as e:  # an unexpected response shape must not drag other servers down
                 msg = f"unexpected error ({type(e).__name__})"
             log.warning("Certificate for %s could not be renewed: %s", name, msg)
-            done.append((sid, None))
+            done.append((sid, name, None, msg))
         if not done:
             return
         conn = self._conn
         conn.execute("BEGIN IMMEDIATE")
         try:
-            for sid, not_after in done:
+            for sid, name, not_after, msg in done:
                 if not_after is None:  # the old certificate stays in force
                     conn.execute("UPDATE servers SET cert_renew_tried=? WHERE id=?", (now, sid))
+                    audit.record(conn, "system", "agent_cert.renewal_failed", target=name, details={"reason": msg}, now=now)
                 else:
                     conn.execute("UPDATE servers SET cert_not_after=?, cert_renew_tried=NULL WHERE id=?", (not_after, sid))
+                    audit.record(conn, "system", "agent_cert.renewed", target=name,
+                                 details={"until": iso(datetime.fromtimestamp(not_after, timezone.utc))}, now=now)
             conn.commit()
         except BaseException:
             conn.rollback()

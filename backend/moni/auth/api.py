@@ -217,7 +217,8 @@ def login_mfa(request: Request, response: Response, body: CodeBody, auth=Depends
         _check_factor(request, conn, user, session, now, "mfa.failure", ok)
         _, plain = SessionStore(conn, request.app.state.settings).rotate(session, "full", now, ip)
         users.register_success(user.id, now)
-        audit.record(conn, _actor(user), "login.success", target=user.email, ip=ip, details={"method": method}, now=now)
+        audit.record(conn, _actor(user), "login.success", target=user.email, ip=ip,
+                     details={"method": method, "device": audit.device(request.headers.get("user-agent"))}, now=now)
         if method == "recovery":
             audit.record(conn, _actor(user), "recovery_code.used", target=user.email, ip=ip, now=now)
     _set_cookie(response, plain)
@@ -260,7 +261,8 @@ def totp_confirm(request: Request, response: Response, body: CodeBody, auth=Depe
             new, plain = sessions.rotate(session, "full", now, ip)
             sessions.delete_for_user(user.id, keep=new.id_hash, pre_auth_only=True)  # other mfa/enroll sessions (P3-R3)
             users.register_success(user.id, now)
-            audit.record(conn, _actor(user), "login.success", target=user.email, ip=ip, details={"method": "enroll"}, now=now)
+            audit.record(conn, _actor(user), "login.success", target=user.email, ip=ip,
+                         details={"method": "enroll", "device": audit.device(request.headers.get("user-agent"))}, now=now)
             _set_cookie(response, plain)
     return {"recovery_codes": codes}
 

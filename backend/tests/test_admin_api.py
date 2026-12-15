@@ -80,7 +80,7 @@ def test_user_crud_and_audit(admin_client, csrf):
     assert admin_client.patch(f"/api/v1/users/{uid}", json={"role": "admin"}, headers=csrf).json()["role"] == "admin"
     entries = admin_client.get("/api/v1/audit").json()["entries"]
     assert [e["action"] for e in entries[:2]] == ["user.updated", "user.created"]
-    assert entries[0]["details"] == {"role": "admin"} and entries[1]["details"] == {"role": "viewer", "kind": "local"}
+    assert entries[0]["details"] == {"changes": {"role": {"from": "viewer", "to": "admin"}}} and entries[1]["details"] == {"role": "viewer", "kind": "local"}
     assert entries[1]["target"] == "b@b.de" and entries[1]["actor"].startswith("user:")
     assert "x" * 12 not in str(entries)
     assert len(admin_client.get("/api/v1/users").json()) == 2
@@ -135,7 +135,7 @@ def test_disable_ends_sessions(mgr_app, admin_client, csrf, make_user, login_coo
     assert _sessions(mgr_app, other.id) == 2
     assert admin_client.patch(f"/api/v1/users/{other.id}", json={"disabled": True}, headers=csrf).json()["disabled"] is True
     assert _sessions(mgr_app, other.id) == 0
-    assert _audit(mgr_app)[0]["details"] == {"disabled": True}
+    assert _audit(mgr_app)[0]["details"] == {"changes": {"disabled": {"from": False, "to": True}}}
 
 
 def test_password_reset_2fa_unlock(mgr_app, admin_client, csrf, make_user, login_cookie):
@@ -276,7 +276,7 @@ def test_server_changes_are_audited(mgr_app, admin_client, csrf):
     es = _audit(mgr_app)[:3]
     assert [e["action"] for e in es] == ["server.removed", "server.updated", "server.added"]
     assert es[2]["target"] == "pi2" and es[2]["details"] == {"url": "https://pi2.example", "security": "token", "header_names": ["CF-Access-Client-Id"]}
-    assert es[1]["details"] == {"enabled": False} and es[2]["actor"].startswith("user:")
+    assert es[1]["details"] == {"changes": {"enabled": {"from": True, "to": False}}} and es[2]["actor"].startswith("user:")
     assert "s3cr3t-token" not in str(es) and "id1" not in str(es)
     # bearer actor
     tok, plain = mgr_app.state.tokens.create("adm", "admin")
@@ -300,3 +300,45 @@ def test_password_reset_hashes_before_write_lock(mgr_app, admin_client, csrf, ma
     monkeypatch.setattr(passwords, "hash_password", lambda p: (order.append("hash"), real_hash(p))[1])
     assert admin_client.post(f"/api/v1/users/{u.id}/password", json={"password": "Ein-ganz-neues-Passwort"}, headers=csrf).status_code == 204
     assert order.index("hash") < order.index("begin")
+
+
+def test_manager_start_is_audited_with_version(mgr_app):
+    from moni import __version__
+    with TestClient(mgr_app):
+        pass
+    e = _audit(mgr_app, category="system")[0]
+    assert (e["actor"], e["action"], e["details"]) == ("system", "system.started", {"version": __version__})
+
+
+def test_denied_access_is_audited_once_per_minute(mgr_app, viewer_client, admin_client):
+    c = TestClient(mgr_app, base_url="https://testserver")
+    for _ in range(3):  # probing with a wrong token: one entry, never the token
+        assert c.get("/api/v1/servers", headers={"Authorization": "Bearer moni_wrongwrongwrong123"}).status_code == 401
+    assert viewer_client.get("/api/v1/users").status_code == 403
+    es = _audit(mgr_app, category="signin")
+    rejected = [e for e in es if e["action"] == "access.token_rejected"]
+    assert len(rejected) == 1 and rejected[0]["actor"] == "anonymous"
+    assert rejected[0]["details"] == {"method": "GET", "path": "/api/v1/servers"} and "wrongwrong" not in str(es)
+    denied = [e for e in es if e["action"] == "access.denied"]
+    assert len(denied) == 1 and denied[0]["actor"].startswith("user:") and denied[0]["details"]["path"] == "/api/v1/users"
+    # without any credentials (e.g. the session check before sign-in) nothing is written
+    n = len(_audit(mgr_app))
+    assert c.get("/api/v1/auth/session").status_code == 401 and len(_audit(mgr_app)) == n
+
+
+def test_audit_export_csv_filtered_audited_and_formula_safe(mgr_app, admin_client, viewer_client):
+    conn = db.connect(mgr_app.state.settings.db_path)
+    try:
+        audit.record(conn, "cli", "server.added", target="=HYPERLINK(\"x\")", details={"a": 1})
+        audit.record(conn, "cli", "user.created", target="u@x.test")
+    finally:
+        conn.close()
+    assert viewer_client.get("/api/v1/audit/export").status_code == 403
+    r = admin_client.get("/api/v1/audit/export", params={"category": "servers"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert r.headers["content-disposition"].startswith('attachment; filename="moni-audit-')
+    lines = r.content.decode("utf-8-sig").splitlines()
+    assert lines[0] == "time,actor,action,target,ip,details" and len(lines) == 2
+    assert "'=HYPERLINK" in lines[1] and "u@x.test" not in r.text
+    e = _audit(mgr_app)[0]
+    assert (e["action"], e["details"]) == ("audit.exported", {"rows": 1, "category": "servers"})

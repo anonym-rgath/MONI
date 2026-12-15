@@ -221,10 +221,12 @@ def get_server(request: Request, server_id: ServerId):
 @router.patch("/servers/{server_id}")
 def patch_server(request: Request, server_id: ServerId, body: Patch, p: Principal = admin):
     with _store(request) as (conn, store):
-        if not store.set_enabled(server_id, body.enabled):
+        before = store.get(server_id)
+        if not store.set_enabled(server_id, body.enabled) or before is None:
             raise ApiProblem(404, "server_not_found", "Server not found")
         s = _get(store, server_id)
-        audit.record(conn, p.actor, "server.updated", target=s.name, ip=client_ip(request), details={"enabled": body.enabled})
+        audit.record(conn, p.actor, "server.updated", target=s.name, ip=client_ip(request),
+                     details=audit.changes({"enabled": before.enabled}, {"enabled": s.enabled}, ["enabled"]))
         return _out(conn, s)
 
 

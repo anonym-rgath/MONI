@@ -12,7 +12,7 @@ from moni import __version__, errors, netguard
 from moni.agent import pairing_api
 from moni.agent.api import metrics_router, router
 from moni.agent.tls import TlsState
-from moni.auth import admin_api, api as auth_api, oidc
+from moni.auth import admin_api, api as auth_api, audit, oidc
 from moni.auth.throttle import LoginThrottle
 from moni.auth.tokens import TokenStore
 from moni.auth.users import UserStore
@@ -85,6 +85,12 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if manager:
+            c = db.connect(settings.db_path)
+            try:
+                audit.started(c, __version__)
+            finally:
+                c.close()
         if own_col:
             collector.start()
         try:

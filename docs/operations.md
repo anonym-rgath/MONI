@@ -64,4 +64,13 @@ growing `moni_manager_db_size_bytes` (then check the retention, `MONI_RETENTION_
 ## Audit log
 
 Admins see security-relevant events (sign-ins, 2FA changes, users, roles, tokens, servers, rules, channels) under
-**Administration, Audit log** and with `GET /api/v1/audit`. CLI actions appear with the actor `cli`.
+**Administration, Audit log** and with `GET /api/v1/audit` (filters `category` and `q`). CLI actions appear with the
+actor `cli`, automatic ones (manager start with version, agent certificate renewal) with the actor `system`.
+
+- Rejected API tokens and missing rights (401/403) are recorded as `access.token_rejected` and `access.denied`, at most
+  once per minute for the same caller, action and IP. Requests without any credentials are not recorded.
+- Sign-ins carry a coarse device (`Firefox · macOS`); the raw User-Agent is not stored.
+- Changes carry before/after values (`{"changes": {field: {"from": …, "to": …}}}`). URLs, secrets, user names and
+  recipients of alert channels appear only as `{"hidden": true}`.
+- **Export CSV** (`GET /api/v1/audit/export`, same filters) downloads the entries; the export is itself recorded as
+  `audit.exported`. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so spreadsheets do not run them.

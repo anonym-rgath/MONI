@@ -104,6 +104,17 @@ def _channel_out(c: ch.Channel) -> dict:
     return {**dataclasses.asdict(c), "created_at": _ts(c.created_at)}
 
 
+# Channel fields whose values may appear in the audit; URLs, secrets, user names and recipients only as "changed".
+_CHANNEL_SHOWN = ("name", "kind", "min_severity", "enabled", "host", "port", "security")
+
+
+def _channel_shown(c: ch.Channel | None) -> dict:
+    if c is None:
+        return {}
+    return {"name": c.name, "kind": c.kind, "min_severity": c.min_severity, "enabled": c.enabled,
+            **{k: c.config.get(k) for k in ("host", "port", "security")}}
+
+
 def _fail(e: Exception):
     if isinstance(e, Conflict):
         raise ApiProblem(409, "conflict", str(e)) from None
@@ -192,7 +203,7 @@ def update_rule(request: Request, rule_id: Id, body: RulePatch, p: Principal = a
                 _fail(e)
             new = _rule_out(r)
             audit.record(conn, p.actor, "rule.updated", target=r.name, ip=client_ip(request),
-                         details=sorted(k for k in patch if new[k] != cur[k]))
+                         details=audit.changes(cur, new, sorted(k for k in patch if new[k] != cur[k])))
         return new
 
 
@@ -239,13 +250,16 @@ def update_channel(request: Request, channel_id: Id, body: ChannelPatch, p: Prin
     if not patch:
         raise ApiProblem(422, "no_fields", "Specify at least one field")
     with db.request_conn(request) as conn:
+        before = _channels(request, conn).get(channel_id)
         try:
             c = _channels(request, conn).update(channel_id, patch)
         except (ValueError, Conflict) as e:
             _fail(e)
         if c is None:
             raise ApiProblem(404, "channel_not_found", "Channel not found")
-        audit.record(conn, p.actor, "channel.updated", target=c.name, ip=client_ip(request), details=sorted(patch))
+        audit.record(conn, p.actor, "channel.updated", target=c.name, ip=client_ip(request),
+                     details=audit.changes(_channel_shown(before), _channel_shown(c), sorted(patch),
+                                           hidden=[k for k in patch if k not in _CHANNEL_SHOWN]))
         return _channel_out(c)
 
 
@@ -347,9 +361,11 @@ def get_settings(request: Request):
 @router.put("/alert-settings")
 def put_settings(request: Request, body: SettingsBody, p: Principal = admin):
     with db.request_conn(request) as conn:
+        before = alerting.settings(conn)
         try:
             out = alerting.save_settings(conn, body.remind_minutes)
         except ValueError as e:
             _fail(e)
-        audit.record(conn, p.actor, "alerting.settings_changed", target="alerting", ip=client_ip(request), details=out)
+        audit.record(conn, p.actor, "alerting.settings_changed", target="alerting", ip=client_ip(request),
+                     details=audit.changes(before, out, sorted(out)))
         return out

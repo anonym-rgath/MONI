@@ -13,6 +13,7 @@ from .. import pki
 from ..errors import ApiProblem
 from ..manager import db
 from ..timeutil import utcnow
+from . import audit
 from .sessions import COOKIE, Session, SessionStore
 from .tokens import SCOPES
 from .users import User, UserStore
@@ -60,6 +61,29 @@ def manager_cert(request: Request) -> bool:
 
 
 _MANAGER = Principal("read", "manager", None)
+_DENIED_EVERY = 60  # seconds: at most one audit entry per caller, action and IP, so probing cannot flood the log
+
+
+def _denied(request: Request, actor: str, action: str) -> None:
+    """Audit for a rejected token or a missing right (manager only, the agent has no DB). Never the token itself."""
+    if request.app.state.settings.role != "manager":
+        return
+    ip = client_ip(request)
+    now = int(time.time())
+    seen: dict | None = getattr(request.app.state, "audit_denied", None)
+    if seen is None:
+        seen = request.app.state.audit_denied = {}
+    key = (actor, action, ip)
+    if now - seen.get(key, -_DENIED_EVERY) < _DENIED_EVERY:
+        return
+    if len(seen) > 10_000:  # bounded memory under a spray of addresses
+        seen.clear()
+    seen[key] = now
+    try:
+        with db.request_conn(request) as conn:
+            audit.record(conn, actor, action, ip=ip, details={"method": request.method, "path": request.url.path}, now=now)
+    except Exception as e:  # the 401/403 answer must not turn into a 500
+        log.error("Audit of a denied request failed (%s)", type(e).__name__)
 
 
 def _bearer(request: Request):
@@ -72,6 +96,7 @@ def _bearer(request: Request):
         log.error("Token check failed (%s)", type(e).__name__)
         raise ApiProblem(500, "internal_error", "Internal error") from None
     if tok is None:
+        _denied(request, "anonymous", "access.token_rejected")
         raise ApiProblem(401, "token_invalid", "Token missing or invalid", headers=_UNAUTH)
     return tok
 
@@ -108,13 +133,16 @@ def require_scope(scope: str) -> Callable[[Request], Principal]:
                 with db.request_conn(request) as conn:  # N7: a disabled or deleted creator locks the token immediately
                     owner = UserStore(conn, request.app.state.box).get(tok.created_by)
                 if owner is None or owner.disabled:
+                    _denied(request, f"token:{tok.id}", "access.token_rejected")
                     raise ApiProblem(401, "token_invalid", "Token missing or invalid", headers=_UNAUTH)
             if RANK.get(tok.scope, 0) < RANK[scope]:
+                _denied(request, f"token:{tok.id}", "access.denied")
                 raise ApiProblem(403, "scope_missing", "Token lacks the required scope")
             return Principal(tok.scope, f"token:{tok.id}", None)
         s, user = _session(request, ("full",))
         have = "admin" if user.role == "admin" else "read"
         if RANK[have] < RANK[scope]:
+            _denied(request, f"user:{user.email}", "access.denied")
             raise ApiProblem(403, "permission_denied", "Permission denied")
         return Principal(have, f"user:{user.email}", user.id, s)
     return dep

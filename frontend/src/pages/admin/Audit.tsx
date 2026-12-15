@@ -36,6 +36,14 @@ function byDay(entries: AuditEntry[], now: number) {
   return days
 }
 
+function exportUrl(category: Category | null, q: string) {
+  const params = new URLSearchParams()
+  if (category) params.set('category', category)
+  if (q) params.set('q', q)
+  const query = params.toString()
+  return `/api/v1/audit/export${query ? `?${query}` : ''}`
+}
+
 // All fields are server data and appear only as text (D5): JSX escapes, details as label/value text.
 export function Audit() {
   const [now] = useState(() => Date.now()) // reference for "Today"/"Yesterday"; a reload moves it
@@ -72,7 +80,16 @@ export function Audit() {
       {audit.data && entries.length === 0 && <EmptyState text={filtered ? t('audit.noMatch') : t('admin.auditEmpty')} />}
       {entries.length > 0 && (
         <Table id="audit-h" title={t('admin.auditList')} grouped header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)}
-          action={<ColumnPicker all={COLUMNS} columns={columns} />}>
+          action={(
+            <div className="flex flex-wrap items-center gap-2">
+              <ColumnPicker all={COLUMNS} columns={columns} />
+              {/* a plain GET with the session cookie: the browser downloads the file itself */}
+              <a href={exportUrl(cat, q)} download title={t('audit.exportHint')}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-surface px-3 text-meta font-medium hover:bg-surface-2 sm:min-h-9">
+                <Icon name="arrowd" size={16} />{t('audit.export')}
+              </a>
+            </div>
+          )}>
           {byDay(entries, now).map((g) => (
             <tbody key={g.day}>
               <tr>

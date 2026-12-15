@@ -897,6 +897,9 @@ def test_renewal_when_30_days_left(paired_env, clock):
     assert paired_env.agent_state.cert_not_after.timestamp() == paired_env.server().cert_not_after
     assert paired_env.server().cert_not_after - clock.now > 89 * 86400 and paired_env.tried() is None
     assert paired_env.server().status == "ok" and paired_env.csrs == [1]
+    from moni.auth import audit
+    e = audit.entries(paired_env.poller._conn, category="servers")[0]
+    assert (e["actor"], e["action"], e["target"]) == ("system", "agent_cert.renewed", "pi") and e["details"]["until"]
     paired_env.poller.poll_once(clock.now + 15)  # new certificate: no further attempt, polling works
     assert paired_env.csrs == [1] and paired_env.server().failures == 0
 
@@ -924,6 +927,10 @@ def test_renewal_failure_keeps_old_cert_and_retries_hourly(paired_env, clock, mo
     assert "Certificate for pi could not be renewed: Agent responds with HTTP 500" in [
         r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
     assert "secret-content" not in caplog.text
+    from moni.auth import audit
+    e = audit.entries(paired_env.poller._conn)[0]
+    assert (e["action"], e["target"], e["details"]) == ("agent_cert.renewal_failed", "pi", {"reason": "Agent responds with HTTP 500"})
+    assert "secret-content" not in str(e)
     paired_env.poller.poll_once(clock.now + 1800)  # after 30 min: no attempt
     assert paired_env.csrs == [1] and paired_env.tried() == clock.now
     paired_env.poller.poll_once(clock.now + 3660)  # after 61 min: again

@@ -578,7 +578,8 @@ def callback(request: Request, pid: str):  # without pattern: a mismatched pid c
                         _, plain = SessionStore(conn, request.app.state.settings).create(user.id, "full", now, ip)
                         users.register_success(user.id, now)
                         audit.record(conn, f"user:{user.email}", "oidc.login", target=user.email, ip=ip,
-                                     details={"bound": True} if bound else None, now=now)
+                                     details={"device": audit.device(request.headers.get("user-agent")),
+                                              **({"bound": True} if bound else {})}, now=now)
             except Conflict:  # the same identity bound to another account at the same time
                 reason = "unknown_user"
         if plain is None:

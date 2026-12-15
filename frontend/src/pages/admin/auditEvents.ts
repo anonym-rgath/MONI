@@ -17,17 +17,17 @@ export const CATEGORIES: { id: Category | null; label: StringKey }[] = [
 ]
 
 const SIGNIN = new Set(['logout', 'oidc.login', 'oidc.failure', 'recovery_code.used'])
-const PROBLEM = new Set(['login.failure', 'login.locked', 'oidc.failure'])
+const PROBLEM = new Set(['login.failure', 'login.locked', 'oidc.failure', 'mfa.failure', 'password.failure', 'access.denied', 'access.token_rejected', 'agent_cert.renewal_failed'])
 const NOTICE = new Set(['login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked'])
 
 export function category(action: string): Category | null {
-  if (action.startsWith('login.') || SIGNIN.has(action)) return 'signin'
+  if (action.startsWith('login.') || action.startsWith('access.') || action.startsWith('mfa.') || SIGNIN.has(action)) return 'signin'
   const head = action.split('.')[0]
   if (['user', 'password', 'totp', 'recovery_codes', 'setup'].includes(head!)) return 'users'
-  if (head === 'server' || head === 'agent_token') return 'servers'
+  if (head === 'server' || head === 'agent_token' || head === 'agent_cert') return 'servers'
   if (['rule', 'channel', 'alerting'].includes(head!)) return 'alerting'
   if (head === 'token') return 'tokens'
-  if (action === 'oidc.config_changed' || head === 'secret') return 'system'
+  if (action === 'oidc.config_changed' || head === 'secret' || head === 'system' || head === 'audit') return 'system'
   return null
 }
 
@@ -54,6 +54,7 @@ export function actor(raw: string | null): string {
   if (raw.startsWith('token:')) return t('audit.actorToken', { id: raw.slice(6) })
   if (raw === 'cli') return t('audit.actorCli')
   if (raw === 'setup') return t('audit.actorSetup')
+  if (raw === 'system') return t('audit.actorSystem')
   return raw
 }
 
@@ -61,7 +62,7 @@ export function actor(raw: string | null): string {
 export function targetKind(action: string): string | null {
   const head = action.split('.')[0]!
   if (category(action) === 'signin' || category(action) === 'users') return t('audit.kindUser')
-  if (head === 'server' || head === 'agent_token') return t('audit.kindServer')
+  if (head === 'server' || head === 'agent_token' || head === 'agent_cert') return t('audit.kindServer')
   if (head === 'rule') return t('audit.kindRule')
   if (head === 'channel') return t('audit.kindChannel')
   if (head === 'token') return t('audit.kindToken')
@@ -77,8 +78,11 @@ const KEYS: Record<string, StringKey> = {
   method: 'audit.dMethod', until: 'audit.dUntil', role: 'audit.dRole', kind: 'audit.dKind', token_id: 'audit.dTokenId', url: 'audit.dUrl',
   security: 'audit.dSecurity', header_names: 'audit.dHeaderNames', enabled: 'audit.dEnabled', ok: 'audit.dOk', provider: 'audit.dProvider',
   deleted: 'audit.dDeleted', scope: 'audit.dScope', reason: 'audit.dReason', disabled: 'audit.dDisabled', name: 'audit.dName',
-  public_url: 'audit.dPublicUrl', remind_minutes: 'audit.dRemindMinutes',
+  public_url: 'audit.dPublicUrl', remind_minutes: 'audit.dRemindMinutes', device: 'audit.dDevice', version: 'audit.dVersion',
+  previous: 'audit.dPrevious', path: 'audit.dPath', rows: 'audit.dRows', category: 'audit.dCategory', q: 'audit.dQuery', bound: 'audit.dBound',
+  min_severity: 'audit.dMinSeverity', warning: 'audit.dWarning', critical: 'audit.dCritical',
 }
+const name = (k: string) => (KEYS[k] ? t(KEYS[k]) : k)
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?Z$/
 
 function value(key: string, v: unknown): string | null {
@@ -98,10 +102,19 @@ export function details(d: AuditEntry['details'] | unknown[]): { key: string; la
     const text = value('', d)
     return text ? [{ key: 'changed', label: t('audit.changed'), text }] : []
   }
-  return Object.entries(d).flatMap(([k, v]) => {
+  const { changes, ...rest } = d
+  // {"changes": {field: {"from", "to"}}}: one pair per field, "old → new"; secret fields only as "changed"
+  const diff = changes && typeof changes === 'object' && !Array.isArray(changes)
+    ? Object.entries(changes as Record<string, unknown>).map(([k, c]) => {
+      const x = (c ?? {}) as { from?: unknown; to?: unknown; hidden?: boolean }
+      const text = x.hidden ? t('audit.hidden') : `${value(k, x.from) ?? t('admin.none')} → ${value(k, x.to) ?? t('admin.none')}`
+      return { key: `changes.${k}`, label: name(k), text }
+    })
+    : []
+  return [...diff, ...Object.entries(changes !== undefined && diff.length === 0 ? d : rest).flatMap(([k, v]) => {
     const text = value(k, v)
-    return text === null ? [] : [{ key: k, label: KEYS[k] ? t(KEYS[k]) : k, text }]
-  })
+    return text === null ? [] : [{ key: k, label: name(k), text }]
+  })]
 }
 
 // Day heading: today, yesterday or the date in words.

@@ -91,7 +91,7 @@ def test_channel_secret_never_returned_or_audited(admin_client):
     assert "GEHEIM" not in audit.text and "s3cret" not in audit.text and "hooks.slack" not in audit.text
     acts = {e["action"]: e["details"] for e in audit.json()["entries"]}
     assert acts["channel.created"] == {"kind": "webhook"}
-    assert acts["channel.updated"] == ["hmac_secret", "url"]
+    assert acts["channel.updated"] == {"changes": {"hmac_secret": {"hidden": True}, "url": {"hidden": True}}}
     assert admin_client.delete(f"{P}/alert-channels/{cid}").status_code == 204
     assert admin_client.delete(f"{P}/alert-channels/{cid}").status_code == 404
 
@@ -192,7 +192,7 @@ def test_rule_crud_audited_and_validation(admin_client, conn, server_id):
     ev = conn.execute("SELECT event, reason, rule_name FROM alert_events").fetchall()
     assert [tuple(e) for e in ev] == [("resolved", "rule deleted", "My rule")]
     acts = {e["action"]: e["details"] for e in admin_client.get(f"{P}/audit").json()["entries"]}
-    assert acts["rule.updated"] == ["enabled", "warning"] and "rule.created" in acts and "rule.deleted" in acts
+    assert acts["rule.updated"] == {"changes": {"enabled": {"from": True, "to": False}, "warning": {"from": 70.0, "to": 80.0}}} and "rule.created" in acts and "rule.deleted" in acts
 
 
 def test_alerts_list(admin_client, conn, server_id):
@@ -239,7 +239,7 @@ def test_settings_validation(admin_client):
         assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": bad}).status_code == 422
     assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": 1, "x": 1}).status_code == 422
     e = admin_client.get(f"{P}/audit").json()["entries"][0]
-    assert (e["action"], e["details"]) == ("alerting.settings_changed", {"remind_minutes": 60})
+    assert (e["action"], e["details"]) == ("alerting.settings_changed", {"changes": {"remind_minutes": {"from": 240, "to": 60}}})
 
 
 def _firing_rule(admin_client, conn, server_id):
@@ -286,7 +286,7 @@ def test_rule_patch_resolves_once_in_patch_and_poll_race_does_not_refire(admin_c
     assert [e[0] for e in _rule_events(conn, rid)] == ["resolved", "firing"]
     assert _rule_outbox(conn, rid) == 1
     acts = [e for e in admin_client.get(f"{P}/audit").json()["entries"] if e["action"] == "rule.updated"]
-    assert [e["details"] for e in acts] == [["critical"]]
+    assert [e["details"] for e in acts] == [{"changes": {"critical": {"from": 90.0, "to": 92.0}}}]
 
 
 def test_noop_and_name_only_patch_keep_firing_instance(admin_client, conn, server_id):  # P5-R17
@@ -301,7 +301,7 @@ def test_noop_and_name_only_patch_keep_firing_instance(admin_client, conn, serve
     conn.commit()
     assert _rule_events(conn, rid) == [] and _instances(conn, rid) == [("firing", "critical")]
     acts = [e for e in admin_client.get(f"{P}/audit").json()["entries"] if e["action"] == "rule.updated"]
-    assert [e["details"] for e in acts] == [["name"]]
+    assert [e["details"] for e in acts] == [{"changes": {"name": {"from": "My rule", "to": "Umbenannt"}}}]
 
 
 def test_rule_patch_server_id_drops_instances(admin_client, conn, server_id):  # P5-R17

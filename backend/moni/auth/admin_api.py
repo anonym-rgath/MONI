@@ -121,6 +121,7 @@ def update_user(request: Request, user_id: UserId, body: UserPatch, p: Principal
     with db.request_conn(request) as conn:
         users = UserStore(conn, request.app.state.box)
         with users._tx(immediate=True):  # change, sessions and audit together or not at all
+            before = users.get(user_id)
             try:
                 u = users.update(user_id, **changes)
             except Conflict as e:
@@ -131,7 +132,9 @@ def update_user(request: Request, user_id: UserId, body: UserPatch, p: Principal
                 raise ApiProblem(404, "user_not_found", "User not found")
             if changes.get("disabled"):
                 SessionStore(conn, request.app.state.settings).delete_for_user(user_id)
-            audit.record(conn, p.actor, "user.updated", target=u.email, ip=client_ip(request), details=changes, now=now)
+            assert before is not None  # u exists, so it existed a moment ago in the same transaction
+            audit.record(conn, p.actor, "user.updated", target=u.email, ip=client_ip(request), now=now,
+                         details=audit.changes({k: getattr(before, k) for k in changes}, {k: getattr(u, k) for k in changes}, changes))
         return _user_out(u, now)
 
 
@@ -238,3 +241,20 @@ def get_audit(request: Request, limit: Annotated[int, Query(ge=1, le=1000)] = 10
     more = len(rows) > limit
     rows = rows[:limit]
     return {"entries": rows, "next_before": rows[-1]["id"] if more else None}
+
+
+_EXPORT_MAX = 100_000  # more than a year of a busy manager; a cap keeps memory bounded
+
+
+@router.get("/audit/export", response_class=Response, responses={200: {"content": {"text/csv": {}}}})
+def export_audit(request: Request, category: audit.Category | None = None,
+                 q: Annotated[str | None, Query(max_length=100)] = None, p: Principal = admin):
+    """The (filtered) audit log as CSV; the export itself is audited."""
+    q = (q or "").strip() or None
+    with db.request_conn(request) as conn:
+        rows = audit.entries(conn, _EXPORT_MAX, category=category, q=q)
+        audit.record(conn, p.actor, "audit.exported", ip=client_ip(request),
+                     details={"rows": len(rows), **({"category": category} if category else {}), **({"q": q} if q else {})})
+    stamp = utcnow().strftime("%Y%m%d-%H%M%S")
+    return Response(audit.to_csv(rows), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="moni-audit-{stamp}.csv"', "Cache-Control": "no-store"})
