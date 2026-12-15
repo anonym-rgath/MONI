@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [3.0.0-rc.6] – 2026-12-15
+
+Fourth release candidate of 3.0. New design and two new views. No migration.
+
+### Added
+
+- Manager: `GET /api/v1/servers/{id}/availability` (minutes with data per hour, up to 30 days) and
+  `GET /api/v1/servers/{id}/forecast` (storage trend per file system over 14 days). Both read the stored time series.
+- Interface: availability card and storage forecast card on the server summary, Forecast column on the file systems tab.
+- Interface: column picker for server, container, alert rule, alert history and user tables; the choice is kept in
+  `localStorage`.
+
+### Changed
+
+- Interface: design system "Moni" for overview, server detail, alerts and administration. Font Geist Sans and Geist
+  Mono instead of IBM Plex Sans and JetBrains Mono, new color tokens, icons, pills and badges.
+
 ## [3.0.0-rc.5] – 2026-12-15
 
 Third release candidate of 3.0. Fixes only.
