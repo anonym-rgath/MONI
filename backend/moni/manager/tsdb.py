@@ -105,8 +105,33 @@ def _finite(v):
     return v if v is None or math.isfinite(v) else None  # JSON knows no inf/NaN
 
 
-def _query(conn, server_id, metric, start, end, res, labels) -> dict:
-    cols = "value" if res == "raw" else "min, avg, max"
+_STEP = {"raw": 1, "1m": 60, "1h": 3600}
+
+
+def _bucket(start: int, end: int, res: str, max_points: int | None) -> int | None:
+    """Bucket width in seconds so that at most `max_points` remain, a multiple of the stored resolution; None: no thinning."""
+    if not max_points:
+        return None
+    step = _STEP[res]
+    if (end - start) // step < max_points:
+        return None
+    b = -(-(end - start + 1) // max_points)  # ceil
+    return -(-b // step) * step
+
+
+def _points_sql(res: str, bucket: int | None) -> str:
+    table = _TABLES[res]
+    where = f"FROM {table} WHERE series_id=? AND ts BETWEEN ? AND ?"
+    if bucket is None:
+        return f"SELECT ts, {'value' if res == 'raw' else 'min, avg, max'} {where} ORDER BY ts"
+    # min of the minima, count-weighted mean, max of the maxima: peaks survive the thinning
+    agg = "MIN(value), AVG(value), MAX(value)" if res == "raw" else "MIN(min), SUM(avg * count) / SUM(count), MAX(max)"
+    return f"SELECT ts / {bucket} * {bucket} AS b, {agg} {where} GROUP BY b ORDER BY b"
+
+
+def _query(conn, server_id, metric, start, end, res, labels, max_points=None) -> dict:
+    bucket = _bucket(start, end, res, max_points)
+    sql = _points_sql(res, bucket)
     out = []
     rows = conn.execute("SELECT id, labels FROM series WHERE server_id=? AND name=? ORDER BY labels",
                         (server_id, metric)).fetchall()
@@ -114,27 +139,28 @@ def _query(conn, server_id, metric, start, end, res, labels) -> dict:
         lab = dict(json.loads(r["labels"]))
         if labels and any(lab.get(k) != v for k, v in labels.items()):
             continue
-        pts = conn.execute(f"SELECT ts, {cols} FROM {_TABLES[res]} WHERE series_id=? AND ts BETWEEN ? AND ? ORDER BY ts",
-                           (r["id"], start, end)).fetchall()
+        pts = conn.execute(sql, (r["id"], start, end)).fetchall()
         out.append({"labels": lab, "points": [[iso(datetime.fromtimestamp(p[0], timezone.utc)), *map(_finite, p[1:])]
                                               for p in pts]})
-    return {"resolution": res, "series": out}
+    # step_seconds: width of a point when thinned (raw then also comes as [ts, min, avg, max]), otherwise null
+    return {"resolution": res, "step_seconds": bucket, "series": out}
 
 
 def query(conn: sqlite3.Connection, server_id: int, metric: str, start: int, end: int,
-          resolution: str = "auto", labels: dict[str, str] | None = None) -> dict:
+          resolution: str = "auto", labels: dict[str, str] | None = None, max_points: int | None = None) -> dict:
+    """With `max_points` each series is thinned to at most that many points (min/avg/max per time window)."""
     if start > end:
         raise ValueError("Start is after the end of the time range")
     if resolution not in ("auto", *_TABLES):
         raise ValueError("Unknown resolution (allowed: auto, raw, 1m, 1h)")
     if resolution != "auto":
-        return _query(conn, server_id, metric, start, end, resolution, labels)
+        return _query(conn, server_id, metric, start, end, resolution, labels, max_points)
     order = list(_TABLES)
     i = order.index(pick_resolution(start, end))
     first = None
     # empty -> coarser first (raw data may already be downsampled), then finer (shortly after installation not yet downsampled)
     for res in [order[i], *order[i + 1:], *reversed(order[:i])]:
-        r = _query(conn, server_id, metric, start, end, res, labels)
+        r = _query(conn, server_id, metric, start, end, res, labels, max_points)
         first = first or r
         if any(s["points"] for s in r["series"]):
             return r

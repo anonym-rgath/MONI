@@ -160,6 +160,16 @@ scrape_configs:
 The agent certificate contains the host from the URL it was paired with; if it does not match `targets`, set
 `tls_config.server_name`. Behind a proxy its certificate applies, and `ca_file` is not needed.
 
+## History
+
+`GET /api/v1/servers/{id}/history?metric=…&from=…&to=…` (scope `read`) returns the stored points of a metric, optionally
+filtered with `label=key:value` and fixed to `resolution=raw|1m|1h` (default `auto`). Raw points are `[ts, value]`,
+rolled-up points `[ts, min, avg, max]`. With `max_points=N` (10 to 10000) every series is thinned to at most N points:
+each point then covers `step_seconds` (a multiple of the resolution) and always has the form `[ts, min, avg, max]`,
+so peaks stay visible. Without the parameter `step_seconds` is `null` and nothing is thinned. The interface asks for
+800 points. Like availability and forecast, this response is compressed by nginx; responses that carry a session,
+CSRF token or secret are not (BREACH).
+
 ## Availability and disk forecast
 
 Two read routes derive views from the stored history; they need scope `read`:

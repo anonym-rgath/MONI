@@ -160,7 +160,7 @@ def test_auto_falls_back_to_finer_resolution_right_after_install(conn, sid):
 
 def test_auto_without_any_data_keeps_picked_resolution(conn, sid):
     r = tsdb.query(conn, sid, M, T - 86400, T, "auto")
-    assert r == {"resolution": "1m", "series": []}
+    assert r == {"resolution": "1m", "step_seconds": None, "series": []}
 
 
 def test_prune_removes_orphan_series(conn, sid, settings):
@@ -197,3 +197,43 @@ def test_values_beyond_int64_skipped_and_query_never_non_finite(conn, sid):  # F
     sr = conn.execute("SELECT id FROM series WHERE server_id=? AND name=?", (sid, M)).fetchone()[0]
     conn.execute("INSERT INTO samples_1m VALUES (?, ?, ?, ?, ?, ?)", (sr, T, float("-inf"), float("inf"), float("inf"), 2))
     assert tsdb.query(conn, sid, M, T, T + 60, "1m")["series"][0]["points"] == [["2026-11-04T12:00:00Z", None, None, None]]
+
+
+def test_max_points_thins_raw_to_min_avg_max(conn, sid):
+    tsdb.write_snapshots(conn, sid, [snap(T + i * 15, float(i)) for i in range(40)])  # 10 minutes
+    r = tsdb.query(conn, sid, M, T, T + 599, "raw", max_points=10)
+    pts = r["series"][0]["points"]
+    assert r["step_seconds"] == 60 and len(pts) == 10
+    assert pts[0] == ["2026-11-04T12:00:00Z", 0.0, 1.5, 3.0]
+    assert pts[-1] == ["2026-11-04T12:09:00Z", 36.0, 37.5, 39.0]
+
+
+def test_max_points_keeps_peaks_and_weights_by_count(conn, sid):
+    # minute 0: 3 points of 10, minute 1: one spike of 90 -> 2-minute bucket: min 10, weighted avg 30, max 90
+    tsdb.write_snapshots(conn, sid, [snap(T, 10.0), snap(T + 15, 10.0), snap(T + 30, 10.0), snap(T + 60, 90.0)]
+                         + [snap(T + 120 + i * 60, 20.0) for i in range(18)])
+    tsdb.rollup(conn, now=T + 3600)
+    r = tsdb.query(conn, sid, M, T, T + 1199, "1m", max_points=10)
+    assert r["step_seconds"] == 120
+    assert r["series"][0]["points"][0] == ["2026-11-04T12:00:00Z", 10.0, 30.0, 90.0]
+
+
+def test_max_points_bucket_is_multiple_of_resolution(conn, sid):
+    assert tsdb._bucket(T, T + 7 * 86400, "1m", 800) % 60 == 0
+    assert tsdb._bucket(T, T + 365 * 86400, "1h", 800) % 3600 == 0
+    assert (7 * 86400) // tsdb._bucket(T, T + 7 * 86400, "1m", 800) <= 800
+
+
+def test_max_points_leaves_small_ranges_untouched(conn, sid):
+    tsdb.write_snapshots(conn, sid, [snap(T, 10.0), snap(T + 15, 20.0)])
+    r = tsdb.query(conn, sid, M, T, T + 60, "raw", max_points=800)
+    assert r["step_seconds"] is None
+    assert r["series"][0]["points"] == [["2026-11-04T12:00:00Z", 10.0], ["2026-11-04T12:00:15Z", 20.0]]
+    assert tsdb.query(conn, sid, M, T, T + 60, "raw")["step_seconds"] is None
+
+
+def test_max_points_with_auto_fallback(conn, sid):
+    tsdb.write_snapshots(conn, sid, [snap(T + i * 60, 5.0) for i in range(60)])
+    r = tsdb.query(conn, sid, M, T, T + 7 * 86400, max_points=100)  # picks 1m, nothing rolled up -> 1h empty -> raw
+    assert r["resolution"] == "raw" and r["step_seconds"] % 1 == 0
+    assert 0 < len(r["series"][0]["points"]) <= 100

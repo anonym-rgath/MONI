@@ -117,11 +117,13 @@ def test_series_and_history(client, read_auth, local_id, conn):
                    headers=read_auth)
     assert r.status_code == 200 and "series" in r.json()
     assert client.get(f"/api/v1/servers/{local_id}/history?metric=x", headers=read_auth).status_code == 200
+    r = client.get(f"/api/v1/servers/{local_id}/history?metric=x&max_points=500", headers=read_auth)
+    assert r.status_code == 200 and "step_seconds" in r.json()
 
 
 @pytest.mark.parametrize("qs", ["metric=x&from=2026-11-04T13:00:00Z&to=2026-11-04T12:00:00Z",
                                 "metric=x&resolution=5m", "metric=x&from=gestern", "from=2026-11-04T12:00:00Z",
-                                "metric=x&label=ohnedoppelpunkt"])
+                                "metric=x&label=ohnedoppelpunkt", "metric=x&max_points=9", "metric=x&max_points=10001"])
 def test_history_422(client, read_auth, local_id, qs):
     assert client.get(f"/api/v1/servers/{local_id}/history?{qs}", headers=read_auth).status_code == 422
 

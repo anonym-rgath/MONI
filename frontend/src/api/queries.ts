@@ -50,6 +50,8 @@ export const useRules = () => useQuery({ queryKey: queryKeys.rules, queryFn: () 
 
 // D7: history every 60 s. The window is computed at fetch time so it moves along and the key stays stable.
 export const HISTORY_MS = 60_000
+// More points than a chart has pixels only cost transfer and drawing: the manager thins to min/avg/max per window.
+export const HISTORY_POINTS = 800
 // Sparkline and load chart use the same metric: same query key, so the sparkline comes from the cache.
 export const CPU_METRIC = 'moni_host_cpu_usage_percent'
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -57,7 +59,7 @@ export const historyOptions = (id: number, metric: string, label: string | undef
   queryKey: queryKeys.history(id, metric, label ?? '', rangeMs),
   queryFn: () => {
     const bis = Date.now()
-    return api.get<History>(`/servers/${id}/history`, { metric, from: iso(bis - rangeMs), to: iso(bis), resolution: 'auto', label: label ? [label] : undefined })
+    return api.get<History>(`/servers/${id}/history`, { metric, from: iso(bis - rangeMs), to: iso(bis), resolution: 'auto', label: label ? [label] : undefined, max_points: HISTORY_POINTS })
   },
   refetchInterval: HISTORY_MS,
 })

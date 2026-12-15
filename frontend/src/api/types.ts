@@ -83,6 +83,7 @@ export interface SeriesRef { metric: string; labels: Record<string, string> }
 export type HistoryPoint = [string, ...(number | null)[]]
 export interface History {
   resolution: 'raw' | '1m' | '1h'
+  step_seconds?: number | null // set when thinned; points are then [ts, min, avg, max] even for raw
   series: { labels: Record<string, string>; points: HistoryPoint[] }[]
 }
 

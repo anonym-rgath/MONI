@@ -262,7 +262,8 @@ def series(request: Request, server_id: ServerId):
 
 @router.get("/servers/{server_id}/history", dependencies=[read])
 def history(request: Request, server_id: ServerId, metric: str, from_: str | None = Query(None, alias="from"),
-            to: str | None = None, resolution: str = "auto", label: list[str] = Query(default=[])):
+            to: str | None = None, resolution: str = "auto", label: list[str] = Query(default=[]),
+            max_points: Annotated[int | None, Query(ge=10, le=10000)] = None):
     try:
         end = parse_iso(to) if to else utcnow()
         start = parse_iso(from_) if from_ else end - timedelta(hours=1)
@@ -277,7 +278,8 @@ def history(request: Request, server_id: ServerId, metric: str, from_: str | Non
     with _store(request) as (conn, store):
         _get(store, server_id)
         try:
-            return tsdb.query(conn, server_id, metric, int(start.timestamp()), int(end.timestamp()), resolution, labels or None)
+            return tsdb.query(conn, server_id, metric, int(start.timestamp()), int(end.timestamp()), resolution, labels or None,
+                              max_points)
         except ValueError as e:
             raise ApiProblem(422, "invalid_input", str(e)) from None
 
