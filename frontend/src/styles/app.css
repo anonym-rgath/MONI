@@ -133,7 +133,8 @@
 @utility code {
   font-family: var(--font-mono);
 }
-@utility overline {
+/* not "overline": Tailwind already uses that name for text-decoration */
+@utility eyebrow {
   font-size: 0.6875rem;
   line-height: 1rem;
   font-weight: 600;

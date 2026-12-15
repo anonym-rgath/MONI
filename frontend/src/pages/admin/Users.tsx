@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { queryKeys, useUsers } from '../../api/queries'
 import { api } from '../../api/client'
 import type { Users as UserEntry } from '../../api/types'
-import { t, type StringKey } from '../../strings/en'
+import { t } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
 import { Notice } from '../../ui/Notice'
 import { Button } from '../../ui/Button'
@@ -11,16 +11,28 @@ import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { StatusBadge } from '../../ui/StatusBadge'
+import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { CreateUser, SetPassword, ChangeRole } from './UserForms'
 import { instant } from './helpers'
 
 type Kind = 'new' | 'role' | 'password' | 'disable' | 'twoFactor' | 'delete'
-const COLUMNS: StringKey[] = ['admin.colName', 'admin.colEmail', 'admin.colRole', 'admin.colKind', 'admin.colTwoFactor', 'admin.colStatus', 'admin.colLastSignIn', 'admin.colActions']
+// Design system "DataTable": name always, four more by default (2FA stays visible for N8); email and sign-in kind on request. Actions always last.
+const COLUMNS: Column[] = [
+  { id: 'name', label: t('admin.colName'), required: true },
+  { id: 'email', label: t('admin.colEmail') },
+  { id: 'role', label: t('admin.colRole') },
+  { id: 'kind', label: t('admin.colKind') },
+  { id: 'twoFactor', label: t('admin.colTwoFactor') },
+  { id: 'status', label: t('admin.colStatus') },
+  { id: 'lastSignIn', label: t('admin.colLastSignIn') },
+]
+const DEFAULTS = ['name', 'role', 'twoFactor', 'status', 'lastSignIn']
 
 export function Users() {
   const qc = useQueryClient()
   const list = useUsers()
+  const columns = useColumns('users', COLUMNS, DEFAULTS)
   const [dialog, setDialog] = useState<{ kind: Kind; u?: UserEntry } | null>(null)
   const [message, setMessage] = useState('')
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.users })
@@ -47,21 +59,26 @@ export function Users() {
       {list.isPending && <Loading text={t('admin.loading')} />}
       {list.data?.length === 0 && <EmptyState text={t('admin.usersEmpty')} />}
       {list.data && list.data.length > 0 && (
-        <Table id="users-h" title={t('admin.userList')} header={COLUMNS.map((k) => t(k))}
-          action={<Button kind="primary" onClick={() => open('new')}>{t('admin.createUser')}</Button>}>
+        <Table id="users-h" title={t('admin.userList')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), t('admin.colActions')]}
+          action={(
+            <div className="flex flex-wrap items-center gap-2">
+              <ColumnPicker all={COLUMNS} columns={columns} />
+              <Button kind="primary" onClick={() => open('new')}>{t('admin.createUser')}</Button>
+            </div>
+          )}>
           {list.data.map((b) => {
             const who = <>{' '}<span className="sr-only">{b.name || b.email}</span></>
             const status = b.disabled ? 'admin.stDisabled' : b.locked ? 'admin.stLocked' : 'admin.stActive'
             return (
               <tr key={b.id} className="border-t border-border">
                 <RowHeader>{b.name || b.email}</RowHeader>
-                <Cell>{b.email}</Cell>
-                <Cell>{t(b.role === 'admin' ? 'admin.roleAdmin' : 'admin.roleViewer')}</Cell>
-                <Cell>{t(b.kind === 'local' ? 'admin.kindLocal' : 'admin.kindOidc')}</Cell>
-                <Cell>{b.totp_enabled ? t('admin.tfOn') : !b.enroll_until ? t('admin.tfOff')
-                  : b.enroll_expired ? t('admin.tfExpired') : t('admin.tfDeadline', { time: instant(b.enroll_until) })}</Cell>
-                <Cell><StatusBadge tone={b.disabled || b.locked ? 'warn' : 'ok'}>{t(status)}</StatusBadge></Cell>
-                <Cell num>{b.last_login ? instant(b.last_login) : t('admin.neverSignedIn')}</Cell>
+                {columns.has('email') && <Cell>{b.email}</Cell>}
+                {columns.has('role') && <Cell>{t(b.role === 'admin' ? 'admin.roleAdmin' : 'admin.roleViewer')}</Cell>}
+                {columns.has('kind') && <Cell>{t(b.kind === 'local' ? 'admin.kindLocal' : 'admin.kindOidc')}</Cell>}
+                {columns.has('twoFactor') && <Cell>{b.totp_enabled ? t('admin.tfOn') : !b.enroll_until ? t('admin.tfOff')
+                  : b.enroll_expired ? t('admin.tfExpired') : t('admin.tfDeadline', { time: instant(b.enroll_until) })}</Cell>}
+                {columns.has('status') && <Cell><StatusBadge tone={b.disabled || b.locked ? 'warn' : 'ok'}>{t(status)}</StatusBadge></Cell>}
+                {columns.has('lastSignIn') && <Cell num>{b.last_login ? instant(b.last_login) : t('admin.neverSignedIn')}</Cell>}
                 <Cell>
                   <div className="flex flex-wrap gap-2">
                     <Button onClick={() => open('role', b)}>{t('admin.changeRole')}{who}</Button>

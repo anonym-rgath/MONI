@@ -84,7 +84,7 @@ export function ColumnPicker({ all, columns }: { all: Column[]; columns: ReturnT
       {open && (
         <div id={panel} className={`pop absolute top-full z-20 mt-2 w-64 max-w-[calc(100vw-1rem)] rounded-2xl bg-surface p-3 ${side === 'left' ? 'left-0' : 'right-0'}`}>
           <fieldset className="m-0 border-0 p-0">
-            <legend className="overline mb-2 px-1 text-muted">{t('columns.legend')}</legend>
+            <legend className="eyebrow mb-2 px-1 text-muted">{t('columns.legend')}</legend>
             <div className="grid grid-cols-2 gap-1">
               {all.map((c) => (
                 <label key={c.id} className={`flex min-h-9 items-center gap-2 rounded-lg px-1.5 text-meta ${c.required ? 'text-muted' : 'cursor-pointer hover:bg-surface-2'}`}>

@@ -18,7 +18,7 @@ const ADMIN: [string, StringKey, IconName][] = [
 ]
 // Current item: a raised white pill on the grey sidebar (design system "Navigation").
 const entry = 'flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 font-medium text-text-2 hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:text-text aria-[current=page]:shadow-[0_0_0_1px_var(--card-border),0_2px_6px_var(--raised-shadow)] md:min-h-9.5'
-const group = 'overline px-2.5 pb-1 text-muted'
+const group = 'eyebrow px-2.5 pb-1 text-muted'
 
 // Two letters for the avatar circle: first letters of the first two words, else the first two letters.
 const initials = (name: string) => { const w = name.trim().split(/\s+/); return (w.length > 1 ? w[0]![0]! + w[1]![0]! : name.trim().slice(0, 2)).toUpperCase() }

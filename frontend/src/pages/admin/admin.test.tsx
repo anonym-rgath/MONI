@@ -427,7 +427,15 @@ describe('Users', () => {
     expect(screen.getByRole('row', { name: /Nutzer 4/ })).toHaveTextContent(/not set up(?!,)/)
   })
 
+  test('five user columns by default; email and kind on request', async () => {
+    data()
+    await show('/admin/users', 'Users')
+    await screen.findByRole('row', { name: /Robin/ })
+    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Name', 'Role', '2FA', 'Status', 'Last sign-in', 'Actions'])
+  })
+
   test('table with role, kind, 2FA and status', async () => {
+    localStorage.setItem('moni.columns.users', JSON.stringify(['email', 'role', 'kind', 'twoFactor', 'status', 'lastSignIn']))
     data()
     await show('/admin/users', 'Users')
     const robin = await screen.findByRole('row', { name: /Robin/ })

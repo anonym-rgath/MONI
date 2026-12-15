@@ -16,7 +16,7 @@ export function Table({ id, title, below, header, action, children }: { id: stri
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="text-muted">
-              {header.map((k) => <th key={k} scope="col" className="overline bg-surface-2 px-3 py-2.5 whitespace-nowrap first:rounded-l-lg last:rounded-r-lg">{k}</th>)}
+              {header.map((k) => <th key={k} scope="col" className="eyebrow bg-surface-2 px-3 py-2.5 whitespace-nowrap first:rounded-l-lg last:rounded-r-lg">{k}</th>)}
             </tr>
           </thead>
           <tbody>{children}</tbody>
