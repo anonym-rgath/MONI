@@ -30,7 +30,7 @@ describe('Session', () => {
 
   test('a write request sends the CSRF header from the session', async () => {
     let csrf: string | null = null
-    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/sonde', ({ request }) => {
+    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/probe', ({ request }) => {
       csrf = request.headers.get('X-CSRF-Token')
       return new HttpResponse(null, { status: 204 })
     }))
@@ -55,7 +55,7 @@ describe('Session', () => {
     for (const interval of [(cb: () => void) => cb(), defaultScheduler]) {
       notifyManager.setScheduler(interval)
       try {
-        server.use(sessionResponse(sessionAdmin), http.get('/api/v1/alerts', () => problem(401, 'Nicht angemeldet')))
+        server.use(sessionResponse(sessionAdmin), http.get('/api/v1/alerts', () => problem(401, 'Not signed in')))
         locations.length = 0
         const { unmount } = showApp('/alerts?x=1', <><Probe /><Tracker /></>)
         await h1('Alerts')
@@ -71,7 +71,7 @@ describe('Session', () => {
   })
 
   test('a direct api.post with 401 "Not signed in" signs out (expired)', async () => {
-    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/sonde', () => problem(401, 'Nicht angemeldet')))
+    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/probe', () => problem(401, 'Not signed in')))
     showApp('/alerts', <Probe />)
     await h1('Alerts')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Writing' }))
@@ -80,7 +80,7 @@ describe('Session', () => {
 
   test('a direct api.post with 401 code sign_in_failed does not sign out', async () => {
     let sent = false
-    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/sonde', () => { sent = true; return problem(401, 'Sign-in failed', 'sign_in_failed') }))
+    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/probe', () => { sent = true; return problem(401, 'Sign-in failed', 'sign_in_failed') }))
     showApp('/alerts', <Probe />)
     await h1('Alerts')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Writing' }))
@@ -91,7 +91,7 @@ describe('Session', () => {
   })
 
   test('expiry in stage mfa signs out (expired)', async () => {
-    server.use(sessionResponse(sessionMfa), http.post('/api/v1/auth/login/mfa', () => problem(401, 'Nicht angemeldet')))
+    server.use(sessionResponse(sessionMfa), http.post('/api/v1/auth/login/mfa', () => problem(401, 'Not signed in')))
     const user = userEvent.setup()
     showApp('/login/second-factor')
     await h1('Second factor')
@@ -113,7 +113,7 @@ describe('Session', () => {
   })
 
   test('expiry in stage enroll signs out (expired)', async () => {
-    server.use(sessionResponse(sessionEnroll), http.post('/api/v1/auth/totp/setup', () => problem(401, 'Nicht angemeldet')))
+    server.use(sessionResponse(sessionEnroll), http.post('/api/v1/auth/totp/setup', () => problem(401, 'Not signed in')))
     showApp('/setup/two-factor')
     await waitFor(() => expect(location()).toBe('/login?expired=1'))
     expect(await h1('Sign in')).toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('Session', () => {
   test('sign-out during a running query shows no "session expired" message', async () => {
     let expired = false // the overview itself queries /alerts; the 401 should only arrive during the logout
     server.use(sessionResponse(sessionAdmin),
-      http.get('/api/v1/alerts', () => (expired ? problem(401, 'Nicht angemeldet') : HttpResponse.json([]))),
+      http.get('/api/v1/alerts', () => (expired ? problem(401, 'Not signed in') : HttpResponse.json([]))),
       http.post('/api/v1/auth/logout', async () => { await delay(150); return new HttpResponse(null, { status: 204 }) }))
     const user = userEvent.setup()
     showApp('/', <Probe />)
@@ -183,7 +183,7 @@ describe('Session', () => {
   })
 
   test('401 on the logout call itself ends signed out without an error page', async () => {
-    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/auth/logout', () => problem(401, 'Nicht angemeldet')))
+    server.use(sessionResponse(sessionAdmin), http.post('/api/v1/auth/logout', () => problem(401, 'Not signed in')))
     showApp('/')
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await h1('Sign in')).toBeInTheDocument()

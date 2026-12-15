@@ -15,7 +15,7 @@ from moni.auth.sessions import COOKIE
 from moni.auth.users import UserStore
 from moni.manager import db
 
-SETUP = {"email": "admin@example.org", "name": "Admin", "password": "Ein-sicheres-Passwort-1"}
+SETUP = {"email": "admin@example.org", "name": "Admin", "password": "A-secure-Password-1"}
 FAIL = {"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "Sign-in failed",
         "code": "sign_in_failed"}
 NEW_PW = "Brand-new-password-42"
@@ -126,7 +126,7 @@ def test_setup_wrong_token_is_throttled_and_403_text(mgr_client, caplog):
 
 
 def test_setup_rejects_weak_password(mgr_client, caplog):
-    r = mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": setup_token_from(caplog), "password": "kurz"})
+    r = mgr_client.post("/api/v1/setup", json=SETUP | {"setup_token": setup_token_from(caplog), "password": "short"})
     assert r.status_code == 422 and "at least 12" in r.json()["detail"]
     assert mgr_client.get("/api/v1/setup").json() == {"required": True}
 
@@ -327,7 +327,7 @@ def test_password_change_ends_other_sessions(mgr_client, mgr_app, make_user, log
     r = mgr_client.post(url, json={"current_password": "wrong-wrong-1", "new_password": NEW_PW}, headers=h)
     assert (r.status_code, r.json()) == (401, FAIL)
     assert _store(mgr_app, lambda s, c: s.get(u.id).failed_logins) == 1
-    r = mgr_client.post(url, json={"current_password": TEST_PASSWORD, "new_password": "kurz"}, headers=h)
+    r = mgr_client.post(url, json={"current_password": TEST_PASSWORD, "new_password": "short"}, headers=h)
     assert r.status_code == 422
     r = mgr_client.post(url, json={"current_password": TEST_PASSWORD, "new_password": NEW_PW}, headers=h)
     assert r.status_code == 204
@@ -562,7 +562,7 @@ def test_admin_create_and_resets_start_deadline(mgr_app, make_user, login_cookie
     c = TestClient(mgr_app, base_url="https://testserver")
     c.cookies.set(COOKIE, cookie)
     h = {"X-CSRF-Token": token}
-    r = c.post("/api/v1/users", json={"email": "new@example.org", "name": "Neu", "role": "viewer", "kind": "local",
+    r = c.post("/api/v1/users", json={"email": "new@example.org", "name": "New", "role": "viewer", "kind": "local",
                                       "password": TEST_PASSWORD}, headers=h).json()
     until = _store(mgr_app, lambda s, conn: s.get(r["id"]).enroll_until)
     assert abs(until - (time.time() + ENROLL_SECONDS)) < 60 and r["enroll_until"] is not None and r["enroll_expired"] is False

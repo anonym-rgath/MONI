@@ -23,13 +23,13 @@ test('a failed lazy load shows a notice with reload, the navigation stays', asyn
   vi.stubGlobal('location', { ...location, reload: fresh })
   render(
     <>
-      <nav aria-label="Haupt">Navigation</nav>
+      <nav aria-label="Main">Navigation</nav>
       <ErrorBoundary><Suspense fallback="loading"><Broken /></Suspense></ErrorBoundary>
     </>,
   )
   const notice = await screen.findByRole('alert')
   expect(notice).toHaveTextContent('This page could not be loaded.')
-  expect(screen.getByRole('navigation', { name: 'Haupt' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }))
   expect(fresh).toHaveBeenCalled()
   vi.mocked(console.error).mockRestore()

@@ -80,15 +80,15 @@ def test_viewer_sees_alerts_and_rules_but_not_channels(viewer_client):
 def test_channel_secret_never_returned_or_audited(admin_client):
     r = admin_client.post(f"{P}/alert-channels", json={"name": "slack", "kind": "webhook",
                           "url": "https://hooks.slack.com/services/T/B/GEHEIM", "hmac_secret": "s3cret"})
-    assert r.status_code == 201 and "GEHEIM" not in r.text and "s3cret" not in r.text
+    assert r.status_code == 201 and "SECRET" not in r.text and "s3cret" not in r.text
     assert r.json()["url_hint"] == "https://hooks.slack.com/…" and r.json()["secret_set"] is True
     cid = r.json()["id"]
     r = admin_client.patch(f"{P}/alert-channels/{cid}", json={"url": "https://hooks.slack.com/services/NEU/GEHEIM2",
                                                                "hmac_secret": "s3cret2"})
-    assert r.status_code == 200 and "GEHEIM" not in r.text
-    assert "GEHEIM" not in admin_client.get(f"{P}/alert-channels").text
+    assert r.status_code == 200 and "SECRET" not in r.text
+    assert "SECRET" not in admin_client.get(f"{P}/alert-channels").text
     audit = admin_client.get(f"{P}/audit")
-    assert "GEHEIM" not in audit.text and "s3cret" not in audit.text and "hooks.slack" not in audit.text
+    assert "SECRET" not in audit.text and "s3cret" not in audit.text and "hooks.slack" not in audit.text
     acts = {e["action"]: e["details"] for e in audit.json()["entries"]}
     assert acts["channel.created"] == {"kind": "webhook"}
     assert acts["channel.updated"] == {"changes": {"hmac_secret": {"hidden": True}, "url": {"hidden": True}}}

@@ -161,13 +161,13 @@ def test_cli_reset_password_from_stdin(env, capsys, monkeypatch):
     assert cli.main(["user", "reset-password", "a@b.de", "--password-file", "-"]) == 2
     err = capsys.readouterr().err
     assert err.startswith("Error: ") and "short" not in err
-    monkeypatch.setattr("sys.stdin", io.StringIO("Ein-ganz-neues-Passwort\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("A-brand-new-Password\n"))
     assert cli.main(["user", "reset-password", "a@b.de", "--password-file", "-"]) == 0
     conn = db.connect(env / "moni.db")
-    assert UserStore(conn, SecretBox(os.environ["MONI_SECRET_KEY"])).check_password(u.id, "Ein-ganz-neues-Passwort")
+    assert UserStore(conn, SecretBox(os.environ["MONI_SECRET_KEY"])).check_password(u.id, "A-brand-new-Password")
     conn.close()
     es = _audit_rows(env)
-    assert es[0]["action"] == "password.reset" and es[0]["actor"] == "cli" and "Passwort" not in str(es)
+    assert es[0]["action"] == "password.reset" and es[0]["actor"] == "cli" and "A-brand-new-Password" not in str(es)
 
 
 @pytest.mark.parametrize("cmd", [["reset-2fa"], ["reset-password", "--password-file", "-"]])
@@ -186,7 +186,7 @@ def test_cli_credential_change_and_session_end_are_atomic(env, monkeypatch, cmd)
     conn.commit()
     SessionStore(conn, Settings.from_env()).create(u.id, "full", int(time.time()), None)
     monkeypatch.setattr(SessionStore, "delete_for_user", locked)
-    monkeypatch.setattr("sys.stdin", io.StringIO("Ein-ganz-neues-Passwort\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("A-brand-new-Password\n"))
     with pytest.raises(sqlite3.OperationalError):
         cli.main(["user", cmd[0], "a@b.de", *cmd[1:]])
     assert users.check_password(u.id, "x" * 12) and users.get(u.id).totp_enabled
@@ -358,7 +358,7 @@ def test_argon2_outside_write_lock(env, monkeypatch):
     real_hash = cli.UserStore.prepare_password
     monkeypatch.setattr(cli.UserStore, "prepare_password",
                         lambda self, *a: (order.append("hash"), real_hash(self, *a))[1])
-    monkeypatch.setattr("sys.stdin", io.StringIO("Ein-ganz-neues-Passwort\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("A-brand-new-Password\n"))
     assert cli.main(["user", "reset-password", "a@b.de", "--password-file", "-"]) == 0
     assert order == ["hash", "begin"]
 

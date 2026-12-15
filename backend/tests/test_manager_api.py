@@ -123,7 +123,7 @@ def test_series_and_history(client, read_auth, local_id, conn):
 
 @pytest.mark.parametrize("qs", ["metric=x&from=2026-11-04T13:00:00Z&to=2026-11-04T12:00:00Z",
                                 "metric=x&resolution=5m", "metric=x&from=gestern", "from=2026-11-04T12:00:00Z",
-                                "metric=x&label=ohnedoppelpunkt", "metric=x&max_points=9", "metric=x&max_points=10001"])
+                                "metric=x&label=nocolon", "metric=x&max_points=9", "metric=x&max_points=10001"])
 def test_history_422(client, read_auth, local_id, qs):
     assert client.get(f"/api/v1/servers/{local_id}/history?{qs}", headers=read_auth).status_code == 422
 

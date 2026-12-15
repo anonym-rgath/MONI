@@ -70,7 +70,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
   }, [isOpen, onCancel])
 
   return (
-    <aside id="seitenleiste" ref={bar} aria-label={t('frame.sidebar')}
+    <aside id="sidebar" ref={bar} aria-label={t('frame.sidebar')}
       className={`${isOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-5 overflow-y-auto bg-bg p-3 pt-18 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:pt-4`}>
       <div className="flex items-center gap-2.5 px-2 pt-1 text-[1.0625rem] font-semibold tracking-tight">
         <span aria-hidden="true" className="grid size-7.5 place-items-center rounded-[9px] bg-primary text-brand"><Icon name="activity" size={17} /></span>
@@ -89,11 +89,11 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
         </NavLink>
       </nav>
       <section className="flex flex-col gap-1">
-        <div id="seitenleiste-server" className={group}>{t('frame.serverGroup')}</div>
+        <div id="sidebar-server" className={group}>{t('frame.serverGroup')}</div>
         {servers.length === 0 ? (
           <p className="m-0 px-2.5 text-sm text-muted">{t('frame.noServers')}</p>
         ) : (
-          <ul aria-labelledby="seitenleiste-server" className="m-0 flex list-none flex-col gap-0.5 p-0">
+          <ul aria-labelledby="sidebar-server" className="m-0 flex list-none flex-col gap-0.5 p-0">
             {list.map((s) => {
               const m = MARKER[state(s, alerts)]
               return (

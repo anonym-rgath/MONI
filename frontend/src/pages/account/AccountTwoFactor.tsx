@@ -14,7 +14,7 @@ type Step =
   | { kind: 'overview' }
   | { kind: 'wechselnCode' }
   | { kind: 'wechselnQr'; secret: string; uri: string }
-  | { kind: 'neueCodesCode' }
+  | { kind: 'newCodesCode' }
   | { kind: 'codes'; title: string; codes: string[] }
 
 const OVERVIEW: Step = { kind: 'overview' }
@@ -32,7 +32,7 @@ export function AccountTwoFactor({ active }: { active: boolean }) {
           {active && (
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setStep({ kind: 'wechselnCode' })}>{t('account.change')}</Button>
-              <Button onClick={() => setStep({ kind: 'neueCodesCode' })}>{t('account.newCodes')}</Button>
+              <Button onClick={() => setStep({ kind: 'newCodesCode' })}>{t('account.newCodes')}</Button>
             </div>
           )}
         </>
@@ -66,7 +66,7 @@ export function AccountTwoFactor({ active }: { active: boolean }) {
           <Button onClick={back}>{t('account.cancel')}</Button>
         </div>
       )}
-      {step.kind === 'neueCodesCode' && (
+      {step.kind === 'newCodesCode' && (
         <>
           <Notice>{t('account.newCodesWarning')}</Notice>
           <CodeForm

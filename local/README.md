@@ -34,7 +34,7 @@ it is missing:
 
 ```
 umask 077
-printf 'MONI_SECRET_KEY=%s\nDOCKER_GID=0\n' "$(docker run --rm ghcr.io/anonym-rgath/moni-manager:2.0.2 python -m moni.cli secret generate | tail -n1)" > local/.env
+printf 'MONI_SECRET_KEY=%s\nDOCKER_GID=0\n' "$(docker run --rm ghcr.io/anonym-rgath/moni-manager:<VERSION> python -m moni.cli secret generate | tail -n1)" > local/.env
 ```
 
 To keep the commands short, two helper functions for the current shell:

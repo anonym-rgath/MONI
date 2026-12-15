@@ -92,7 +92,7 @@ def login_with_recovery(c: Client, label: str, recovery_code: str) -> str:
     st, _ = c.call("POST", "/api/v1/auth/login", {"email": EMAIL, "password": PASSWORD})
     expect(label, "login", st, 200)
     st, sess = c.call("GET", "/api/v1/auth/session")
-    expect(label, "session vor mfa", st, 200)
+    expect(label, "session before mfa", st, 200)
     st, _ = c.call("POST", "/api/v1/auth/login/mfa", {"code": recovery_code}, csrf=sess["csrf_token"])
     expect(label, "login mfa", st, 200)
     st, sess = c.call("GET", "/api/v1/auth/session")

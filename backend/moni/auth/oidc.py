@@ -171,7 +171,7 @@ def _discover(issuer: str, now: float, fresh: bool = False) -> dict:
     return d
 
 
-# --- Konfiguration in meta (D7) -----------------------------------------------
+# --- configuration in meta (D7) -----------------------------------------------
 # {"public_url": str | None, "providers": [{"id", "issuer", "client_id", "client_secret_enc", "label"}]}
 
 def _check_base(url: str) -> str:
@@ -352,7 +352,7 @@ def _claims_ok(c: dict, client_id: str, nonce: str, now: float) -> bool:
     return int(c["exp"]) > now - _LEEWAY and int(c["iat"]) <= now + _LEEWAY
 
 
-# --- Routen -------------------------------------------------------------------
+# --- routes --------------------------------------------------------------------
 
 Url = Annotated[StrictStr, StringConstraints(max_length=1024)]
 ProviderId = Annotated[str, Path(pattern=r"^[a-z0-9-]{1,32}$")]

@@ -153,7 +153,7 @@ def alert_history(request: Request, limit: Annotated[int, Query(ge=1, le=1000)] 
     return {"entries": entries, "next_before": entries[-1]["id"] if more else None}
 
 
-# --- Regeln -----------------------------------------------------------------------------------------------------------
+# --- Rules ------------------------------------------------------------------------------------------------------------
 
 @router.get("/alert-rules", dependencies=[read])
 def list_rules(request: Request):

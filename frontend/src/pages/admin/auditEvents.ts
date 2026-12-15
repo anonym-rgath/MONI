@@ -20,7 +20,7 @@ const SIGNIN = new Set(['logout', 'oidc.login', 'oidc.failure', 'recovery_code.u
 const PROBLEM = new Set(['login.failure', 'login.locked', 'oidc.failure', 'mfa.failure', 'password.failure', 'access.denied', 'access.token_rejected', 'agent_cert.renewal_failed'])
 const NOTICE = new Set(['login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked'])
 
-export function category(action: string): Category | null {
+function category(action: string): Category | null {
   if (action.startsWith('login.') || action.startsWith('access.') || action.startsWith('mfa.') || SIGNIN.has(action)) return 'signin'
   const head = action.split('.')[0]
   if (['user', 'password', 'totp', 'recovery_codes', 'setup'].includes(head!)) return 'users'

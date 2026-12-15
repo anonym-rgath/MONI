@@ -177,7 +177,7 @@ def _email_config(v: dict) -> dict:
         raise ValueError("1 to 10 recipients are required")
     username = v.get("username")
     if username is not None:
-        _check_secret(username, "Benutzername")
+        _check_secret(username, "Username")
     return {"host": host, "port": port, "security": v["security"], "username": username,
             "from_addr": normalize_email(v.get("from_addr")), "to": [normalize_email(a) for a in to]}
 
@@ -219,7 +219,7 @@ class ChannelStore:
         r = self._conn.execute("SELECT * FROM alert_channels WHERE id=?", (channel_id,)).fetchone()
         return self._channel(r) if r else None
 
-    def _build(self, v: dict, sec: dict, old_host: str | None = None) -> tuple:
+    def _build(self, v: dict, sec: dict) -> tuple:
         """Checks the merged values and returns (name, config, secret_enc, min_severity, enabled)."""
         _check_name(v.get("name"))
         keep = ("url", "hmac") if v["kind"] == "webhook" else ("password",)
@@ -231,12 +231,12 @@ class ChannelStore:
         if v["kind"] == "webhook":
             _check_webhook_url(sec.get("url"))
             if "hmac" in sec:
-                _check_secret(sec["hmac"], "HMAC-Secret")
+                _check_secret(sec["hmac"], "HMAC secret")
             config = {}
         else:
             config = _email_config(v)
             if "password" in sec:
-                _check_secret(sec["password"], "Passwort")
+                _check_secret(sec["password"], "Password")
         return v["name"], json.dumps(config), self._box.encrypt(json.dumps(sec)) if sec else None, \
             v["min_severity"], int(v["enabled"])
 
@@ -315,7 +315,7 @@ class ChannelStore:
         return n
 
 
-# ---------- Nachricht ----------
+# ---------- message ----------
 
 def _num(x) -> str:
     return f"{x:.10g}"

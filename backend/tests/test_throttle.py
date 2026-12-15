@@ -30,5 +30,5 @@ def test_throttle_overflow_drops_expired_first():
     t = LoginThrottle(max_failures=3, window=900)
     for i in range(10_000):
         t.fail(f"ip{i}", 0)
-    t.fail("neu", 1000)
-    assert list(t._hits) == ["neu"]
+    t.fail("new", 1000)
+    assert list(t._hits) == ["new"]

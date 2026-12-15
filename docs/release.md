@@ -40,35 +40,19 @@ signature, no release.
    ([Installation](installation.md#verify-the-image-signature)).
 
 The publish path (pipeline steps 2 to 4) only runs for a real tag and cannot be rehearsed in a PR. It needs Docker 28
-or later on the runner (`docker image inspect --platform`, `docker save --platform` in `scripts/ci/trivy.sh`), and
-`docker buildx imagetools` and `cosign` v3 with SBOM and provenance manifests are used there for the first time. Tags
-are protected and cannot be moved: a workflow error in the first run would burn the tag. Rehearse it with a
-pre-release.
+or later on the runner (`docker image inspect --platform`, `docker save --platform` in `scripts/ci/trivy.sh`). Tags
+are protected and cannot be moved or deleted, so a workflow change that touches the publish path is best tried with a
+pre-release first.
 
-## Trial run with a pre-release
+## Pre-releases
 
-`check_version.py` and the tag creation (`docker/metadata-action`) know pre-releases: only their own tag is created (no
-`X.Y`, `X`, `latest`), and the GitHub release is created as a pre-release. The example uses `3.0.0-rc.1`.
+A version with a suffix (`X.Y.Z-rc.N`) is a pre-release. The steps are the same as for a release; `check_version.py`
+and `docker/metadata-action` know the suffix: only the tag `X.Y.Z-rc.N` is set (no `X.Y`, `X`, `latest`), and the
+GitHub release is marked as pre-release. The CHANGELOG section is `## [X.Y.Z-rc.N] – <DATE>`.
 
-1. **Set the version to `3.0.0-rc.1`** in all five sources that `check_version.py` checks: `backend/moni/__init__.py`,
-   `frontend/package.json` (and `package-lock.json`), the top section in `CHANGELOG.md` (with a date,
-   `## [3.0.0-rc.1] – <DATE>`), the image defaults in `compose.agent.yaml` and `compose.manager.yaml`.
-2. **Regenerate OpenAPI** (`docs/api/openapi-agent.json`, `docs/api/openapi-manager.json`) with the commands from
-   [API](api.md#regenerating-openapi), otherwise `test_openapi_snapshot.py` fails. Then
-   `python3 scripts/ci/check_version.py v3.0.0-rc.1`.
-3. Merge to `main` through a PR (or stay on a branch and set the tag there), then
-   `git tag v3.0.0-rc.1 && git push origin v3.0.0-rc.1`.
-4. **Check after the run:**
-   - All jobs green, especially `publish` (pull by digest, Trivy, `imagetools`).
-   - `cosign verify ghcr.io/anonym-rgath/moni-agent:<VERSION> …` with `<VERSION>` = `3.0.0-rc.1` (and
-     `moni-manager`) as in the [installation guide](installation.md#verify-the-image-signature).
-   - Under **Packages** only the tag `3.0.0-rc.1` exists, no `latest`, no `3.0`, no `3`.
-   - The release is marked as **pre-release**.
-5. **Back to `3.0.0`:** set all five sources and the OpenAPI files back to `3.0.0`, check the CHANGELOG date, run
-   `check_version.py v3.0.0`, merge through a PR. Only then tag `v3.0.0`.
-6. **Clean up:** the trial run leaves untagged digests in GHCR (signatures, SBOM and provenance manifests). Delete
-   them under **Packages, Versions** if they bother you. You can delete the tag `3.0.0-rc.1` and the pre-release as
-   soon as the tag ruleset allows it (it forbids deletion, see below); otherwise both stay.
+After the run, check in addition: under **Packages** only the tag `X.Y.Z-rc.N` was added, and the release is marked
+as **pre-release**. Each run leaves untagged digests in GHCR (signatures, SBOM and provenance manifests); delete them
+under **Packages, Versions** if they bother you.
 
 "Re-run failed jobs" is safe before the tags are set (pipeline step 4), for example after a temporary network error:
 no tag exists yet that anyone could pull.

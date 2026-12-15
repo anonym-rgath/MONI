@@ -52,7 +52,7 @@ export function History() {
       {history.isPending && <Loading text={t('alerts.historyLoading')} />}
       {history.data && entries.length === 0 && <EmptyState text={t('alerts.historyEmpty')} />}
       {entries.length > 0 && (
-        <Table id="verlauf-h" title={t('alerts.history')} header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)} action={<ColumnPicker all={COLUMNS} columns={columns} />}>
+        <Table id="history-h" title={t('alerts.history')} header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)} action={<ColumnPicker all={COLUMNS} columns={columns} />}>
           {entries.map((e) => {
             const metric = rules.find((r) => r.id === e.rule_id)?.metric ?? ''
             const reason = [labelText(e.labels), e.reason].filter(Boolean).join(' · ')

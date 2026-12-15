@@ -171,7 +171,7 @@ describe('Sidebar', () => {
     await showFrame(sessionAdmin)
     const button = screen.getByRole('button', { name: 'Menu' })
     expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(button).toHaveAttribute('aria-controls', 'seitenleiste')
+    expect(button).toHaveAttribute('aria-controls', 'sidebar')
     await user.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(within(screen.getByRole('complementary')).getAllByRole('link')[0]).toHaveFocus()

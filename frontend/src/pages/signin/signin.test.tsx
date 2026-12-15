@@ -17,10 +17,10 @@ const h1 = (name: string) => screen.findByRole('heading', { level: 1, name })
 let latest: Session | null = null
 beforeEach(() => {
   latest = null
-  server.use(http.get(`${B}/auth/session`, () => (latest ? HttpResponse.json(latest) : problem(401, 'Nicht angemeldet'))))
+  server.use(http.get(`${B}/auth/session`, () => (latest ? HttpResponse.json(latest) : problem(401, 'Not signed in'))))
 })
 
-const signIn = async (user: ReturnType<typeof userEvent.setup>, mail = 'robin@example.test', pw = 'geheim-1234') => {
+const signIn = async (user: ReturnType<typeof userEvent.setup>, mail = 'robin@example.test', pw = 'secret-1234') => {
   await user.type(await screen.findByLabelText('Email address'), mail)
   await user.type(screen.getByLabelText('Password'), pw)
   await user.click(screen.getByRole('button', { name: 'Continue' }))
@@ -41,7 +41,7 @@ describe('Login', () => {
   test('stage mfa leads to the code input, enroll to the setup', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/auth/login`, async ({ request }) => {
-      expect(await request.json()).toEqual({ email: 'robin@example.test', password: 'geheim-1234' })
+      expect(await request.json()).toEqual({ email: 'robin@example.test', password: 'secret-1234' })
       latest = sessionMfa
       return HttpResponse.json({ stage: 'mfa' })
     }))
@@ -230,23 +230,23 @@ describe('Initial setup', () => {
     expect(screen.getByLabelText('Setup token')).toHaveAccessibleDescription('The setup token is in the manager log.')
     await user.type(screen.getByLabelText('Name'), 'Robin')
     await user.type(screen.getByLabelText('Email address'), 'robin@example.test')
-    await user.type(screen.getByLabelText('Password'), 'geheim-1234-xyz')
+    await user.type(screen.getByLabelText('Password'), 'secret-1234-xyz')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     await waitFor(() => expect(location()).toBe('/setup/two-factor'))
-    expect(sent).toEqual({ setup_token: 'tok-123', email: 'robin@example.test', name: 'Robin', password: 'geheim-1234-xyz' })
+    expect(sent).toEqual({ setup_token: 'tok-123', email: 'robin@example.test', name: 'Robin', password: 'secret-1234-xyz' })
   })
 
   test('an API error appears at the top, inputs stay', async () => {
     const user = userEvent.setup()
     server.use(http.post(`${B}/setup`, () => problem(403, 'Setup token is invalid')))
     showApp('/setup')
-    await user.type(await screen.findByLabelText('Setup token'), 'falsch')
+    await user.type(await screen.findByLabelText('Setup token'), 'wrong')
     await user.type(screen.getByLabelText('Name'), 'Robin')
     await user.type(screen.getByLabelText('Email address'), 'robin@example.test')
-    await user.type(screen.getByLabelText('Password'), 'geheim-1234-xyz')
+    await user.type(screen.getByLabelText('Password'), 'secret-1234-xyz')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Setup token is invalid')
-    expect(screen.getByLabelText('Setup token')).toHaveValue('falsch')
+    expect(screen.getByLabelText('Setup token')).toHaveValue('wrong')
   })
 
   test('without needed setup it goes to the login', async () => {

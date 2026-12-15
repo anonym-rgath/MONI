@@ -23,9 +23,9 @@ def test_clean_repo_passes(tmp_path, capsys):
 
 
 def test_broken_link_fails(tmp_path, capsys):
-    root = _repo(tmp_path, "[a](docs/gibtsnicht.md)\n")
+    root = _repo(tmp_path, "[a](docs/doesnotexist.md)\n")
     assert check_docs.main(root) == 1
-    assert "gibtsnicht.md" in capsys.readouterr().out
+    assert "doesnotexist.md" in capsys.readouterr().out
 
 
 def test_broken_anchor_fails(tmp_path, capsys):
@@ -64,6 +64,14 @@ def test_fixed_image_version_fails(tmp_path, capsys):
     root = _repo(tmp_path, "```\ndocker run ghcr.io/anonym-rgath/moni-manager:3.0.0 x\n```\n")
     assert check_docs.main(root) == 1
     assert "README.md:2: fixed image version" in capsys.readouterr().out
+
+
+def test_fixed_image_version_in_local_setup_fails(tmp_path, capsys):
+    root = _repo(tmp_path)
+    (root / "local").mkdir()
+    (root / "local/README.md").write_text("docker run ghcr.io/anonym-rgath/moni-manager:2.0.2 x\n", encoding="utf-8")
+    assert check_docs.main(root) == 1
+    assert "local/README.md:1: fixed image version" in capsys.readouterr().out
 
 
 def test_image_version_placeholder_passes(tmp_path):

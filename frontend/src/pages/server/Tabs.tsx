@@ -90,7 +90,7 @@ export function AlertsTab() {
       ))}
       {history.isPending && <Loading text={t('alerts.historyLoading')} />}
       {history.data && (entries.length === 0 ? <EmptyState text={t('alerts.historyEmpty')} /> : (
-        <Table id="server-verlauf-h" title={t('alerts.history')} header={[t('alerts.colTime'), t('alerts.colEvent'), t('alerts.colSeverity'), t('alerts.colRule'), t('alerts.colValue'), t('alerts.colReason')]}>
+        <Table id="server-history-h" title={t('alerts.history')} header={[t('alerts.colTime'), t('alerts.colEvent'), t('alerts.colSeverity'), t('alerts.colRule'), t('alerts.colValue'), t('alerts.colReason')]}>
           {entries.map((e) => (
             <tr key={e.id} className="border-b border-border last:border-0">
               <Cell num>{e.ts ? local(Date.parse(e.ts), now) : t('alerts.noSeverity')}</Cell>

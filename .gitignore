@@ -1,4 +1,3 @@
-PI-SETUP/
 .env
 .DS_Store
 __pycache__/
@@ -18,5 +17,5 @@ frontend/test-results/
 frontend/playwright-report/
 .trivy-scan.*
 
-# Local test setup (local/README.md); also covers the .env of the folder before its rename
+# Local test setup (local/README.md) and any other .env
 **/.env

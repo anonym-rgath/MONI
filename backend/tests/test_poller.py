@@ -367,7 +367,7 @@ def test_maintenance_purges_sessions_and_old_audit(poller, conn, settings):  # D
     st = SessionStore(conn, settings)
     st.create(1, "full", T - 13 * 3600, None)           # older than 12 h: expired
     fresh, plain = st.create(1, "full", T - 10, None)
-    audit.record(conn, "x", "alt", now=T - 366 * 86400)
+    audit.record(conn, "x", "old", now=T - 366 * 86400)
     audit.record(conn, "x", "frisch", now=T - 86400)
     poller.poll_once(now=T)
     assert [r[0] for r in conn.execute("SELECT id_hash FROM sessions")] == [fresh.id_hash]
@@ -969,7 +969,7 @@ def test_expired_agent_cert_sets_status_error(paired_env, clock):
     from moni import pki
     st, real = paired_env.agent_state, paired_env.real
     csr = pki.make_csr(pki.load_key((st.dir / "key.pem").read_bytes()), "moni-agent")
-    (st.dir / "cert.pem").write_bytes(paired_env.pki.sign_agent(csr, "127.0.0.1", _at(real - 100 * 86400)))
+    (st.dir / "cert.pem").write_bytes(paired_env.pki.agent_signer()(csr, "127.0.0.1", _at(real - 100 * 86400)))
     st._load()  # like an agent whose certificate expired 10 days ago
     clock.set(real)
     paired_env.poller.poll_once(clock.now)

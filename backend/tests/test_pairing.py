@@ -48,7 +48,7 @@ def test_parse_code_valid():
     assert pairing.parse_code(f"moni-pair-v1:{FP}:{TOK}:https://a.example:8443") == (FP, TOK, "https://a.example:8443")
 
 
-@pytest.mark.parametrize("code", ["", "moni-pair-v2:x:y", "moni-pair-v1:kurz:t", "moni-pair-v1:" + "A" * 43 + ":",
+@pytest.mark.parametrize("code", ["", "moni-pair-v2:x:y", "moni-pair-v1:short:t", "moni-pair-v1:" + "A" * 43 + ":",
                                   f"moni-pair-v1:{FP}", f"moni-pair-v1:{FP}:{TOK}:", f"moni-pair-v1:{FP}+:{TOK}",
                                   f"moni-pair-v1:{FP}:{TOK[:-1]}ä", f" moni-pair-v1:{FP}:{TOK}", None, 5])
 def test_parse_code_invalid(code):

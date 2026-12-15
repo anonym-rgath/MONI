@@ -34,6 +34,18 @@ Entries before 3.0.0 are in German.
 - Agent: asks Docker for one-shot container stats, so a cycle no longer waits about a second per container. A
   container has no CPU value in its first cycle.
 - Interface: the overview chart and sparklines no longer redraw every second.
+- Alert channels: validation errors for the SMTP user name, the SMTP password and the HMAC secret name the field in
+  English (they were the last German API texts). The CLI help shows `--header NAME=VALUE`.
+
+### Removed
+
+- Unused code and leftovers: the German interface strings (`de.ts`, never loaded; Moni stays English only), the
+  unused `Bar` component, nine unused interface strings, unused types and exports, `sign_agent` and `set_password`
+  (only tests used them) and an unused parameter in the channel validation. German test data, CI step names, element
+  ids and comments are English now.
+- Docs: the one-time trial run for 3.0.0-rc.1 in [Release](docs/release.md#pre-releases) is now a general section on
+  pre-releases; `local/README.md` uses `<VERSION>` and is checked by `check_docs.py`; the stale `PI-SETUP` entries are
+  gone from `.gitignore` and `.dockerignore`.
 
 ### Dependencies
 

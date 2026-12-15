@@ -17,7 +17,7 @@ export function Frame({ children }: { children: ReactNode }) {
   const cancel = useCallback(() => { restoreFocus.current = true; setIsOpen(false) }, [])
   // On opening, focus jumps to the first link, not into the search (on a phone the search field opens the keyboard over the menu).
   useEffect(() => {
-    if (isOpen) document.getElementById('seitenleiste')?.querySelector<HTMLElement>('a')?.focus()
+    if (isOpen) document.getElementById('sidebar')?.querySelector<HTMLElement>('a')?.focus()
     else if (wasOpen.current && restoreFocus.current) button.current?.focus()
     if (!isOpen) restoreFocus.current = false
     wasOpen.current = isOpen
@@ -43,7 +43,7 @@ export function Frame({ children }: { children: ReactNode }) {
               <span aria-hidden="true" className="grid size-7 place-items-center rounded-lg bg-primary text-brand"><Icon name="activity" size={16} /></span>
               <span>{t('app.name')}</span>
             </div>
-            <button ref={button} type="button" aria-expanded={isOpen} aria-controls="seitenleiste" onClick={() => setIsOpen(!isOpen)}
+            <button ref={button} type="button" aria-expanded={isOpen} aria-controls="sidebar" onClick={() => setIsOpen(!isOpen)}
               className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control px-3 font-medium">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
               {t('frame.menu')}

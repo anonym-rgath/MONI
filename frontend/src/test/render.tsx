@@ -21,7 +21,7 @@ export function Probe() {
   return (
     <div>
       <button type="button" onClick={() => void q.refetch()}>Send request</button>
-      <button type="button" onClick={() => void api.post('/sonde', {}).catch(() => {})}>Writing</button>
+      <button type="button" onClick={() => void api.post('/probe', {}).catch(() => {})}>Writing</button>
       <button type="button" onClick={() => qc.setQueryData(['x'], 'set')}>Set value</button>
       <button type="button" onClick={() => setValue(String(qc.getQueryData(['x'])))}>Read value</button>
       <output data-testid="value">{value}</output>

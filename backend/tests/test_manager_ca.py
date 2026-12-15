@@ -155,18 +155,18 @@ def test_https_cert_renewed_on_hostname_change_or_damage(mp, tmp_path):
     assert mp.ensure_https(("new.example.org", "localhost"), NOW) is False
 
 
-def test_sign_agent_uses_host_not_csr(mp):
+def test_agent_signer_uses_host_not_csr(mp):
     csr = pki.make_csr(pki.new_key(), "evil.example.org")
-    cert = pki.load_cert(mp.sign_agent(csr, "127.0.0.1", NOW))
+    cert = pki.load_cert(mp.agent_signer()(csr, "127.0.0.1", NOW))
     cert.verify_directly_issued_by(pki.load_cert(mp.ca_pem))
     san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
     assert [str(ip) for ip in san.get_values_for_type(x509.IPAddress)] == ["127.0.0.1"]
     assert san.get_values_for_type(x509.DNSName) == [] and pki.common_name(cert) == "moni-agent"
     assert pki.has_eku(cert, "server") and not pki.has_eku(cert, "client") and 89 < pki.days_left(cert, NOW) <= 90
     with pytest.raises(ValueError):
-        mp.sign_agent(csr, "bad host!", NOW)
+        mp.agent_signer()(csr, "bad host!", NOW)
     with pytest.raises(ValueError):
-        mp.sign_agent(b"no csr", "127.0.0.1", NOW)
+        mp.agent_signer()(b"no csr", "127.0.0.1", NOW)
 
 
 def test_prepare_reencrypt_commit_and_abort(mp, tmp_path, key):

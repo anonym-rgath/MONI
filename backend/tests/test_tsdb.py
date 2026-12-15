@@ -165,7 +165,7 @@ def test_auto_without_any_data_keeps_picked_resolution(conn, sid):
 
 def test_prune_removes_orphan_series(conn, sid, settings):
     a = snap(T, 1.0)
-    a["containers"] = [{"name": "alt", "cpu_percent": 3.0}]
+    a["containers"] = [{"name": "old", "cpu_percent": 3.0}]
     tsdb.write_snapshots(conn, sid, [a, snap(T + 49 * 3600, 2.0)])
     tsdb.prune(conn, now=T + 49 * 3600, settings=settings)
     assert [s["metric"] for s in tsdb.list_series(conn, sid)] == ["moni_docker_up", M]

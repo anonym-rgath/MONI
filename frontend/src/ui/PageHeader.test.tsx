@@ -9,7 +9,7 @@ const show = (path: string) =>
       <PageHeader
         title="Users"
         breadcrumbs={[{ text: 'Administration', to: '/admin/servers' }, { text: 'Users' }]}
-        tab={[{ to: '/a', text: 'Open', end: true, addition: '3' }, { to: '/a/verlauf', text: 'History' }]}
+        tab={[{ to: '/a', text: 'Open', end: true, addition: '3' }, { to: '/a/history', text: 'History' }]}
         tabLabel="Bereiche"
         actions={<button type="button">New</button>}
         below={<p>Meta</p>}
@@ -45,7 +45,7 @@ describe('Page header', () => {
   })
 
   test('tabs mark the active route, actions and extra are visible', () => {
-    show('/a/verlauf')
+    show('/a/history')
     const nav = screen.getByRole('navigation', { name: 'Bereiche' })
     expect(within(nav).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: /Open/ })).not.toHaveAttribute('aria-current')

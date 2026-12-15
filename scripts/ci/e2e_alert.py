@@ -97,22 +97,22 @@ def main(base: str, state_file: str, port: int, agent: str, stop_cmd: str, start
         csrf = login_with_recovery(c, LABEL, take_recovery(state_file))
         st, _ = c.call("POST", "/api/v1/alert-channels", {"name": "ci-e2e", "kind": "webhook", "url": f"http://{host}:{port}/hook",
                                                           "hmac_secret": HMAC_SECRET, "min_severity": "warning"}, csrf=csrf)
-        expect("kanal anlegen", st, 201)
+        expect("create channel", st, 201)
 
         def server() -> dict | None:
             st, servers = c.call("GET", "/api/v1/servers")
-            expect("servers lesen", st, 200)
+            expect("read servers", st, 200)
             return next((s for s in servers if s["name"] == agent), None)
 
         def points(sid: int) -> int:
             st, hist = c.call("GET", f"/api/v1/servers/{sid}/history?metric={METRIC}")
-            expect("verlauf lesen", st, 200)
+            expect("read history", st, 200)
             return sum(len(x["points"]) for x in hist["series"])
 
         srv_row = wait_for("Server", 30, server)
         sid = srv_row["id"]
         wait_for("Status ok", 90, lambda: (server() or {}).get("status") == "ok")
-        before = wait_for("2 Verlaufspunkte", 90, lambda: points(sid) if points(sid) >= 2 else None)
+        before = wait_for("2 history points", 90, lambda: points(sid) if points(sid) >= 2 else None)
 
         stopped = True
         run(stop_cmd)
@@ -133,7 +133,7 @@ def main(base: str, state_file: str, port: int, agent: str, stop_cmd: str, start
             fail("history after restart", f"{after} points, before {before}")
 
         st, hist = c.call("GET", f"/api/v1/alerts/history?server_id={sid}")
-        expect("alarmverlauf lesen", st, 200)
+        expect("read alert history", st, 200)
         seen = {e["event"] for e in hist["entries"] if e["rule_name"] == RULE}
         if not {"firing", "resolved"} <= seen:
             fail("alert history", f"events {sorted(seen)}")

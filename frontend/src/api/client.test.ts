@@ -11,15 +11,15 @@ describe('API client', () => {
   ])('401 with code %s signs out: %s (detail irrelevant)', async (code, ab) => {
     let signedOut = false
     setExpiry(() => { signedOut = true })
-    server.use(http.get('/api/v1/sonde', () => problem(401, 'Sign-in failed', code)))
-    const e = await api.get('/sonde').catch((x: unknown) => x)
+    server.use(http.get('/api/v1/probe', () => problem(401, 'Sign-in failed', code)))
+    const e = await api.get('/probe').catch((x: unknown) => x)
     expect(e).toMatchObject({ status: 401, code: code ?? null, detail: 'Sign-in failed' })
     expect(signedOut).toBe(ab)
     setExpiry(() => {})
   })
 
   test('a write request sends the CSRF header, a read request does not', async () => {
-    setCsrf('geheim-1')
+    setCsrf('secret-1')
     const seen: Record<string, string | null> = {}
     server.use(
       http.get('/api/v1/servers', ({ request }) => {
@@ -39,7 +39,7 @@ describe('API client', () => {
     await api.get('/servers')
     await api.patch('/servers/3', { enabled: false })
     expect(await api.delete('/servers/3')).toBeUndefined()
-    expect(seen).toEqual({ get: null, patch: 'geheim-1', body: '{"enabled":false}', delete: 'geheim-1' })
+    expect(seen).toEqual({ get: null, patch: 'secret-1', body: '{"enabled":false}', delete: 'secret-1' })
   })
 
   test('AbortSignal is passed to fetch: an abort yields ApiError 0', async () => {

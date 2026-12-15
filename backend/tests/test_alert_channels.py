@@ -316,8 +316,8 @@ def test_host_change_requires_new_password(conn, box):
     with pytest.raises(ValueError, match="Password missing"):
         st.update(m.id, {"host": "other.example.org"})
     assert st.get(m.id).config["host"] == "mail.example.org"
-    st.update(m.id, {"host": "other.example.org", "password": "NEU"})
-    assert st.secrets(m.id)["password"] == "NEU"
+    st.update(m.id, {"host": "other.example.org", "password": "NEW"})
+    assert st.secrets(m.id)["password"] == "NEW"
     nopw = st.create(_em(name="M2", password=None, username=None), 1)
     st.update(nopw.id, {"host": "o2.example.org"})  # without a password no constraint
 

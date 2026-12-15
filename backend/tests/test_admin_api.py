@@ -97,7 +97,7 @@ def test_create_user_validation(admin_client, csrf):
     assert _post_user(admin_client, csrf).status_code == 201
     assert _post_user(admin_client, csrf).status_code == 409
     assert _post_user(admin_client, csrf, email="c@c.de", role="root").status_code == 422
-    assert _post_user(admin_client, csrf, email="c@c.de", password="kurz").status_code == 422
+    assert _post_user(admin_client, csrf, email="c@c.de", password="short").status_code == 422
     assert admin_client.post("/api/v1/users", json={"email": "c@c.de", "role": "viewer"}, headers=csrf).status_code == 422
     assert _post_user(admin_client, csrf, email="c@c.de", kind="oidc").status_code == 422
     r = admin_client.post("/api/v1/users", json={"email": "o@c.de", "role": "viewer", "kind": "oidc"}, headers=csrf)
@@ -110,7 +110,7 @@ def test_last_admin_api_409(admin_client, csrf, admin_user):
               admin_client.patch(url, json={"role": "viewer"}, headers=csrf),
               admin_client.patch(url, json={"disabled": True}, headers=csrf)):
         assert r.status_code == 409 and r.json()["detail"] == LAST_ADMIN
-    assert admin_client.patch(url, json={"name": "Neu"}, headers=csrf).json()["name"] == "Neu"
+    assert admin_client.patch(url, json={"name": "New"}, headers=csrf).json()["name"] == "New"
 
 
 def test_patch_rejects_unknown_and_empty(admin_client, csrf, admin_user):
@@ -148,10 +148,10 @@ def test_password_reset_2fa_unlock(mgr_app, admin_client, csrf, make_user, login
     conn.commit()
     assert any(x["locked"] for x in admin_client.get("/api/v1/users").json())
     base = f"/api/v1/users/{u.id}"
-    assert admin_client.post(f"{base}/password", json={"password": "kurz"}, headers=csrf).status_code == 422
-    assert admin_client.post(f"{base}/password", json={"password": "Ein-ganz-neues-Passwort"}, headers=csrf).status_code == 204
+    assert admin_client.post(f"{base}/password", json={"password": "short"}, headers=csrf).status_code == 422
+    assert admin_client.post(f"{base}/password", json={"password": "A-brand-new-Password"}, headers=csrf).status_code == 204
     assert _sessions(mgr_app, u.id) == 0
-    assert store.check_password(u.id, "Ein-ganz-neues-Passwort")
+    assert store.check_password(u.id, "A-brand-new-Password")
     login_cookie(u)
     assert admin_client.post(f"{base}/reset-2fa", headers=csrf).status_code == 204
     assert _sessions(mgr_app, u.id) == 0 and not store.get(u.id).totp_enabled
@@ -160,7 +160,7 @@ def test_password_reset_2fa_unlock(mgr_app, admin_client, csrf, make_user, login
     conn.close()
     acts = [(e["action"], e["target"]) for e in _audit(mgr_app)[:3]]
     assert acts == [("user.unlocked", u.email), ("totp.reset", u.email), ("password.reset", u.email)]
-    assert "Passwort" not in str(_audit(mgr_app))
+    assert "A-brand-new-Password" not in str(_audit(mgr_app))
     assert admin_client.post("/api/v1/users/9999/unlock", headers=csrf).status_code == 404
     assert admin_client.post("/api/v1/users/9999/reset-2fa", headers=csrf).status_code == 404
 
@@ -181,7 +181,7 @@ def test_credential_change_and_session_end_are_atomic(mgr_app, admin_client, csr
     n = len(_audit(mgr_app))
     monkeypatch.setattr(SessionStore, "delete_for_user", _locked)
     base = f"/api/v1/users/{u.id}"
-    r = {"password": lambda: admin_client.post(f"{base}/password", json={"password": "Ein-ganz-neues-Passwort"}, headers=csrf),
+    r = {"password": lambda: admin_client.post(f"{base}/password", json={"password": "A-brand-new-Password"}, headers=csrf),
          "reset-2fa": lambda: admin_client.post(f"{base}/reset-2fa", headers=csrf),
          "disable": lambda: admin_client.patch(base, json={"disabled": True}, headers=csrf)}[case]()
     assert r.status_code == 503
@@ -194,7 +194,7 @@ def test_credential_change_and_session_end_are_atomic(mgr_app, admin_client, csr
 def test_password_and_2fa_only_for_local(admin_client, csrf):
     uid = admin_client.post("/api/v1/users", json={"email": "o@c.de", "role": "viewer", "kind": "oidc"},
                             headers=csrf).json()["id"]
-    assert admin_client.post(f"/api/v1/users/{uid}/password", json={"password": "Ein-ganz-neues-Passwort"},
+    assert admin_client.post(f"/api/v1/users/{uid}/password", json={"password": "A-brand-new-Password"},
                              headers=csrf).status_code == 422
     assert admin_client.post(f"/api/v1/users/{uid}/reset-2fa", headers=csrf).status_code == 422
 
@@ -298,7 +298,7 @@ def test_password_reset_hashes_before_write_lock(mgr_app, admin_client, csrf, ma
         return conn
     monkeypatch.setattr(db, "connect", connect)
     monkeypatch.setattr(passwords, "hash_password", lambda p: (order.append("hash"), real_hash(p))[1])
-    assert admin_client.post(f"/api/v1/users/{u.id}/password", json={"password": "Ein-ganz-neues-Passwort"}, headers=csrf).status_code == 204
+    assert admin_client.post(f"/api/v1/users/{u.id}/password", json={"password": "A-brand-new-Password"}, headers=csrf).status_code == 204
     assert order.index("hash") < order.index("begin")
 
 

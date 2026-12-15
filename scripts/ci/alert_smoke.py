@@ -35,7 +35,7 @@ def fail(step: str, detail: str = "") -> None:
 
 
 def expect(step: str, got_: int, want: int) -> None:
-    _expect("Alarmkanal", step, got_, want)
+    _expect("alert channel", step, got_, want)
 
 
 class Hook(BaseHTTPRequestHandler):
@@ -59,10 +59,10 @@ def main(base: str, state_file: str, port: int) -> None:
     srv = HTTPServer((bind, port), Hook)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     c = Client(base)
-    csrf = login_with_recovery(c, "Alarmkanal", recovery)
+    csrf = login_with_recovery(c, "alert channel", recovery)
     st, ch = c.call("POST", "/api/v1/alert-channels", {"name": "ci", "kind": "webhook", "url": f"http://{host}:{port}/hook",
                                                        "hmac_secret": SECRET}, csrf=csrf)
-    expect("kanal anlegen", st, 201)
+    expect("create channel", st, 201)
     st, res = c.call("POST", f"/api/v1/alert-channels/{ch['id']}/test", csrf=csrf)
     expect("test-versand", st, 200)
     if res.get("ok") is not True:

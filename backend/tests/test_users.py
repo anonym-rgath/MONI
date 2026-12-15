@@ -42,12 +42,12 @@ def test_oidc_has_no_password(users):
     o = users.create("o@b.de", "", "viewer", "oidc")
     assert not users.check_password(o.id, PW)
     with pytest.raises(ValueError, match="OIDC"):
-        users.set_password(o.id, PW)
+        users.prepare_password(o.id, PW)
 
 
 def test_create_validates_password_and_name(users):
     with pytest.raises(ValueError, match="at least"):
-        users.create("a@b.de", "", "viewer", "local", password="kurz")
+        users.create("a@b.de", "", "viewer", "local", password="short")
     with pytest.raises(ValueError, match="Password contains invalid characters"):
         users.create("a@b.de", "", "viewer", "local", password="\ud800" * 12)
     for name in ("x" * 101, "a\nb"):
@@ -56,12 +56,12 @@ def test_create_validates_password_and_name(users):
     assert users.count() == 0
 
 
-def test_set_password(users):
+def test_prepare_and_store_password(users):
     u = users.create("a@b.de", "", "admin", "local", password=PW)
-    users.set_password(u.id, "ein-neues-passwort")
-    assert users.check_password(u.id, "ein-neues-passwort") and not users.check_password(u.id, PW)
+    users.store_password(u.id, users.prepare_password(u.id, "a-brand-new-password"))
+    assert users.check_password(u.id, "a-brand-new-password") and not users.check_password(u.id, PW)
     with pytest.raises(ValueError):
-        users.set_password(u.id, "kurz")
+        users.prepare_password(u.id, "short")
 
 
 def test_last_admin_protected(users):
@@ -104,7 +104,7 @@ def test_totp_enrolment_and_second_factor(users):
     assert users.confirm_totp(u.id, "000000" if code_at(secret, t) != "000000" else "111111", t) is None
     codes = users.confirm_totp(u.id, code_at(secret, t), t)
     assert len(codes) == 10 and users.get(u.id).totp_enabled
-    assert users.verify_second_factor(u.id, code_at(secret, t), t) is None          # derselbe Schritt: Replay
+    assert users.verify_second_factor(u.id, code_at(secret, t), t) is None          # same time step: replay
     assert users.verify_second_factor(u.id, code_at(secret, t + 30), t + 30) == "totp"
     assert users.verify_second_factor(u.id, codes[0].upper(), t) == "recovery"
     assert users.verify_second_factor(u.id, codes[0], t) is None                    # only once
@@ -181,11 +181,11 @@ def test_migration_v2_on_v1_db_keeps_servers(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "MIGRATIONS_DIR", only_v1)
     assert db.migrate(p) == 1
     c = db.connect(p)
-    c.execute("INSERT INTO servers (id, name, created_at) VALUES (1, 'alt', 0)"); c.commit(); c.close()
+    c.execute("INSERT INTO servers (id, name, created_at) VALUES (1, 'old', 0)"); c.commit(); c.close()
     monkeypatch.undo()
     assert db.migrate(p) == 10
     c = db.connect(p)
-    assert c.execute("SELECT name FROM servers").fetchone()[0] == "alt"
+    assert c.execute("SELECT name FROM servers").fetchone()[0] == "old"
     assert c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
     assert c.execute("PRAGMA user_version").fetchone()[0] == 10
     c.close()

@@ -185,7 +185,7 @@ describe('Rules', () => {
     await user.click(await screen.findByRole('button', { name: 'Create rule' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByLabelText('Window in minutes')).not.toBeInTheDocument()
-    await user.type(within(dialog).getByLabelText('Name'), 'Neustart-Schleife')
+    await user.type(within(dialog).getByLabelText('Name'), 'Restart loop')
     await user.selectOptions(within(dialog).getByLabelText('Metric'), 'moni_container_restarts')
     await user.selectOptions(within(dialog).getByLabelText('Function'), 'increase')
     await user.type(within(dialog).getByLabelText('Window in minutes'), '10')
@@ -194,7 +194,7 @@ describe('Rules', () => {
     record('post', '/alert-rules', () => HttpResponse.json({ ...ruleFileSystem, id: 9 }, { status: 201 }))
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(last().body).toMatchObject({
-      name: 'Neustart-Schleife', metric: 'moni_container_restarts', func: 'increase', window_seconds: 600, op: '>=', warning: null, critical: 3,
+      name: 'Restart loop', metric: 'moni_container_restarts', func: 'increase', window_seconds: 600, op: '>=', warning: null, critical: 3,
       for_seconds: 0, key_labels: [], label_filter: {}, require_prior_ok: false, notify_missing: false, server_id: 11, enabled: true,
     }))
   })
@@ -249,9 +249,9 @@ describe('Channels', () => {
 
     await user.click(within(card).getByRole('button', { name: /edit/i }))
     const secondOne = await screen.findByRole('dialog')
-    await user.type(within(secondOne).getByLabelText('Password'), 'neues-passwort')
+    await user.type(within(secondOne).getByLabelText('Password'), 'new-password')
     await user.click(within(secondOne).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(last().body).toEqual({ password: 'neues-passwort' }))
+    await waitFor(() => expect(last().body).toEqual({ password: 'new-password' }))
   })
 
   test('channel PATCH sends only changed fields; without a change the request is skipped', async () => {

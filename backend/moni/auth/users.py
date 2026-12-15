@@ -182,9 +182,6 @@ class UserStore:
         with self._tx():
             self._conn.execute("UPDATE users SET password_hash=? WHERE id=?", (pw_hash, user_id))
 
-    def set_password(self, user_id: int, password: str) -> None:
-        self.store_password(user_id, self.prepare_password(user_id, password))
-
     def check_password(self, user_id: int, password: str) -> bool:
         r = self._row(user_id)
         if r is None or r["password_hash"] is None:

@@ -414,7 +414,7 @@ def test_provider_changed_between_start_and_callback(oidc_client, idp_microsoft,
     _, q = _start(oidc_client, "microsoft")
     conn = _conn(oidc_client.app)
     try:
-        cfg = {"issuer": MS, "client_id": "moni-ms", "client_secret": "neues-secret", "label": None, **over}
+        cfg = {"issuer": MS, "client_id": "moni-ms", "client_secret": "new-secret", "label": None, **over}
         oidc.save_provider(conn, oidc_client.app.state.box, "microsoft", **cfg)
     finally:
         conn.close()
@@ -453,7 +453,7 @@ def run_tampered(client, idp, other, tamper):
     try:
         users = UserStore(conn, app.state.box)
         if tamper == "local_account":
-            users.create("o@example.org", "", "viewer", "local", "Test-Passwort-123")
+            users.create("o@example.org", "", "viewer", "local", "Test-Password-123")
         elif tamper != "unknown_email":
             u = users.create("o@example.org", "", "viewer", "oidc")
             if tamper == "disabled":
@@ -651,7 +651,7 @@ def test_providers_never_return_secret(mgr_app, admin, idp_google, idp_microsoft
 @pytest.mark.parametrize("over,status", [
     ({"issuer": "https://evil.example.org/realms/moni"}, 422),  # the secret must not go to a new provider
     ({"client_id": "andere"}, 422),
-    ({"label": "Neu"}, 200),
+    ({"label": "New"}, 200),
 ])
 def test_provider_keeps_secret_only_for_same_issuer_and_client(mgr_app, admin, net, idp_google, idp_microsoft, over,
                                                                 status):

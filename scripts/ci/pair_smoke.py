@@ -19,20 +19,20 @@ def fail(step: str, detail: str = "") -> None:
 
 
 def expect(step: str, got: int, want: int) -> None:
-    _expect("Kopplung", step, got, want)
+    _expect("pairing", step, got, want)
 
 
 def main(base: str, pairing_code: str, agent_url: str, state_file: str) -> None:
     recovery = take_recovery(state_file)
     c = Client(base)
-    csrf = login_with_recovery(c, "Kopplung", recovery)
+    csrf = login_with_recovery(c, "pairing", recovery)
     st, server = c.call("POST", "/api/v1/servers", {"name": "ci-agent", "pairing_code": pairing_code, "url": agent_url}, csrf=csrf)
     expect("pair server", st, 201)
     sid = server["id"]
     deadline = time.time() + 60  # own deadline per step
     while True:
         st, servers = c.call("GET", "/api/v1/servers")
-        expect("servers lesen", st, 200)
+        expect("read servers", st, 200)
         cur = next((s for s in servers if s["id"] == sid), None)
         if cur and cur.get("status") == "ok" and cur.get("security") == "mtls":
             break
@@ -42,7 +42,7 @@ def main(base: str, pairing_code: str, agent_url: str, state_file: str) -> None:
     deadline = time.time() + 60
     while True:
         st, hist = c.call("GET", f"/api/v1/servers/{sid}/history?metric=moni_host_memory_usage_percent")
-        expect("verlauf lesen", st, 200)
+        expect("read history", st, 200)
         n = sum(len(x["points"]) for x in hist["series"])
         if n >= 2:
             break

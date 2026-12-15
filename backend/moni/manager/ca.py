@@ -124,9 +124,6 @@ class ManagerPki:
                                           usage="server", now=now, days=_AGENT_DAYS))
         return sign
 
-    def sign_agent(self, csr_pem: bytes, host: str, now: datetime) -> bytes:
-        return self.agent_signer()(csr_pem, host, now)
-
     def client_context(self) -> ssl.SSLContext:
         """Strict client context with the Moni CA and client certificate; rebuilt as soon as client.crt changes.
 

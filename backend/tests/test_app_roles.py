@@ -133,14 +133,14 @@ def test_renamed_host_clashing_with_remote_keeps_local_name(settings, monkeypatc
     db.migrate(s.db_path)
     c = db.connect(s.db_path)
     st = ServerStore(c, SecretBox(key))
-    st.ensure_local("alt")
-    st.add("neu", "https://a.example", "tok")
+    st.ensure_local("old")
+    st.add("new", "https://a.example", "tok")
     c.close()
-    monkeypatch.setattr("moni.app.read_hostname", lambda _: "neu")
+    monkeypatch.setattr("moni.app.read_hostname", lambda _: "new")
     monkeypatch.setattr("moni.app.setup_logging", lambda: None)  # otherwise basicConfig(force=True) removes caplog
     app = create_app(s, collector=Dummy(), poller=Dummy())
     with TestClient(app) as tc:
         h = {"Authorization": f"Bearer {app.state.tokens.create('t', 'read')[1]}"}
         names = {x["name"]: x["is_local"] for x in tc.get("/api/v1/servers", headers=h).json()}
-    assert names == {"alt": True, "neu": False}
-    assert any(r.levelname == "WARNING" and "'neu'" in r.getMessage() for r in caplog.records)
+    assert names == {"old": True, "new": False}
+    assert any(r.levelname == "WARNING" and "'new'" in r.getMessage() for r in caplog.records)

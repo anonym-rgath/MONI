@@ -28,7 +28,7 @@ BODIES = {
     ("POST", "/api/v1/account/recovery-codes"): {"code": "123456"},
     ("POST", "/api/v1/users"): {"email": "new@example.org", "role": "viewer", "password": TEST_PASSWORD},
     ("PATCH", "/api/v1/users/{user_id}"): {"name": "x"},
-    ("POST", "/api/v1/users/{user_id}/password"): {"password": "Ein-ganz-neues-Passwort"},
+    ("POST", "/api/v1/users/{user_id}/password"): {"password": "A-brand-new-Password"},
     ("POST", "/api/v1/tokens"): {"name": "t"},
     ("PUT", "/api/v1/auth/oidc/public-url"): {"public_url": "https://moni.example.org"},
     ("PUT", "/api/v1/auth/oidc/providers/{pid}"): {"issuer": "https://idp.example.org", "client_id": "moni"},

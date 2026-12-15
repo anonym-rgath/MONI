@@ -55,7 +55,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-# No proxy from HTTP(S)_PROXY: token and headers would otherwise go to a third party (proxy option: package 7, docs).
+# No proxy from HTTP(S)_PROXY: token and headers would otherwise go to a third party.
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, netguard.HTTPHandler,
                                       netguard.HTTPSHandler)
 _TLS_FAILED = "Agent TLS verification failed"
@@ -272,7 +272,7 @@ class Poller:
             futs = {ex.submit(self._timed, s, c, now): s for s, c in jobs}
             pending, end = set(futs), time.monotonic() + self._settings.poll_timeout_seconds * 3 + _GRACE
             while pending and not self._stop.is_set() and (left := end - time.monotonic()) > 0:
-                _, pending = wait(pending, timeout=min(left, 0.5))  # in Schritten, damit stop() greift
+                _, pending = wait(pending, timeout=min(left, 0.5))  # in steps, so that stop() takes effect
             out = {}
             for f, s in futs.items():
                 if f in pending:

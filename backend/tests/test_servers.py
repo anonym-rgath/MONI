@@ -79,7 +79,7 @@ def test_local_server(store):
     loc = store.ensure_local("pi")
     assert loc.is_local and loc.url is None
     assert store.ensure_local("pi").id == loc.id
-    assert store.ensure_local("neu").name == "neu" and store.ensure_local("neu").id == loc.id
+    assert store.ensure_local("new").name == "new" and store.ensure_local("new").id == loc.id
     assert len(store.list()) == 1
     with pytest.raises(ValueError):
         store.delete(loc.id)
@@ -193,14 +193,14 @@ def test_migration_v3_keeps_servers(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "MIGRATIONS_DIR", old)
     assert db.migrate(p) == 2
     c = db.connect(p)
-    c.execute("INSERT INTO servers (id, name, url, token_enc, headers_enc, created_at) VALUES (1, 'alt', 'https://a', 'x', 'y', 0)")
+    c.execute("INSERT INTO servers (id, name, url, token_enc, headers_enc, created_at) VALUES (1, 'old', 'https://a', 'x', 'y', 0)")
     c.commit()
     c.close()
     monkeypatch.undo()
     assert db.migrate(p) == 10
     c = db.connect(p)
     r = c.execute("SELECT name, token_enc, security, cert_not_after, cert_renew_tried FROM servers").fetchone()
-    assert tuple(r) == ("alt", "x", "token", None, None)
+    assert tuple(r) == ("old", "x", "token", None, None)
     with pytest.raises(sqlite3.IntegrityError):
         c.execute("UPDATE servers SET security='keins'")
     c.close()

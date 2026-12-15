@@ -1,13 +1,13 @@
 import type { Snapshot } from '../../api/types'
 import { t } from '../../strings/en'
 import { formatValue } from '../../strings/metrics'
-import { FILL } from '../../ui/Bar'
+import { FILL } from '../../ui/fill'
 import { Icon, type IconName } from '../../ui/Icon'
 
 export const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
-// meter: value against its limits (default rules, D12 package 5); without it the tile shows no bar.
+// meter: value against its limits (thresholds of the default rules, migration 0004); without it the tile shows no bar.
 interface Tile { label: string; icon: IconName; value: string | null; below?: string; meter?: { value: number; warn: number; crit: number; max: number } }
 const PERCENT = { warn: 75, crit: 85, max: 100 }
 const TEMPERATURE = { warn: 65, crit: 75, max: 100 }

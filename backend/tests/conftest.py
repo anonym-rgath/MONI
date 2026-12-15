@@ -143,7 +143,7 @@ def code_at(secret, t):
 
 
 # --- manager fixtures (users, sessions) -------------------------------------
-TEST_PASSWORD = "Test-Passwort-123"
+TEST_PASSWORD = "Test-Password-123"
 
 
 class Dummy:

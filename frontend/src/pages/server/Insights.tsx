@@ -2,7 +2,7 @@ import { useAvailability, useForecast } from '../../api/queries'
 import type { DiskForecast } from '../../api/types'
 import { t } from '../../strings/en'
 import { formatValue } from '../../strings/metrics'
-import { FILL } from '../../ui/Bar'
+import { FILL } from '../../ui/fill'
 import { Notice } from '../../ui/Notice'
 import { availabilityTone, byUrgency, dailyAvailability } from './insightData'
 

@@ -25,7 +25,7 @@ export const queryKeys = {
 }
 
 // D7: live data every 15 s, never in a hidden tab; only network errors are retried (at most twice).
-export const LIVE_MS = 15_000
+const LIVE_MS = 15_000
 
 export function createQueryClient() {
   return new QueryClient({
@@ -49,9 +49,9 @@ export const useAlerts = () => useQuery({ queryKey: queryKeys.alerts, queryFn: (
 export const useRules = () => useQuery({ queryKey: queryKeys.rules, queryFn: () => api.get<Rule[]>('/alert-rules'), staleTime: 60_000 })
 
 // D7: history every 60 s. The window is computed at fetch time so it moves along and the key stays stable.
-export const HISTORY_MS = 60_000
+const HISTORY_MS = 60_000
 // More points than a chart has pixels only cost transfer and drawing: the manager thins to min/avg/max per window.
-export const HISTORY_POINTS = 800
+const HISTORY_POINTS = 800
 // Sparkline and load chart use the same metric: same query key, so the sparkline comes from the cache.
 export const CPU_METRIC = 'moni_host_cpu_usage_percent'
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -65,13 +65,13 @@ export const historyOptions = (id: number, metric: string, label: string | undef
 })
 
 // Derived from days of history: they change slowly, so every 5 minutes is enough.
-export const INSIGHT_MS = 300_000
+const INSIGHT_MS = 300_000
 export const useAvailability = (id: number) =>
   useQuery({ queryKey: queryKeys.availability(id), queryFn: () => api.get<Availability>(`/servers/${id}/availability`, { days: 30 }), refetchInterval: INSIGHT_MS, staleTime: INSIGHT_MS })
 export const useForecast = (id: number) =>
   useQuery({ queryKey: queryKeys.forecast(id), queryFn: () => api.get<Forecast>(`/servers/${id}/forecast`), refetchInterval: INSIGHT_MS, staleTime: INSIGHT_MS })
 
-export const HISTORY_PAGE = 50
+const HISTORY_PAGE = 50
 // Paging with before=next_before; the server filter is part of the key, so a change starts again at the first page.
 export const useAlertHistory = (serverId: number | null) =>
   useInfiniteQuery({
@@ -90,7 +90,7 @@ export const useUsers = () => useQuery({ queryKey: queryKeys.users, queryFn: () 
 export const useTokens = () => useQuery({ queryKey: queryKeys.tokens, queryFn: () => api.get<Token[]>('/tokens') })
 export const useAgentTokens = (id: number) => useQuery({ queryKey: queryKeys.agentTokens(id), queryFn: () => api.get<AgentToken[]>(`/servers/${id}/agent-tokens`) })
 export const useOidcConfig = () => useQuery({ queryKey: queryKeys.oidcConfig, queryFn: () => api.get<OidcConfig>('/auth/oidc/providers') })
-export const AUDIT_PAGE = 50
+const AUDIT_PAGE = 50
 // category and q filter on the server, so "Load older" keeps paging within the filter.
 export const useAudit = (filter: { category?: string; q?: string } = {}) =>
   useInfiniteQuery({

@@ -2,7 +2,7 @@ import { duration } from '../ui/Time'
 
 // Plain names for the manager's metrics (backend/moni/metrics_model.py HELP plus the derived ones in alert_rules.DERIVED);
 // shared by alerts and history.
-export type Unit = 'percent' | 'celsius' | 'bytes' | 'bytes_per_s' | 'count' | 'duration' | 'state' | 'days'
+type Unit = 'percent' | 'celsius' | 'bytes' | 'bytes_per_s' | 'count' | 'duration' | 'state' | 'days'
 interface MetricInfo { name: string; unit: Unit; bad?: string; good?: string } // bad/good: state word for value 0 and 1
 
 export const METRICS: Record<string, MetricInfo> = {

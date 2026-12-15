@@ -194,7 +194,7 @@ def test_token_endpoints_create_read_scope_only(manager, connect):
     listed = manager.get("/api/v1/tokens").json()
     assert listed == [{k: v for k, v in body.items() if k != "token"}] and body["token"] not in str(listed)
     assert connect().get("/api/v1/snapshot", headers={"Authorization": f"Bearer {body['token']}"}).status_code == 200
-    assert manager.post("/api/v1/tokens", json={"name": "ohne"}).json()["expires_at"] is None
+    assert manager.post("/api/v1/tokens", json={"name": "no-expiry"}).json()["expires_at"] is None
     for bad in ({"name": "x", "scope": "admin"}, {"name": ""}, {"name": "   "}, {"name": "a" * 65}, {"name": "a\x00"},
                 {"name": 5}, {"name": "x", "expires_days": 0}, {"name": "x", "expires_days": 3651},
                 {"name": "x", "expires_days": "5"}, {}):

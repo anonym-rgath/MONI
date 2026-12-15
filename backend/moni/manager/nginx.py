@@ -70,7 +70,7 @@ microphone=(), payment=(), usb=()" always;
 """ + _PROXY + """\
     }
 
-    # package 3: on a backend outage the request including the OIDC code would end up in the error_log
+    # On a backend outage the request including the OIDC code would otherwise end up in the error_log
     location /api/v1/auth/oidc/callback/ {
         error_log /dev/stderr crit;
 """ + _PROXY + """\

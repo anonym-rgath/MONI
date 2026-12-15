@@ -13,7 +13,7 @@ import { BASE, problem, server, sessionResponse } from '../../test/server'
 const SECRET = 'JBSWY3DPEHPK3PXP'
 const URI = `otpauth://totp/Moni:robin@example.test?secret=${SECRET}&issuer=Moni`
 const CODES = ['aaaa-1111', 'bbbb-2222', 'cccc-3333']
-const NEW = ['neu1-1111', 'neu2-2222']
+const NEW = ['new1-1111', 'new2-2222']
 
 interface Call { path: string; body: unknown }
 const calls: Call[] = []
@@ -159,11 +159,11 @@ describe('Account', () => {
     const user = userEvent.setup()
     post('/account/password', () => new HttpResponse(null, { status: 204 }))
     await show()
-    await user.type(screen.getByLabelText('Current password'), 'alt-passwort')
-    await user.type(screen.getByLabelText('New password'), 'neues-passwort-123')
+    await user.type(screen.getByLabelText('Current password'), 'old-password')
+    await user.type(screen.getByLabelText('New password'), 'new-password-123')
     await user.click(screen.getByRole('button', { name: 'Change password' }))
     expect(await screen.findByText(/Password changed/)).toBeInTheDocument()
-    expect(sentTo('/account/password')[0]?.body).toEqual({ current_password: 'alt-passwort', new_password: 'neues-passwort-123' })
+    expect(sentTo('/account/password')[0]?.body).toEqual({ current_password: 'old-password', new_password: 'new-password-123' })
     expect(screen.getByLabelText('Current password')).toHaveValue('')
     expect(screen.getByLabelText('New password')).toHaveValue('')
     expect(screen.getByLabelText('New password')).toHaveAttribute('autocomplete', 'new-password')
@@ -175,17 +175,17 @@ describe('Account', () => {
     let response = () => problem(401, 'Sign-in failed', 'sign_in_failed')
     post('/account/password', () => response())
     await show()
-    await user.type(screen.getByLabelText('Current password'), 'falsch')
-    await user.type(screen.getByLabelText('New password'), 'neues-passwort-123')
+    await user.type(screen.getByLabelText('Current password'), 'wrong')
+    await user.type(screen.getByLabelText('New password'), 'new-password-123')
     await user.click(screen.getByRole('button', { name: 'Change password' }))
     expect(await screen.findByText('Sign-in failed')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(location()).toBe('/account/security')
-    expect(screen.getByLabelText('New password')).toHaveValue('neues-passwort-123')
+    expect(screen.getByLabelText('New password')).toHaveValue('new-password-123')
 
-    response = () => problem(422, 'Das Passwort muss mindestens 12 Zeichen lang sein')
+    response = () => problem(422, 'Password must be at least 12 characters long')
     await user.click(screen.getByRole('button', { name: 'Change password' }))
-    expect(await screen.findByText('Das Passwort muss mindestens 12 Zeichen lang sein')).toBeInTheDocument()
+    expect(await screen.findByText('Password must be at least 12 characters long')).toBeInTheDocument()
     expect(location()).toBe('/account/security')
   })
 

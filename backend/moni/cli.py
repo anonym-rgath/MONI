@@ -34,7 +34,7 @@ def _parser() -> argparse.ArgumentParser:
     src = a.add_mutually_exclusive_group(required=True)
     src.add_argument("--token-file", help="file with the agent token, '-' for stdin (token mode)")
     src.add_argument("--pairing-code-file", help="file with the pairing code, '-' for stdin (mTLS)")
-    a.add_argument("--header", action="append", default=[], metavar="NAME=WERT")
+    a.add_argument("--header", action="append", default=[], metavar="NAME=VALUE")
     sv.add_parser("list")
     sv.add_parser("remove").add_argument("id", type=int)
     t = g.add_parser("token").add_subparsers(dest="cmd", required=True)

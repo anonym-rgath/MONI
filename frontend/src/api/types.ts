@@ -17,7 +17,7 @@ export interface Session {
   user: SessionUser
 }
 
-export interface ServerSummary {
+interface ServerSummary {
   cpu_percent: number | null
   memory_percent: number | null
   temperature_max_c: number | null
@@ -42,7 +42,7 @@ export interface Server {
   security: string | null
   cert_not_after: string | null
   muted_until: string | null
-  summary?: ServerSummary | null // Task 4
+  summary?: ServerSummary | null
   agent_info?: Record<string, unknown> | null // only in the single fetch
 }
 
@@ -78,7 +78,6 @@ export interface Snapshot {
   warnings?: unknown[]
 }
 
-export interface SeriesRef { metric: string; labels: Record<string, string> }
 // raw: [ts, value]; otherwise [ts, min, avg, max]
 export type HistoryPoint = [string, ...(number | null)[]]
 export interface History {

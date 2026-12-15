@@ -2,7 +2,7 @@ import type { Server } from '../../api/types'
 import { t } from '../../strings/en'
 import { Gauge } from '../../ui/Gauge'
 
-const BOUNDS = { warn: 75, crit: 85 } // default storage rule (D12 package 5)
+const BOUNDS = { warn: 75, crit: 85 } // thresholds of the default storage rule (migration 0004)
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
 // Dark card with a tick gauge for the fullest file system across all servers; nothing without data.

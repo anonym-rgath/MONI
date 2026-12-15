@@ -410,12 +410,12 @@ describe('Tabs', () => {
   })
 
   test('the Alerts tab shows only alerts of this server', async () => {
-    const foreign: Alert = { ...alertSau, rule: { id: 5, name: 'Fremder Alarm' }, server: { id: 12, name: 'nas' } }
+    const foreign: Alert = { ...alertSau, rule: { id: 5, name: 'Other alert' }, server: { id: 12, name: 'nas' } }
     const entry = (id: number, server_id: number, rule_name: string): HistoryEntry => ({ id, ts: new Date().toISOString(), rule_id: 1, rule_name, server_id, server_name: 'x', labels: {}, event: 'firing', severity: 'warning', value: 81, threshold: 75, reason: null, muted: false })
     await show({ alerts: [alertSau, foreign], historyEntries: [entry(1, serverSau.id, 'Eigenes Ereignis')] }, sessionAdmin, '/alerts')
     expect(await screen.findByRole('heading', { level: 2, name: '1 open alert' })).toBeInTheDocument()
     expect(screen.getAllByText('File system full').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Fremder Alarm')).not.toBeInTheDocument()
+    expect(screen.queryByText('Other alert')).not.toBeInTheDocument()
     expect(await screen.findByText('Eigenes Ereignis')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'All alerts' })).toHaveAttribute('href', '/alerts')
   })

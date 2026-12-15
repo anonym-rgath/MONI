@@ -8,7 +8,7 @@ export const problem = (status: number, detail: string, code?: string) =>
   HttpResponse.json({ type: 'about:blank', title: 'Error', status, detail, ...(code && { code }) }, { status, headers: { 'Content-Type': 'application/problem+json' } })
 
 export const sessionResponse = (s: Session | null) =>
-  http.get(`${BASE}/auth/session`, () => (s ? HttpResponse.json(s) : problem(401, 'Nicht angemeldet')))
+  http.get(`${BASE}/auth/session`, () => (s ? HttpResponse.json(s) : problem(401, 'Not signed in')))
 
 // Default: not signed in. Tests override with server.use(...).
 export const server = setupServer(

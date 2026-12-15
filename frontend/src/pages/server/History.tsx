@@ -7,7 +7,7 @@ import { isNumber } from './Metrics'
 import { SECTIONS, type SectionId } from './historyData'
 
 // The primary interface is the one with the most received bytes; lo does not count.
-export function primaryInterface(s: Snapshot | undefined): string | null {
+function primaryInterface(s: Snapshot | undefined): string | null {
   const net = (s?.host?.network ?? []).filter((n) => n.interface && n.interface !== 'lo' && isNumber(n.rx_bytes))
   return net.sort((a, b) => b.rx_bytes! - a.rx_bytes!)[0]?.interface ?? null
 }
@@ -33,8 +33,8 @@ export const History = memo(function History({ serverId, snapshot, range, networ
     </figure>
   )
   return (
-    <section aria-labelledby="verlauf-h" className="flex flex-col gap-3">
-      <h2 id="verlauf-h" className="m-0 text-title font-semibold tracking-tight">{t('server.history', { range: t(`server.last${range}`) })}</h2>
+    <section aria-labelledby="history-h" className="flex flex-col gap-3">
+      <h2 id="history-h" className="m-0 text-title font-semibold tracking-tight">{t('server.history', { range: t(`server.last${range}`) })}</h2>
       <div className="flex flex-col gap-4">
         {networkOnly ? (
           <>

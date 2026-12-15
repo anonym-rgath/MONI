@@ -42,12 +42,12 @@ def test_invalid_key_message_hides_value(spec):
 
 def test_cli_secret_generate(capsys, monkeypatch, tmp_path):
     monkeypatch.delenv("MONI_SECRET_KEY", raising=False)
-    monkeypatch.setenv("MONI_DATA_DIR", str(tmp_path / "gibtsnicht"))
+    monkeypatch.setenv("MONI_DATA_DIR", str(tmp_path / "doesnotexist"))
     assert cli.main(["secret", "generate"]) == 0
     out = capsys.readouterr().out
     assert len(out.splitlines()) == 1
     SecretBox(out.strip())
-    assert not (tmp_path / "gibtsnicht").exists()
+    assert not (tmp_path / "doesnotexist").exists()
 
 
 def test_encrypt_bad_text_leaks_nothing():

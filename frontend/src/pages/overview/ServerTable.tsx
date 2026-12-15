@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Alert, Server } from '../../api/types'
 import { t } from '../../strings/en'
-import { FILL } from '../../ui/Bar'
+import { FILL } from '../../ui/fill'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
@@ -12,12 +12,12 @@ import { brauchtAufmerksamkeit, sortRows, state } from './urgency'
 import { kind, MARKER } from './marker'
 import { Sparkline } from './Sparkline'
 
-// D12 package 5: default rules for CPU, RAM, storage (percent) and temperature (°C)
+// Thresholds of the default rules (migration 0004) for CPU, RAM, storage (percent) and temperature (°C)
 const PERCENT = { warn: 75, crit: 85 }
 const TEMPERATURE = { warn: 65, crit: 75 }
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
-// bar: narrow bar (0–100 %) in the tier color like ui/Bar; children: further decoration (sparkline). Both aria-hidden, the number stays text.
+// bar: narrow bar (0–100 %) in the tier color (ui/fill); children: further decoration (sparkline). Both aria-hidden, the number stays text.
 function Measurement({ value, unit, bounds, location, bar = false, children }: { value: number | null | undefined; unit: string; bounds: { warn: number; crit: number }; location?: string; bar?: boolean; children?: ReactNode }) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return <Cell><span className="text-muted">{t('card.noData')}</span></Cell>
   const tier = value >= bounds.crit ? 'crit' : value >= bounds.warn ? 'warn' : 'ok'

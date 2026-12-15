@@ -63,7 +63,7 @@ def test_cli_roundtrip(tmp_path, monkeypatch, capsys):
     assert cli.main(["token", "revoke", tid]) == 1
 
 def test_cli_unwritable_dir(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("MONI_DATA_DIR", str(tmp_path / "gibtsnicht" / "x"))
+    monkeypatch.setenv("MONI_DATA_DIR", str(tmp_path / "doesnotexist" / "x"))
     assert cli.main(["token", "create", "--name", "a"]) == 2
     assert capsys.readouterr().err.strip()
 
@@ -134,7 +134,7 @@ def test_file_from_2_0_without_new_fields_loads(tmp_path):
     import json
     p = tmp_path / "tokens.json"
     s = TokenStore(p)
-    _, plain = s.create("alt", "admin")
+    _, plain = s.create("old", "admin")
     data = json.loads(p.read_text())
     for t in data["tokens"]:
         del t["created_by"], t["last_used_at"]

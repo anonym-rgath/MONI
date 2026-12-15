@@ -72,7 +72,6 @@ export const en = {
     continue: 'Continue',
     or: 'or',
     withProvider: 'Sign in with {label}',
-    appearance: 'Appearance',
     oidcFailed: 'Sign-in through the provider failed. Try again or sign in with your password.',
     expired: 'Your session has expired. Please sign in again.',
     signOutUnconfirmed: 'The manager did not confirm the sign-out. The session on the server ends at the latest when it expires. On a shared computer, close the browser.',
@@ -232,7 +231,6 @@ export const en = {
   server: {
     availabilityTitle: 'Availability',
     availabilitySub: 'last 30 days, share of minutes with data',
-    availabilityTotal: '{value} over 30 days',
     availabilityLabel: 'Availability per day, last 30 days: {value} overall, {low} days below 99 %',
     availabilityDay: '{date}: {value}',
     availabilityNotYet: '{date}: not monitored yet',
@@ -291,7 +289,6 @@ export const en = {
     muteTooFar: 'Choose at most 30 days ahead.',
     muteSubmit: 'Mute',
     nv: 'not available',
-    metrics: 'Metrics',
     cpu: 'CPU',
     cpuSub: '{cores} cores · load {last}',
     ram: 'RAM',
@@ -805,12 +802,6 @@ export const en = {
     // Audit
     auditList: 'Log',
     auditEmpty: 'No entries yet.',
-    colTime: 'Time',
-    colActor: 'Actor',
-    colAction: 'Action',
-    colTarget: 'Target',
-    colIp: 'IP',
-    colDetails: 'Details',
     loadOlder: 'Load older',
     // SSO providers
     publicUrlTitle: 'Public URL of the manager',
@@ -845,10 +836,6 @@ export const en = {
 type Paths<T, P extends string = ''> = {
   [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Paths<T[K], `${P}${K}.`>
 }[keyof T & string]
-
-// Same keys as `en`, every leaf a string: another language (de.ts) must match exactly.
-type Leaves<T> = { [K in keyof T]: T[K] extends string ? string : Leaves<T[K]> }
-export type Strings = Leaves<typeof en>
 
 export type StringKey = Paths<typeof en>
 

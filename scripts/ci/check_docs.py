@@ -2,11 +2,11 @@
 """Documentation check: check_docs.py
 
 Exit 0 if
-  (a) every relative link in README.md, SECURITY.md, CONTRIBUTING.md and docs/*.md points to an existing
+  (a) every relative link in README.md, SECURITY.md, CONTRIBUTING.md, docs/*.md and local/*.md points to an existing
       file and an anchor (#heading) to a heading of the target page, and
   (b) every variable MONI_* that occurs in compose.*.yaml or backend/moni/config.py is listed in
       docs/installation.md, and
-  (c) README.md and docs/*.md name no fixed Moni image version (ghcr.io/anonym-rgath/moni-…:1.2.3); they use
+  (c) none of these pages names a fixed Moni image version (ghcr.io/anonym-rgath/moni-…:1.2.3); they use
       <VERSION>, so the pages do not go stale with every release.
 Otherwise exit 1 with the list of errors. Code blocks and inline code are not checked for links.
 """
@@ -57,7 +57,8 @@ def anchors(path: Path) -> set[str]:
 
 def doc_files(root: Path) -> list[Path]:
     names = [root / n for n in ("README.md", "SECURITY.md", "CONTRIBUTING.md")]
-    return [p for p in names + sorted((root / "docs").glob("*.md")) if p.exists()]
+    pages = names + sorted((root / "docs").glob("*.md")) + sorted((root / "local").glob("*.md"))
+    return [p for p in pages if p.exists()]
 
 
 def check_links(root: Path) -> list[str]:
@@ -82,7 +83,7 @@ def check_vars(root: Path) -> list[str]:
     for f in [*root.glob("compose.*.yaml"), root / "backend/moni/config.py"]:
         found |= set(_VAR.findall(f.read_text(encoding="utf-8")))
     doc = (root / "docs/installation.md").read_text(encoding="utf-8")
-    return [f"docs/installation.md: Variable {v} fehlt" for v in sorted(found) if v not in set(_VAR.findall(doc))]
+    return [f"docs/installation.md: variable {v} is missing" for v in sorted(found) if v not in set(_VAR.findall(doc))]
 
 
 _IMAGE = re.compile(r"ghcr\.io/anonym-rgath/moni-(?:agent|manager):v?\d")

@@ -26,7 +26,7 @@ def main(base: str, token: str, state_file: str | None) -> None:
     expect("query setup", st, 200)
     if body.get("required") is not True:
         fail("query setup", "required is not true")
-    st, _ = c.call("POST", "/api/v1/setup", {"setup_token": "setup_falsch", "email": "x@example.org", "name": "x", "password": "x"})
+    st, _ = c.call("POST", "/api/v1/setup", {"setup_token": "setup_wrong", "email": "x@example.org", "name": "x", "password": "x"})
     expect("setup with a wrong token", st, 403)
     codes = setup_admin(c, "sign-in", token)
     if state_file:
@@ -38,7 +38,7 @@ def main(base: str, token: str, state_file: str | None) -> None:
     st, _ = c.call("GET", "/api/v1/servers")
     expect("read servers with cookie", st, 200)
     st, _ = c.call("POST", "/api/v1/servers", {"name": "x", "url": "http://127.0.0.1:1", "token": "x"})
-    expect("servers anlegen ohne CSRF", st, 403)
+    expect("create server without CSRF", st, 403)
     old = c.cookie
     st, _ = c.call("POST", "/api/v1/auth/logout", None, csrf=sess.get("csrf_token"))
     expect("logout", st, 204)
