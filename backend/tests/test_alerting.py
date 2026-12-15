@@ -539,3 +539,12 @@ def test_no_missing_when_docker_reports_nothing(db_, servers, server, channel):
         _containers(servers, server, ts, [], docker=False)
         alerting.run(db_, ts)
     assert not [e for e in events(db_) if e["event"] == "missing"]
+
+
+def test_last_container_removed_is_reported(db_, servers, server, channel):
+    _containers(servers, server, T, ["web"])
+    alerting.run(db_, T)
+    for ts in (T + 15, T + 75):
+        _containers(servers, server, ts, [])  # Docker answers with an empty list
+        alerting.run(db_, ts)
+    assert [(e["event"], e["key"]) for e in events(db_) if e["event"] == "missing"] == [("missing", '{"name":"web"}')]

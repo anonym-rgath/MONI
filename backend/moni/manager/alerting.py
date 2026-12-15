@@ -128,6 +128,14 @@ def _failures(conn, now: int) -> list[Sample]:
         "FROM alert_channels c WHERE c.enabled=1 ORDER BY c.id", (now - DELIVERY_WINDOW,))]
 
 
+def _present(metric: str, snap: list[Sample]) -> bool:
+    """Whether a vanished key of this metric means something is really gone. Containers: only if the Docker API
+    answered (an empty list on a host whose last container was removed is a valid answer)."""
+    if metric.startswith("moni_container_"):
+        return any(s.name == "moni_docker_up" and s.value == 1 for s in snap)
+    return any(s.name == metric for s in snap)
+
+
 def _snapshot(srv: sqlite3.Row, cache: dict) -> list[Sample]:
     if srv["id"] not in cache:  # parse once per server, not per rule
         cache[srv["id"]] = flatten(json.loads(srv["last_snapshot"]))
@@ -175,9 +183,10 @@ def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, cache: dict,
         return None, False
     if rule.func == "increase":
         values = _increase(conn, rule, srv["id"], now)
-        return values, bool(values)
+        return values, _present(rule.metric, _snapshot(srv, cache)) if rule.metric.startswith("moni_container_") \
+            else bool(values)
     snap = _snapshot(srv, cache)
-    return values_for(rule, snap), any(s.name == rule.metric for s in snap)
+    return values_for(rule, snap), _present(rule.metric, snap)
 
 
 def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transition, now: int, muted: bool,

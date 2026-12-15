@@ -16,7 +16,8 @@ A rule consists of:
 - optionally **report once when it disappears** (`notify_missing`): if a label set that was there before (a container,
   a file system) is gone for the rule's duration, the manager sends one message "no longer reported" and forgets it.
   Without this option a vanished label set ends silently; an open alert is resolved with the reason `entfallen`.
-  Nothing is reported while the metric is missing altogether (for example while the Docker API does not answer).
+  Nothing is reported while the data is not there at all: for container metrics while the Docker API does not
+  answer, for other metrics while the agent reports none of them.
 
 ### Metrics computed by the manager
 

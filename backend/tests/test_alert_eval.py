@@ -182,6 +182,15 @@ def test_missing_waits_for_the_duration_and_resets_on_return():
     assert evaluate(r, {}, {K: t[0].instance}, 160, 0)[0].event == "missing"
 
 
+def test_pending_instance_that_vanishes_waits_for_the_duration_too():
+    r = rule(op="<", critical=1, for_seconds=60, require_prior_ok=True, notify_missing=True)
+    pending = inst("pending", "critical", 0, pending_since=15, seen_ok=True)
+    t = evaluate(r, {}, {K: pending}, 30, 0)
+    assert t[0].event is None and (t[0].instance.state, t[0].instance.pending_since) == ("ok", 30)
+    assert evaluate(r, {}, {K: t[0].instance}, 89, 0)[0].event is None
+    assert evaluate(r, {}, {K: t[0].instance}, 90, 0)[0].event == "missing"
+
+
 def test_missing_needs_the_metric_to_be_reported_at_all():
     r = rule(critical=85, notify_missing=True)
     t = evaluate(r, {}, {K: inst(seen_ok=True)}, 10, 0, present=False)

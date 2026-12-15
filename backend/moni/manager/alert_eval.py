@@ -121,17 +121,18 @@ def evaluate(rule: Rule, values: dict[str, float] | None, current: dict[str, Ins
     for k, c in current.items():
         if k in values:
             continue
-        if rule.notify_missing and present and c.state == "ok" and c.seen_ok:
+        if rule.notify_missing and present and c.state != "firing" and c.seen_ok:
             # gone for the rule's duration, like a breach: a container recreated by a deploy is gone only briefly.
-            # An ok instance does not use pending_since otherwise.
-            since = c.pending_since if c.pending_since is not None else now
+            # A pending instance becomes ok again (its breach is no longer observed); pending_since of an ok
+            # instance is otherwise unused and here means "missing since".
+            since = c.pending_since if c.state == "ok" and c.pending_since is not None else now
             if now - since >= rule.for_seconds:
                 out.append(Transition(k, "missing", None, "warning", c.value, None))
             else:
-                out.append(Transition(k, None, replace(c, pending_since=since), None, None, None))
-        elif rule.notify_missing and present and c.state != "ok":
-            sev = c.severity if c.state == "firing" else "warning"
-            out.append(Transition(k, "missing", None, sev, c.value, None))
+                out.append(Transition(k, None, replace(c, state="ok", severity=None, pending_since=since), None,
+                                      None, None))
+        elif rule.notify_missing and present and c.state == "firing":
+            out.append(Transition(k, "missing", None, c.severity, c.value, None))
         elif c.state == "firing":  # D10
             out.append(Transition(k, "resolved", None, c.severity, c.value, None, "entfallen"))
         else:
