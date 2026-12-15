@@ -347,7 +347,6 @@ export const de: Strings = {
     colRam: 'RAM',
     colRestarts: 'Neustarts',
     colRunningFor: 'Läuft seit',
-    colHistory: 'Verlauf',
     historyOf: 'Verlauf von {name}',
     colId: 'ID',
     colMemoryLimit: 'Speichergrenze',

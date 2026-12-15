@@ -28,14 +28,14 @@ export const History = memo(function History({ serverId, snapshot, range, networ
       { metric: 'moni_network_transmit_bytes', label: `interface:${net}`, name: t('server.sent'), counter: true, format: per('moni_network_transmit_bytes') },
     ]} />
   ) : (
-    <figure className="m-0 flex flex-col gap-3 card p-4">
-      <figcaption className="flex flex-col gap-1"><h3 className="m-0 text-sm font-medium text-muted">{t('server.network')}</h3><p className="m-0 text-sm text-muted">{t('server.noHistoryData')}</p></figcaption>
+    <figure className="m-0 flex flex-col gap-3 card p-5">
+      <figcaption className="flex flex-col gap-1"><h3 className="m-0 text-title font-semibold tracking-tight">{t('server.network')}</h3><p className="m-0 text-sm text-muted">{t('server.noHistoryData')}</p></figcaption>
     </figure>
   )
   return (
     <section aria-labelledby="verlauf-h" className="flex flex-col gap-3">
       <h2 id="verlauf-h" className="m-0 text-title font-semibold tracking-tight">{t('server.history', { range: t(`server.last${range}`) })}</h2>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-4">
+      <div className="flex flex-col gap-4">
         {networkOnly ? (
           <>
             {netChart}
@@ -50,9 +50,7 @@ export const History = memo(function History({ serverId, snapshot, range, networ
           </>
         ) : (
           <>
-            <div className="col-span-full">
-              <Chart serverId={serverId} rangeMs={ms} title={t('server.chartCpu')} series={[{ metric: 'moni_host_cpu_usage_percent', name: t('server.cpu'), format: fmt('moni_host_cpu_usage_percent') }]} />
-            </div>
+            <Chart serverId={serverId} rangeMs={ms} title={t('server.chartCpu')} series={[{ metric: 'moni_host_cpu_usage_percent', name: t('server.cpu'), format: fmt('moni_host_cpu_usage_percent') }]} />
             <Chart serverId={serverId} rangeMs={ms} title={t('server.chartRam')} series={[{ metric: 'moni_host_memory_usage_percent', name: t('server.ram'), format: fmt('moni_host_memory_usage_percent') }]} />
             {netChart}
             <Chart optional serverId={serverId} rangeMs={ms} title={t('server.chartTemperature')} series={[{ metric: 'moni_host_temperature_celsius', name: t('server.temperature'), format: fmt('moni_host_temperature_celsius') }]} />

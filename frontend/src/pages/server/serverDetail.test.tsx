@@ -597,3 +597,28 @@ describe('Network tab', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+describe('Container columns', () => {
+  const headers = () => within(screen.getByRole('region', { name: 'Containers' })).getAllByRole('columnheader').map((h) => h.textContent)
+
+  test('five default columns; Image and Running for on request, remembered per table', async () => {
+    const user = userEvent.setup()
+    await show()
+    await screen.findByRole('rowheader', { name: /photoprism/ })
+    expect(headers()).toEqual(['Name', 'State', 'Health check', 'CPU', 'RAM'])
+    await user.click(screen.getByRole('button', { name: /Columns/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Image' }))
+    expect(headers()).toEqual(['Name', 'Image', 'State', 'Health check', 'CPU', 'RAM'])
+    expect(JSON.parse(localStorage.getItem('moni.columns.containers')!)).toContain('image')
+    expect(localStorage.getItem('moni.columns.servers')).toBeNull()
+  })
+
+  test('the history row spans exactly the shown columns', async () => {
+    const user = userEvent.setup()
+    await show()
+    const button = await screen.findByRole('button', { name: 'History of photoprism' })
+    await user.click(button)
+    const cell = document.getElementById(button.getAttribute('aria-controls')!)!.querySelector('td')!
+    expect(cell).toHaveAttribute('colspan', '5')
+  })
+})

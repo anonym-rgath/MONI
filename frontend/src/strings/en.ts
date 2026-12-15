@@ -345,7 +345,6 @@ export const en = {
     colRam: 'RAM',
     colRestarts: 'Restarts',
     colRunningFor: 'Running for',
-    colHistory: 'History',
     historyOf: 'History of {name}',
     colId: 'ID',
     colMemoryLimit: 'Memory limit',
