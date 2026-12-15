@@ -113,7 +113,8 @@ _KEPT = [
     'microphone=(), payment=(), usb=()" always;',
 ]
 _HTTP_LEVEL = ("client_body_temp_path", "proxy_temp_path", "fastcgi_temp_path", "uwsgi_temp_path", "scgi_temp_path")
-_KEPT_ROOT = ["root /app/frontend/dist;", "try_files $uri $uri/ /index.html;"]
+_KEPT_ROOT = ["root /app/frontend/dist;", "try_files $uri $uri/ /index.html;",
+              "expires -1;  # index.html always fresh, so it never points to assets of an older build"]
 _KEPT_API = ["proxy_pass http://127.0.0.1:8001;", "proxy_set_header Host $host;",
              "proxy_set_header X-Real-IP $remote_addr;", "proxy_set_header X-Forwarded-For $remote_addr;",
              "proxy_set_header X-Forwarded-Proto $scheme;", "proxy_read_timeout 30s;"]
@@ -159,3 +160,37 @@ def test_csp_has_no_external_sources_and_no_unsafe_inline():
     assert "googleapis" not in conf and "gstatic" not in conf and "'unsafe-inline'" not in conf
     assert "require-trusted-types-for 'script'" in conf and "trusted-types 'none'" in conf and "object-src 'none'" in conf
     assert "root /app/frontend/dist;" in conf
+
+
+@pytest.mark.parametrize("tls", ["on", "off"])
+def test_render_compresses_only_static_files_and_measurement_data(tls):
+    main = _servers(nginx.render(_s(MONI_TLS=tls)))[0]
+    # BREACH: off for the whole server, on only in blocks without secrets in the body
+    head = main.split("\n    location")[0]
+    assert "gzip off;" in head and "gzip on;" not in head
+    blocks = re.findall(r"location ([^{]*)\{(.*?)\n    \}", main, re.S)
+    compressed = {path.strip() for path, body in blocks if "gzip on;" in body}
+    assert compressed == {"/assets/", r"~ ^/api/v1/servers/[0-9]+/(history|availability|forecast)$"}
+    for path, body in blocks:  # add_header in a location would drop the inherited security headers
+        assert "add_header" not in body, path
+
+
+@pytest.mark.parametrize("path", ["/api/v1/servers/3/history", "/api/v1/servers/12/availability", "/api/v1/servers/1/forecast"])
+def test_measurement_location_matches_only_measurement_paths(path):
+    conf = nginx.render(_s(MONI_TLS="off"))
+    pattern = re.search(r"location ~ (\S+) \{", conf).group(1)
+    assert re.search(pattern, path)
+    for other in ("/api/v1/servers/3", "/api/v1/servers/3/agent-tokens", "/api/v1/auth/session",
+                  "/api/v1/servers/3/history/x", "/api/v1/servers/x/history"):
+        assert not re.search(pattern, other), other
+
+
+def test_assets_are_cached_and_not_rewritten_to_index():
+    block = _location(nginx.render(_s(MONI_TLS="off")), "/assets/")
+    assert "expires 1y;" in block and "try_files $uri =404;" in block and "root /app/frontend/dist;" in block
+
+
+def test_measurement_location_proxies_like_api():
+    conf = nginx.render(_s(MONI_TLS="off"))
+    block = re.search(r"location ~ \S+ \{(.*?)\}", conf, re.S).group(1)
+    assert [ln.strip() for ln in block.splitlines() if ln.strip() and "gzip" not in ln] == _KEPT_API

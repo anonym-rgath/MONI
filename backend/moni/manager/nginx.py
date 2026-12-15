@@ -18,6 +18,15 @@ _PROXY = """\
         proxy_read_timeout 30s;
 """
 
+# no add_header here: it would drop the security headers inherited from the server block
+_GZIP = """\
+        gzip on;
+        gzip_vary on;
+        gzip_proxied any;
+        gzip_comp_level 5;
+        gzip_min_length 1024;
+"""
+
 _BODY = """\
     server_name localhost;
     access_log /dev/stdout moni;
@@ -32,12 +41,32 @@ form-action 'self'; require-trusted-types-for 'script'; trusted-types 'none'" al
     add_header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), \
 microphone=(), payment=(), usb=()" always;
 
+    # BREACH: compression only where no secret (session, CSRF, token) is in the body; see _GZIP
+    gzip off;
+
     location / {
         root /app/frontend/dist;
         try_files $uri $uri/ /index.html;
+        expires -1;  # index.html always fresh, so it never points to assets of an older build
+    }
+
+    # file names carry a content hash: cache for a year, a new build has new names
+    location /assets/ {
+        root /app/frontend/dist;
+        try_files $uri =404;
+        expires 1y;
+""" + _GZIP + """\
+        gzip_types text/css application/javascript image/svg+xml;
     }
 
     location /api {
+""" + _PROXY + """\
+    }
+
+    # pure measurement data, no secrets and no echoed input: safe to compress
+    location ~ ^/api/v1/servers/[0-9]+/(history|availability|forecast)$ {
+""" + _GZIP + """\
+        gzip_types application/json;
 """ + _PROXY + """\
     }
 
