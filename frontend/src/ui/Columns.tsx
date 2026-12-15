@@ -6,6 +6,7 @@ import { Icon } from './Icon'
 // required: always shown (the name column), never in the picker as an option to turn off.
 export interface Column { id: string; label: string; required?: boolean }
 
+const PANEL = 256 // panel width in px (w-64)
 const PREFIX = 'moni.columns.' // comfort value, never a secret (D5)
 
 function read(key: string, all: Column[], defaults: string[]): string[] {
@@ -52,6 +53,7 @@ export function useColumns(key: string, all: Column[], defaults: string[]) {
 // Disclosure button with a checkbox list; Escape or a click outside closes it.
 export function ColumnPicker({ all, columns }: { all: Column[]; columns: ReturnType<typeof useColumns> }) {
   const [open, setOpen] = useState(false)
+  const [side, setSide] = useState<'left' | 'right'>('right')
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useId()
@@ -68,14 +70,19 @@ export function ColumnPicker({ all, columns }: { all: Column[]; columns: ReturnT
   }, [open])
   return (
     <div ref={box} className="relative">
-      <button ref={button} type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}
+      <button ref={button} type="button" aria-expanded={open} aria-controls={panel} onClick={() => {
+          // anchor the panel to whichever edge of the button keeps it inside the viewport (buttons wrap on phones)
+          const r = button.current?.getBoundingClientRect()
+          if (r) setSide(r.left + PANEL <= window.innerWidth - 8 ? 'left' : 'right')
+          setOpen(!open)
+        }}
         className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control bg-surface px-3 text-meta font-medium sm:min-h-9">
         <Icon name="list" size={16} />
         {t('columns.button')}
         <span className="num text-muted">{t('columns.count', { n: columns.shown.length, m: all.length })}</span>
       </button>
       {open && (
-        <div id={panel} className="pop absolute top-full right-0 z-20 mt-2 w-64 rounded-2xl bg-surface p-3">
+        <div id={panel} className={`pop absolute top-full z-20 mt-2 w-64 max-w-[calc(100vw-1rem)] rounded-2xl bg-surface p-3 ${side === 'left' ? 'left-0' : 'right-0'}`}>
           <fieldset className="m-0 border-0 p-0">
             <legend className="overline mb-2 px-1 text-muted">{t('columns.legend')}</legend>
             <div className="grid grid-cols-2 gap-1">
