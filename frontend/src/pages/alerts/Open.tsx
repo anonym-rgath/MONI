@@ -11,7 +11,7 @@ import { duration, secondsSince, useNow } from '../../ui/Time'
 import { mutedUntil } from '../overview/Attention'
 
 const KIND: Record<Rule['op'], StringKey> = { '>': 'alerts.thresholdAbove', '>=': 'alerts.thresholdFrom', '<': 'alerts.thresholdBelow', '<=': 'alerts.thresholdUpTo' }
-const COLOR = { critical: 'border-l-crit text-crit', warning: 'border-l-warn text-warn' } as const
+const COLOR = { critical: 'border-l-crit text-crit-text', warning: 'border-l-warn text-warn-text' } as const
 
 export function Open() {
   useTitle(t('frame.alerts'))

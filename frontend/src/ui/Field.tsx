@@ -23,7 +23,7 @@ export function Field({ label, notice, error, id, className = '', ...rest }: Fie
         className={`min-h-11 rounded-lg border border-control bg-bg px-3 text-text ${className}`}
       />
       {notice && <span id={`${fieldId}-hint`} className="text-sm text-muted">{notice}</span>}
-      {error && <span id={`${fieldId}-error`} className="text-sm text-crit">{error}</span>}
+      {error && <span id={`${fieldId}-error`} className="text-sm text-crit-text">{error}</span>}
     </div>
   )
 }

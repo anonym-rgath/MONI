@@ -68,7 +68,7 @@ export function Server() {
                 <RowHeader>{s.name}</RowHeader>
                 <Cell>{t(kind(s))}</Cell>
                 <Cell><StatusBadge tone={st.tone}>{t(st.text)}</StatusBadge></Cell>
-                <Cell><span className="num break-all">{s.url ?? '–'}</span></Cell>
+                <Cell><span className="code break-all">{s.url ?? '–'}</span></Cell>
                 <Cell num>{day(s.cert_not_after)}</Cell>
                 <Cell>
                   <div className="flex flex-wrap gap-2">

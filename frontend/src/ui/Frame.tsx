@@ -4,6 +4,7 @@ import { t } from '../strings/en'
 import { ErrorBoundary } from './ErrorBoundary'
 import { page } from './FocusOnNavigate'
 import { Sidebar } from './Sidebar'
+import { Icon } from './Icon'
 
 export function Frame({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
@@ -35,19 +36,20 @@ export function Frame({ children }: { children: ReactNode }) {
         {isOpen && <button type="button" aria-label={t('frame.closeMenu')} onClick={cancel} className="fixed inset-0 z-10 cursor-pointer bg-text/30 md:hidden" />}
         <Sidebar isOpen={isOpen} onClose={close} onCancel={cancel} />
         {/* while the menu is open, the content behind it is out of reach for Tab and screen readers */}
-        <div className="min-w-0 flex-1" inert={isOpen}>
+        {/* the content sits on a rounded sheet inset from the window; the sidebar stays on the grey ground */}
+        <div className="min-w-0 flex-1 bg-surface md:m-2 md:min-h-[calc(100dvh-1rem)] md:rounded-3xl md:shadow-[0_0_0_1px_var(--card-border),0_1px_2px_var(--card-shadow)]" inert={isOpen}>
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-5 py-2 md:hidden">
-            <div className="num flex items-center gap-2.5 text-lg font-medium">
-              <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-text" />
+            <div className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-lg bg-primary text-brand"><Icon name="activity" size={16} /></span>
               <span>{t('app.name')}</span>
             </div>
             <button ref={button} type="button" aria-expanded={isOpen} aria-controls="seitenleiste" onClick={() => setIsOpen(!isOpen)}
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-control px-3 text-sm">
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control px-3 font-medium">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
               {t('frame.menu')}
             </button>
           </header>
-          <main id="content" tabIndex={-1} className="mx-auto flex max-w-310 flex-col gap-6 px-5 pt-7 pb-12">
+          <main id="content" tabIndex={-1} className="mx-auto flex max-w-340 flex-col gap-6 px-5 pt-7 pb-12 md:px-8">
             {/* a page render error leaves the sidebar in place; a page change resets the boundary */}
             <ErrorBoundary key={page(pathname)}>{children}</ErrorBoundary>
           </main>

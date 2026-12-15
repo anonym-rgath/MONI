@@ -21,7 +21,7 @@ import { Actions } from './Actions'
 import type { ServerContext } from './Tabs'
 import { SECTIONS, type SectionId } from './historyData'
 
-const COLOR = { critical: 'text-crit', warning: 'text-warn' } as const
+const COLOR = { critical: 'text-crit-text', warning: 'text-warn-text' } as const
 
 function Unknown() {
   useTitle(t('server.notFound'))

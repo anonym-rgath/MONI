@@ -5,7 +5,8 @@ import { t } from '../strings/en'
 export interface Breadcrumb { text: string; to?: string }
 export interface Tabs { to: string; text: string; end?: boolean; addition?: string }
 
-const TABS = 'flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-4 text-muted aria-[current=page]:border-accent aria-[current=page]:text-text'
+// Page sections as pills; the current one is inverse (design system "Navigation").
+const TABS = 'flex min-h-11 items-center gap-1.5 rounded-full px-4 font-medium whitespace-nowrap text-text-2 hover:bg-surface aria-[current=page]:bg-surface-inverse aria-[current=page]:text-on-inverse md:min-h-9'
 
 // Uniform header of all pages: breadcrumbs, title, actions, meta row and tabs in one block with a bottom border.
 export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }: {
@@ -17,7 +18,7 @@ export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }
   below?: ReactNode
 }) {
   return (
-    <header className={`flex flex-col gap-2 border-b border-border${tab ? '' : ' pb-3'}`}>
+    <header className="flex flex-col gap-3">
       {breadcrumbs && (
         <nav aria-label={t('frame.breadcrumbs')} className="flex flex-wrap items-center gap-1.5 text-meta text-muted">
           {breadcrumbs.map((b, i) => (
@@ -30,16 +31,16 @@ export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }
         </nav>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 tabIndex={-1} className="m-0 text-2xl leading-tight font-medium">{title}</h1>
+        <h1 tabIndex={-1} className="m-0 text-[1.75rem] leading-tight font-semibold tracking-tight">{title}</h1>
         {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>
       {below}
       {tab && (
-        <nav aria-label={tabLabel} className="-mb-px flex flex-wrap gap-1">
+        <nav aria-label={tabLabel} className="flex max-w-full gap-1 self-start overflow-x-auto rounded-full bg-surface-2 p-1 shadow-[inset_0_0_0_1px_var(--card-border)]">
           {tab.map((r) => (
             <NavLink key={r.to} to={r.to} end={r.end} className={TABS}>
               {r.text}
-              {r.addition && <span className="num text-sm">{r.addition}</span>}
+              {r.addition && <span className="num text-meta opacity-70">{r.addition}</span>}
             </NavLink>
           ))}
         </nav>

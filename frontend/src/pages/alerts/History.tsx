@@ -46,7 +46,7 @@ export function History() {
               <tr key={e.id} className="border-t border-border">
                 <Cell num>{e.ts ? local(Date.parse(e.ts), now) : t('alerts.noSeverity')}</Cell>
                 <RowHeader>{EVENT[e.event] ? t(EVENT[e.event]!) : e.event}</RowHeader>
-                <td className={`px-4 py-2.5 font-medium ${e.severity === 'critical' ? 'text-crit' : e.severity === 'warning' ? 'text-warn' : 'text-muted'}`}>
+                <td className={`px-4 py-2.5 font-medium ${e.severity === 'critical' ? 'text-crit-text' : e.severity === 'warning' ? 'text-warn-text' : 'text-muted'}`}>
                   {e.severity ? t(e.severity === 'critical' ? 'alerts.critical' : 'alerts.warning') : t('alerts.noSeverity')}
                 </td>
                 <Cell>{e.rule_name}</Cell>

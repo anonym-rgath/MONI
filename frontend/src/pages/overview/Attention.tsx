@@ -36,7 +36,7 @@ export function row(server: Server, alerts: Alert[], rules: Rule[], now: number)
 }
 
 const BOX = 'card px-5 py-4.5'
-const COLOR = { critical: 'text-crit', warning: 'text-warn' } as const
+const COLOR = { critical: 'text-crit-text', warning: 'text-warn-text' } as const
 
 // problems and others are already sorted by urgency.
 export function Attention({ problems, others, alerts, rules, now }: { problems: Server[]; others: Server[]; alerts: Alert[]; rules: Rule[]; now: number }) {

@@ -37,7 +37,7 @@ function Card({ channel, onEdit, onDelete }: { channel: Channel; onEdit: () => v
         <div className="text-sm text-muted">{kind(channel)}</div>
       </div>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-        <dt className="text-muted">{t('alerts.target')}</dt><dd className="num m-0 break-all">{target(channel)}</dd>
+        <dt className="text-muted">{t('alerts.target')}</dt><dd className="code m-0 break-all">{target(channel)}</dd>
         <dt className="text-muted">{t('alerts.reports')}</dt><dd className="m-0">{t(channel.min_severity === 'critical' ? 'alerts.reportsCritical' : 'alerts.reportsAll')}</dd>
         <dt className="text-muted">{t('alerts.secret')}</dt><dd className="m-0">{t(channel.secret_set ? 'alerts.secretYes' : 'alerts.secretNo')}</dd>
       </dl>

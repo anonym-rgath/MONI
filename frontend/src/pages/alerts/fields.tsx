@@ -21,7 +21,7 @@ export function Section({ label, notice, error, ...rest }: TextareaHTMLAttribute
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
       <textarea {...rest} id={id} rows={3} aria-describedby={description} aria-invalid={error ? true : undefined} className={`py-2 ${RAND}`} />
       {notice && <span id={`${id}-h`} className="text-sm text-muted">{notice}</span>}
-      {error && <span id={`${id}-f`} className="text-sm text-crit">{error}</span>}
+      {error && <span id={`${id}-f`} className="text-sm text-crit-text">{error}</span>}
     </div>
   )
 }

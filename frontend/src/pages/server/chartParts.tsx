@@ -3,7 +3,7 @@ import type { Line } from './historyData'
 
 // Second and further series are dashed (D11); the colors come from the tokens.
 // From the fifth series on the colors repeat, then with their own pattern: up to 8 series each stays unique.
-export const COLORS = ['var(--accent)', 'var(--muted)', 'var(--warn)', 'var(--ok)']
+export const COLORS = ['var(--data-1)', 'var(--data-2)', 'var(--data-3)', 'var(--data-4)']
 export const pattern = (i: number) => (i === 0 ? undefined : i < COLORS.length ? '6 4' : '2 3')
 const color = (i: number) => COLORS[i % COLORS.length]
 

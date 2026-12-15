@@ -1,8 +1,7 @@
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/jetbrains-mono/latin-400.css';
-@import '@fontsource/jetbrains-mono/latin-500.css';
+@import '@fontsource/geist-sans/latin-400.css';
+@import '@fontsource/geist-sans/latin-500.css';
+@import '@fontsource/geist-sans/latin-600.css';
+@import '@fontsource/geist-mono/latin-400.css';
 @import 'tailwindcss';
 @import './tokens.css';
 
@@ -12,6 +11,20 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-inverse: var(--surface-inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-muted-inverse: var(--muted-inverse);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-brand: var(--brand);
+  --color-text-2: var(--text-2);
+  --color-ok-text: var(--ok-text);
+  --color-warn-text: var(--warn-text);
+  --color-crit-text: var(--crit-text);
+  --color-info-text: var(--info-text);
+  --color-info-bg: var(--info-bg);
+  --color-data-1: var(--data-1);
+  --color-data-2: var(--data-2);
   --color-segment-on: var(--segment-on);
   --color-border: var(--border);
   --color-control: var(--control);
@@ -29,8 +42,8 @@
   --color-track: var(--track);
   --color-preview-light: var(--preview-light);
   --color-preview-dark: var(--preview-dark);
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Geist Sans', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
   /* the type scale besides Tailwind's defaults: meta lines and section titles */
   --text-meta: 0.8125rem;
   --text-title: 1.0625rem;
@@ -43,16 +56,20 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-sans);
-    font-size: 0.9375rem;
-    line-height: 1.45;
+    font-size: 0.875rem;
+    line-height: 1.43;
   }
   a {
     color: inherit;
     text-decoration: none;
   }
   :focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  code,
+  kbd {
+    font-family: var(--font-mono);
   }
   button {
     color: inherit;
@@ -70,16 +87,46 @@
 }
 
 @utility card {
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--surface);
   box-shadow:
     0 0 0 1px var(--card-border),
     0 1px 2px var(--card-shadow);
 }
 
+/* Metric card: a raised body inside a sunken shell, the footer sentence sits in the shell. */
+@utility shell {
+  border-radius: 20px;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--card-border);
+  padding: 4px;
+}
+@utility raised {
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--card-border),
+    0 2px 6px var(--raised-shadow);
+}
+@utility pop {
+  box-shadow:
+    0 0 0 1px var(--card-border),
+    0 12px 32px var(--pop-shadow);
+}
+
+/* Numbers in the text face with tabular figures; mono is only for names of images, IDs and paths. */
 @utility num {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+@utility code {
+  font-family: var(--font-mono);
+}
+@utility overline {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .skip {

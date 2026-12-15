@@ -52,7 +52,7 @@ export function NetworkTab() {
   )
 }
 
-const COLOR = { critical: 'text-crit', warning: 'text-warn' } as const
+const COLOR = { critical: 'text-crit-text', warning: 'text-warn-text' } as const
 
 export function AlertsTab() {
   const { id } = useServerContext()

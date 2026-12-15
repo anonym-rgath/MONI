@@ -48,11 +48,11 @@ function Card({ a, base, onEdit, onDelete, onMessage }: { a: OidcProvider; base:
     <li className="flex flex-col gap-3 card px-5 py-4.5">
       <h3 className="m-0 text-base font-medium">{a.label}</h3>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-        <dt className="text-muted">{t('admin.fId')}</dt><dd className="num m-0">{a.id}</dd>
-        <dt className="text-muted">{t('admin.fIssuer')}</dt><dd className="num m-0 break-all">{a.issuer}</dd>
-        <dt className="text-muted">{t('admin.fClientId')}</dt><dd className="num m-0 break-all">{a.client_id}</dd>
+        <dt className="text-muted">{t('admin.fId')}</dt><dd className="code m-0">{a.id}</dd>
+        <dt className="text-muted">{t('admin.fIssuer')}</dt><dd className="code m-0 break-all">{a.issuer}</dd>
+        <dt className="text-muted">{t('admin.fClientId')}</dt><dd className="code m-0 break-all">{a.client_id}</dd>
         <dt className="text-muted">{t('admin.redirectUri')}</dt>
-        <dd className="num m-0 break-all">{uri ?? t('admin.redirectMissing')}</dd>
+        <dd className="code m-0 break-all">{uri ?? t('admin.redirectMissing')}</dd>
       </dl>
       <div className="flex flex-wrap gap-2">
         {uri && <Button onClick={() => void copy()}>{t('admin.copy')}{' '}<span className="sr-only">{a.label}</span></Button>}

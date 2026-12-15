@@ -18,7 +18,7 @@ function Usage({ percent }: { percent: number | null | undefined }) {
       <span aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-[3px] bg-track">
         <span className={`block h-full ${{ ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit' }[tier]}`} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
       </span>
-      <span className={{ ok: '', warn: 'text-warn', crit: 'text-crit' }[tier]}>{`${NUMBER.format(percent)} %${word}`}</span>
+      <span className={{ ok: '', warn: 'text-warn-text', crit: 'text-crit-text' }[tier]}>{`${NUMBER.format(percent)} %${word}`}</span>
     </span>
   )
 }

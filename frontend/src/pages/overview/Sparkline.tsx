@@ -18,7 +18,7 @@ export function Sparkline({ serverId, rangeMs }: { serverId: number; rangeMs: nu
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${(((p.ts - t0) / span) * B).toFixed(1)} ${(H - 1 - (Math.min(100, Math.max(0, p.avg)) / 100) * (H - 2)).toFixed(1)}`).join(' ')
   return (
     <svg width={B} height={H} viewBox={`0 0 ${B} ${H}`} aria-hidden="true" className="shrink-0">
-      <path d={d} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="var(--data-1)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
 }

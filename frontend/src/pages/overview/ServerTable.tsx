@@ -30,7 +30,7 @@ function Measurement({ value, unit, bounds, location, bar = false, children }: {
             <span className={`block h-full ${FILL[tier]}`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
           </span>
         )}
-        <span title={location} className={tier === 'crit' ? 'text-crit' : tier === 'warn' ? 'text-warn' : ''}>{`${NUMBER.format(value)} ${unit}${word}`}</span>
+        <span title={location} className={tier === 'crit' ? 'text-crit-text' : tier === 'warn' ? 'text-warn-text' : ''}>{`${NUMBER.format(value)} ${unit}${word}`}</span>
         {location && <span className="sr-only">{` ${t('card.location', { location })}`}</span>}
       </span>
     </Cell>

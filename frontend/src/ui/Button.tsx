@@ -1,9 +1,9 @@
 import type { ButtonHTMLAttributes } from 'react'
 
 const KINDS = {
-  primary: 'min-h-11.5 rounded-lg bg-accent px-4 font-medium text-on-accent disabled:opacity-60',
-  second: 'min-h-10 rounded-lg border border-control px-3 font-medium disabled:opacity-60',
-  link: 'min-h-11 rounded-lg px-3 text-accent underline underline-offset-3',
+  primary: 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-medium text-on-primary hover:opacity-90 disabled:opacity-50 md:min-h-10',
+  second: 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-control bg-surface px-4 font-medium hover:bg-surface-2 disabled:opacity-50 md:min-h-10',
+  link: 'min-h-11 rounded-xl px-3 text-accent underline underline-offset-3',
 } as const
 
 export function Button({ kind = 'second', type = 'button', className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: keyof typeof KINDS }) {
