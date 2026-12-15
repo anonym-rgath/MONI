@@ -21,7 +21,11 @@ def _labels_json(labels) -> str:
 
 
 def write_snapshots(conn: sqlite3.Connection, server_id: int, snapshots: list[dict]) -> int | None:
-    ids: dict[tuple, int] = {}
+    # all ids of the server in one query; only new series are inserted. Not cached across calls: ids can be
+    # reused after a prune or a deleted server, and this runs inside the caller's write transaction anyway.
+    ids: dict[tuple, int] = {(r[0], r[1]): r[2] for r in conn.execute(
+        "SELECT name, labels, id FROM series WHERE server_id=?", (server_id,))}
+    rows: list[tuple[int, int, float]] = []
     newest = oldest = None
     for snap in snapshots:
         try:
@@ -42,10 +46,11 @@ def write_snapshots(conn: sqlite3.Connection, server_id: int, snapshots: list[di
                 conn.execute("INSERT OR IGNORE INTO series (server_id, name, labels) VALUES (?, ?, ?)", (server_id, *key))
                 ids[key] = conn.execute("SELECT id FROM series WHERE server_id=? AND name=? AND labels=?",
                                         (server_id, *key)).fetchone()[0]
-            conn.execute("INSERT OR IGNORE INTO samples_raw (series_id, ts, value) VALUES (?, ?, ?)",
-                         (ids[key], ts, value))
+            rows.append((ids[key], ts, value))
         newest = ts if newest is None else max(newest, ts)
         oldest = ts if oldest is None else min(oldest, ts)
+    # in order: with duplicate labels the first value wins, as before
+    conn.executemany("INSERT OR IGNORE INTO samples_raw (series_id, ts, value) VALUES (?, ?, ?)", rows)
     if oldest is not None:  # backfill behind the watermark: downsample affected buckets again
         for key, size in (("rollup_1m_until", 60), ("rollup_1h_until", 3600)):
             conn.execute("UPDATE meta SET value = min(CAST(value AS INTEGER), ?) WHERE key=?", (oldest // size * size, key))
