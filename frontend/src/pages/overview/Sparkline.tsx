@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CPU_METRIC, historyOptions } from '../../api/queries'
 import { seriesPoints } from '../server/historyData'
@@ -6,7 +7,8 @@ const B = 96
 const H = 28
 
 // Decoration (aria-hidden): the number is text in the cell. Fixed scale 0–100 % so curves stay comparable.
-export function Sparkline({ serverId, rangeMs }: { serverId: number; rangeMs: number }) {
+// memo: the table ticks every second, the curve only changes with new history data.
+export const Sparkline = memo(function Sparkline({ serverId, rangeMs }: { serverId: number; rangeMs: number }) {
   const { data } = useQuery(historyOptions(serverId, CPU_METRIC, undefined, rangeMs))
   const points = seriesPoints(data?.series[0]?.points ?? [])
   const first = points[0]
@@ -21,4 +23,4 @@ export function Sparkline({ serverId, rangeMs }: { serverId: number; rangeMs: nu
       <path d={d} fill="none" stroke="var(--data-1)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
-}
+})

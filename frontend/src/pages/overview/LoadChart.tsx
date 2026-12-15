@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { memo, useId, useState } from 'react'
 import { AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CPU_METRIC, historyOptions } from '../../api/queries'
 import type { Server } from '../../api/types'
@@ -21,7 +21,14 @@ type MeasurementId = keyof typeof MEASUREMENTS
 const HEIGHT = 260
 
 // server already arrives sorted by urgency; only the first MAX_LINES are drawn.
-export function LoadChart({ server, rangeMs, rangeText }: { server: Server[]; rangeMs: number; rangeText: string }) {
+type Props = { server: Server[]; rangeMs: number; rangeText: string }
+// The overview ticks every second (age labels) and sorts anew, so `server` is a new array each time. Only the shown
+// servers' ids and names reach the chart: redraw only when those or the range change.
+export const sameLines = (a: Props, b: Props) =>
+  a.rangeMs === b.rangeMs && a.rangeText === b.rangeText && a.server.length === b.server.length &&
+  a.server.every((s, i) => i >= MAX_LINES || (s.id === b.server[i]!.id && s.name === b.server[i]!.name))
+
+export const LoadChart = memo(function LoadChart({ server, rangeMs, rangeText }: Props) {
   const [measurement, setMeasurement] = useState<MeasurementId>('cpu')
   const fadeId = useId()
   const { metrics, title: titleKey, kind, net } = MEASUREMENTS[measurement]
@@ -76,4 +83,4 @@ export function LoadChart({ server, rangeMs, rangeText }: { server: Server[]; ra
       )}
     </section>
   )
-}
+}, sameLines)
