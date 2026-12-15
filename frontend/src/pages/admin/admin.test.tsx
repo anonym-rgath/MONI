@@ -570,12 +570,47 @@ describe('Audit', () => {
     data({ audit: () => ({ entries: [entry(5, { target: '<script>window.boese=1</script>', details: { html: '<img src=x onerror=alert(1)>' } })], next_before: null }) })
     const { container } = await show('/admin/audit', 'Audit log')
     const row = await screen.findByRole('row', { name: /user\.created/ })
+    expect(row).toHaveTextContent('User created')
     expect(row).toHaveTextContent('<script>window.boese=1</script>')
-    expect(row).toHaveTextContent('"html":"<img src=x onerror=alert(1)>"')
+    expect(row).toHaveTextContent('html <img src=x onerror=alert(1)>')
     expect(container.querySelector('script')).toBeNull()
     expect(container.querySelector('img')).toBeNull()
     expect(row).toHaveTextContent('192.0.2.7')
     expect(row).toHaveTextContent('robin@example.test')
+  })
+
+  test('readable events, own account, changed fields and day groups', async () => {
+    const today = new Date().toISOString()
+    data({ audit: () => ({ entries: [
+      entry(3, { ts: today, actor: 'user:robin@example.test', action: 'login.failure', target: 'robin@example.test', details: null }),
+      entry(2, { ts: today, actor: 'token:t1', action: 'rule.updated', target: 'Disk', details: ['threshold', 'duration_seconds'] }),
+      entry(1, { ts: '2026-11-10T09:00:00Z', actor: 'cli', action: 'future.event', target: null, ip: null, details: { enabled: false } }),
+    ], next_before: null }) })
+    await show('/admin/audit', 'Audit log')
+    const failed = await screen.findByRole('row', { name: /Sign-in failed/ })
+    expect(failed).toHaveTextContent('Own account')
+    const rule = screen.getByRole('row', { name: /Alert rule changed/ })
+    expect(rule).toHaveTextContent('API token t1')
+    expect(rule).toHaveTextContent('Changed threshold, duration_seconds')
+    const unknown = screen.getByRole('row', { name: /future\.event/ })
+    expect(unknown).toHaveTextContent('Command line')
+    expect(unknown).toHaveTextContent('Enabled no')
+    expect(screen.getByRole('rowheader', { name: 'Today' })).toBeInTheDocument()
+  })
+
+  test('area filter and search go to the server', async () => {
+    data()
+    const user = userEvent.setup()
+    await show('/admin/audit', 'Audit log')
+    await screen.findAllByRole('row', { name: /user\.created/ })
+    const filter = screen.getByRole('group', { name: 'Filter by area' })
+    expect(within(filter).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(filter).getByRole('button', { name: 'Users' }))
+    await waitFor(() => expect(latest().url.searchParams.get('category')).toBe('users'))
+    expect(within(filter).getByRole('button', { name: 'Users' })).toHaveAttribute('aria-pressed', 'true')
+    await user.type(screen.getByRole('searchbox', { name: 'Search log' }), 'srv')
+    await waitFor(() => expect(latest().url.searchParams.get('q')).toBe('srv'))
+    expect(latest().url.searchParams.get('category')).toBe('users')
   })
 
   test('load older pages with before=next_before', async () => {

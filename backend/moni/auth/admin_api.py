@@ -230,9 +230,11 @@ def revoke_token(request: Request, token_id: Annotated[str, Path(max_length=64)]
 
 @router.get("/audit", dependencies=[admin])
 def get_audit(request: Request, limit: Annotated[int, Query(ge=1, le=1000)] = 100,
-              before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None):
+              before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+              category: audit.Category | None = None,
+              q: Annotated[str | None, Query(max_length=100)] = None):
     with db.request_conn(request) as conn:
-        rows = audit.entries(conn, limit + 1, before)  # one extra row shows whether there is more
+        rows = audit.entries(conn, limit + 1, before, category=category, q=(q or "").strip() or None)  # one extra row shows whether there is more
     more = len(rows) > limit
     rows = rows[:limit]
     return {"entries": rows, "next_before": rows[-1]["id"] if more else None}

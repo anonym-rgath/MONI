@@ -89,11 +89,13 @@ export const useTokens = () => useQuery({ queryKey: queryKeys.tokens, queryFn: (
 export const useAgentTokens = (id: number) => useQuery({ queryKey: queryKeys.agentTokens(id), queryFn: () => api.get<AgentToken[]>(`/servers/${id}/agent-tokens`) })
 export const useOidcConfig = () => useQuery({ queryKey: queryKeys.oidcConfig, queryFn: () => api.get<OidcConfig>('/auth/oidc/providers') })
 export const AUDIT_PAGE = 50
-export const useAudit = () =>
+// category and q filter on the server, so "Load older" keeps paging within the filter.
+export const useAudit = (filter: { category?: string; q?: string } = {}) =>
   useInfiniteQuery({
-    queryKey: queryKeys.audit,
+    queryKey: [...queryKeys.audit, filter.category ?? null, filter.q ?? ''],
     initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam }) => api.get<Page<AuditEntry>>('/audit', { limit: AUDIT_PAGE, before: pageParam }),
+    queryFn: ({ pageParam }) => api.get<Page<AuditEntry>>('/audit', { limit: AUDIT_PAGE, before: pageParam, category: filter.category, q: filter.q || undefined }),
+    placeholderData: (previous) => previous, // typing in the search keeps the table instead of flashing "loading"
     getNextPageParam: (last) => last.next_before ?? undefined,
     refetchOnWindowFocus: false, // as with the alert history
   })

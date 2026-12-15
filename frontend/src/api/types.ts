@@ -185,7 +185,7 @@ export interface AuditEntry {
   action: string
   target: string | null
   ip: string | null
-  details: Record<string, unknown> | null
+  details: Record<string, unknown> | unknown[] | null // a list: the changed fields (rule and channel updates)
 }
 export interface OidcProvider {
   id: string

@@ -56,3 +56,18 @@ def test_audit_truncates_and_prunes(conn):
     assert [len(e[k]) for k in ("actor", "action", "target", "ip")] == [256] * 4
     assert audit.prune(conn, 50) == 1 and len(audit.entries(conn)) == 1
     assert not conn.in_transaction
+
+
+def test_audit_filter_by_category_and_search(conn):
+    for i, (action, target) in enumerate([("login.failure", "a@x.test"), ("agent_token.created", "srv-rg"),
+                                         ("token.created", "t1"), ("oidc.config_changed", "kc"),
+                                         ("oidc.login", "b@x.test"), ("agentXtoken.created", "odd")]):
+        audit.record(conn, "user:r@x.test", action, target=target, details={"n": f"v_{i}%"}, now=i)
+    cat = lambda c: [e["action"] for e in audit.entries(conn, category=c)]  # noqa: E731
+    assert cat("signin") == ["oidc.login", "login.failure"]
+    assert cat("servers") == ["agent_token.created"]  # "_" is no wildcard: agentXtoken stays out
+    assert cat("tokens") == ["token.created"]  # agent tokens belong to servers
+    assert cat("system") == ["oidc.config_changed"]
+    assert [e["target"] for e in audit.entries(conn, q="SRV")] == ["srv-rg"]  # case-insensitive substring
+    assert [e["target"] for e in audit.entries(conn, q="v_3%")] == ["kc"]  # % and _ are literal, details are searched
+    assert [e["target"] for e in audit.entries(conn, q="x.test", category="signin")] == ["b@x.test", "a@x.test"]

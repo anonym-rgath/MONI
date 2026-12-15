@@ -1,0 +1,114 @@
+import type { AuditEntry } from '../../api/types'
+import type { IconName } from '../../ui/Icon'
+import type { Tone } from '../../ui/StatusBadge'
+import { en, t, type StringKey } from '../../strings/en'
+
+// Readable audit entries: event name, area, tone, affected object and details as text (D5: everything stays text).
+export type Category = 'signin' | 'users' | 'servers' | 'alerting' | 'tokens' | 'system'
+// Same groups as backend moni/auth/audit.py CATEGORIES (server-side filter).
+export const CATEGORIES: { id: Category | null; label: StringKey }[] = [
+  { id: null, label: 'audit.catAll' },
+  { id: 'signin', label: 'audit.catSignin' },
+  { id: 'users', label: 'audit.catUsers' },
+  { id: 'servers', label: 'audit.catServers' },
+  { id: 'alerting', label: 'audit.catAlerting' },
+  { id: 'tokens', label: 'audit.catTokens' },
+  { id: 'system', label: 'audit.catSystem' },
+]
+
+const SIGNIN = new Set(['logout', 'oidc.login', 'oidc.failure', 'recovery_code.used'])
+const PROBLEM = new Set(['login.failure', 'login.locked', 'oidc.failure'])
+const NOTICE = new Set(['login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked'])
+
+export function category(action: string): Category | null {
+  if (action.startsWith('login.') || SIGNIN.has(action)) return 'signin'
+  const head = action.split('.')[0]
+  if (['user', 'password', 'totp', 'recovery_codes', 'setup'].includes(head!)) return 'users'
+  if (head === 'server' || head === 'agent_token') return 'servers'
+  if (['rule', 'channel', 'alerting'].includes(head!)) return 'alerting'
+  if (head === 'token') return 'tokens'
+  if (action === 'oidc.config_changed' || head === 'secret') return 'system'
+  return null
+}
+
+const ICON: Record<Category, IconName> = { signin: 'key', users: 'users', servers: 'server', alerting: 'bell', tokens: 'link', system: 'shield' }
+export const icon = (action: string): IconName => ICON[category(action) ?? 'system']
+
+export function tone(e: AuditEntry): Tone {
+  if (PROBLEM.has(e.action)) return 'crit'
+  if (NOTICE.has(e.action)) return 'warn'
+  if (e.action === 'channel.tested' && e.details && !Array.isArray(e.details) && e.details.ok === false) return 'crit'
+  return 'neutral'
+}
+
+// Known events get a readable name; unknown ones (newer manager) keep their technical name.
+export function label(action: string): string {
+  const key = action.replace(/\./g, '_')
+  return key in en.audit.event ? t(`audit.event.${key}` as StringKey) : action
+}
+
+// "user:a@b" → a@b; tokens, CLI, setup and unknown callers in words.
+export function actor(raw: string | null): string {
+  if (!raw || raw === 'anonymous') return t('audit.actorAnonymous')
+  if (raw.startsWith('user:')) return raw.slice(5)
+  if (raw.startsWith('token:')) return t('audit.actorToken', { id: raw.slice(6) })
+  if (raw === 'cli') return t('audit.actorCli')
+  if (raw === 'setup') return t('audit.actorSetup')
+  return raw
+}
+
+// Kind of the affected object, from the event.
+export function targetKind(action: string): string | null {
+  const head = action.split('.')[0]!
+  if (category(action) === 'signin' || category(action) === 'users') return t('audit.kindUser')
+  if (head === 'server' || head === 'agent_token') return t('audit.kindServer')
+  if (head === 'rule') return t('audit.kindRule')
+  if (head === 'channel') return t('audit.kindChannel')
+  if (head === 'token') return t('audit.kindToken')
+  if (head === 'alerting') return t('audit.kindSettings')
+  if (action === 'oidc.config_changed') return t('audit.kindProvider')
+  return null
+}
+
+// The person acted on their own account (sign-in, password, 2FA): no need to repeat the address.
+export const isSelf = (e: AuditEntry) => !!e.target && e.actor === `user:${e.target}`
+
+const KEYS: Record<string, StringKey> = {
+  method: 'audit.dMethod', until: 'audit.dUntil', role: 'audit.dRole', kind: 'audit.dKind', token_id: 'audit.dTokenId', url: 'audit.dUrl',
+  security: 'audit.dSecurity', header_names: 'audit.dHeaderNames', enabled: 'audit.dEnabled', ok: 'audit.dOk', provider: 'audit.dProvider',
+  deleted: 'audit.dDeleted', scope: 'audit.dScope', reason: 'audit.dReason', disabled: 'audit.dDisabled', name: 'audit.dName',
+  public_url: 'audit.dPublicUrl', remind_minutes: 'audit.dRemindMinutes',
+}
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?Z$/
+
+function value(key: string, v: unknown): string | null {
+  if (v === null || v === undefined) return null
+  if (key === 'ok' && typeof v === 'boolean') return t(v ? 'audit.ok' : 'audit.failed')
+  if (typeof v === 'boolean') return t(v ? 'audit.yes' : 'audit.no')
+  if (typeof v === 'string' && ISO.test(v)) return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(Date.parse(v))
+  if (Array.isArray(v)) return v.length === 0 ? null : v.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(', ')
+  if (typeof v === 'object') return JSON.stringify(v)
+  return String(v)
+}
+
+// Details as label/value pairs; a bare list (rule and channel updates) means the changed fields. Empty values are left out.
+export function details(d: AuditEntry['details'] | unknown[]): { key: string; label: string; text: string }[] {
+  if (!d) return []
+  if (Array.isArray(d)) {
+    const text = value('', d)
+    return text ? [{ key: 'changed', label: t('audit.changed'), text }] : []
+  }
+  return Object.entries(d).flatMap(([k, v]) => {
+    const text = value(k, v)
+    return text === null ? [] : [{ key: k, label: KEYS[k] ? t(KEYS[k]) : k, text }]
+  })
+}
+
+// Day heading: today, yesterday or the date in words.
+export function dayLabel(ms: number, now: number): string {
+  const d = new Date(ms).toDateString()
+  if (d === new Date(now).toDateString()) return t('audit.today')
+  if (d === new Date(now - 86_400_000).toDateString()) return t('audit.yesterday')
+  return new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(ms)
+}
+export const timeOfDay = (ms: number) => new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' }).format(ms)

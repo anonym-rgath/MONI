@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 
 // Heading plus a scrollable, keyboard-reachable region (role="region", named by the heading).
-export function Table({ id, title, below, header, action, children }: { id: string; title: string; below?: string; header: string[]; action?: ReactNode; children: ReactNode }) {
+// grouped: children are several <tbody> (one per group, e.g. per day) instead of rows.
+export function Table({ id, title, below, header, action, grouped = false, children }: { id: string; title: string; below?: string; header: string[]; action?: ReactNode; grouped?: boolean; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -19,7 +20,7 @@ export function Table({ id, title, below, header, action, children }: { id: stri
               {header.map((k) => <th key={k} scope="col" className="eyebrow bg-surface-2 px-3 py-2.5 whitespace-nowrap first:rounded-l-lg last:rounded-r-lg">{k}</th>)}
             </tr>
           </thead>
-          <tbody>{children}</tbody>
+          {grouped ? children : <tbody>{children}</tbody>}
         </table>
       </div>
     </section>

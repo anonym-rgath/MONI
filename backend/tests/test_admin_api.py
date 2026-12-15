@@ -87,6 +87,10 @@ def test_user_crud_and_audit(admin_client, csrf):
     assert admin_client.delete(f"/api/v1/users/{uid}", headers=csrf).status_code == 204
     assert admin_client.delete(f"/api/v1/users/{uid}", headers=csrf).status_code == 404
     assert admin_client.get("/api/v1/audit").json()["entries"][0]["action"] == "user.deleted"
+    users_only = admin_client.get("/api/v1/audit", params={"category": "users", "q": "user.del"}).json()["entries"]
+    assert [e["action"] for e in users_only] == ["user.deleted"]
+    assert admin_client.get("/api/v1/audit", params={"category": "nope"}).status_code == 422
+    assert admin_client.get("/api/v1/audit", params={"q": "x" * 101}).status_code == 422
 
 
 def test_create_user_validation(admin_client, csrf):
