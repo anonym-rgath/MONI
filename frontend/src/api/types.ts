@@ -196,8 +196,8 @@ export interface OidcProvider {
 }
 export interface OidcConfig { public_url: string | null; providers: OidcProvider[] }
 
-// GET /servers/{id}/availability: minutes with stored data per UTC hour; since = window start or the time the server was added.
-export interface Availability { from: string; to: string; since: string; minutes_per_hour: [string, number][] }
+// GET /servers/{id}/availability: minutes with stored data per bucket (15 min); since = window start or the time the server was added.
+export interface Availability { from: string; to: string; since: string; bucket_seconds: number; minutes_per_bucket: [string, number][] }
 // GET /servers/{id}/forecast: linear growth over the last `days` days per file system.
 export interface DiskForecast {
   mountpoint: string | null

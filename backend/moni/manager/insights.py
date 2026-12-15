@@ -4,6 +4,8 @@ import math
 import sqlite3
 from datetime import datetime, timezone
 
+from ..metrics_model import flatten
+from .tsdb import _labels_json
 from ..timeutil import iso
 
 # A server counts as reachable in a minute if a snapshot for that minute was stored. These series exist on every
@@ -27,16 +29,19 @@ def _probe(conn: sqlite3.Connection, server_id: int) -> int | None:
     return None
 
 
-def coverage(conn: sqlite3.Connection, server_id: int, start: int, end: int) -> list[list]:
-    """Per UTC hour: number of minutes in [start, end) with at least one stored sample, as [[hour_iso, minutes], …].
+BUCKET = 900  # 15 minutes: local days start on a bucket boundary in every time zone (offsets are multiples of 15 min)
 
-    Uses the minute rollup plus raw samples that are not rolled up yet; hours without any data are left out.
+
+def coverage(conn: sqlite3.Connection, server_id: int, start: int, end: int) -> list[list]:
+    """Per 15-minute bucket: number of minutes in [start, end) with at least one stored sample, as [[start_iso, minutes], …].
+
+    Uses the minute rollup plus raw samples that are not rolled up yet; buckets without any data are left out.
     """
     sid = _probe(conn, server_id)
     if sid is None:
         return []
     rows = conn.execute(
-        "SELECT m / 3600 * 3600 AS h, COUNT(*) FROM ("
+        f"SELECT m / {BUCKET} * {BUCKET} AS h, COUNT(*) FROM ("
         " SELECT ts AS m FROM samples_1m WHERE series_id=:s AND ts >= :a AND ts < :b"
         " UNION SELECT ts / 60 * 60 FROM samples_raw WHERE series_id=:s AND ts >= :a AND ts < :b"
         ") GROUP BY h ORDER BY h", {"s": sid, "a": start // 60 * 60, "b": end}).fetchall()
@@ -65,15 +70,32 @@ def _slope_per_day(points: list[tuple[int, float]]) -> float | None:
     return sum((t - mx) * (v - my) for t, v in points) / sxx * 86400
 
 
+def _current_filesystems(conn, server_id: int) -> set[str] | None:
+    """Label sets (as stored) of the file systems in the last snapshot; None without a usable snapshot."""
+    row = conn.execute("SELECT last_snapshot FROM servers WHERE id=?", (server_id,)).fetchone()
+    try:
+        snap = json.loads(row[0]) if row and row[0] else None
+    except (TypeError, ValueError):
+        snap = None
+    if not isinstance(snap, dict):
+        return None
+    return {_labels_json(s.labels) for s in flatten(snap) if s.name == "moni_filesystem_used_bytes"}
+
+
 def forecast(conn: sqlite3.Connection, server_id: int, now: int, days: int = FORECAST_DAYS) -> list[dict]:
     """Per file system: size, used, growth per day over the last `days` days and the expected time until full.
 
     days_until_full is None when the file system does not grow or there is not enough data (enough_data says which).
+    Only file systems in the last snapshot count: an unmounted or replaced disk keeps its history until retention
+    removes it, but gets no forecast.
     """
     out = []
+    current = _current_filesystems(conn, server_id)
     used_rows = conn.execute("SELECT id, labels FROM series WHERE server_id=? AND name='moni_filesystem_used_bytes' "
                              "ORDER BY labels", (server_id,)).fetchall()
     for r in used_rows:
+        if current is not None and r["labels"] not in current:
+            continue
         labels = dict(json.loads(r["labels"]))
         size_row = conn.execute("SELECT id FROM series WHERE server_id=? AND name='moni_filesystem_size_bytes' AND labels=?",
                                 (server_id, r["labels"])).fetchone()

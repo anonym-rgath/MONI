@@ -32,11 +32,12 @@ def snap(ts, cpu=5.0, used=None, size=100 * GB):
     return s
 
 
-def test_coverage_counts_minutes_per_hour_from_rollup_and_raw(conn, sid):
+def test_coverage_counts_minutes_per_quarter_hour_from_rollup_and_raw(conn, sid):
     # 12:00–12:29 every 15 s, then nothing; 13:05 one sample
     tsdb.write_snapshots(conn, sid, [snap(T + i * 15) for i in range(120)] + [snap(T + 3900)])
     tsdb.rollup(conn, T + 1800)  # only the first 30 minutes rolled up, 13:05 still raw
-    assert insights.coverage(conn, sid, T, T + 7200) == [["2026-11-04T12:00:00Z", 30], ["2026-11-04T13:00:00Z", 1]]
+    assert insights.coverage(conn, sid, T, T + 7200) == [
+        ["2026-11-04T12:00:00Z", 15], ["2026-11-04T12:15:00Z", 15], ["2026-11-04T13:00:00Z", 1]]
 
 
 def test_coverage_does_not_count_a_minute_twice(conn, sid):
@@ -90,3 +91,18 @@ def test_forecast_ignores_data_older_than_the_window(conn, sid):
     _hourly(conn, sid, 72, lambda h: 60 * GB)
     [fs] = insights.forecast(conn, sid, T + 72 * 3600)
     assert fs["growth_bytes_per_day"] == 0 and fs["days_until_full"] is None
+
+
+def test_forecast_only_for_mounted_file_systems(conn, sid):
+    # /var moved from sda1 to sdb1: the old series keeps its history but gets no forecast
+    old = {"mountpoint": "/var", "device": "/dev/sda1", "fstype": "ext4", "total_bytes": 10 * GB, "used_bytes": 9 * GB, "usage_percent": 90.0}
+    new = {**old, "device": "/dev/sdb1", "total_bytes": 100 * GB, "used_bytes": 20 * GB, "usage_percent": 20.0}
+    base = {"schema_version": 1, "host": {"cpu": {"usage_percent": 1.0}}}
+    stamp = lambda ts: iso(datetime.fromtimestamp(ts, timezone.utc))
+    tsdb.write_snapshots(conn, sid, [{**base, "timestamp": stamp(T), "host": {"filesystems": [old]}},
+                                     {**base, "timestamp": stamp(T + 60), "host": {"filesystems": [new]}}])
+    current = {**base, "timestamp": stamp(T + 60), "host": {"filesystems": [new]}}
+    import json
+    conn.execute("UPDATE servers SET last_snapshot=? WHERE id=?", (json.dumps(current), sid))
+    [fs] = insights.forecast(conn, sid, T + 120)
+    assert fs["labels"]["device"] == "/dev/sdb1" and fs["percent"] == 20.0

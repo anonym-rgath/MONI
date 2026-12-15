@@ -284,7 +284,7 @@ def history(request: Request, server_id: ServerId, metric: str, from_: str | Non
 
 @router.get("/servers/{server_id}/availability", dependencies=[read])
 def availability(request: Request, server_id: ServerId, days: Annotated[int, Query(ge=1, le=90)] = 30):
-    """Minutes with stored data per UTC hour; `since` is the later of window start and the time the server was added.
+    """Minutes with stored data per 15-minute bucket; `since` is the later of window start and the time the server was added.
 
     The window is capped at the minute retention, since older minutes no longer exist.
     """
@@ -296,7 +296,7 @@ def availability(request: Request, server_id: ServerId, days: Annotated[int, Que
         hours = insights.coverage(conn, server_id, start, end)
     since = max(start, s.created_at or start)
     return {"from": iso(datetime.fromtimestamp(start, timezone.utc)), "to": iso(datetime.fromtimestamp(end, timezone.utc)),
-            "since": iso(datetime.fromtimestamp(since, timezone.utc)), "minutes_per_hour": hours}
+            "since": iso(datetime.fromtimestamp(since, timezone.utc)), "bucket_seconds": insights.BUCKET, "minutes_per_bucket": hours}
 
 
 @router.get("/servers/{server_id}/forecast", dependencies=[read])

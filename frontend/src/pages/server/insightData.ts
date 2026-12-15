@@ -6,14 +6,14 @@ export interface Day { start: number; percent: number | null }
 const startOfDay = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime() }
 const nextDay = (ms: number) => { const d = new Date(ms); d.setDate(d.getDate() + 1); return d.getTime() }
 
-// Groups the hourly minute counts into the last `count` local days (oldest first) and an overall share.
+// Groups the minute counts per bucket into the last `count` local days (oldest first) and an overall share.
 // The last minute is not expected yet (its snapshot may still be on the way).
-// Assumes whole-hour time zone offsets: hours are counted for the local day they start in.
+// Buckets are 15 minutes, so each one lies within a single local day in every time zone.
 export function dailyAvailability(a: Availability, count = 30): { days: Day[]; total: number | null } {
   const to = Date.parse(a.to) - 60_000
-  const hours = a.minutes_per_hour.map(([h, n]) => [Date.parse(h), n] as const)
+  const buckets = a.minutes_per_bucket.map(([h, n]) => [Date.parse(h), n] as const)
   // No stored minute at all (new server, agent never delivered): no share rather than 0 %.
-  const since = hours.length === 0 ? Infinity : Math.max(Date.parse(a.since), Date.parse(a.from))
+  const since = buckets.length === 0 ? Infinity : Math.max(Date.parse(a.since), Date.parse(a.from))
   const first = startOfDay(to)
   const starts: number[] = [first]
   while (starts.length < count) { const d = new Date(starts[0]!); d.setDate(d.getDate() - 1); starts.unshift(d.getTime()) }
@@ -23,7 +23,7 @@ export function dailyAvailability(a: Availability, count = 30): { days: Day[]; t
     const end = nextDay(start)
     const minutes = Math.floor((Math.min(end, to) - Math.max(start, since)) / 60_000)
     if (minutes <= 0) return { start, percent: null }
-    const n = Math.min(minutes, hours.filter(([h]) => h >= start && h < end).reduce((s, [, m]) => s + m, 0))
+    const n = Math.min(minutes, buckets.filter(([h]) => h >= start && h < end).reduce((s, [, m]) => s + m, 0))
     got += n
     expected += minutes
     return { start, percent: (n / minutes) * 100 }

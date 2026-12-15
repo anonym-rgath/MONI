@@ -32,7 +32,7 @@ function data(d: Data = {}) {
     http.get(`${BASE}/servers/${s.id}/snapshot`, () => (d.snapshot === null ? problem(404, 'No snapshot yet') : HttpResponse.json(d.snapshot ?? snapshotSau))),
     http.get(`${BASE}/alert-rules`, () => HttpResponse.json(d.rules ?? [ruleCpu])),
     http.get(`${BASE}/alerts`, () => HttpResponse.json(d.alerts ?? [])),
-    http.get(`${BASE}/servers/${s.id}/availability`, () => HttpResponse.json(d.availability ?? { from: '2026-10-12T09:00:00Z', to: '2026-11-11T09:00:00Z', since: '2026-10-12T09:00:00Z', minutes_per_hour: [] })),
+    http.get(`${BASE}/servers/${s.id}/availability`, () => HttpResponse.json(d.availability ?? { from: '2026-10-12T09:00:00Z', to: '2026-11-11T09:00:00Z', since: '2026-10-12T09:00:00Z', bucket_seconds: 900, minutes_per_bucket: [] })),
     http.get(`${BASE}/servers/${s.id}/forecast`, () => HttpResponse.json(d.forecast ?? { days: 14, filesystems: [] })),
     http.get(`${BASE}/alerts/history`, ({ request }) => HttpResponse.json(d.historyPage ? d.historyPage(new URL(request.url).searchParams.get('before')) : { entries: d.historyEntries ?? [], next_before: null })),
     http.get(`${BASE}/servers/${s.id}/history`, ({ request }) => {
@@ -627,7 +627,7 @@ describe('Container columns', () => {
 
 describe('Availability and storage forecast', () => {
   const fs = (extra: Partial<Forecast['filesystems'][number]>): Forecast['filesystems'][number] => ({
-    mountpoint: '/var', labels: { mountpoint: '/var' }, size_bytes: 100 * 1024 ** 3, used_bytes: 81 * 1024 ** 3, percent: 81,
+    mountpoint: '/var', labels: { mountpoint: '/var', device: '/dev/sdb1', fstype: 'xfs' }, size_bytes: 100 * 1024 ** 3, used_bytes: 81 * 1024 ** 3, percent: 81,
     enough_data: true, growth_bytes_per_day: 1024 ** 3, days_until_full: 19, full_at: '2026-11-30T09:00:00Z', ...extra,
   })
 
@@ -637,7 +637,7 @@ describe('Availability and storage forecast', () => {
     const hour = new Date(to.getTime() - 3 * 3600_000)
     hour.setUTCMinutes(0, 0, 0)
     await show({
-      availability: { from: from.toISOString(), to: to.toISOString(), since: new Date(to.getTime() - 4 * 3600_000).toISOString(), minutes_per_hour: [[hour.toISOString(), 60]] },
+      availability: { from: from.toISOString(), to: to.toISOString(), since: new Date(to.getTime() - 4 * 3600_000).toISOString(), bucket_seconds: 900, minutes_per_bucket: [[hour.toISOString(), 15]] },
       forecast: { days: 14, filesystems: [fs({ mountpoint: '/', labels: { mountpoint: '/' }, enough_data: false, growth_bytes_per_day: null, days_until_full: null, full_at: null, percent: 44 }), fs({})] },
     })
     const avail = await screen.findByRole('region', { name: 'Availability' })
@@ -664,4 +664,14 @@ describe('Availability and storage forecast', () => {
     const row = within(region).getByRole('rowheader', { name: '/var' }).closest('tr')!
     await waitFor(() => expect(row).toHaveTextContent('full in about 5 days'))
   })
+})
+
+test('a forecast for a replaced disk on the same mount point is not shown', async () => {
+  const user = userEvent.setup()
+  await show({ forecast: { days: 14, filesystems: [{ mountpoint: '/var', labels: { mountpoint: '/var', device: '/dev/sda1', fstype: 'ext4' }, size_bytes: 1, used_bytes: 1, percent: 99, enough_data: true, growth_bytes_per_day: 1, days_until_full: 2, full_at: null }] } })
+  await user.click(screen.getByRole('link', { name: 'File systems' }))
+  const region = await screen.findByRole('region', { name: 'File systems' })
+  const row = within(region).getByRole('rowheader', { name: '/var' }).closest('tr')!
+  await new Promise((r) => setTimeout(r, 50))
+  expect(row).not.toHaveTextContent('full in about')
 })

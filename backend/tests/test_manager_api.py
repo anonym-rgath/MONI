@@ -306,7 +306,8 @@ def test_availability_and_forecast(client, read_auth, local_id, conn):
     a = client.get(f"/api/v1/servers/{local_id}/availability", headers=read_auth)
     assert a.status_code == 200
     body = a.json()
-    assert set(body) == {"from", "to", "since", "minutes_per_hour"} and sum(n for _, n in body["minutes_per_hour"]) == 1
+    assert set(body) == {"from", "to", "since", "bucket_seconds", "minutes_per_bucket"} and body["bucket_seconds"] == 900
+    assert sum(n for _, n in body["minutes_per_bucket"]) == 1
     f = client.get(f"/api/v1/servers/{local_id}/forecast", headers=read_auth).json()
     assert f["days"] == 14 and f["filesystems"][0]["mountpoint"] == "/" and f["filesystems"][0]["enough_data"] is False
     assert client.get(f"/api/v1/servers/{local_id}/availability?days=0", headers=read_auth).status_code == 422

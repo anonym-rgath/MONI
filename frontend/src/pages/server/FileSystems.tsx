@@ -44,7 +44,7 @@ export function FileSystems({ serverId, snapshot }: { serverId: number; snapshot
           <Cell>{f.fstype ?? nv}</Cell>
           <Cell num>{isNumber(f.used_bytes) && isNumber(f.total_bytes) ? t('server.usedOf', { used: formatValue('moni_filesystem_used_bytes', f.used_bytes), total: formatValue('moni_filesystem_size_bytes', f.total_bytes) }) : nv}</Cell>
           <Cell num><Usage percent={f.usage_percent} /></Cell>
-          <Cell><Prognosis f={forecast.find((p) => p.mountpoint === f.mountpoint)} /></Cell>
+          <Cell><Prognosis f={forecast.find((p) => p.mountpoint === f.mountpoint && (p.labels.device ?? null) === (f.device ?? null))} /></Cell>
         </tr>
       ))}
     </Table>

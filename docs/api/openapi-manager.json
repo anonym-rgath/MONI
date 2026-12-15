@@ -2192,7 +2192,7 @@
     },
     "/api/v1/servers/{server_id}/availability": {
       "get": {
-        "description": "Minutes with stored data per UTC hour; `since` is the later of window start and the time the server was added.\n\nThe window is capped at the minute retention, since older minutes no longer exist.",
+        "description": "Minutes with stored data per 15-minute bucket; `since` is the later of window start and the time the server was added.\n\nThe window is capped at the minute retention, since older minutes no longer exist.",
         "operationId": "availability_api_v1_servers__server_id__availability_get",
         "parameters": [
           {

@@ -164,14 +164,14 @@ The agent certificate contains the host from the URL it was paired with; if it d
 
 Two read routes derive views from the stored history; they need scope `read`:
 
-- `GET /api/v1/servers/{id}/availability?days=30` returns, per UTC hour, the number of minutes with stored data
-  (`minutes_per_hour`), plus `from`, `to` and `since` (the later of window start and the time the server was added).
+- `GET /api/v1/servers/{id}/availability?days=30` returns, per 15-minute bucket, the number of minutes with stored
+  data (`minutes_per_bucket`, `bucket_seconds`), plus `from`, `to` and `since` (the later of window start and the time the server was added).
   The window is capped at `MONI_RETENTION_MINUTE_DAYS`. A minute counts if a snapshot exists for it. The agent
   buffers snapshots, so a short gap between manager and agent is filled in later; a host that was off has none.
-  The interface groups the hours into local days. With `MONI_COLLECT_INTERVAL` above 60 seconds not every minute can
+  The interface groups the buckets into local days (15 minutes fit every time zone offset). With `MONI_COLLECT_INTERVAL` above 60 seconds not every minute can
   have data, and the share stays below 100 %.
 - `GET /api/v1/servers/{id}/forecast` returns per file system the current size and use, the linear growth per day
-  over the last 14 days (hourly averages) and `days_until_full`. With less than two days of data `enough_data` is
+  over the last 14 days (hourly averages) and `days_until_full`, only for file systems in the last snapshot. With less than two days of data `enough_data` is
   false; a file system that does not grow has no date.
 
 ## Regenerating OpenAPI
