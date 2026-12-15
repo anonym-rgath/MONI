@@ -1,7 +1,8 @@
 import { duration } from '../ui/Time'
 
-// Plain names for the manager's metrics (backend/moni/metrics_model.py HELP plus moni_server_up); shared by alerts and history.
-export type Unit = 'percent' | 'celsius' | 'bytes' | 'bytes_per_s' | 'count' | 'duration' | 'state'
+// Plain names for the manager's metrics (backend/moni/metrics_model.py HELP plus the derived ones in alert_rules.DERIVED);
+// shared by alerts and history.
+export type Unit = 'percent' | 'celsius' | 'bytes' | 'bytes_per_s' | 'count' | 'duration' | 'state' | 'days'
 interface MetricInfo { name: string; unit: Unit; bad?: string; good?: string } // bad/good: state word for value 0 and 1
 
 export const METRICS: Record<string, MetricInfo> = {
@@ -39,6 +40,9 @@ export const METRICS: Record<string, MetricInfo> = {
   moni_container_healthy: { name: 'Container health check', unit: 'state', bad: 'health check failing', good: 'healthy' },
   moni_docker_up: { name: 'Docker API', unit: 'state', bad: 'unreachable', good: 'reachable' },
   moni_snapshot_timestamp_seconds: { name: 'Snapshot time', unit: 'count' },
+  moni_filesystem_days_until_full: { name: 'Days until file system full (forecast)', unit: 'days' },
+  moni_cert_days_left: { name: 'Days until certificate expires', unit: 'days' },
+  moni_alert_delivery_failures: { name: 'Failed alert deliveries (24 h)', unit: 'count' },
 }
 
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
@@ -65,12 +69,13 @@ export function formatValue(metric: string, value: number | null | undefined): s
     case 'bytes': return bytes(value)
     case 'bytes_per_s': return `${bytes(value)}/s`
     case 'duration': return duration(value)
+    case 'days': return `${NUMBER.format(value)} d`
     case 'state': return (value === 0 ? m.bad : m.good) ?? NUMBER.format(value)
     default: return NUMBER.format(value)
   }
 }
 
-const LABEL: Record<string, string> = { mountpoint: 'Mount point', name: 'Container', zone: 'Zone', interface: 'Interface' }
+const LABEL: Record<string, string> = { mountpoint: 'Mount point', name: 'Container', zone: 'Zone', interface: 'Interface', cert: 'Certificate', channel: 'Channel' }
 export const labelName = (key: string) => LABEL[key] ?? key
 export const labelText = (labels: Record<string, string>) =>
   Object.entries(labels).map(([k, v]) => `${labelName(k)} ${v}`).join(', ')

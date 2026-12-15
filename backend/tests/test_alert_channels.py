@@ -358,7 +358,7 @@ def test_payload_text_english():
     p = payload(e, "Moni")
     assert p["labels"] == {"mountpoint": "/"}
     assert p["text"] == "[WARNING] CPU usage on pi (mountpoint=/) – resolved"
-    words = {"changed": "severity changed", "reminder": "still active", "test": "test message"}
+    words = {"changed": "severity changed", "reminder": "still active", "missing": "no longer reported", "test": "test message"}
     for ev, w in words.items():
         assert payload({**EVENT, "event": ev}, "M")["text"].endswith(f" – {w}")
 

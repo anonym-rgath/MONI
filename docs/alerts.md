@@ -12,7 +12,23 @@ A rule consists of:
 - thresholds for **warning** and **critical** (at least one; the warning threshold comes before the critical one),
 - **duration** (`for_seconds`, 0 to 86400): the value must violate the threshold this long before the rule fires,
 - function `value` (current value) or `increase` (increase in a window of 60 to 86400 seconds),
-- optionally labels to split by (e.g. per file system or container) and one server (otherwise all).
+- optionally labels to split by (e.g. per file system or container) and one server (otherwise all),
+- optionally **report once when it disappears** (`notify_missing`): if a label set that was there before (a container,
+  a file system) is gone for the rule's duration, the manager sends one message "no longer reported" and forgets it.
+  Without this option a vanished label set ends silently; an open alert is resolved with the reason `entfallen`.
+  Nothing is reported while the metric is missing altogether (for example while the Docker API does not answer).
+
+### Metrics computed by the manager
+
+Besides the metrics the agents report (see `/metrics` of an agent), rules can use these. They support only the
+current value (`func` `value`):
+
+| Metric | Meaning |
+|---|---|
+| `moni_server_up` | 1 if the manager reaches the agent, otherwise 0 |
+| `moni_filesystem_days_until_full` | days until the file system is full, from the trend of the last 14 days (the same forecast as in the interface); only file systems that grow and have at least two days of history; label `mountpoint` |
+| `moni_cert_days_left` | days until a certificate expires; label `cert`: `agent` (mTLS certificate of a paired agent), and on the manager's own server `manager_ca`, `manager_client` and, with `MONI_TLS=on`, `manager_https`. Evaluated even while a server is unreachable |
+| `moni_alert_delivery_failures` | notifications a channel gave up on in the last 24 hours, per channel (label `channel`), on the manager's own server; deliveries dropped because the channel was disabled do not count |
 
 ### Default rules
 
@@ -31,16 +47,28 @@ On the first start the manager creates these rules (warning/critical, duration).
 | Network errors (receive/transmit) | at least 10 / 100 errors in 5 min, per interface | immediately |
 | Dropped packets (receive/transmit) | at least 100 / 1000 dropped packets in 5 min, per interface | immediately |
 | Docker API unreachable | the host's Docker API does not answer (critical) | 1 min |
+| Disk full soon | forecast: full in < 14 / 3 days, per mount point | immediately |
+| Certificate expiring | < 21 / 7 days left, per certificate | immediately |
+| Alert delivery failed | a channel gave up on at least one message in 24 h (warning), per channel | immediately |
+| Server restarted | uptime < 15 min (warning); resolves by itself | immediately |
+
+**Container stopped** and **File system full** also report a removed container or an unmounted file system once
+("no longer reported"). The certificates renew themselves 30 days (manager client certificate: 60 days) before
+they expire, so **Certificate expiring** only fires when the renewal keeps failing; the log names the cause.
+**Alert delivery failed** goes to all channels, so set up a second channel if you rely on it.
 
 "Unreachable" means: the manager failed to reach the agent several times when polling.
 
-Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
+Existing installations get the last four rules and the "no longer reported" option on the two seed rules with
+migration 0010; rules you created yourself stay unchanged. Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
 already exists (see [Upgrade](upgrade.md)).
 
 ## States and reminders
 
 A rule per server (and per label) is **fired** or **resolved**. The manager notifies on both. If the severity changes
-(warning to critical), another message follows ("severity changed"). As long as an alert stays open, the manager
+(warning to critical), another message follows ("severity changed"). With **report once when it disappears**, a
+vanished container or file system gets one message "no longer reported" (severity warning, or the severity of the
+open alert it ends). As long as an alert stays open, the manager
 reminds after the configured time ("still active"). Set the reminder time in the interface (field "Remind every …
 minutes while an alert is open", API `PUT /api/v1/alert-settings` with `remind_minutes`; default 240 minutes, 0 to
 10080; 0 turns reminders off). The interface and `GET /api/v1/alerts` or `/api/v1/alerts/history` show open alerts
@@ -83,7 +111,7 @@ Teams and your own receivers. A tip: if a token is part of the URL, the URL is t
 }
 ```
 
-`event` is `firing`, `resolved`, `changed`, `reminder` or `test`. `severity` is `warning` or `critical`. `value`,
+`event` is `firing`, `resolved`, `changed`, `reminder`, `missing` (no longer reported) or `test`. `severity` is `warning` or `critical`. `value`,
 `threshold` and `reason` can be `null`. `text` is a ready-made summary for chat receivers.
 
 **HMAC signature (optional).** If you set an HMAC secret on the channel, Moni signs the body and sends two headers:

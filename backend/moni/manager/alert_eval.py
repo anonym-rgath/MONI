@@ -5,6 +5,8 @@ Transition.instance None means: delete the instance. A key in state ok without m
 (nothing to store); only with require_prior_ok does the ok instance with seen_ok remain.
 evaluate never sets last_notified itself, it is passed through unchanged (new incident: None).
 resolved transitions with instance None carry no notification state: callers read current[key].
+With notify_missing, ok instances are kept too (value None, so they are not rewritten every cycle), so that a key
+that disappears can be reported once as missing after the rule's duration; the instance is then deleted.
 """
 import json
 import operator
@@ -31,7 +33,7 @@ class Instance:
 @dataclass(frozen=True)
 class Transition:
     key: str
-    event: str | None  # firing | resolved | changed | reminder | None
+    event: str | None  # firing | resolved | changed | reminder | missing | None
     instance: Instance | None
     severity: str | None
     value: float | None
@@ -83,13 +85,14 @@ def _one(rule: Rule, key: str, v: float, cur: Instance | None, now: int, remind_
     sev, thr = breach(rule, v)
     base = cur or Instance(key, "ok", None, None, None, None, None, False)
     if sev is None:
+        keep = rule.require_prior_ok or rule.notify_missing
+        ok_value = v if rule.require_prior_ok else None
         if base.state == "firing":
-            ok = replace(base, state="ok", severity=None, value=v, pending_since=None, fired_at=None, last_notified=None,
-                         seen_ok=True)
-            ok = ok if rule.require_prior_ok else None
-            return Transition(key, "resolved", ok, base.severity, v, None)
-        if rule.require_prior_ok:
-            return Transition(key, None, replace(base, state="ok", severity=None, value=v, pending_since=None,
+            ok = replace(base, state="ok", severity=None, value=ok_value, pending_since=None, fired_at=None,
+                         last_notified=None, seen_ok=True)
+            return Transition(key, "resolved", ok if keep else None, base.severity, v, None)
+        if keep:
+            return Transition(key, None, replace(base, state="ok", severity=None, value=ok_value, pending_since=None,
                                                  seen_ok=True), None, v, None)
         return Transition(key, None, None, None, v, None)
     if base.state == "firing":
@@ -109,14 +112,27 @@ def _one(rule: Rule, key: str, v: float, cur: Instance | None, now: int, remind_
 
 
 def evaluate(rule: Rule, values: dict[str, float] | None, current: dict[str, Instance], now: int,
-             remind_seconds: int) -> list[Transition]:
+             remind_seconds: int, present: bool = True) -> list[Transition]:
+    """present: the metric is reported at all in this cycle. Without it (Docker API down, block missing) a vanished
+    key is not reported as missing, since nothing can be said about it."""
     if values is None:  # frozen (D2): reminders only
         return [_reminder(rule, c, now, remind_seconds) for c in current.values()]
     out = [_one(rule, k, v, current.get(k), now, remind_seconds) for k, v in values.items()]
     for k, c in current.items():
         if k in values:
             continue
-        if c.state == "firing":  # D10
+        if rule.notify_missing and present and c.state == "ok" and c.seen_ok:
+            # gone for the rule's duration, like a breach: a container recreated by a deploy is gone only briefly.
+            # An ok instance does not use pending_since otherwise.
+            since = c.pending_since if c.pending_since is not None else now
+            if now - since >= rule.for_seconds:
+                out.append(Transition(k, "missing", None, "warning", c.value, None))
+            else:
+                out.append(Transition(k, None, replace(c, pending_since=since), None, None, None))
+        elif rule.notify_missing and present and c.state != "ok":
+            sev = c.severity if c.state == "firing" else "warning"
+            out.append(Transition(k, "missing", None, sev, c.value, None))
+        elif c.state == "firing":  # D10
             out.append(Transition(k, "resolved", None, c.severity, c.value, None, "entfallen"))
         else:
             out.append(Transition(k, None, None, None, None, None))

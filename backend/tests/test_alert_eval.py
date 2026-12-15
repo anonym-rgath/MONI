@@ -11,7 +11,7 @@ K = "{}"
 
 def rule(**over) -> Rule:
     base = dict(id=1, name="r", metric="m", func="value", window_seconds=None, op=">", warning=None, critical=None,
-                for_seconds=0, key_labels=(), label_filter={}, require_prior_ok=False, server_id=None,
+                for_seconds=0, key_labels=(), label_filter={}, require_prior_ok=False, notify_missing=False, server_id=None,
                 enabled=True, created_at=0, updated_at=0)
     base.update(over)
     return Rule(**base)
@@ -154,3 +154,43 @@ def test_new_incident_does_not_inherit_last_notified():
     again = evaluate(r, {K: 0}, {K: ok.instance}, 5000, 600)[0]
     assert again.event == "firing" and again.instance.last_notified is None
     assert evaluate(r, {K: 0}, {K: again.instance}, 6000, 600)[0].event is None
+
+
+def test_notify_missing_keeps_ok_instance_without_value():
+    t = evaluate(rule(critical=85, notify_missing=True), {K: 10}, {}, 10, 0)
+    assert t[0].event is None and t[0].instance.state == "ok" and t[0].instance.seen_ok
+    assert t[0].instance.value is None  # not rewritten every cycle
+    assert evaluate(rule(critical=85), {K: 10}, {}, 10, 0)[0].instance is None
+
+
+def test_vanished_key_reported_once_as_missing():
+    r = rule(critical=85, notify_missing=True)
+    t = evaluate(r, {}, {K: inst(seen_ok=True)}, 10, 0)
+    assert (t[0].event, t[0].severity, t[0].instance) == ("missing", "warning", None)
+    firing = inst("firing", "critical", 90, 0, 0, 0, True)
+    t = evaluate(r, {}, {K: firing}, 10, 0)
+    assert (t[0].event, t[0].severity, t[0].value) == ("missing", "critical", 90)
+
+
+def test_missing_waits_for_the_duration_and_resets_on_return():
+    r = rule(op="<", critical=1, for_seconds=60, notify_missing=True)
+    t = evaluate(r, {}, {K: inst(seen_ok=True)}, 100, 0)
+    assert t[0].event is None and t[0].instance.pending_since == 100 and t[0].instance.state == "ok"
+    assert evaluate(r, {}, {K: t[0].instance}, 159, 0)[0].event is None
+    back = evaluate(r, {K: 1}, {K: t[0].instance}, 159, 0)[0].instance
+    assert back.pending_since is None
+    assert evaluate(r, {}, {K: t[0].instance}, 160, 0)[0].event == "missing"
+
+
+def test_missing_needs_the_metric_to_be_reported_at_all():
+    r = rule(critical=85, notify_missing=True)
+    t = evaluate(r, {}, {K: inst(seen_ok=True)}, 10, 0, present=False)
+    assert t[0].event is None and t[0].instance is None
+    t = evaluate(r, {}, {K: inst("firing", "critical", 90, 0, 0, 0, True)}, 10, 0, present=False)
+    assert (t[0].event, t[0].reason) == ("resolved", "entfallen")
+
+
+def test_missing_ignores_instances_that_never_were_ok():
+    r = rule(op="<", critical=1, require_prior_ok=True, notify_missing=True)
+    t = evaluate(r, {}, {K: inst(value=0)}, 10, 0)
+    assert t[0].event is None and t[0].instance is None

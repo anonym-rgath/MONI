@@ -82,7 +82,8 @@ def _current_filesystems(conn, server_id: int) -> set[str] | None:
     return {_labels_json(s.labels) for s in flatten(snap) if s.name == "moni_filesystem_used_bytes"}
 
 
-def forecast(conn: sqlite3.Connection, server_id: int, now: int, days: int = FORECAST_DAYS) -> list[dict]:
+def forecast(conn: sqlite3.Connection, server_id: int, now: int, days: int = FORECAST_DAYS,
+             snapshot: list | None = None) -> list[dict]:
     """Per file system: size, used, growth per day over the last `days` days and the expected time until full.
 
     days_until_full is None when the file system does not grow or there is not enough data (enough_data says which).
@@ -90,7 +91,9 @@ def forecast(conn: sqlite3.Connection, server_id: int, now: int, days: int = FOR
     removes it, but gets no forecast.
     """
     out = []
-    current = _current_filesystems(conn, server_id)
+    # snapshot: the already flattened last snapshot (alerting has it), saves parsing it again
+    current = _current_filesystems(conn, server_id) if snapshot is None else \
+        {_labels_json(s.labels) for s in snapshot if s.name == "moni_filesystem_used_bytes"}
     used_rows = conn.execute("SELECT id, labels FROM series WHERE server_id=? AND name='moni_filesystem_used_bytes' "
                              "ORDER BY labels", (server_id,)).fetchall()
     for r in used_rows:

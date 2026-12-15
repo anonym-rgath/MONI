@@ -89,6 +89,13 @@ describe('Open', () => {
 })
 
 describe('History', () => {
+  test('a vanished container or disk shows as "no longer reported"', async () => {
+    data({ history: () => ({ entries: [entry(5, { event: 'missing', reason: null })], next_before: null }) })
+    await show('/alerts/history')
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('no longer reported')).toBeInTheDocument()
+  })
+
   test('history pages with before=next_before and the server filter resets', async () => {
     data({ history: (url) => (url.searchParams.get('before') === '3' ? { entries: [entry(2, { event: 'changed', reason: 'warning → critical' })], next_before: null } : { entries: [entry(4), entry(3, { event: 'reminder' })], next_before: 3 }) })
     const user = userEvent.setup()
@@ -188,7 +195,7 @@ describe('Rules', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(last().body).toMatchObject({
       name: 'Neustart-Schleife', metric: 'moni_container_restarts', func: 'increase', window_seconds: 600, op: '>=', warning: null, critical: 3,
-      for_seconds: 0, key_labels: [], label_filter: {}, require_prior_ok: false, server_id: 11, enabled: true,
+      for_seconds: 0, key_labels: [], label_filter: {}, require_prior_ok: false, notify_missing: false, server_id: 11, enabled: true,
     }))
   })
 

@@ -47,6 +47,20 @@ class ManagerPki:
     def ca_pem(self) -> bytes:
         return self._p("ca.crt").read_bytes()
 
+    def expiries(self, https: bool) -> dict[str, int]:
+        """Expiry (Unix seconds) of the manager's own certificates for alerting; missing or broken files are left out
+        (ensure and ensure_https replace them)."""
+        names = {"manager_ca": "ca.crt", "manager_client": "client.crt"}
+        if https:
+            names["manager_https"] = "https.crt"
+        out = {}
+        for label, file in names.items():
+            try:
+                out[label] = int(pki.load_cert(self._p(file).read_bytes()).not_valid_after_utc.timestamp())
+            except (OSError, ValueError):
+                continue
+        return out
+
     def ensure(self, now: datetime) -> None:
         """Creates CA and client certificate; renews the client certificate from 60 days remaining validity (D1)."""
         self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)

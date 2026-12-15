@@ -9,7 +9,10 @@ from dataclasses import dataclass
 from ..auth.users import Conflict
 from ..metrics_model import HELP
 
-KNOWN_METRICS = frozenset(HELP) | {"moni_server_up"}
+# Computed by the manager, not reported by agents (see alerting._derived).
+DERIVED = frozenset({"moni_server_up", "moni_filesystem_days_until_full", "moni_cert_days_left",
+                     "moni_alert_delivery_failures"})
+KNOWN_METRICS = frozenset(HELP) | DERIVED
 _LABEL = re.compile(r"[a-z_]+")
 _OPS = (">", ">=", "<", "<=")
 
@@ -28,6 +31,7 @@ class Rule:
     key_labels: tuple[str, ...]
     label_filter: dict[str, str]
     require_prior_ok: bool
+    notify_missing: bool
     server_id: int | None
     enabled: bool
     created_at: int
@@ -37,7 +41,7 @@ class Rule:
 def _rule(r: sqlite3.Row) -> Rule:
     return Rule(r["id"], r["name"], r["metric"], r["func"], r["window_seconds"], r["op"], r["warning"], r["critical"],
                 r["for_seconds"], tuple(json.loads(r["key_labels"])), json.loads(r["label_filter"]),
-                bool(r["require_prior_ok"]), r["server_id"], bool(r["enabled"]), r["created_at"], r["updated_at"])
+                bool(r["require_prior_ok"]), bool(r["notify_missing"]), r["server_id"], bool(r["enabled"]), r["created_at"], r["updated_at"])
 
 
 def _int(v) -> bool:
@@ -61,6 +65,8 @@ def validate(data: dict) -> dict:
     func, window = data.get("func", "value"), data.get("window_seconds")
     if func not in ("value", "increase"):
         raise ValueError(f"Unknown function {func}" if isinstance(func, str) and len(func) <= 32 else "Unknown function")
+    if func == "increase" and data["metric"] in DERIVED:
+        raise ValueError("This metric only supports the current value")
     if (func == "increase") != (window is not None) \
             or (window is not None and not (_int(window) and 60 <= window <= 86400)):
         raise ValueError("Window only with increase (60 to 86400 seconds)")
@@ -88,7 +94,8 @@ def validate(data: dict) -> dict:
         raise ValueError("Server is invalid")
     return {"name": name.strip(), "metric": data["metric"], "func": func, "window_seconds": window, "op": op,
             "warning": warn, "critical": crit, "for_seconds": for_s, "key_labels": keys, "label_filter": dict(filt),
-            "require_prior_ok": bool(data.get("require_prior_ok", False)), "server_id": sid,
+            "require_prior_ok": bool(data.get("require_prior_ok", False)),
+            "notify_missing": bool(data.get("notify_missing", False)), "server_id": sid,
             "enabled": bool(data.get("enabled", True))}
 
 
@@ -121,10 +128,10 @@ class RuleStore:
     def _values(v: dict) -> tuple:
         return (v["name"], v["metric"], v["func"], v["window_seconds"], v["op"], v["warning"], v["critical"],
                 v["for_seconds"], json.dumps(v["key_labels"]), json.dumps(v["label_filter"], sort_keys=True),
-                int(v["require_prior_ok"]), v["server_id"], int(v["enabled"]))
+                int(v["require_prior_ok"]), int(v["notify_missing"]), v["server_id"], int(v["enabled"]))
 
     _COLS = ("name=?, metric=?, func=?, window_seconds=?, op=?, warning=?, critical=?, for_seconds=?, key_labels=?, "
-             "label_filter=?, require_prior_ok=?, server_id=?, enabled=?")
+             "label_filter=?, require_prior_ok=?, notify_missing=?, server_id=?, enabled=?")
 
     def create(self, data: dict, now: int) -> Rule:
         v = validate(data)
@@ -134,8 +141,8 @@ class RuleStore:
                 self._check_server(v["server_id"])
                 cur = self._conn.execute(
                     "INSERT INTO alert_rules (name, metric, func, window_seconds, op, warning, critical, for_seconds, "
-                    "key_labels, label_filter, require_prior_ok, server_id, enabled, created_at, updated_at) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (*self._values(v), now, now))
+                    "key_labels, label_filter, require_prior_ok, notify_missing, server_id, enabled, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (*self._values(v), now, now))
         except sqlite3.IntegrityError as e:
             if "UNIQUE" not in str(e):
                 raise

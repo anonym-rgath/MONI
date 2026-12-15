@@ -521,6 +521,10 @@
             "title": "Name",
             "type": "string"
           },
+          "notify_missing": {
+            "title": "Notify Missing",
+            "type": "boolean"
+          },
           "op": {
             "title": "Op",
             "type": "string"

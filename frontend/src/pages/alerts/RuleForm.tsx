@@ -41,6 +41,7 @@ export function RuleForm({ rule, onDone }: { rule: Rule | null; onDone: () => vo
   const [labels, setLabels] = useState(rule?.key_labels.join(', ') ?? '')
   const [filter, setFilter] = useState(Object.entries(rule?.label_filter ?? {}).map(([k, v]) => `${k}=${v}`).join('\n'))
   const [previousOk, setPreviousOk] = useState(rule?.require_prior_ok ?? false)
+  const [missing, setMissing] = useState(rule?.notify_missing ?? false)
   const [serverId, setServerId] = useState(rule?.server_id == null ? '' : String(rule.server_id))
   const [active, setActive] = useState(rule?.enabled ?? true)
   const [filterError, setFilterError] = useState<string>()
@@ -52,7 +53,7 @@ export function RuleForm({ rule, onDone }: { rule: Rule | null; onDone: () => vo
     const fresh: Payload = {
       name: name.trim(), metric, func, window_seconds: func === 'increase' && timeWindow.trim() !== '' ? Math.round(Number(timeWindow) * 60) : null, op,
       warning: amount(warning), critical: amount(critical), for_seconds: Math.round(Number(duration || 0) * 60), key_labels: commaList(labels),
-      label_filter: f.obj, require_prior_ok: previousOk, server_id: serverId ? Number(serverId) : null, enabled: active,
+      label_filter: f.obj, require_prior_ok: previousOk, notify_missing: missing, server_id: serverId ? Number(serverId) : null, enabled: active,
     }
     if (!rule) await api.post('/alert-rules', fresh)
     else {
@@ -84,6 +85,7 @@ export function RuleForm({ rule, onDone }: { rule: Rule | null; onDone: () => vo
       <Field label={t('alerts.fLabels')} notice={t('alerts.fLabelsHint')} value={labels} onChange={(e) => setLabels(e.target.value)} autoComplete="off" spellCheck={false} />
       <Section label={t('alerts.fFilter')} notice={t('alerts.fFilterHint')} error={filterError} value={filter} onChange={(e) => setFilter(e.target.value)} spellCheck={false} />
       <Checkbox label={t('alerts.fPreviousOk')} checked={previousOk} onChange={setPreviousOk} />
+      <Checkbox label={t('alerts.fNotifyMissing')} checked={missing} onChange={setMissing} />
       <Selection label={t('alerts.fServer')} value={serverId} onChange={(e) => setServerId(e.target.value)}>
         <option value="">{t('alerts.allServers')}</option>
         {server.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

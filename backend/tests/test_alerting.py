@@ -108,13 +108,14 @@ def test_disk_per_mountpoint_instances(db_, servers, server, channel):
     alerting.run(db_, T + 300)
     fired = {e["key"]: e["severity"] for e in events(db_) if e["event"] == "firing"}
     assert fired == {'{"mountpoint":"/"}': "critical", '{"mountpoint":"/data"}': "warning"}
-    set_snapshot(db_, servers, server, filesystems=[("/", 90)], ts=T + 315)  # /data unmounted
+    set_snapshot(db_, servers, server, filesystems=[("/", 90), ("/boot", 10)], ts=T + 315)  # /data unmounted
     alerting.run(db_, T + 315)
     ev = events(db_)[-1]
-    assert (ev["event"], ev["key"], ev["reason"], ev["severity"]) == ("resolved", '{"mountpoint":"/data"}', "entfallen",
+    # the seed rule reports a vanished file system once as missing (instead of a silent "entfallen")
+    assert (ev["event"], ev["key"], ev["reason"], ev["severity"]) == ("missing", '{"mountpoint":"/data"}', None,
                                                                       "warning")
-    assert outbox(db_)[-1]["event_id"] == ev["id"]  # was notified: the resolution goes out
-    assert [i["key"] for i in instances(db_)] == ['{"mountpoint":"/"}']
+    assert outbox(db_)[-1]["event_id"] == ev["id"]
+    assert [i["key"] for i in instances(db_) if i["rule_id"] == 4] == ['{"mountpoint":"/"}', '{"mountpoint":"/boot"}']
 
 
 def _series(conn, sid, name, points, metric="moni_container_restarts"):
@@ -425,7 +426,7 @@ def test_snapshot_parsed_once_per_server(db_, servers, server, channel, monkeypa
     real, calls = json.loads, []
     monkeypatch.setattr(alerting.json, "loads", lambda s, *a, **k: (calls.append(s), real(s, *a, **k))[1])
     alerting.run(db_, T)
-    assert len([c for c in calls if c == snap]) == 1  # thirteen rules, one server
+    assert len([c for c in calls if c == snap]) == 1  # all seed rules, one server
 
 
 def test_broken_meta_alerting_skips_not_stops(db_, servers, server, channel, caplog):
@@ -437,3 +438,104 @@ def test_broken_meta_alerting_skips_not_stops(db_, servers, server, channel, cap
     set_snapshot(db_, servers, server, cpu=90)
     alerting.run(db_, T)
     assert alerting.run(db_, T + 300) == 1  # rules run with defaults
+
+
+def _rule_id(conn, name):
+    return conn.execute("SELECT id FROM alert_rules WHERE name=?", (name,)).fetchone()[0]
+
+
+def _fired(conn, rule):
+    return [(e["key"], e["severity"]) for e in events(conn) if e["event"] == "firing" and e["rule_name"] == rule]
+
+
+def test_server_restarted_fires_on_low_uptime(db_, servers, server, channel):
+    snap = {"schema_version": 1, "timestamp": iso(datetime.fromtimestamp(T, timezone.utc)),
+            "host": {"uptime_seconds": 120}}
+    servers.record_success(server, T, T, json.dumps(snap), None)
+    alerting.run(db_, T)
+    assert _fired(db_, "Server restarted") == [("{}", "warning")]
+
+
+def test_agent_certificate_expiry_fires_even_when_unreachable(db_, servers, channel):
+    sid = servers.add_mtls("web2", "https://web2.example.org", T + 10 * 86400).id
+    servers.record_failure(sid, T, "down", fatal=True)
+    alerting.run(db_, T)
+    assert _fired(db_, "Certificate expiring") == [('{"cert":"agent"}', "warning")]
+    inst = [i for i in instances(db_) if i["rule_id"] == _rule_id(db_, "Certificate expiring")]
+    assert inst[0]["value"] == 10.0
+
+
+def test_manager_certificates_shown_on_local_server(db_, servers, channel):
+    local = servers.ensure_local("manager").id
+    alerting.run(db_, T, {"manager_https": T + 5 * 86400, "manager_ca": T + 3000 * 86400})
+    assert _fired(db_, "Certificate expiring") == [('{"cert":"manager_https"}', "critical")]
+    assert {e["server_id"] for e in events(db_)} == {local}
+
+
+def _failed(conn, channel, now, error="Delivery failed"):
+    eid = conn.execute("INSERT INTO alert_events (ts, rule_name, server_name, key, event) VALUES (?, 'r', 's', '{}', "
+                       "'firing')", (now,)).lastrowid
+    conn.execute("INSERT INTO alert_outbox (event_id, channel_id, status, attempts, next_try, last_error, created_at) "
+                 "VALUES (?, ?, 'failed', 5, ?, ?, ?)", (eid, channel, now, error, now))
+
+
+def test_failed_delivery_fires_on_local_server_and_resolves_after_a_day(db_, servers, channel):
+    servers.ensure_local("manager")
+    other = add_channel(db_, "mail")
+    _failed(db_, channel, T - 100)
+    _failed(db_, other, T - 100, error="Channel disabled")  # turned off on purpose: not a delivery problem
+    alerting.run(db_, T)
+    assert _fired(db_, "Alert delivery failed") == [('{"channel":"hook"}', "warning")]
+    alerting.run(db_, T - 100 + alerting.DELIVERY_WINDOW + 1)
+    assert [e["event"] for e in events(db_) if e["rule_name"] == "Alert delivery failed"][-1] == "resolved"
+
+
+def test_disk_full_soon_from_forecast(db_, servers, server, channel):
+    snap = {"schema_version": 1, "timestamp": iso(datetime.fromtimestamp(T, timezone.utc)),
+            "host": {"filesystems": [{"mountpoint": "/", "device": "sda", "fstype": "ext4", "total_bytes": 1000,
+                                      "used_bytes": 900, "usage_percent": 90}]}}
+    servers.record_success(server, T, T, json.dumps(snap), None)
+    labels = json.dumps([["mountpoint", "/"], ["device", "sda"], ["fstype", "ext4"]], separators=(",", ":"))
+    for name in ("moni_filesystem_used_bytes", "moni_filesystem_size_bytes"):
+        db_.execute("INSERT INTO series (server_id, name, labels) VALUES (?, ?, ?)", (server, name, labels))
+    used = db_.execute("SELECT id FROM series WHERE name='moni_filesystem_used_bytes'").fetchone()[0]
+    size = db_.execute("SELECT id FROM series WHERE name='moni_filesystem_size_bytes'").fetchone()[0]
+    for h in range(72):  # 72 hours, +1 byte per hour: 100 bytes left = about 4 days
+        ts = T - (71 - h) * 3600
+        db_.execute("INSERT INTO samples_raw VALUES (?, ?, ?)", (used, ts, 829 + h))
+        db_.execute("INSERT INTO samples_1h (series_id, ts, avg, min, max, count) VALUES (?, ?, ?, ?, ?, 60)",
+                    (used, ts, 829 + h, 829 + h, 829 + h))
+    db_.execute("INSERT INTO samples_raw VALUES (?, ?, 1000)", (size, T))
+    alerting.run(db_, T)
+    assert _fired(db_, "Disk full soon") == [('{"mountpoint":"/"}', "warning")]
+
+
+def _containers(servers, sid, ts, names, docker=True):
+    snap = {"schema_version": 1, "timestamp": iso(datetime.fromtimestamp(ts, timezone.utc)), "host": {},
+            "containers": [{"name": n, "status": "running"} for n in names], "docker": {"reachable": docker}}
+    servers.record_success(sid, ts, ts, json.dumps(snap), None)
+
+
+def test_removed_container_reported_once_after_duration(db_, servers, server, channel):
+    _containers(servers, server, T, ["db", "web"])
+    alerting.run(db_, T)
+    _containers(servers, server, T + 15, ["db"])
+    alerting.run(db_, T + 15)
+    _containers(servers, server, T + 60, ["db"])
+    assert alerting.run(db_, T + 60) == 0  # still within the rule's minute
+    _containers(servers, server, T + 75, ["db"])
+    alerting.run(db_, T + 75)
+    ev = [e for e in events(db_) if e["event"] == "missing"]
+    assert [(e["rule_name"], e["key"], e["severity"]) for e in ev] == [("Container stopped", '{"name":"web"}', "warning")]
+    assert outbox(db_)[-1]["event_id"] == ev[0]["id"]
+    _containers(servers, server, T + 90, ["db"])
+    assert alerting.run(db_, T + 90) == 0  # once only
+
+
+def test_no_missing_when_docker_reports_nothing(db_, servers, server, channel):
+    _containers(servers, server, T, ["db"])
+    alerting.run(db_, T)
+    for ts in (T + 100, T + 200):
+        _containers(servers, server, ts, [], docker=False)
+        alerting.run(db_, ts)
+    assert not [e for e in events(db_) if e["event"] == "missing"]

@@ -11,7 +11,8 @@ from dataclasses import replace
 
 from ..metrics_model import Sample, flatten
 from .alert_eval import Instance, Transition, evaluate, increase, instance_key, values_for
-from .alert_rules import Rule, RuleStore
+from . import insights
+from .alert_rules import DERIVED, Rule, RuleStore
 
 log = logging.getLogger("moni.manager.alerting")
 _RANK = {"warning": 0, "critical": 1}
@@ -19,6 +20,7 @@ _REMIND_DEFAULT = 240
 _REMIND_MAX = 10080
 EVENTS_KEEP = 365 * 86400
 OUTBOX_KEEP = 30 * 86400
+DELIVERY_WINDOW = 86400
 
 
 @contextmanager
@@ -117,19 +119,65 @@ def _increase(conn, rule: Rule, server_id: int, now: int) -> dict[str, float]:
     return out
 
 
-def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, snaps: dict) -> dict[str, float] | None:
-    """D2; None means frozen."""
+def _failures(conn, now: int) -> list[Sample]:
+    """Deliveries given up in the last day, per enabled channel (0 included, so a fixed channel resolves normally).
+    Items failed only because the channel was disabled do not count."""
+    return [Sample("moni_alert_delivery_failures", (("channel", r[0]),), r[1]) for r in conn.execute(
+        "SELECT c.name, (SELECT COUNT(*) FROM alert_outbox o WHERE o.channel_id=c.id AND o.status='failed' "
+        "AND o.created_at >= ? AND COALESCE(o.last_error, '') != 'Channel disabled') "
+        "FROM alert_channels c WHERE c.enabled=1 ORDER BY c.id", (now - DELIVERY_WINDOW,))]
+
+
+def _snapshot(srv: sqlite3.Row, cache: dict) -> list[Sample]:
+    if srv["id"] not in cache:  # parse once per server, not per rule
+        cache[srv["id"]] = flatten(json.loads(srv["last_snapshot"]))
+    return cache[srv["id"]]
+
+
+def _derived(conn, rule: Rule, srv: sqlite3.Row, now: int, cache: dict, certs: dict[str, int]) -> list[Sample] | None:
+    """Metrics the manager computes itself; None means frozen. Certificates and deliveries are evaluated whatever
+    the server status: an expired certificate is exactly what makes a server unreachable."""
     if rule.metric == "moni_server_up":
         if srv["status"] == "unknown":
             return None
-        return values_for(rule, [Sample("moni_server_up", (), 1 if srv["status"] == "ok" else 0)])
-    if srv["status"] != "ok" or srv["last_snapshot"] is None:
+        return [Sample("moni_server_up", (), 1 if srv["status"] == "ok" else 0)]
+    if rule.metric == "moni_cert_days_left":
+        ends = dict(certs) if srv["is_local"] else {}
+        if srv["cert_not_after"] is not None:
+            ends["agent"] = srv["cert_not_after"]
+        return [Sample(rule.metric, (("cert", k),), round((v - now) / 86400, 1)) for k, v in sorted(ends.items())]
+    if rule.metric == "moni_alert_delivery_failures":
+        if not srv["is_local"]:  # manager-wide, shown on the manager's own server
+            return []
+        if "failures" not in cache:
+            cache["failures"] = _failures(conn, now)
+        return cache["failures"]
+    # moni_filesystem_days_until_full: from the stored history, so only while the server delivers data
+    if srv["status"] != "ok":
         return None
+    if srv["last_snapshot"] is None:
+        return None
+    if ("forecast", srv["id"]) not in cache:
+        cache[("forecast", srv["id"])] = [
+            Sample(rule.metric, tuple((k, str(v)) for k, v in f["labels"].items()), f["days_until_full"])
+            for f in insights.forecast(conn, srv["id"], now, snapshot=_snapshot(srv, cache))
+            if f["days_until_full"] is not None]
+    return cache[("forecast", srv["id"])]
+
+
+def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, cache: dict,
+            certs: dict[str, int]) -> tuple[dict[str, float] | None, bool]:
+    """D2; None means frozen. The flag says whether the metric is reported at all (for notify_missing)."""
+    if rule.metric in DERIVED:
+        samples = _derived(conn, rule, srv, now, cache, certs)
+        return (None if samples is None else values_for(rule, samples)), True
+    if srv["status"] != "ok" or srv["last_snapshot"] is None:
+        return None, False
     if rule.func == "increase":
-        return _increase(conn, rule, srv["id"], now)
-    if srv["id"] not in snaps:  # parse once per server, not per rule
-        snaps[srv["id"]] = flatten(json.loads(srv["last_snapshot"]))
-    return values_for(rule, snaps[srv["id"]])
+        values = _increase(conn, rule, srv["id"], now)
+        return values, bool(values)
+    snap = _snapshot(srv, cache)
+    return values_for(rule, snap), any(s.name == rule.metric for s in snap)
 
 
 def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transition, now: int, muted: bool,
@@ -145,9 +193,10 @@ def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transiti
         eid = _event(conn, now, rule.id, rule.name, srv["id"], srv["name"], t.key, event, t.severity, t.value,
                      t.threshold, t.reason, muted)
         n = 1
-        if not muted and (event in ("firing", "reminder") or (old is not None and old.last_notified is not None)):
+        if not muted and (event in ("firing", "reminder", "missing")
+                          or (old is not None and old.last_notified is not None)):
             prior = frozenset()
-            if event in ("changed", "resolved") and old.fired_at is not None:
+            if event in ("changed", "resolved", "missing") and old.fired_at is not None:
                 prior = frozenset(x[0] for x in conn.execute(
                     "SELECT DISTINCT o.channel_id FROM alert_outbox o JOIN alert_events e ON e.id=o.event_id "
                     "WHERE e.rule_id=? AND e.server_id=? AND e.key=? AND e.id >= "
@@ -169,12 +218,14 @@ def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transiti
     return n
 
 
-def run(conn: sqlite3.Connection, now: int) -> int:
-    """Evaluates all active rules; returns the number of new events."""
+def run(conn: sqlite3.Connection, now: int, certs: dict[str, int] | None = None) -> int:
+    """Evaluates all active rules; returns the number of new events.
+
+    certs: expiry (Unix seconds) of the manager's own certificates by name, shown on the local server."""
     remind = settings(conn)["remind_minutes"] * 60
     rules = RuleStore(conn).list()
     by_id = {r.id: r for r in rules}
-    srvs = conn.execute("SELECT id, name, status, last_snapshot, muted_until FROM servers "
+    srvs = conn.execute("SELECT id, name, status, last_snapshot, muted_until, is_local, cert_not_after FROM servers "
                         "WHERE enabled=1 ORDER BY id").fetchall()
     channels = conn.execute("SELECT id, min_severity FROM alert_channels WHERE enabled=1 ORDER BY id").fetchall()
     n, snaps = 0, {}
@@ -195,7 +246,8 @@ def run(conn: sqlite3.Connection, now: int) -> int:
                 continue
             cur = current.get((rule.id, srv["id"]), {})
             muted = _muted(srv["muted_until"], now)
-            for t in evaluate(rule, _values(conn, rule, srv, now, snaps), cur, now, remind):
+            values, present = _values(conn, rule, srv, now, snaps, certs or {})
+            for t in evaluate(rule, values, cur, now, remind, present):
                 n += _apply(conn, rule, srv, cur.get(t.key), t, now, muted, channels)
     return n
 

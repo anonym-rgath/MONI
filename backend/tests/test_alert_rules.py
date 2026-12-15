@@ -25,7 +25,7 @@ def _data(**over):
 
 def test_migration_seeds_default_rules(conn):
     rules = {r.name: r for r in RuleStore(conn).list()}
-    assert len(rules) == 13
+    assert len(rules) == 17
     disk = rules["File system full"]
     assert (disk.metric, disk.op, disk.warning, disk.critical, disk.for_seconds, disk.key_labels) == \
         ("moni_filesystem_usage_percent", ">", 75, 85, 300, ("mountpoint",))
@@ -49,7 +49,12 @@ def test_migration_seeds_default_rules(conn):
         "Network errors (receive)": ("moni_network_receive_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
         "Network errors (transmit)": ("moni_network_transmit_errors", "increase", 300, ">=", 10, 100, 0, ("interface",), False),
         "Dropped packets (receive)": ("moni_network_receive_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False),
-        "Dropped packets (transmit)": ("moni_network_transmit_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False)}
+        "Dropped packets (transmit)": ("moni_network_transmit_drops", "increase", 300, ">=", 100, 1000, 0, ("interface",), False),
+        "Disk full soon": ("moni_filesystem_days_until_full", "value", None, "<", 14, 3, 0, ("mountpoint",), False),
+        "Certificate expiring": ("moni_cert_days_left", "value", None, "<", 21, 7, 0, ("cert",), False),
+        "Alert delivery failed": ("moni_alert_delivery_failures", "value", None, ">=", 1, None, 0, ("channel",), False),
+        "Server restarted": ("moni_host_uptime_seconds", "value", None, "<", 900, None, 0, (), False)}
+    assert {n for n, r in rules.items() if r.notify_missing} == {"Container stopped", "File system full"}
     assert all(r.enabled and r.server_id is None and r.label_filter == {} for r in rules.values())
 
 
@@ -58,6 +63,7 @@ def test_migration_seeds_default_rules(conn):
     ({"warning": None, "critical": None}, "at least one threshold"),
     ({"func": "value", "window_seconds": 60}, "Window"),
     ({"func": "increase", "window_seconds": None}, "Window"),
+    ({"metric": "moni_cert_days_left", "func": "increase", "window_seconds": 600}, "only supports the current value"),
     ({"func": "increase", "window_seconds": 59}, "Window"),
     ({"func": "increase", "window_seconds": 86401}, "Window"),
     ({"func": "median"}, "Unknown function median"),
@@ -121,7 +127,7 @@ def test_no_commit_inside_foreign_transaction(conn):
     RuleStore(conn).create(_data(), 1)
     assert conn.in_transaction
     conn.rollback()
-    assert len(RuleStore(conn).list()) == 13
+    assert len(RuleStore(conn).list()) == 17
 
 
 def test_transaction_is_public_and_commits(conn):

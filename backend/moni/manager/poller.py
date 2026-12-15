@@ -34,6 +34,7 @@ _MAX_FUTURE = 300
 _MAX_PAST = 3 * 3600
 _MAX_WORKERS = 32  # one worker per server, so hanging agents do not crowd out others
 _GRACE = 5  # seconds beyond 3 requests x timeout before a poll counts as hanging
+_CERTS_EVERY = 600  # re-read the manager's certificate files for the expiry alert
 _RENEW_BEFORE = 30 * 86400  # renew the agent certificate from 30 days remaining validity (D1)
 _RENEW_RETRY = 3600  # after a failure try again after an hour at the earliest, same for pki.ensure
 _HTTPS_EVERY = 86400  # check the manager's HTTPS certificate once a day (D7)
@@ -191,6 +192,7 @@ class Poller:
         self._last_maintenance: int | None = None
         self._ensured_at: int | None = None
         self._https_at: int | None = None
+        self._certs: tuple[int, dict[str, int]] | None = None  # (read at, expiries) for _cert_expiries
         self._info_at: dict[int, int] = {}  # time of the last info attempt, successful or not
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -359,7 +361,7 @@ class Poller:
         conn = self._conn
         try:
             conn.execute("BEGIN IMMEDIATE")  # inside try: a lock timeout only costs this evaluation
-            alerting.run(conn, now)
+            alerting.run(conn, now, self._cert_expiries(now))
             conn.commit()
         except Exception as e:
             if conn.in_transaction:
@@ -370,6 +372,19 @@ class Poller:
                 conn.rollback()
             raise
 
+    def _cert_expiries(self, now: int) -> dict[str, int]:
+        """The manager's own certificates, read again at most every _CERTS_EVERY seconds (not every cycle)."""
+        if self._pki is None:
+            return {}
+        if self._certs is None or now - self._certs[0] >= _CERTS_EVERY:
+            https = self._settings.role == "manager" and self._settings.tls == "on"
+            try:
+                self._certs = (now, self._pki.expiries(https))
+            except Exception as e:  # never stops the evaluation
+                log.warning("Manager certificates cannot be read (%s)", type(e).__name__)
+                self._certs = (now, {})
+        return self._certs[1]
+
     def _renew_certs(self, now: int) -> None:
         """After the cycle's commit: the network never runs while the DB write lock is held."""
         if self._pki is None or self._stop.is_set():
@@ -378,6 +393,7 @@ class Poller:
         at = datetime.fromtimestamp(now, timezone.utc)
         if self._ensured_at is None or now - self._ensured_at >= _RENEW_RETRY:
             self._ensured_at = now
+            self._certs = None  # read again after a possible renewal
             try:  # renews the client certificate; client_context() rebuilds the context itself afterwards
                 self._pki.ensure(at)
             except Exception as e:
@@ -387,6 +403,7 @@ class Poller:
         if self._settings.role == "manager" and self._settings.tls == "on" and (
                 self._https_at is None or now - self._https_at >= _HTTPS_EVERY):
             self._https_at = now
+            self._certs = None
             self._renew_https(at)
         due = self._conn.execute(
             "SELECT id, name, url FROM servers WHERE security='mtls' AND cert_not_after < ? "

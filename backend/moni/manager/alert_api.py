@@ -58,6 +58,7 @@ class RulePatch(_Body):
     key_labels: list[StrictStr] = None  # type: ignore[assignment]
     label_filter: dict[StrictStr, StrictStr] = None  # type: ignore[assignment]
     require_prior_ok: StrictBool = None  # type: ignore[assignment]
+    notify_missing: StrictBool = None  # type: ignore[assignment]
     server_id: StrictInt | None = None
     enabled: StrictBool = None  # type: ignore[assignment]
 
@@ -172,7 +173,7 @@ def create_rule(request: Request, body: RulePatch, p: Principal = admin):
 
 
 _EVAL_FIELDS = ("metric", "func", "window_seconds", "op", "warning", "critical", "for_seconds", "key_labels",
-                "label_filter", "require_prior_ok", "server_id")
+                "label_filter", "require_prior_ok", "notify_missing", "server_id")
 
 
 @router.patch("/alert-rules/{rule_id}")

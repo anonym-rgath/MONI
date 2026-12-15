@@ -322,7 +322,7 @@ def test_poll_cycle_runs_alerting_after_commit_before_certs(poller, servers, age
 def test_alerting_error_does_not_break_poll_cycle(poller, servers, agents, conn, monkeypatch, caplog):
     a = add(servers, agents, "a", {"/api/v1/snapshot": [snap(T)]})
 
-    def boom(c, now):
+    def boom(c, now, *_):
         c.execute("INSERT INTO alert_events (ts, rule_name, server_name, key, event) VALUES (?, 'r', 's', '{}', "
                   "'firing')", (now,))
         raise RuntimeError("secret text")
@@ -1142,4 +1142,29 @@ def test_hung_worker_counts_one_error_and_late_finish_changes_nothing(settings, 
         assert before["errors"] == 1 and p.stats.snapshot()["servers"]["a"] == before
     finally:
         release.set()
+        p.close()
+
+
+def test_manager_cert_expiries_passed_to_alerting_and_cached(settings, box, monkeypatch):
+    reads, seen = [], []
+
+    class P:
+        def ensure(self, now):
+            pass
+
+        def expiries(self, https):
+            reads.append(https)
+            return {"manager_client": T + 86400}
+
+    monkeypatch.setattr(alerting, "run", lambda conn, now, certs=None: seen.append(certs) or 0)
+    p = Poller(settings, box, StubCollector(), pki=P())
+    db.migrate(settings.db_path)
+    p._conn = db.connect(settings.db_path)
+    try:
+        assert p._cert_expiries(T) == {"manager_client": T + 86400}
+        p._cert_expiries(T + 10)  # cached
+        assert reads == [False]  # tls=off: no HTTPS certificate of its own
+        p._alerts(T + pmod._CERTS_EVERY)
+        assert reads == [False, False] and seen == [{"manager_client": T + 86400}]
+    finally:
         p.close()

@@ -106,7 +106,7 @@ _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedire
 _SEVERITIES = ("warning", "critical")
 _SEV_TAG = {"warning": "[WARNING]", "critical": "[CRITICAL]"}
 _EVENT_WORD = {"firing": "fired", "resolved": "resolved", "changed": "severity changed",
-               "reminder": "still active", "test": "test message"}
+               "reminder": "still active", "missing": "no longer reported", "test": "test message"}
 
 
 class SendError(Exception):

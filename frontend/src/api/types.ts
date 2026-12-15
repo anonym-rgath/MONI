@@ -128,6 +128,7 @@ export interface Rule {
   key_labels: string[]
   label_filter: Record<string, string>
   require_prior_ok: boolean
+  notify_missing: boolean
   server_id: number | null
   enabled: boolean
   created_at: string | null

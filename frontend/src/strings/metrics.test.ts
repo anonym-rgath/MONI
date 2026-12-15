@@ -19,6 +19,7 @@ describe('formatValue', () => {
     ['moni_docker_up', 0, 'unreachable'],
     ['moni_host_cpu_usage_percent', null, 'no data'],
     ['moni_host_cpu_usage_percent', NaN, 'no data'],
+    ['moni_cert_days_left', 6.5, '6.5 d'],
     ['unknown_metric', 3, '3'],
   ])('%s %s -> %s', (m, w, text) => { expect(formatValue(m, w)).toBe(text) })
 
@@ -33,5 +34,6 @@ test('labelText', () => {
   expect(labelText({ mountpoint: '/var' })).toBe('Mount point /var')
   expect(labelText({ name: 'photoprism' })).toBe('Container photoprism')
   expect(labelText({ zone: 'cpu', interface: 'eth0', foo: 'x' })).toBe('Zone cpu, Interface eth0, foo x')
+  expect(labelText({ cert: 'agent', channel: 'hook' })).toBe('Certificate agent, Channel hook')
   expect(labelText({})).toBe('')
 })

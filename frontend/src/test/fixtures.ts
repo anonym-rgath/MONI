@@ -42,7 +42,7 @@ export const allServers = [serverPi, serverSau, serverNas, serverVps]
 
 export const ruleFileSystem: Rule = {
   id: 1, name: 'File system full', metric: 'moni_filesystem_usage_percent', func: 'value', window_seconds: null, op: '>=',
-  warning: 75, critical: 85, for_seconds: 300, key_labels: ['mountpoint'], label_filter: {}, require_prior_ok: false,
+  warning: 75, critical: 85, for_seconds: 300, key_labels: ['mountpoint'], label_filter: {}, require_prior_ok: false, notify_missing: false,
   server_id: null, enabled: true, created_at: null, updated_at: null,
 }
 export const alertSau: Alert = {

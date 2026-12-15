@@ -11,12 +11,16 @@ version because clients and receivers that compare texts break. Coming from 2.1.
 1. **Back up first** ([Backup](backup.md)), including the master key.
 2. Raise the image version or check out the tag `v3.0.0` (see [within 2.x](#within-2x) for the procedure) and run
    `./scripts/redeploy.sh manager`, then `./scripts/redeploy.sh agent` on every agent host.
-3. At startup the manager runs **migration 0009** (database version 9) and creates a backup copy before it
-   (`moni.db.bak-v8-…`). The migration:
+3. At startup the manager runs **migrations 0009 and 0010** (database version 10) and creates a backup copy before
+   them (`moni.db.bak-v8-…`). Migration 0009:
    - replaces the account field `darstellung` (`auto`/`hell`/`dunkel`) with `appearance` (`auto`/`light`/`dark`); the
      stored choice is kept,
    - renames the default alert rules to English, but only where name and metric are unchanged and the English name is
      still free. Rules you renamed or created yourself stay as they are. The alert history keeps the old names.
+
+   Migration 0010 adds the default rules **Disk full soon**, **Certificate expiring**, **Alert delivery failed** and
+   **Server restarted** (unless a rule with that name exists) and turns on "report once when it disappears" for the
+   seed rules **Container stopped** and **File system full** (see [Alerts](alerts.md#default-rules)).
 
 **There is no way back to 2.x without the backup.** A 2.x manager refuses the migrated database.
 
@@ -27,7 +31,8 @@ version because clients and receivers that compare texts break. Coming from 2.1.
   as well. Error texts (`detail`) are
   English; evaluate the stable field `code` instead ([API](api.md#error-codes)).
 - **Webhooks:** the field `rule` carries the new rule names, `text` is English. The fields `event` and `severity`
-  were English before and stay unchanged.
+  were English before and stay unchanged. `event` has the new value `missing` ("no longer reported").
+- **Alert rules API:** rules carry the field `notify_missing` (boolean, default `false`).
 - **Logs:** log messages are English. Searches for German phrases (e.g. for the setup token) must be adapted.
 
 ### Addresses in the interface

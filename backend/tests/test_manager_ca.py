@@ -208,3 +208,15 @@ def test_app_start_wires_pki_into_poller(mgr_settings):
     from moni.app import create_app
     app = create_app(mgr_settings, collector=Dummy())
     assert isinstance(app.state.pki, ManagerPki) and app.state.poller._pki is app.state.pki
+
+
+def test_expiries_for_alerting(mp, tmp_path):
+    days = lambda ts: (ts - NOW.timestamp()) / 86400  # noqa: E731
+    got = mp.expiries(https=True)
+    assert set(got) == {"manager_ca", "manager_client"}  # no HTTPS certificate yet: left out
+    assert 3649 < days(got["manager_ca"]) <= 3650 and 364 < days(got["manager_client"]) <= 365
+    mp.ensure_https(HOSTS, NOW)
+    assert 396 < days(mp.expiries(https=True)["manager_https"]) <= 397
+    assert "manager_https" not in mp.expiries(https=False)
+    (tmp_path / "tls" / "client.crt").write_text("broken")
+    assert "manager_client" not in mp.expiries(https=False)
