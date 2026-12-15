@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [3.0.0-rc.5] – 2026-12-15
+
+Third release candidate of 3.0. Fixes only.
+
+### Fixed
+
+- Agent: the image healthcheck uses the scheme from `MONI_TLS` and asks once. With `MONI_TLS=off` the agent no longer
+  logs "Invalid HTTP request received" every 30 seconds.
+- Interface: the saved appearance applies before the first paint, the content behind the open mobile menu is inert,
+  modal dialogs stop scroll chaining, full-height layouts use dynamic viewport units, the skeleton pulse respects
+  reduced motion, one type scale, and segmented controls on the 4 px grid.
+
 ## [3.0.0-rc.4] – 2026-12-09
 
 Second release candidate of 3.0. The addresses of the interface are English now.
