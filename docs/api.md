@@ -144,6 +144,11 @@ Prometheus.
 | `moni_snapshot_timestamp_seconds` | – | Time of the snapshot (Unix seconds) |
 | `moni_build_info` | `role`, `version` | Always 1 |
 
+Alert rules can also use metrics the manager computes itself and does not export: `moni_server_up`,
+`moni_filesystem_days_until_full`, `moni_cert_days_left` and `moni_alert_delivery_failures`
+(see [Alerts](alerts.md#metrics-computed-by-the-manager)). Rules carry the field `notify_missing`, and alert events
+have the value `missing` besides `firing`, `resolved`, `changed` and `reminder`.
+
 The manager's own metrics (`/api/v1/metrics`):
 
 | Name | Type | Labels | Meaning |
