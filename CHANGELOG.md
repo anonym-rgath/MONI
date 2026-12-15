@@ -18,6 +18,14 @@ Entries before 3.0.0 are in German.
   after values, secrets only as hidden ([Operations](docs/operations.md#audit-log)).
 - History: optional `max_points` on `GET /api/v1/servers/{id}/history`; thinned points carry min, mean and max and the
   response says `step_seconds` ([API](docs/api.md#history)). The interface asks for 800 points.
+- Alerts: new default rules **Disk full soon** (storage forecast under 14 / 3 days), **Certificate expiring** (agent
+  and manager certificates under 21 / 7 days, also while a server is unreachable), **Alert delivery failed** (a channel
+  gave up on a message in the last 24 hours) and **Server restarted** (uptime under 15 minutes). New metrics for rules:
+  `moni_filesystem_days_until_full`, `moni_cert_days_left`, `moni_alert_delivery_failures`
+  ([Alerts](docs/alerts.md#metrics-computed-by-the-manager)).
+- Alerts: rule option "report once when it disappears" (`notify_missing`): a removed container or unmounted file
+  system is reported once after the rule's duration, as the new webhook event `missing`. On for the seed rules
+  Container stopped and File system full. Migration 0010 (database version 10).
 
 ### Changed
 
