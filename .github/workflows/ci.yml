@@ -13,6 +13,8 @@
 #   6. Alert channel and E2E alert: stopping the agent really fires "Server unreachable" (webhook
 #      firing), starting the agent resolves it (resolved), the pairing survives the restart.
 #   7. Loads the user interface with Playwright in a real browser (CSP, keyboard, axe).
+#   8. Builds the Windows agent (windows/build.ps1) on a Windows runner, installs it as a service with
+#      install.ps1 and checks health, snapshot, metrics, pairing code, update and removal (windows/ci-smoke.ps1).
 # Both images are scanned with Trivy after the build (scripts/ci/trivy.sh, CRITICAL/HIGH with a fix;
 # exceptions only in .trivyignore). All actions are pinned by commit SHA, Dependabot keeps them up to date.
 
@@ -48,6 +50,29 @@ jobs:
 
       - name: Check documentation
         run: python3 scripts/ci/check_docs.py
+
+  windows-agent:
+    name: Windows agent (build, service, smoke test)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          architecture: x64
+
+      - name: Build moni-agent.exe and the zip
+        shell: pwsh
+        run: windows/build.ps1
+
+      - name: Install as a service and smoke test
+        shell: pwsh
+        run: windows/ci-smoke.ps1
 
   frontend:
     name: Frontend (Lint, Typen, Tests, Build)
