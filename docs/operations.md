@@ -67,6 +67,34 @@ can sign in sees it; **Download CSV** saves the numbers, **Print or save as PDF*
   counted only from the oldest kept minute, and the report says so. For complete monthly reports set at least `62`.
 - Alerts count `firing` events from the alert history, also those muted or in a maintenance window.
 
+## Status page
+
+**Status page** shows every active server and [service check](checks.md) with its state, an overall state and a bar
+per day for the last 30 days, plus the share over those 30 days. Everyone who can sign in sees it.
+
+- **State:** a server is *up* when the last poll worked, *down* when it is unreachable or answers with an error,
+  *maintenance* during one of its [maintenance windows](alerts.md#muting-and-maintenance-windows), otherwise *unknown*. A check
+  is *up* or *down* by its last run. Disabled servers and checks are left out.
+- **Overall:** *all systems operational*, *some systems have problems* (at least one down), *all systems are down*,
+  *maintenance in progress* or *unknown* (nothing measured yet).
+- **Days** are UTC days. For a server a day is the share of minutes with measurements since it was added (like
+  [monthly reports](#monthly-reports)); for a check it is the share of successful runs. Days before
+  `MONI_RETENTION_MINUTE_DAYS` (default 30) have no minute data and stay grey.
+
+### Public status page
+
+Admins can publish the page without sign-in at `https://<manager>/public/status`, for example for family or the
+users of a service. It is off by default. Under **Public page** on the status page, tick the servers and checks to
+show, set a title and switch on **Publish the status page without sign-in**.
+
+- The public page shows only the ticked entries, by name, with state, days and 30-day share. Addresses, errors,
+  alert details, tags and IDs are never shown; choose names that may be public.
+- The answer is cached for 30 seconds, so frequent visits do not load the database. Switching the page off takes
+  effect at once.
+- Behind a [proxy](proxy.md) the paths `/public/status`, `/assets/` and `/api/v1/status/public` must be reachable;
+  to keep the rest of the manager private, pass only these.
+- Changes appear in the audit log as `status_page.changed` (area `system`).
+
 ## Configuration as a file
 
 Alert rules, service checks, maintenance windows, alert channels, the reminder interval and the tags and dependencies
@@ -115,6 +143,8 @@ actor `cli`, automatic ones (manager start with version, agent certificate renew
   records `server.added` with the actor `enrollment` and the admin who created the script (`enrolled_by`).
 - Servers added with **Agent connects to the manager** appear as `server.added` with `{"connection": "push"}`; a new
   push token as `server.push_token_renewed`. The token itself is never recorded.
+- Changes to the [public status page](#public-status-page) appear as `status_page.changed` (area `system`), with
+  before and after values.
 - [Configuration files](#configuration-as-a-file) appear as `config.exported` and `config.imported` (area
   `system`), with the number of entries per area.
 - Each look at [logs](installation.md#logs-for-troubleshooting) appears as `server.logs_viewed` with `kind`, `name`

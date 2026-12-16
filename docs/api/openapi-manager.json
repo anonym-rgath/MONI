@@ -974,6 +974,41 @@
         "title": "SetupBody",
         "type": "object"
       },
+      "StatusPageSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "servers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Servers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public",
+          "title",
+          "servers",
+          "checks"
+        ],
+        "title": "StatusPageSettings",
+        "type": "object"
+      },
       "TotpSetupBody": {
         "additionalProperties": false,
         "properties": {
@@ -3988,6 +4023,91 @@
           }
         },
         "summary": "Setup"
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "description": "Every enabled server and check with state and 30-day availability; `public` marks what the public page shows.",
+        "operationId": "internal_status_api_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Internal Status"
+      }
+    },
+    "/api/v1/status-page": {
+      "get": {
+        "operationId": "get_settings_api_v1_status_page_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings"
+      },
+      "put": {
+        "description": "Public on or off, title, and the IDs of the servers and checks the public page shows.",
+        "operationId": "put_settings_api_v1_status_page_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusPageSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Settings"
+      }
+    },
+    "/api/v1/status/public": {
+      "get": {
+        "description": "The public page without sign-in: only the picked entries, by name. 404 while the page is not public.\n\nThe answer is kept for 30 seconds, so frequent calls do not load the database.",
+        "operationId": "public_status_api_v1_status_public_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Public Status"
       }
     },
     "/api/v1/tokens": {

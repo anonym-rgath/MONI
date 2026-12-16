@@ -21,7 +21,7 @@ from moni.bodylimit import BodyLimitMiddleware
 from moni.collector import Collector
 from moni.collect.host import read_hostname
 from moni.config import Settings
-from moni.manager import alert_api, check_api, config_api, db, enroll_api, ingest
+from moni.manager import alert_api, check_api, config_api, db, enroll_api, ingest, status_api
 from moni.manager.checks import Checker
 from moni.manager.api import router as manager_router
 from moni.manager.ca import ManagerPki
@@ -152,6 +152,7 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
         app.include_router(alert_api.router)
         app.include_router(check_api.router)
         app.include_router(config_api.router)
+        app.include_router(status_api.router)
         app.include_router(auth_api.router)
         app.include_router(admin_api.router)
         app.include_router(oidc.router)

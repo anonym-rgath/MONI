@@ -62,6 +62,12 @@ Entries before 3.0.0 are in German.
   of each server, the number of critical and warning alerts and the share of successful runs of each service check,
   with CSV download and a print layout for PDF. Route `GET /api/v1/reports/monthly`
   ([Monthly reports](docs/operations.md#monthly-reports)).
+- Status page: the new page **Status page** shows every active server and service check with its state (up, down,
+  maintenance, unknown), an overall state and the share of each day over the last 30 days. Admins can also publish
+  it without sign-in at `/public/status` (off by default), with a title and only the servers and checks they tick;
+  the public page shows names, state and availability, never addresses, errors or alert details. Routes
+  `GET /api/v1/status`, `GET /api/v1/status/public`, `GET`, `PUT /api/v1/status-page`, error code
+  `status_page_not_public`, audit event `status_page.changed` ([Status page](docs/operations.md#status-page)).
 - Documentation page [Grafana](docs/grafana.md) with an example dashboard (`docs/grafana/moni-hosts.json`) for
   Prometheus scraping the agents, and what Prometheus does not see (agents that connect to the manager, service
   checks).

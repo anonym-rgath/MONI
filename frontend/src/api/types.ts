@@ -306,3 +306,18 @@ export interface MonthlyReport {
   servers: { id: number; name: string; enabled: boolean; availability_percent: number | null; minutes_counted: number; minutes_with_data: number; alerts: { critical: number; warning: number } }[]
   checks: { id: number; name: string; kind: string; server: string | null; enabled: boolean; success_percent: number | null }[]
 }
+
+// GET /status (signed in) and GET /status/public (without sign-in: no id and no public flag)
+export type ComponentState = 'up' | 'down' | 'maintenance' | 'unknown'
+export interface StatusEntry { id?: number; name: string; state: ComponentState; uptime_percent: number | null; days: (number | null)[]; public?: boolean }
+export interface StatusPage {
+  title: string
+  updated_at: string
+  overall: 'operational' | 'degraded' | 'outage' | 'maintenance' | 'unknown'
+  days: string[]
+  servers: StatusEntry[]
+  checks: StatusEntry[]
+  public?: boolean
+}
+// GET/PUT /status-page (admin)
+export interface StatusPageSettings { public: boolean; title: string; servers: number[]; checks: number[] }

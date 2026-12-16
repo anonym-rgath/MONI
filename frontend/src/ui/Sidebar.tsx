@@ -100,6 +100,9 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
         <NavLink to="/reports" className={entry} onClick={onClose}>
           <Icon name="activity" />{t('frame.reports')}
         </NavLink>
+        <NavLink to="/status" className={entry} onClick={onClose}>
+          <Icon name="wifi" />{t('frame.statusPage')}
+        </NavLink>
       </nav>
       <section className="flex flex-col gap-1">
         <div id="sidebar-server" className={group}>{t('frame.serverGroup')}</div>

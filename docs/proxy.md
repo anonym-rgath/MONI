@@ -80,6 +80,12 @@ manager's address, with request bodies up to 1 MiB. A proxy in front of the mana
 that size (Traefik does by default; nginx needs `client_max_body_size 1m` or more). With the manager behind a proxy,
 the agent only needs an outgoing connection, so no tunnel is needed for the agent.
 
+## Public status page
+
+The [public status page](operations.md#public-status-page) needs `/public/status`, `/assets/` and
+`/api/v1/status/public` without sign-in. To publish only the status page and keep the rest of the manager in the
+local network, let the public proxy pass just these paths.
+
 ## Example: Cloudflare Tunnel (agent without an open port)
 
 The agent does not need to open a port to the internet: the tunnel (`cloudflared`) builds the connection outward.

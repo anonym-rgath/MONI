@@ -27,7 +27,7 @@ function category(action: string): Category | null {
   if (['server', 'agent_token', 'agent_cert', 'agent_enrollment', 'check'].includes(head!)) return 'servers'
   if (['rule', 'channel', 'alerting', 'alert', 'maintenance'].includes(head!)) return 'alerting'
   if (head === 'token') return 'tokens'
-  if (action === 'oidc.config_changed' || head === 'secret' || head === 'system' || head === 'audit' || head === 'config') return 'system'
+  if (action === 'oidc.config_changed' || head === 'secret' || head === 'system' || head === 'audit' || head === 'config' || head === 'status_page') return 'system'
   return null
 }
 
@@ -70,7 +70,7 @@ export function targetKind(action: string): string | null {
   if (head === 'alert') return t('audit.kindAlert')
   if (head === 'maintenance') return t('audit.kindMaintenance')
   if (head === 'token') return t('audit.kindToken')
-  if (head === 'alerting') return t('audit.kindSettings')
+  if (head === 'alerting' || head === 'status_page') return t('audit.kindSettings')
   if (action === 'oidc.config_changed') return t('audit.kindProvider')
   return null
 }

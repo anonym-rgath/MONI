@@ -16,6 +16,8 @@ import { History } from './pages/alerts/History'
 import { Overview } from './pages/overview/Overview'
 import { Checks } from './pages/checks/Checks'
 import { Reports } from './pages/reports/Reports'
+import { Status } from './pages/status/Status'
+import { PublicStatus } from './pages/status/PublicStatus'
 import { SsoProviders } from './pages/admin/SsoProviders'
 import { Audit } from './pages/admin/Audit'
 import { Configuration } from './pages/admin/Configuration'
@@ -53,6 +55,7 @@ export function AppRoutes() {
         <Route path="setup" element={<Protected stage="none"><Setup /></Protected>} />
         <Route path="login/second-factor" element={<Protected stage="mfa"><SecondFactor /></Protected>} />
         <Route path="setup/two-factor" element={<TwoFactorRoute />} />
+        <Route path="public/status" element={<PublicStatus />} />
         <Route element={<Protected stage="full"><Frame><Outlet /></Frame></Protected>}>
           <Route index element={<Overview />} />
           <Route path="server/:id" element={<ErrorBoundary><Suspense fallback={<Loading text={t('server.loading')} />}><ServerDetail /></Suspense></ErrorBoundary>}>
@@ -66,6 +69,7 @@ export function AppRoutes() {
           </Route>
           <Route path="checks" element={<Checks />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="status" element={<Status />} />
           <Route path="alerts" element={<Alerts><Open /></Alerts>} />
           <Route path="alerts/history" element={<Alerts><History /></Alerts>} />
           <Route path="alerts/rules" element={<Alerts><Rules /></Alerts>} />

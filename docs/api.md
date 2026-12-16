@@ -116,6 +116,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `setup_complete` | 409 | Initial setup already completed |
 | `setup_token_invalid` | 403 | Setup token invalid |
 | `sign_in_failed` | 401 | Sign-in failed |
+| `status_page_not_public` | 404 | The status page is not public (`GET /api/v1/status/public`) |
 | `token_invalid` | 401 | Token missing or invalid |
 | `token_not_found` | 404 | Token unknown |
 | `token_or_pairing_code` | 422 | Give either `token` or `pairing_code` |
@@ -306,6 +307,20 @@ points are stored with the manager's next poll cycle; a restart before that lose
 "server", "enabled", "success_percent"}]}`. `to` is now for the current month; `availability_from` is the later of
 the month start and the oldest kept minute. Percentages are `null` without data. `422 invalid_input` for a month not
 in the form `YYYY-MM`, one that has not started, or an unknown time zone. See [Operations](operations.md#monthly-reports).
+
+## Status page
+
+See [Operations](operations.md#status-page).
+
+- `GET /api/v1/status` (scope `read`) answers `{"title", "updated_at", "overall", "public", "days": [UTC day start,
+  …30], "servers": [{"id", "name", "state", "uptime_percent", "days": [percent or null, …30], "public"}], "checks":
+  [same]}`. `overall` is `operational`, `degraded`, `outage`, `maintenance` or `unknown`; `state` is `up`, `down`,
+  `maintenance` or `unknown`; `public` on an entry says whether the public page shows it.
+- `GET /api/v1/status/public` (no sign-in) answers the same without `public` and without IDs, only for the picked
+  entries, with `Cache-Control: public, max-age=30`. `404 status_page_not_public` while the page is not public.
+- `GET /api/v1/status-page` and `PUT /api/v1/status-page` (admins) read and set `{"public": bool, "title": 1–80
+  characters, "servers": [IDs], "checks": [IDs]}`; unknown IDs give `422 invalid_input`. Recorded as
+  `status_page.changed`.
 
 ## Configuration as a file
 
