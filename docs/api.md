@@ -231,7 +231,8 @@ scrape_configs:
 ```
 
 The agent certificate contains the host from the URL it was paired with; if it does not match `targets`, set
-`tls_config.server_name`. Behind a proxy its certificate applies, and `ca_file` is not needed.
+`tls_config.server_name`. Behind a proxy its certificate applies, and `ca_file` is not needed. An example Grafana
+dashboard is described in [Grafana](grafana.md).
 
 ## History
 

@@ -91,6 +91,7 @@ Details: [Installation](docs/installation.md) and [Pairing](docs/pairing.md).
 | Agent on Windows Server and Windows 10/11 as a service | [Windows agent](docs/windows.md) |
 | Reverse proxy, Traefik, Cloudflare Tunnel, OIDC | [Proxy](docs/proxy.md) |
 | Tokens, error format, metrics, OpenAPI | [API](docs/api.md) |
+| Prometheus and an example Grafana dashboard | [Grafana](docs/grafana.md) |
 | Rules, channels, acknowledging, maintenance windows, tags | [Alerts](docs/alerts.md) |
 | HTTP, TCP, ping and DNS checks from the manager | [Service checks](docs/checks.md) |
 | Backup and restore | [Backup](docs/backup.md) |

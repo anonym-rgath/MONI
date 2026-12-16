@@ -58,6 +58,9 @@ Entries before 3.0.0 are in German.
   to an older version. The manager sends its version as `X-Moni-Manager-Version` and `manager_version`; `agent_info`
   carries `auto_update`, and the server detail shows a failed update. Linux agents keep the update command
   ([Automatic update](docs/windows.md#automatic-update)).
+- Documentation page [Grafana](docs/grafana.md) with an example dashboard (`docs/grafana/moni-hosts.json`) for
+  Prometheus scraping the agents, and what Prometheus does not see (agents that connect to the manager, service
+  checks).
 - Configuration as a file: **Admin, Configuration** and `moni.cli config export|import` save alert rules, service
   checks, maintenance windows, alert channels, the reminder interval and server tags and dependencies as JSON and
   import them into the same or another manager. Servers are named, channel secrets are never exported; an import
