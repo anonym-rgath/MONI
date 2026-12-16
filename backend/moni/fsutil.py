@@ -1,6 +1,22 @@
 import os
 import secrets
+import sys
 from pathlib import Path
+
+
+def lock_exclusive(fd: int) -> None:
+    """Block until this process holds the exclusive lock on the open file; closing the descriptor releases it.
+    flock on Linux; on Windows (agent as a service, CLI in a console) msvcrt locks the first byte."""
+    if sys.platform == "win32":
+        import msvcrt
+        while True:
+            try:
+                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)  # tries for about 10 s, then raises
+                return
+            except OSError:
+                continue
+    import fcntl
+    fcntl.flock(fd, fcntl.LOCK_EX)
 
 
 def write_temp(path: Path, data: bytes) -> Path:
