@@ -106,7 +106,9 @@ manager; another one with `MONI_CHECKS_HOST_DIR`) read-only at `/checks`. Docker
   `HOST_ETC`. They get no other variables of the agent, so no keys or tokens.
 - A script runs only if it is a regular file, executable for the agent (`chmod 755`) and not writable by group or
   others; the folder must not be writable by group or others either. Symbolic links, hidden files and files ending
-  in `~` are skipped. The agent logs each skipped file once (`docker compose logs`).
+  in `~` are skipped, and of two files with the same name (`backup.sh`, `backup.py`) only the first in
+  alphabetical order runs. The agent logs each skipped file once (`docker compose logs`). Only the first 4 KiB of
+  the output are kept.
 - At most 50 scripts per host. They run one after another, so keep each one short.
 
 ### Windows

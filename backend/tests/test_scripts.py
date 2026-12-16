@@ -151,3 +151,20 @@ def test_settings_are_checked(env_, msg):
 def test_settings_defaults():
     s = Settings.from_env({"MONI_CHECKS_DIR": "/checks"})
     assert (s.checks_dir, s.checks_interval_seconds, s.checks_timeout_seconds) == ("/checks", 60, 10)
+
+
+def test_scripts_with_the_same_name_run_once(folder):
+    script(folder, "backup.py", "exit 2")
+    script(folder, "backup.sh", "exit 0")
+    found, skipped = find(folder)
+    assert [p.name for p in found] == ["backup.py"]
+    assert skipped == ["backup.sh: same name as backup.py"]
+
+
+def test_large_output_is_read_but_not_kept(folder, monkeypatch):
+    kept = []
+    real = scripts._message
+    monkeypatch.setattr(scripts, "_message", lambda raw: kept.append(len(raw)) or real(raw))
+    r = run_one(script(folder, "noisy", "echo first; head -c 20000000 /dev/zero; exit 1"), 20, env())
+    assert r["status"] == "warning" and r["text"] == "first"
+    assert kept == [scripts.MAX_OUTPUT]
