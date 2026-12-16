@@ -18,6 +18,8 @@
   roles (admin, viewer). Alerts go to webhooks, email, ntfy, Telegram, Discord, Slack, Teams, Pushover or Gotify.
 - **Service checks** from the manager: HTTP(S) with status and keyword, TCP ports with optional TLS, ping and DNS,
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
+- **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers and server tags
+  ([Alerts](docs/alerts.md#acknowledging)).
 - Manager and agent talk to each other over **mTLS** (own CA, pairing with a pairing code). Behind a reverse proxy or
   Cloudflare Tunnel a token mode works as well.
 - Docker is only reached through a **socket proxy with a tight allowlist**, never through the socket itself. The
@@ -80,7 +82,7 @@ Details: [Installation](docs/installation.md) and [Pairing](docs/pairing.md).
 | Agent on Windows Server and Windows 10/11 as a service | [Windows agent](docs/windows.md) |
 | Reverse proxy, Traefik, Cloudflare Tunnel, OIDC | [Proxy](docs/proxy.md) |
 | Tokens, error format, metrics, OpenAPI | [API](docs/api.md) |
-| Rules, channels, webhook with HMAC | [Alerts](docs/alerts.md) |
+| Rules, channels, acknowledging, maintenance windows, tags | [Alerts](docs/alerts.md) |
 | HTTP, TCP, ping and DNS checks from the manager | [Service checks](docs/checks.md) |
 | Backup and restore | [Backup](docs/backup.md) |
 | From 1.x, within 2.x and to 3.0 | [Upgrade](docs/upgrade.md) |

@@ -8,7 +8,7 @@ from typing import Annotated
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr, StringConstraints
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr, StringConstraints
 
 from moni import __version__
 from moni.agent.pairing_api import NewToken as NewAgentToken  # same validation as on the agent, extra=forbid
@@ -45,7 +45,9 @@ class NewServer(BaseModel):
 
 class Patch(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    enabled: StrictBool
+    enabled: StrictBool = None  # type: ignore[assignment]  # missing = unchanged
+    tags: list[StrictStr] = None  # type: ignore[assignment]
+    parent_id: StrictInt | None = None
 
 
 @contextmanager
@@ -125,6 +127,7 @@ def _out(conn, s: Server, detail: bool = False) -> dict:
            "agent_version": (info or {}).get("version"), "security": s.security,
            "cert_not_after": iso(datetime.fromtimestamp(s.cert_not_after, timezone.utc)) if s.cert_not_after is not None else None,
            "muted_until": iso(datetime.fromtimestamp(s.muted_until, timezone.utc)) if s.muted_until is not None else None,
+           "tags": s.tags, "parent_id": s.parent_id,
            "summary": _summary(snap)}
     if detail:
         out["agent_info"] = info
@@ -220,13 +223,25 @@ def get_server(request: Request, server_id: ServerId):
 
 @router.patch("/servers/{server_id}")
 def patch_server(request: Request, server_id: ServerId, body: Patch, p: Principal = admin):
+    given = body.model_dump(exclude_unset=True)
+    if not given or given.get("enabled", True) is None:
+        raise ApiProblem(422, "no_fields", "Specify at least one field")
     with _store(request) as (conn, store):
-        before = store.get(server_id)
-        if not store.set_enabled(server_id, body.enabled) or before is None:
-            raise ApiProblem(404, "server_not_found", "Server not found")
+        before = _get(store, server_id)
+        try:
+            store.set_grouping(server_id, given.get("tags"), given.get("parent_id"),
+                               set_tags="tags" in given, set_parent="parent_id" in given)
+        except ValueError as e:
+            raise ApiProblem(422, "invalid_input", str(e)) from None
+        if "enabled" in given:
+            store.set_enabled(server_id, given["enabled"])
         s = _get(store, server_id)
-        audit.record(conn, p.actor, "server.updated", target=s.name, ip=client_ip(request),
-                     details=audit.changes({"enabled": before.enabled}, {"enabled": s.enabled}, ["enabled"]))
+        old = {"enabled": before.enabled, "tags": before.tags, "parent_id": before.parent_id}
+        new = {"enabled": s.enabled, "tags": s.tags, "parent_id": s.parent_id}
+        fields = sorted(k for k in given if old[k] != new[k])
+        if fields:
+            audit.record(conn, p.actor, "server.updated", target=s.name, ip=client_ip(request),
+                         details=audit.changes(old, new, fields))
         return _out(conn, s)
 
 

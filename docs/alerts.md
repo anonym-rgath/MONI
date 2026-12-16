@@ -12,7 +12,8 @@ A rule consists of:
 - thresholds for **warning** and **critical** (at least one; the warning threshold comes before the critical one),
 - **duration** (`for_seconds`, 0 to 86400): the value must violate the threshold this long before the rule fires,
 - function `value` (current value) or `increase` (increase in a window of 60 to 86400 seconds),
-- optionally labels to split by (e.g. per file system or container) and one server (otherwise all),
+- optionally labels to split by (e.g. per file system or container) and either one server or a
+  [tag](#tags-and-dependencies) (`server_tag`; otherwise all servers),
 - optionally **report once when it disappears** (`notify_missing`): if a label set that was there before (a container,
   a file system) is gone for the rule's duration, the manager sends one message "no longer reported" and forgets it.
   Without this option a vanished label set ends silently; an open alert is resolved with the reason `entfallen`.
@@ -79,11 +80,38 @@ minutes while an alert is open", API `PUT /api/v1/alert-settings` with `remind_m
 10080; 0 turns reminders off). The interface and `GET /api/v1/alerts` or `/api/v1/alerts/history` show open alerts
 and the history.
 
-## Muting
+## Acknowledging
 
-For maintenance windows mute a server until a point in time (interface, or `PUT /api/v1/servers/{id}/mute` with
-`{"until": "<ISO 8601 time>"}`, unmute with `DELETE`). Meanwhile no reminders go out; events land in the history
-marked as muted.
+An admin can **acknowledge** a firing alert under **Alerts, Open**, optionally with a comment of up to 200 characters
+(`POST /api/v1/alerts/ack` with `{"rule_id", "server_id", "key", "comment"}`; `key` comes from `GET /api/v1/alerts`;
+undo with `POST /api/v1/alerts/unack` without `comment`). An acknowledged alert stays open and visible with who
+acknowledged it and when, but gets no reminders. The acknowledgement ends by itself when the alert resolves or gets
+worse (warning to critical); then the manager notifies as usual. Acknowledging sends no message; it is recorded in the
+audit log as `alert.acknowledged` and `alert.unacknowledged`.
+
+## Muting and maintenance windows
+
+While a server's alerts are **suppressed**, the manager keeps evaluating them and writes events to the history marked
+as muted, but sends nothing. Once the suppression ends, an alert that is still open is notified once. `GET
+/api/v1/alerts` shows `muted` and the reason in `suppressed_by`: `muted`, `maintenance` or `dependency`. There are
+three reasons:
+
+- **Muted by hand** until a point in time, at most 30 days (server detail, **Mute**, or `PUT
+  /api/v1/servers/{id}/mute` with `{"until": "<ISO 8601 time>"}`, unmute with `DELETE`).
+- **Recurring maintenance windows** (**Alerts, Maintenance**): on chosen weekdays from a start time (`HH:MM`) for 1 to
+  1440 minutes, in a time zone of choice (default the browser's), for one server, all servers with a tag, or all
+  servers. A window that crosses midnight counts for the weekday it starts on. At most 100 windows.
+- **Dependencies:** a server that depends on another one (for example a NAS behind a router) is suppressed while the
+  server it depends on, or one further up the chain, is unreachable. Only the alert of the router goes out.
+
+## Tags and dependencies
+
+Under **Admin, Servers**, **Edit** gives every server up to 10 **tags** (letters, digits, `.`, `_`, `-`, up to 32
+characters, stored in lower case) and an optional server it **depends on**. Tags filter the overview and scope rules
+and maintenance windows. A rule with a tag applies only to servers that carry it; an alert of such a rule ends
+silently with the reason `tag removed` when the tag goes away. Dependencies cannot form a loop. API: `PATCH
+/api/v1/servers/{id}` with `{"tags": ["prod", "web"], "parent_id": 3}` (each field optional, `parent_id: null`
+removes the dependency).
 
 ## Channels
 

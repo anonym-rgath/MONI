@@ -34,7 +34,7 @@ CATEGORIES: dict[Category, tuple[str, ...]] = {
     "signin": ("login.%", "logout", "oidc.login", "oidc.failure", "recovery\\_code.used", "access.%", "mfa.%"),
     "users": ("user.%", "password.%", "totp.%", "recovery\\_codes.%", "setup.%"),
     "servers": ("server.%", "agent\\_token.%", "agent\\_cert.%", "agent\\_enrollment.%", "check.%"),
-    "alerting": ("rule.%", "channel.%", "alerting.%"),
+    "alerting": ("rule.%", "channel.%", "alerting.%", "alert.%", "maintenance.%"),
     "tokens": ("token.%",),
     "system": ("oidc.config\\_changed", "secret.%", "system.%", "audit.%"),
 }

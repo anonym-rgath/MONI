@@ -60,6 +60,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 
 | Code | Status | Meaning |
 |------|--------|---------|
+| `alert_not_found` | 404 | Alert not open or no longer firing |
 | `agent_already_paired` | 409 | Agent is already paired |
 | `agent_token_not_found` | 404 | Agent token unknown |
 | `agent_unreachable` | 502 | Agent unreachable |
@@ -82,6 +83,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `invalid_time` | 422 | Time is not an ISO 8601 timestamp with time zone |
 | `local_account_only` | 400/422 | Local accounts only |
 | `manager_certificates_unreadable` | 500 | Manager certificates not readable |
+| `maintenance_window_not_found` | 404 | Maintenance window unknown |
 | `manager_only` | 403 | Manager only |
 | `no_fields` | 422 | No field to change given |
 | `no_measurement` | 503 | No measurement yet |
@@ -268,6 +270,24 @@ expired or used up; 10 failures per IP in 15 minutes lead to `429`), `409 enroll
 
 Errors: `404 check_not_found`, `409 conflict` (name taken), `422 invalid_input` (`detail` names the field, for example
 "Interval must be between 30 and 3600 seconds").
+
+## Alert workflow
+
+See [Alerts](alerts.md#acknowledging) for the behavior.
+
+- `GET /api/v1/alerts` (scope `read`) returns per open alert also `key` (the label set as canonical JSON),
+  `suppressed_by` (`muted`, `maintenance`, `dependency` or `null`) and `acknowledged` (`{"by", "at", "comment"}` or
+  `null`).
+- `POST /api/v1/alerts/ack` with `{"rule_id", "server_id", "key", "comment"?}` and `POST /api/v1/alerts/unack` with
+  `{"rule_id", "server_id", "key"}` (scope `admin`, `204`). Only firing alerts; otherwise `404 alert_not_found`.
+- `GET /api/v1/maintenance-windows` (scope `read`) lists the windows with `active` (true right now).
+  `POST /api/v1/maintenance-windows` with `{"name": "Backups", "weekdays": [0, 6], "start": "02:00",
+  "duration_minutes": 60, "timezone": "Europe/Berlin", "server_id": null, "tag": "backup", "enabled": true}`
+  creates one (`201`; weekdays 0 Monday to 6 Sunday; `server_id` and `tag` both `null` means all servers, not both
+  set). `PATCH` and `DELETE /api/v1/maintenance-windows/{id}` change or delete one (scope `admin`). Errors: `404
+  maintenance_window_not_found`, `409 conflict` (name taken), `422 invalid_input`.
+- `PATCH /api/v1/servers/{id}` takes `enabled`, `tags` and `parent_id` (each optional, at least one); servers carry
+  `tags` and `parent_id`. Alert rules take `server_tag` (not together with `server_id`).
 
 ## Audit log
 

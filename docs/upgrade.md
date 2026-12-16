@@ -13,6 +13,10 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 - New: [push channels](alerts.md#push-services) for ntfy, Telegram, Discord, Slack, Teams, Pushover and Gotify.
   Migration 0013 (database version 13) rebuilds the channel table; channels and pending deliveries stay. Webhook
   channels you pointed at ntfy, Slack or Teams keep working; switch to the matching kind for formatted messages.
+- New: [acknowledging alerts, maintenance windows, dependencies and tags](alerts.md#acknowledging). Migration 0014
+  (database version 14) adds the columns and the table; existing rules, mutes and servers stay as they are. `muted` in
+  `GET /api/v1/alerts` is now also true during maintenance windows and while a server it depends on is down.
+  `PATCH /api/v1/servers/{id}` no longer records an audit entry when nothing changes.
 
 ## From 2.2.x to 3.0.0
 

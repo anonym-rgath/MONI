@@ -25,6 +25,15 @@ Entries before 3.0.0 are in German.
   `server_url` and `chat_id` on `POST` and `PATCH /api/v1/alert-channels`, new delivery errors "Service unreachable"
   and "Service responds with HTTP …". Migration 0013 (database version 13)
   ([Alerts](docs/alerts.md#push-services)).
+- Alert workflow: **acknowledge** a firing alert with an optional comment (no more reminders until it resolves or gets
+  worse), recurring **maintenance windows** per weekday and time in a chosen time zone for one server, a tag or all
+  servers, and **dependencies** between servers (no alerts for a server while one it depends on is down). Servers get
+  up to 10 **tags** that filter the overview and scope rules and maintenance windows. `GET /api/v1/alerts` returns
+  `key`, `suppressed_by` and `acknowledged`; new routes `POST /api/v1/alerts/ack`, `POST /api/v1/alerts/unack`,
+  `GET`, `POST /api/v1/maintenance-windows`, `PATCH`, `DELETE /api/v1/maintenance-windows/{id}`; `PATCH
+  /api/v1/servers/{id}` takes `tags` and `parent_id`, rules take `server_tag`. Error codes `alert_not_found`,
+  `maintenance_window_not_found`, audit events `alert.acknowledged`, `alert.unacknowledged`, `maintenance.*`.
+  Migration 0014 (database version 14) ([Alerts](docs/alerts.md#acknowledging)).
 
 ### Security
 

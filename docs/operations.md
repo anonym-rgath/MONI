@@ -79,5 +79,8 @@ actor `cli`, automatic ones (manager start with version, agent certificate renew
   records `server.added` with the actor `enrollment` and the admin who created the script (`enrolled_by`).
 - [Service checks](checks.md) appear as `check.created`, `check.updated` and `check.deleted` (area `servers`); the
   target only as hidden, since a URL can carry a token.
+- Acknowledged alerts appear as `alert.acknowledged` (with the comment) and `alert.unacknowledged`, maintenance
+  windows as `maintenance.created`, `maintenance.updated` and `maintenance.deleted` (area `alerting`). Tag and
+  dependency changes are `server.updated`.
 - **Export CSV** (`GET /api/v1/audit/export`, same filters) downloads the entries; the export is itself recorded as
   `audit.exported`. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so spreadsheets do not run them.

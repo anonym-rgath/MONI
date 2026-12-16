@@ -11,7 +11,7 @@ from dataclasses import replace
 
 from ..metrics_model import Sample, flatten
 from .alert_eval import Instance, Transition, evaluate, increase, instance_key, values_for
-from . import checks, insights
+from . import checks, insights, workflow
 from .alert_rules import CHECK_METRICS, DERIVED, Rule, RuleStore
 
 log = logging.getLogger("moni.manager.alerting")
@@ -194,11 +194,11 @@ def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, cache: dict,
 
 
 def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transition, now: int, muted: bool,
-           channels) -> int:
+           channels, acked: bool = False) -> int:
     inst, event = t.instance, t.event
-    if muted and event == "reminder":  # P5-R2: discarded while muted
+    if (muted or acked) and event == "reminder":  # P5-R2: discarded while muted; acknowledged: no more reminders
         event = None
-    if not muted and event in (None, "changed") and inst is not None and inst.state == "firing" \
+    if not muted and not acked and event in (None, "changed") and inst is not None and inst.state == "firing" \
             and inst.last_notified is None:
         event = "firing"  # D5: catch up after the mute (also instead of a changed that would never be reported)
     n = 0
@@ -223,11 +223,19 @@ def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transiti
         if old is not None:
             conn.execute("DELETE FROM alert_instances WHERE rule_id=? AND server_id=? AND key=?",
                          (rule.id, srv["id"], t.key))
-    elif inst != old:
-        conn.execute("INSERT OR REPLACE INTO alert_instances (rule_id, server_id, key, state, severity, value, "
-                     "pending_since, fired_at, last_notified, seen_ok) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    elif inst != old:  # an upsert, so the acknowledgement columns survive
+        conn.execute("INSERT INTO alert_instances (rule_id, server_id, key, state, severity, value, pending_since, "
+                     "fired_at, last_notified, seen_ok) VALUES (?,?,?,?,?,?,?,?,?,?) "
+                     "ON CONFLICT (rule_id, server_id, key) DO UPDATE SET state=excluded.state, "
+                     "severity=excluded.severity, value=excluded.value, pending_since=excluded.pending_since, "
+                     "fired_at=excluded.fired_at, last_notified=excluded.last_notified, seen_ok=excluded.seen_ok",
                      (rule.id, srv["id"], t.key, inst.state, inst.severity, inst.value, inst.pending_since,
                       inst.fired_at, inst.last_notified, int(inst.seen_ok)))
+    if acked and inst is not None and (inst.state != "firing" or (
+            old is not None and old.severity == "warning" and inst.severity == "critical")):
+        # an acknowledgement covers one incident at one severity: it ends when the alert clears or gets worse
+        conn.execute("UPDATE alert_instances SET acked_by=NULL, acked_at=NULL, ack_comment=NULL "
+                     "WHERE rule_id=? AND server_id=? AND key=?", (rule.id, srv["id"], t.key))
     return n
 
 
@@ -238,30 +246,39 @@ def run(conn: sqlite3.Connection, now: int, certs: dict[str, int] | None = None)
     remind = settings(conn)["remind_minutes"] * 60
     rules = RuleStore(conn).list()
     by_id = {r.id: r for r in rules}
-    srvs = conn.execute("SELECT id, name, status, last_snapshot, muted_until, is_local, cert_not_after FROM servers "
-                        "WHERE enabled=1 ORDER BY id").fetchall()
+    srvs = conn.execute("SELECT id, name, status, last_snapshot, muted_until, is_local, cert_not_after, tags "
+                        "FROM servers WHERE enabled=1 ORDER BY id").fetchall()
+    tags = {s["id"]: workflow.server_tags(s["tags"]) for s in srvs}
+    quiet = workflow.suppression(conn, now)
     channels = conn.execute("SELECT id, min_severity FROM alert_channels WHERE enabled=1 ORDER BY id").fetchall()
     n, snaps = 0, {}
     current: dict[tuple[int, int], dict[str, Instance]] = {}
+    acked: set[tuple[int, int, str]] = set()
     for r in conn.execute(_INSTANCES).fetchall():  # D11
         rule = by_id[r["rule_id"]]
         enabled = rule.enabled and r["server_enabled"]
         changed = rule.server_id not in (None, r["server_id"])  # rule changes are resolved by the PATCH (P5-R17)
-        if not enabled or changed:
-            n += _drop(conn, r, "disabled" if not enabled else "rule changed", now)
+        untagged = enabled and rule.server_tag is not None and rule.server_tag not in tags.get(r["server_id"], [])
+        if not enabled or changed or untagged:
+            n += _drop(conn, r, "disabled" if not enabled else "tag removed" if untagged else "rule changed", now)
             continue
         current.setdefault((r["rule_id"], r["server_id"]), {})[r["key"]] = _instance(r)
+        if r["acked_at"] is not None:
+            acked.add((r["rule_id"], r["server_id"], r["key"]))
     for rule in rules:
         if not rule.enabled:
             continue
         for srv in srvs:
             if rule.server_id not in (None, srv["id"]):
                 continue
+            if rule.server_tag is not None and rule.server_tag not in tags[srv["id"]]:
+                continue
             cur = current.get((rule.id, srv["id"]), {})
-            muted = _muted(srv["muted_until"], now)
+            muted = srv["id"] in quiet
             values, present = _values(conn, rule, srv, now, snaps, certs or {})
             for t in evaluate(rule, values, cur, now, remind, present):
-                n += _apply(conn, rule, srv, cur.get(t.key), t, now, muted, channels)
+                n += _apply(conn, rule, srv, cur.get(t.key), t, now, muted, channels,
+                            (rule.id, srv["id"], t.key) in acked)
     return n
 
 

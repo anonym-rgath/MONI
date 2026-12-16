@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from ..auth.users import Conflict
 from ..metrics_model import HELP
+from .workflow import normalize_tag
 
 # Computed by the manager, not reported by agents (see alerting._derived).
 CHECK_METRICS = frozenset({"moni_check_up", "moni_check_response_seconds", "moni_check_cert_days_left"})
@@ -37,12 +38,14 @@ class Rule:
     enabled: bool
     created_at: int
     updated_at: int
+    server_tag: str | None = None  # applies only to servers with this tag
 
 
 def _rule(r: sqlite3.Row) -> Rule:
     return Rule(r["id"], r["name"], r["metric"], r["func"], r["window_seconds"], r["op"], r["warning"], r["critical"],
                 r["for_seconds"], tuple(json.loads(r["key_labels"])), json.loads(r["label_filter"]),
-                bool(r["require_prior_ok"]), bool(r["notify_missing"]), r["server_id"], bool(r["enabled"]), r["created_at"], r["updated_at"])
+                bool(r["require_prior_ok"]), bool(r["notify_missing"]), r["server_id"], bool(r["enabled"]), r["created_at"], r["updated_at"],
+                r["server_tag"])
 
 
 def _int(v) -> bool:
@@ -93,11 +96,16 @@ def validate(data: dict) -> dict:
     sid = data.get("server_id")
     if sid is not None and not _int(sid):
         raise ValueError("Server is invalid")
+    tag = data.get("server_tag")
+    if tag is not None:
+        tag = normalize_tag(tag)
+        if sid is not None:
+            raise ValueError("Choose a server or a tag, not both")
     return {"name": name.strip(), "metric": data["metric"], "func": func, "window_seconds": window, "op": op,
             "warning": warn, "critical": crit, "for_seconds": for_s, "key_labels": keys, "label_filter": dict(filt),
             "require_prior_ok": bool(data.get("require_prior_ok", False)),
             "notify_missing": bool(data.get("notify_missing", False)), "server_id": sid,
-            "enabled": bool(data.get("enabled", True))}
+            "server_tag": tag, "enabled": bool(data.get("enabled", True))}
 
 
 class RuleStore:
@@ -129,10 +137,10 @@ class RuleStore:
     def _values(v: dict) -> tuple:
         return (v["name"], v["metric"], v["func"], v["window_seconds"], v["op"], v["warning"], v["critical"],
                 v["for_seconds"], json.dumps(v["key_labels"]), json.dumps(v["label_filter"], sort_keys=True),
-                int(v["require_prior_ok"]), int(v["notify_missing"]), v["server_id"], int(v["enabled"]))
+                int(v["require_prior_ok"]), int(v["notify_missing"]), v["server_id"], int(v["enabled"]), v["server_tag"])
 
     _COLS = ("name=?, metric=?, func=?, window_seconds=?, op=?, warning=?, critical=?, for_seconds=?, key_labels=?, "
-             "label_filter=?, require_prior_ok=?, notify_missing=?, server_id=?, enabled=?")
+             "label_filter=?, require_prior_ok=?, notify_missing=?, server_id=?, enabled=?, server_tag=?")
 
     def create(self, data: dict, now: int) -> Rule:
         v = validate(data)
@@ -142,8 +150,8 @@ class RuleStore:
                 self._check_server(v["server_id"])
                 cur = self._conn.execute(
                     "INSERT INTO alert_rules (name, metric, func, window_seconds, op, warning, critical, for_seconds, "
-                    "key_labels, label_filter, require_prior_ok, notify_missing, server_id, enabled, created_at, updated_at) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (*self._values(v), now, now))
+                    "key_labels, label_filter, require_prior_ok, notify_missing, server_id, enabled, server_tag, created_at, "
+                    "updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (*self._values(v), now, now))
         except sqlite3.IntegrityError as e:
             if "UNIQUE" not in str(e):
                 raise

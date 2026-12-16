@@ -207,7 +207,7 @@ def test_history_with_infinite_rollup_is_200_with_null(client, read_auth, local_
 
 @pytest.mark.parametrize("method,path,attr,body", [
     ("post", "/api/v1/servers", "add", {"name": "a", "url": "https://a", "token": "s3cr3t-t"}),
-    ("patch", "/api/v1/servers/1", "set_enabled", {"enabled": False}),
+    ("patch", "/api/v1/servers/1", "get", {"enabled": False}),
     ("delete", "/api/v1/servers/1", "delete", None),
 ])
 def test_locked_db_is_503(client, admin_auth, monkeypatch, method, path, attr, body):  # Final 10

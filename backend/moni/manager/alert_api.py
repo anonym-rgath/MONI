@@ -19,7 +19,7 @@ from moni.auth.deps import Principal, client_ip, require_scope
 from moni.auth.users import Conflict
 from moni.errors import ApiProblem
 from moni.manager import alert_channels as ch
-from moni.manager import alert_rules, alerting, db
+from moni.manager import alert_rules, alerting, db, workflow
 from moni.manager.api import ServerId, _get, _out, _store
 from moni.secretbox import SecretError
 from moni.timeutil import iso, parse_iso
@@ -60,6 +60,7 @@ class RulePatch(_Body):
     require_prior_ok: StrictBool = None  # type: ignore[assignment]
     notify_missing: StrictBool = None  # type: ignore[assignment]
     server_id: StrictInt | None = None
+    server_tag: StrictStr | None = None
     enabled: StrictBool = None  # type: ignore[assignment]
 
 
@@ -91,6 +92,27 @@ class NewChannel(ChannelPatch):
 
 class MuteBody(_Body):
     until: StrictStr
+
+
+class AlertRef(_Body):
+    rule_id: StrictInt
+    server_id: StrictInt
+    key: StrictStr
+
+
+class AckBody(AlertRef):
+    comment: StrictStr | None = None
+
+
+class WindowPatch(_Body):
+    name: StrictStr = None  # type: ignore[assignment]
+    server_id: StrictInt | None = None
+    tag: StrictStr | None = None
+    weekdays: list[StrictInt] = None  # type: ignore[assignment]
+    start: StrictStr = None  # type: ignore[assignment]
+    duration_minutes: StrictInt = None  # type: ignore[assignment]
+    timezone: StrictStr = None  # type: ignore[assignment]
+    enabled: StrictBool = None  # type: ignore[assignment]
 
 
 class SettingsBody(_Body):
@@ -134,13 +156,56 @@ def list_alerts(request: Request):
     now = int(time.time())
     with db.request_conn(request) as conn:
         rows = conn.execute(
-            "SELECT i.*, r.name AS rule_name, s.name AS server_name, s.muted_until FROM alert_instances i "
+            "SELECT i.*, r.name AS rule_name, s.name AS server_name FROM alert_instances i "
             "JOIN alert_rules r ON r.id=i.rule_id JOIN servers s ON s.id=i.server_id "
             "WHERE i.state IN ('pending','firing') ORDER BY i.fired_at DESC, i.pending_since DESC, i.rule_id").fetchall()
+        quiet = workflow.suppression(conn, now)
     return [{"rule": {"id": r["rule_id"], "name": r["rule_name"]}, "server": {"id": r["server_id"], "name": r["server_name"]},
-             "labels": json.loads(r["key"]), "state": r["state"], "severity": r["severity"], "value": r["value"],
-             "since": _ts(r["fired_at"] if r["state"] == "firing" else r["pending_since"]),
-             "muted": r["muted_until"] is not None and r["muted_until"] > now} for r in rows]
+             "key": r["key"], "labels": json.loads(r["key"]), "state": r["state"], "severity": r["severity"],
+             "value": r["value"], "since": _ts(r["fired_at"] if r["state"] == "firing" else r["pending_since"]),
+             "muted": r["server_id"] in quiet, "suppressed_by": quiet.get(r["server_id"]),
+             "acknowledged": None if r["acked_at"] is None else
+             {"by": r["acked_by"], "at": _ts(r["acked_at"]), "comment": r["ack_comment"]}} for r in rows]
+
+
+def _alert_target(conn, ref: AlertRef) -> str:
+    r = conn.execute("SELECT i.state, r.name AS rule_name, s.name AS server_name FROM alert_instances i "
+                     "JOIN alert_rules r ON r.id=i.rule_id JOIN servers s ON s.id=i.server_id "
+                     "WHERE i.rule_id=? AND i.server_id=? AND i.key=?", (ref.rule_id, ref.server_id, ref.key)).fetchone()
+    if r is None or r["state"] != "firing":
+        raise ApiProblem(404, "alert_not_found", "Alert not found or no longer firing")
+    labels = json.loads(ref.key)
+    suffix = " (" + ", ".join(f"{v}" for v in labels.values() if v) + ")" if any(labels.values()) else ""
+    return f"{r['rule_name']} on {r['server_name']}{suffix}"
+
+
+@router.post("/alerts/ack", status_code=204)
+def acknowledge(request: Request, body: AckBody, p: Principal = admin):
+    comment = (body.comment or "").strip() or None
+    if comment is not None and (len(comment) > 200 or any(not c.isprintable() for c in comment)):
+        raise ApiProblem(422, "invalid_input", "Comment: at most 200 characters on one line")
+    with db.request_conn(request) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        with conn:
+            target = _alert_target(conn, body)
+            conn.execute("UPDATE alert_instances SET acked_by=?, acked_at=?, ack_comment=? "
+                         "WHERE rule_id=? AND server_id=? AND key=?",
+                         (p.actor, int(time.time()), comment, body.rule_id, body.server_id, body.key))
+            audit.record(conn, p.actor, "alert.acknowledged", target=target, ip=client_ip(request),
+                         details={"comment": comment} if comment else None)
+    return Response(status_code=204)
+
+
+@router.post("/alerts/unack", status_code=204)
+def unacknowledge(request: Request, body: AlertRef, p: Principal = admin):
+    with db.request_conn(request) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        with conn:
+            target = _alert_target(conn, body)
+            conn.execute("UPDATE alert_instances SET acked_by=NULL, acked_at=NULL, ack_comment=NULL "
+                         "WHERE rule_id=? AND server_id=? AND key=?", (body.rule_id, body.server_id, body.key))
+            audit.record(conn, p.actor, "alert.unacknowledged", target=target, ip=client_ip(request))
+    return Response(status_code=204)
 
 
 @router.get("/alerts/history", dependencies=[read])
@@ -178,7 +243,7 @@ def create_rule(request: Request, body: RulePatch, p: Principal = admin):
 
 
 _EVAL_FIELDS = ("metric", "func", "window_seconds", "op", "warning", "critical", "for_seconds", "key_labels",
-                "label_filter", "require_prior_ok", "notify_missing", "server_id")
+                "label_filter", "require_prior_ok", "notify_missing", "server_id", "server_tag")
 
 
 @router.patch("/alert-rules/{rule_id}")
@@ -355,6 +420,71 @@ def unmute(request: Request, server_id: ServerId, p: Principal = admin):
         s = _get(store, server_id)
         store.set_muted(server_id, None)
         audit.record(conn, p.actor, "server.unmuted", target=s.name, ip=client_ip(request))
+    return Response(status_code=204)
+
+
+# --- maintenance windows ----------------------------------------------------------------------------------------------
+
+def _window_out(w: workflow.Window, now: int) -> dict:
+    return {**dataclasses.asdict(w), "active": w.active(now), "created_at": _ts(w.created_at),
+            "updated_at": _ts(w.updated_at)}
+
+
+def _window_fields(w: workflow.Window) -> dict:
+    return {k: v for k, v in dataclasses.asdict(w).items() if k not in ("id", "created_at", "updated_at")}
+
+
+@router.get("/maintenance-windows", dependencies=[read])
+def list_windows(request: Request):
+    now = int(time.time())
+    with db.request_conn(request) as conn:
+        return [_window_out(w, now) for w in workflow.WindowStore(conn).list()]
+
+
+@router.post("/maintenance-windows", status_code=201)
+def create_window(request: Request, body: WindowPatch, p: Principal = admin):
+    now = int(time.time())
+    with db.request_conn(request) as conn:
+        try:
+            w = workflow.WindowStore(conn).create(_given(body), now)
+        except (ValueError, Conflict) as e:
+            _fail(e)
+        audit.record(conn, p.actor, "maintenance.created", target=w.name, ip=client_ip(request))
+        return JSONResponse(_window_out(w, now), status_code=201)
+
+
+@router.patch("/maintenance-windows/{window_id}")
+def update_window(request: Request, window_id: Id, body: WindowPatch, p: Principal = admin):
+    patch = _given(body)
+    if not patch:
+        raise ApiProblem(422, "no_fields", "Specify at least one field")
+    now = int(time.time())
+    with db.request_conn(request) as conn:
+        store = workflow.WindowStore(conn)
+        old = store.get(window_id)
+        if old is None:
+            raise ApiProblem(404, "maintenance_window_not_found", "Maintenance window not found")
+        cur = _window_fields(old)
+        try:
+            w = store.update(window_id, {**cur, **patch}, now)
+        except (ValueError, Conflict) as e:
+            _fail(e)
+        new = _window_fields(w)
+        fields = sorted(k for k in new if new[k] != cur[k])
+        if fields:
+            audit.record(conn, p.actor, "maintenance.updated", target=w.name, ip=client_ip(request),
+                         details=audit.changes(cur, new, fields))
+        return _window_out(w, now)
+
+
+@router.delete("/maintenance-windows/{window_id}", status_code=204)
+def delete_window(request: Request, window_id: Id, p: Principal = admin):
+    with db.request_conn(request) as conn:
+        store = workflow.WindowStore(conn)
+        old = store.get(window_id)
+        if old is None or not store.delete(window_id):
+            raise ApiProblem(404, "maintenance_window_not_found", "Maintenance window not found")
+        audit.record(conn, p.actor, "maintenance.deleted", target=old.name, ip=client_ip(request))
     return Response(status_code=204)
 
 

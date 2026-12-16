@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from .. import pki
+from . import workflow
 from ..secretbox import SecretBox
 
 log = logging.getLogger("moni.manager.servers")
@@ -37,12 +38,15 @@ class Server:
     security: str  # "token" or "mtls" (D5)
     cert_not_after: int | None  # mtls only: expiry of the agent certificate (Unix seconds)
     muted_until: int | None  # alerts muted until (Unix seconds, D5)
+    tags: list[str]
+    parent_id: int | None  # depends on this server: no alerts while it is down
 
 
 def _server(r: sqlite3.Row) -> Server:
     return Server(r["id"], r["name"], r["url"], bool(r["is_local"]), json.loads(r["header_names"]), bool(r["enabled"]),
                   r["status"], r["failures"], r["last_error"], r["last_seen"], r["last_ts"], r["created_at"],
-                  r["security"], r["cert_not_after"], r["muted_until"])
+                  r["security"], r["cert_not_after"], r["muted_until"],
+                  workflow.server_tags(r["tags"]), r["parent_id"])
 
 
 def _visible_ascii(value: str, allow_space: bool = False) -> bool:
@@ -179,6 +183,16 @@ class ServerStore:
     def set_enabled(self, server_id: int, enabled: bool) -> bool:
         with self._tx():
             return self._conn.execute("UPDATE servers SET enabled=? WHERE id=?", (int(enabled), server_id)).rowcount > 0
+
+    def set_grouping(self, server_id: int, tags=None, parent_id=None, *, set_tags: bool, set_parent: bool) -> None:
+        """Tags and dependency; raises ValueError with a fixed text."""
+        with self._tx(immediate=True):
+            if set_tags:
+                self._conn.execute("UPDATE servers SET tags=? WHERE id=?",
+                                   (json.dumps(workflow.normalize_tags(tags)), server_id))
+            if set_parent:
+                workflow.check_parent(self._conn, server_id, parent_id)
+                self._conn.execute("UPDATE servers SET parent_id=? WHERE id=?", (parent_id, server_id))
 
     def set_muted(self, server_id: int, until: int | None) -> bool:
         with self._tx():
