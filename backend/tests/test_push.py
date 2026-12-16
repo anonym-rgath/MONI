@@ -111,6 +111,16 @@ def test_messages_per_kind():
     assert url == "https://g.example.org/message" and data["priority"] == 5 and headers == {"X-Gotify-Key": "x"}
 
 
+def test_long_titles_keep_details_in_the_message():
+    body = payload({**EVENT, "key": json.dumps({"mountpoint": "/srv/" + "deep/" * 60})}, "M")
+    _, data, _ = push.request("discord", {}, {"url": "https://discord.com/x"}, body)
+    embed = data["embeds"][0]
+    assert len(embed["title"]) == 256 and embed["title"].endswith("…")
+    assert "(threshold 1)" in embed["description"] and embed["description"].endswith("Manager M, 2023-11-14T22:13:20Z.")
+    _, data, _ = push.request("pushover", {}, {"token": "a", "user_key": "u"}, body)
+    assert len(data["title"]) == 250 and "(threshold 1)" in data["message"]
+
+
 def test_deliver_posts_json_and_maps_errors(st, receiver):
     base, got = receiver
     c = st.create({"name": "n", "kind": "ntfy", "server_url": base, "topic": "alerts"}, 1)

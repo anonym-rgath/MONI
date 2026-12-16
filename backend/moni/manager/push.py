@@ -85,6 +85,15 @@ def _state(body: dict) -> str:
     return "resolved" if body["event"] in ("resolved", "test") else body["severity"] or "warning"
 
 
+def _short(title: str, limit: int) -> str:
+    return title if len(title) <= limit else title[:limit - 1] + "…"
+
+
+def _full(title: str, message: str, limit: int) -> str:
+    """The services cut titles: a long one goes into the message in full, so no detail is lost."""
+    return message if len(title) <= limit else f"{title}\n{message}"
+
+
 def request(kind: str, config: dict, sec: dict, body: dict) -> tuple[str, dict, dict]:
     """URL, JSON body and extra headers for one message. body is alert_channels.payload()."""
     title, _, word = body["text"].rpartition(" – ")
@@ -101,7 +110,7 @@ def request(kind: str, config: dict, sec: dict, body: dict) -> tuple[str, dict, 
         return (f"https://api.telegram.org/bot{quote(sec['token'], safe=':')}/sendMessage",
                 {"chat_id": config["chat_id"], "text": f"{title}\n{message}", "disable_web_page_preview": True}, {})
     if kind == "discord":
-        return sec["url"], {"username": "Moni", "embeds": [{"title": title[:256], "description": message,
+        return sec["url"], {"username": "Moni", "embeds": [{"title": _short(title, 256), "description": _full(title, message, 256),
                                                            "color": _COLOR[state]}]}, {}
     if kind == "slack":
         return sec["url"], {"text": title, "attachments": [{"color": f"#{_COLOR[state]:06x}", "text": message}]}, {}
@@ -115,7 +124,7 @@ def request(kind: str, config: dict, sec: dict, body: dict) -> tuple[str, dict, 
             {"contentType": "application/vnd.microsoft.card.adaptive", "content": card}]}, {}
     if kind == "pushover":
         return "https://api.pushover.net/1/messages.json", {
-            "token": sec["token"], "user": sec["user_key"], "title": title[:250], "message": message,
+            "token": sec["token"], "user": sec["user_key"], "title": _short(title, 250), "message": _full(title, message, 250),
             "priority": 1 if critical else 0}, {}
     # gotify
     return config["server_url"] + "/message", {"title": title, "message": message,

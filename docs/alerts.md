@@ -163,10 +163,10 @@ deadline 10 seconds, every address checked by `MONI_ALLOW_PRIVATE_TARGETS`. Erro
 |---|---|---|---|
 | `ntfy` | `server_url` (default `https://ntfy.sh`) | `topic` (required), `token` (optional access token) | Priority 5 for critical, 4 for warning, 2 when resolved. On a public server the topic name is the only protection: pick a long, random one |
 | `telegram` | `chat_id` (number or `@channelname`) | `token` (bot token from @BotFather) | Sent to `api.telegram.org`; add the bot to the chat first |
-| `discord` | – | `url` (channel webhook) | An embed in red, orange or green |
+| `discord` | – | `url` (channel webhook) | An embed in red, orange or green; a title over 256 characters is shortened and repeated in full in the text |
 | `slack` | – | `url` (incoming webhook) | Title plus a colored attachment |
 | `teams` | – | `url` (Workflows webhook "When a Teams webhook request is received") | An Adaptive Card; the old Office 365 connectors are retired by Microsoft |
-| `pushover` | – | `token` (application), `user_key` | Priority 1 for critical, otherwise 0 |
+| `pushover` | – | `token` (application), `user_key` | Priority 1 for critical, otherwise 0; a title over 250 characters is shortened and repeated in full in the text |
 | `gotify` | `server_url` | `token` (application token) | Priority 8 for critical, 5 for warning, 2 when resolved |
 
 Through the API, settings and secrets are plain fields next to `name`, `kind`, `min_severity` and `enabled`, for
