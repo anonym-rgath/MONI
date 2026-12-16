@@ -14,6 +14,7 @@ const ADMIN: [string, StringKey, IconName][] = [
   ['/admin/roles', 'admin.navRoles', 'shield'],
   ['/admin/tokens', 'admin.navTokens', 'key'],
   ['/admin/audit', 'admin.navAudit', 'list'],
+  ['/admin/configuration', 'admin.navConfiguration', 'box'],
   ['/admin/sso', 'admin.navSso', 'link'],
 ]
 // Current item: a raised white pill on the grey sidebar (design system "Navigation").

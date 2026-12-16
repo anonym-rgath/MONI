@@ -21,6 +21,8 @@
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
 - **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers and server tags
   ([Alerts](docs/alerts.md#acknowledging)).
+- **Configuration as a file:** rules, checks, maintenance windows, channels (without secrets) and server grouping as
+  JSON to export and import, in the interface or with the CLI ([Operations](docs/operations.md#configuration-as-a-file)).
 - **Script checks:** scripts the operator puts into a fixed folder on a host run as checks with the usual exit codes
   (OK, warning, critical); the manager only sees the results ([Script checks](docs/checks.md#script-checks)).
 - **Logs for troubleshooting:** admins read the last lines of a container or systemd service on demand; switched off
@@ -93,7 +95,7 @@ Details: [Installation](docs/installation.md) and [Pairing](docs/pairing.md).
 | HTTP, TCP, ping and DNS checks from the manager | [Service checks](docs/checks.md) |
 | Backup and restore | [Backup](docs/backup.md) |
 | From 1.x, within 2.x and to 3.0 | [Upgrade](docs/upgrade.md) |
-| Scripts, logs, admin reset | [Operations](docs/operations.md) |
+| Scripts, logs, admin reset, configuration as a file | [Operations](docs/operations.md) |
 | Release process for maintainers | [Release](docs/release.md) |
 | Changes per version | [CHANGELOG](CHANGELOG.md) |
 

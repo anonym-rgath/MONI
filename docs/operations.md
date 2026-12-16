@@ -52,7 +52,30 @@ afterwards Moni rejects the sign-in like a wrong password (in the audit log as `
 sets a password again. Accounts with 2FA set up are not affected.
 
 More CLI commands: `server add|list|remove`, `token create|list|revoke`, `secret generate|reencrypt`,
-`pair code|reset` (agent), `openapi`.
+`config export|import` (see below), `pair code|reset` (agent), `openapi`.
+
+## Configuration as a file
+
+Alert rules, service checks, maintenance windows, alert channels, the reminder interval and the tags and dependencies
+of servers can be kept as one JSON file, for version control or to move them to another manager. Admins use
+**Admin, Configuration** or the CLI in the manager container:
+
+```
+docker compose -f compose.manager.yaml exec -T moni-manager python -m moni.cli config export > moni-config.json
+docker compose -f compose.manager.yaml exec -T moni-manager python -m moni.cli config import - < moni-config.json
+docker compose -f compose.manager.yaml exec -T moni-manager python -m moni.cli config import - --apply < moni-config.json
+```
+
+- The file names servers by name, never by ID. Servers themselves are not part of it: add the agents first, then
+  import. Entries for servers that do not exist are skipped; a rule, check or window on such a server is an error.
+- **Secrets are never exported**: webhook URLs, HMAC keys, tokens, ntfy topics and SMTP passwords stay on the manager.
+  An existing channel keeps its secrets when the file changes its other settings. A channel that needs a secret and
+  does not exist yet is skipped; add it in the interface. Email channels without a password are created. The file
+  does contain check targets and email recipients, so treat it like other internal configuration.
+- An import matches entries **by name**: it adds what is missing and changes what differs. It **never deletes**.
+- An import is checked first. The interface shows the planned changes and applies them only after **Apply import**;
+  the CLI applies only with `--apply`. If any entry has an error, nothing changes and the exit code is 1.
+- Export and applied imports are recorded in the audit log as `config.exported` and `config.imported` (with counts).
 
 ## Own metrics and readiness
 
@@ -79,6 +102,8 @@ actor `cli`, automatic ones (manager start with version, agent certificate renew
   records `server.added` with the actor `enrollment` and the admin who created the script (`enrolled_by`).
 - Servers added with **Agent connects to the manager** appear as `server.added` with `{"connection": "push"}`; a new
   push token as `server.push_token_renewed`. The token itself is never recorded.
+- [Configuration files](#configuration-as-a-file) appear as `config.exported` and `config.imported` (area
+  `system`), with the number of entries per area.
 - Each look at [logs](installation.md#logs-for-troubleshooting) appears as `server.logs_viewed` with `kind`, `name`
   and `lines` (area `servers`). The lines themselves are not recorded.
 - [Service checks](checks.md) appear as `check.created`, `check.updated` and `check.deleted` (area `servers`); the

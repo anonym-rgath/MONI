@@ -70,6 +70,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `channel_not_found` | 404 | Alert channel unknown |
 | `check_not_found` | 404 | Service check unknown |
 | `credentials_unreadable` | 500 | Stored agent credentials cannot be decrypted (master key changed?) |
+| `config_invalid` | 422 | Not a Moni configuration file, or a version or section that cannot be read |
 | `conflict` | 409 | Conflict, e.g. name or email already taken (`detail` names it) |
 | `csrf_invalid` | 403 | CSRF token missing or invalid |
 | `database_busy` | 503 | Database busy, try again |
@@ -295,6 +296,20 @@ points are stored with the manager's next poll cycle; a restart before that lose
 `points` list is how it asks. Errors:
 `401 push_token_invalid` (10 failures per IP in 15 minutes lead to `429`), `403 server_disabled`,
 `422 schema_unsupported`, `422 too_many_points`, `422 invalid_input`.
+
+## Configuration as a file
+
+Admins only (see [Operations](operations.md#configuration-as-a-file)):
+
+- `GET /api/v1/config/export` downloads `{"format": "moni-config", "version": 1, "manager_version", "exported_at",
+  "settings", "servers", "rules", "checks", "maintenance_windows", "channels"}` as a file. Entries carry the same
+  fields as the matching routes, without IDs, timestamps or state; servers are named (`server`, `parent`), channel
+  secrets are left out. Recorded as `config.exported`.
+- `POST /api/v1/config/import?dry_run=true` with such a document checks it and answers `{"applied": false,
+  "summary": {"create", "update", "unchanged", "skip", "error"}, "entries": [{"section", "name", "action",
+  "reason"?}, …]}`. With `dry_run=false` it applies the changes in one transaction (`applied: true`, recorded as
+  `config.imported`), unless an entry has an `error`: then nothing changes. Up to 500 entries per section, 1 MiB.
+  `422 config_invalid` if the document as a whole cannot be read.
 
 ## Logs
 

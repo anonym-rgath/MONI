@@ -27,7 +27,7 @@ function category(action: string): Category | null {
   if (['server', 'agent_token', 'agent_cert', 'agent_enrollment', 'check'].includes(head!)) return 'servers'
   if (['rule', 'channel', 'alerting', 'alert', 'maintenance'].includes(head!)) return 'alerting'
   if (head === 'token') return 'tokens'
-  if (action === 'oidc.config_changed' || head === 'secret' || head === 'system' || head === 'audit') return 'system'
+  if (action === 'oidc.config_changed' || head === 'secret' || head === 'system' || head === 'audit' || head === 'config') return 'system'
   return null
 }
 

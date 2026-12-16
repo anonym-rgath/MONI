@@ -58,6 +58,12 @@ Entries before 3.0.0 are in German.
   to an older version. The manager sends its version as `X-Moni-Manager-Version` and `manager_version`; `agent_info`
   carries `auto_update`, and the server detail shows a failed update. Linux agents keep the update command
   ([Automatic update](docs/windows.md#automatic-update)).
+- Configuration as a file: **Admin, Configuration** and `moni.cli config export|import` save alert rules, service
+  checks, maintenance windows, alert channels, the reminder interval and server tags and dependencies as JSON and
+  import them into the same or another manager. Servers are named, channel secrets are never exported; an import
+  matches by name, never deletes, is checked first and applied in one transaction only without errors. Routes
+  `GET /api/v1/config/export`, `POST /api/v1/config/import`, error code `config_invalid`, audit events
+  `config.exported`, `config.imported` ([Configuration as a file](docs/operations.md#configuration-as-a-file)).
 - Script checks: the agent runs the scripts an operator puts into a fixed folder of the host (`./checks` next to
   the Compose file, mounted read-only at `/checks`; `C:\ProgramData\Moni\checks` on Windows) every
   `MONI_CHECKS_INTERVAL` seconds with the plugin exit codes (0 OK, 1 warning, 2 critical, else unknown) and the first

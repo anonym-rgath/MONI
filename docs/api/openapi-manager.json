@@ -2825,6 +2825,72 @@
         "summary": "Check History"
       }
     },
+    "/api/v1/config/export": {
+      "get": {
+        "description": "The configuration as a JSON file, without channel secrets. The export is recorded in the audit log.",
+        "operationId": "export_config_api_v1_config_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export Config"
+      }
+    },
+    "/api/v1/config/import": {
+      "post": {
+        "description": "Plans the import (dry_run, the default) or applies it. Never deletes; all or nothing: with an error in any\nentry nothing is applied (applied false).",
+        "operationId": "import_config_api_v1_config_import_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Doc",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Config"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",

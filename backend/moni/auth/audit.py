@@ -36,7 +36,7 @@ CATEGORIES: dict[Category, tuple[str, ...]] = {
     "servers": ("server.%", "agent\\_token.%", "agent\\_cert.%", "agent\\_enrollment.%", "check.%"),
     "alerting": ("rule.%", "channel.%", "alerting.%", "alert.%", "maintenance.%"),
     "tokens": ("token.%",),
-    "system": ("oidc.config\\_changed", "secret.%", "system.%", "audit.%"),
+    "system": ("oidc.config\\_changed", "secret.%", "system.%", "audit.%", "config.%"),
 }
 assert set(CATEGORIES) == set(get_args(Category))
 

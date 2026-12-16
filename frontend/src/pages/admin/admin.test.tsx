@@ -68,13 +68,13 @@ const show = async (path: string, h1: string, s = sessionAdmin) => {
 const location = () => screen.getByTestId('location').textContent
 
 describe('Section navigation', () => {
-  test('five links with aria-current; /admin leads to the users', async () => {
+  test('six links with aria-current; /admin leads to the users', async () => {
     data()
     const user = userEvent.setup()
     await show('/admin', 'Users')
     expect(location()).toBe('/admin/users')
     const nav = screen.getByRole('navigation', { name: 'Administration sections' })
-    expect(within(nav).getAllByRole('link')).toHaveLength(5)
+    expect(within(nav).getAllByRole('link')).toHaveLength(6)
     expect(within(nav).queryByRole('link', { name: 'Servers' })).toBeNull() // pairing servers lives under Servers
     expect(within(nav).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: 'Audit log' }))
@@ -82,6 +82,41 @@ describe('Section navigation', () => {
     await waitFor(() => expect(document.title).toBe('Audit log – Moni'))
     // the page is rebuilt (error boundary per path), so find the navigation again
     expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getByRole('link', { name: 'Audit log' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('Configuration', () => {
+  test('a file is checked first and applied only on request', async () => {
+    data()
+    const user = userEvent.setup()
+    const plan = (applied: boolean) => ({ applied, summary: { create: 1, update: 1, unchanged: 3, skip: 1, error: 0 }, entries: [
+      { section: 'rules', name: 'Load', action: 'create' }, { section: 'checks', name: 'Site', action: 'update' },
+      { section: 'channels', name: 'Hook', action: 'skip', reason: 'Needs its secret' }, { section: 'rules', name: 'CPU', action: 'unchanged' },
+    ] })
+    record('post', '/config/import', () => HttpResponse.json(plan(calls.filter((c) => c.path === '/config/import').length > 1)))
+    const { container } = await show('/admin/configuration', 'Configuration')
+    expect(screen.getByRole('link', { name: 'Download configuration' })).toHaveAttribute('href', '/api/v1/config/export')
+    const file = new File([JSON.stringify({ format: 'moni-config', version: 1 })], 'c.json', { type: 'application/json' })
+    await user.upload(screen.getByLabelText('Check a file for import'), file)
+    expect(await screen.findByText('The import would add 1 and change 1 entries.')).toBeInTheDocument()
+    const table = screen.getByRole('region', { name: 'Planned changes' })
+    expect(within(table).getByRole('rowheader', { name: 'Hook' }).closest('tr')).toHaveTextContent('ChannelHookSkippedNeeds its secret')
+    expect(within(table).queryByRole('rowheader', { name: 'CPU' })).toBeNull() // unchanged entries are not listed
+    expect(calls[0]!.url.searchParams.get('dry_run')).toBeNull() // the server checks by default
+    expect(await axe(container)).toHaveNoViolations()
+    await user.click(screen.getByRole('button', { name: 'Apply import' }))
+    expect(await screen.findByText('The configuration was imported.')).toBeInTheDocument()
+    expect(calls[1]!.url.searchParams.get('dry_run')).toBe('false')
+    expect(screen.queryByRole('button', { name: 'Apply import' })).toBeNull()
+  })
+
+  test('a file that is not JSON is refused before upload', async () => {
+    data()
+    const user = userEvent.setup()
+    await show('/admin/configuration', 'Configuration')
+    await user.upload(screen.getByLabelText('Check a file for import'), new File(['{'], 'c.json', { type: 'application/json' }))
+    expect(await screen.findByText('The file is not valid JSON.')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/config/import')).toHaveLength(0)
   })
 })
 

@@ -17,6 +17,7 @@ import { Overview } from './pages/overview/Overview'
 import { Checks } from './pages/checks/Checks'
 import { SsoProviders } from './pages/admin/SsoProviders'
 import { Audit } from './pages/admin/Audit'
+import { Configuration } from './pages/admin/Configuration'
 import { Users } from './pages/admin/Users'
 import { Roles } from './pages/admin/Roles'
 import { Server } from './pages/admin/Servers'
@@ -75,6 +76,7 @@ export function AppRoutes() {
             <Route path="roles" element={<Admin title="pages.roles"><Roles /></Admin>} />
             <Route path="tokens" element={<Admin title="pages.tokens"><Tokens /></Admin>} />
             <Route path="audit" element={<Admin title="pages.audit"><Audit /></Admin>} />
+            <Route path="configuration" element={<Admin title="pages.configuration"><Configuration /></Admin>} />
             <Route path="sso" element={<Admin title="pages.sso"><SsoProviders /></Admin>} />
           </Route>
           <Route path="account" element={<Account />}>

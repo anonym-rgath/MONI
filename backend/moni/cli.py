@@ -1,4 +1,5 @@
 import argparse
+import json
 import time
 import sqlite3
 import sys
@@ -12,7 +13,7 @@ from .auth.tokens import TokenStore
 from .auth.users import UserStore
 from .config import Settings
 from .fsutil import write_private
-from .manager import db, nginx, pairing
+from .manager import config_io, db, nginx, pairing
 from .manager.alert_channels import ChannelStore
 from .manager.ca import ManagerPki
 from .manager.pairing import PairingError
@@ -51,6 +52,11 @@ def _parser() -> argparse.ArgumentParser:
     rp.add_argument("--password-file", required=True, help="file with the new password, '-' for stdin")
     u.add_parser("reset-2fa").add_argument("email")
     u.add_parser("unlock").add_argument("email")
+    cf = g.add_parser("config").add_subparsers(dest="cmd", required=True)
+    cf.add_parser("export")
+    ci = cf.add_parser("import")
+    ci.add_argument("file", help="JSON file from config export, - for standard input")
+    ci.add_argument("--apply", action="store_true", help="apply the changes (default: only show them)")
     g.add_parser("openapi").add_argument("--role", choices=["agent", "manager"], required=True)
     g.add_parser("tls").add_subparsers(dest="cmd", required=True).add_parser("init")
     pr = g.add_parser("pair").add_subparsers(dest="cmd", required=True)
@@ -128,12 +134,42 @@ def _tls_init(s: Settings, mpki: ManagerPki) -> int:
     return 0
 
 
+def _config(args, conn, box) -> int:
+    """Export to standard output; import shows the plan and applies it only with --apply."""
+    if args.cmd == "export":
+        doc = config_io.export(conn, box)
+        audit.record(conn, _ACTOR, "config.exported", details={k: len(doc[k]) for k in config_io.SECTIONS})
+        sys.stdout.write(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+        return 0
+    try:
+        raw = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
+        doc = json.loads(raw)
+    except (OSError, UnicodeDecodeError):
+        raise ValueError("Configuration file not readable") from None
+    except json.JSONDecodeError:
+        raise ValueError("The file is not valid JSON") from None
+    out = config_io.import_config(conn, box, doc, int(time.time()), apply=args.apply)
+    for e in out["entries"]:
+        if e["action"] != "unchanged":
+            print(f"{e['action']:<9} {e['section']}: {e['name'] or '?'}" + (f" ({e['reason']})" if "reason" in e else ""))
+    print(", ".join(f"{v} {k}" for k, v in out["summary"].items()))
+    if out["summary"]["error"]:
+        print("Nothing was changed: fix the errors first.", file=sys.stderr)
+        return 1
+    if out["applied"]:
+        audit.record(conn, _ACTOR, "config.imported", details={k: v for k, v in out["summary"].items() if v})
+        print("Applied.")
+    else:
+        print("Nothing changed yet; run again with --apply.")
+    return 0
+
+
 def _manager(args) -> int:
     try:
         s = Settings.from_env()
         if not s.secret_key:
             raise ValueError("MONI_SECRET_KEY missing – generate with: python -m moni.cli secret generate")
-        if args.group == "user" and s.role != "manager":  # before db.migrate: otherwise the agent role would create a moni.db
+        if args.group in ("user", "config") and s.role != "manager":  # before db.migrate: otherwise the agent role would create a moni.db
             raise ValueError("Users exist only in the manager role")
         db.migrate(s.db_path)
         conn = db.connect(s.db_path)
@@ -143,6 +179,8 @@ def _manager(args) -> int:
             mpki = ManagerPki(Path(s.data_dir), box)
             if args.group == "user":
                 return _user(args, s, conn, box)
+            if args.group == "config":
+                return _config(args, conn, box)
             if args.group == "tls":
                 return _tls_init(s, mpki)
             if args.group == "secret":
@@ -254,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.group == "openapi":
         sys.stdout.write(openapi_json(args.role))
         return 0
-    if args.group in ("server", "secret", "user", "tls"):
+    if args.group in ("server", "secret", "user", "tls", "config"):
         return _manager(args)
     if args.group == "pair":
         return _pair(args)
