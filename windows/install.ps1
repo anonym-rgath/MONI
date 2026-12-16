@@ -61,9 +61,10 @@ function Stop-Agent {
     }
     # "Stopped" comes before the process has exited and released its files (the PyInstaller starter waits for its
     # child); replacing _internal right away fails with "access denied".
+    # Path is read anew on every access: a process that exits in between returns $null the second time, so read once.
     $deadline = (Get-Date).AddSeconds(30)
     while ($running = @(Get-Process -Name 'moni-agent' -ErrorAction SilentlyContinue |
-            Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) })) {
+            Where-Object { $exePath = $_.Path; $exePath -and $exePath.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) })) {
         if ((Get-Date) -gt $deadline) { $running | Stop-Process -Force; Start-Sleep -Seconds 2; break }
         Start-Sleep -Milliseconds 500
     }
