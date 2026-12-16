@@ -242,8 +242,12 @@ class CheckStore:
         return self.get(check_id)
 
     def delete(self, check_id: int) -> bool:
+        from moni.manager import status_page  # status_page imports this module
         with self.transaction():
-            return self._conn.execute("DELETE FROM checks WHERE id=?", (check_id,)).rowcount > 0
+            if self._conn.execute("DELETE FROM checks WHERE id=?", (check_id,)).rowcount == 0:
+                return False
+            status_page.forget(self._conn, "checks", check_id)  # a reused ID must not inherit the public opt-in
+            return True
 
 
 def local_server_id(conn: sqlite3.Connection) -> int | None:

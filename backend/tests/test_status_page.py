@@ -164,3 +164,25 @@ def test_api(admin, mgr_app, make_user, login_cookie):
     assert anon.get(f"{P}/status/public").status_code == 404
     entries = admin.get(f"{P}/audit", params={"category": "system"}).json()["entries"]
     assert [e["action"] for e in entries].count("status_page.changed") == 2
+
+
+def test_deleted_entries_leave_the_public_picks(conn):
+    store = ServerStore(conn, SecretBox(generate_key()))
+    a = _server(conn, "alpha", 0)
+    c = _check(conn, "Database", True)
+    status_page.save_settings(conn, {"public": True, "title": "Status", "servers": [a], "checks": [c]})
+    assert store.delete(a) and checks.CheckStore(conn).delete(c)
+    assert status_page.settings(conn) == {"public": True, "title": "Status", "servers": [], "checks": []}
+    # SQLite hands out the highest ID again: the new server must not inherit the opt-in
+    b = _server(conn, "beta", 0)
+    assert b == a
+    assert status_page.build(conn, NOW, 30, public=True)["servers"] == []
+
+
+def test_stale_picks_in_the_db_are_ignored_so_saving_still_works(conn):
+    a = _server(conn, "alpha", 0)
+    conn.execute("INSERT INTO meta (key, value) VALUES ('status_page', ?)",
+                 ('{"public": true, "title": "Status", "servers": [%d, 4242], "checks": [4343]}' % a,))
+    s = status_page.settings(conn)
+    assert s["servers"] == [a] and s["checks"] == []
+    assert status_page.save_settings(conn, s | {"public": False})["public"] is False

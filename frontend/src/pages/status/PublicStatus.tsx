@@ -25,7 +25,7 @@ export function PublicStatus() {
       {page.isPending && <Loading text={t('statusPage.loading')} />}
       {closed && <Notice>{t('statusPage.notPublic')}</Notice>}
       {page.isError && !closed && <Notice kind="error">{t('statusPage.publicError')}</Notice>}
-      {p && (
+      {p && !page.isError && ( // after a failed refresh the old data stays cached: never show it then
         <>
           <h1 className="m-0 text-2xl font-semibold tracking-tight">{p.title}</h1>
           <Overall page={p} />

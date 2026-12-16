@@ -19,12 +19,29 @@ _DEFAULT = {"public": False, "title": "Status", "servers": [], "checks": []}
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def settings(conn: sqlite3.Connection) -> dict:
+def _stored(conn: sqlite3.Connection) -> dict:
     r = conn.execute("SELECT value FROM meta WHERE key='status_page'").fetchone()
     try:
         return _validate(json.loads(r[0])) if r else dict(_DEFAULT)
     except (ValueError, TypeError, AttributeError):  # only reachable by hand in the DB: the page stays private
         return dict(_DEFAULT)
+
+
+def settings(conn: sqlite3.Connection) -> dict:
+    """The stored settings, with picks of servers and checks that no longer exist left out."""
+    value = _stored(conn)
+    for table in ("servers", "checks"):
+        known = {r[0] for r in conn.execute(f"SELECT id FROM {table}")}  # noqa: S608 (fixed table names)
+        value[table] = [i for i in value[table] if i in known]
+    return value
+
+
+def forget(conn: sqlite3.Connection, table: str, entry_id: int) -> None:
+    """Drops a deleted server or check from the public picks, in the caller's transaction."""
+    value = _stored(conn)
+    if entry_id in value[table]:
+        value[table] = [i for i in value[table] if i != entry_id]
+        conn.execute("UPDATE meta SET value=? WHERE key='status_page'", (json.dumps(value),))
 
 
 def _ids(v, what: str) -> list[int]:

@@ -217,8 +217,10 @@ class ServerStore:
         return _server(r) if r else None
 
     def delete(self, server_id: int) -> bool:
+        from moni.manager import status_page
         with self._tx():
             if self._conn.execute("DELETE FROM servers WHERE id=? AND is_local=0", (server_id,)).rowcount:
+                status_page.forget(self._conn, "servers", server_id)  # SQLite reuses the highest ID: no inherited opt-in
                 return True
         if self._row(server_id) is not None:
             raise ValueError("The local server cannot be deleted")

@@ -89,6 +89,7 @@ show, set a title and switch on **Publish the status page without sign-in**.
 
 - The public page shows only the ticked entries, by name, with state, days and 30-day share. Addresses, errors,
   alert details, tags and IDs are never shown; choose names that may be public.
+- Deleting a server or check removes it from the picks, so a later entry never inherits the opt-in.
 - The answer is cached for 30 seconds, so frequent visits do not load the database. Switching the page off takes
   effect at once.
 - Behind a [proxy](proxy.md) the paths `/public/status`, `/assets/` and `/api/v1/status/public` must be reachable;
