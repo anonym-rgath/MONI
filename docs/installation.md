@@ -246,8 +246,9 @@ and in `compose.agent.yaml` under `environment` (the shipped file passes them on
 
 - **Services on Linux** are read from the cgroup tree under `/sys/fs/cgroup` (already mounted read-only as
   `/host/sys`), without D-Bus or extra rights. A unit counts as running while at least one of its processes lives.
-  A oneshot unit that has finished therefore counts as stopped: watch only long-running services. A unit name
-  without a suffix gets `.service`.
+  A oneshot unit that has finished therefore counts as stopped: watch only long-running services. Units in their
+  own slices (`Slice=` in the unit file) are found too. A unit name without a unit-type suffix gets `.service`, as
+  in systemd (`worker@a.example` means `worker@a.example.service`, `backup.timer` stays as it is).
 - **Services on Windows** are read by their service name (not the display name). An unknown name counts as stopped.
 - **Processes** are counted by name across the whole host.
 
