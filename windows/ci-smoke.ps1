@@ -34,7 +34,7 @@ Expand-Archive $zip.FullName -DestinationPath $unpacked -Force
 
 # Installation; an extra variable through -EnvFile, as the manager's install script does
 $envFile = Join-Path $env:RUNNER_TEMP 'extra.env'
-Set-Content -Path $envFile -Value @('MONI_COLLECT_INTERVAL=5', 'MONI_PORT="9810"') -Encoding UTF8
+Set-Content -Path $envFile -Value @('MONI_COLLECT_INTERVAL=5', 'MONI_PORT="9810"', 'MONI_CHECKS_TIMEOUT=30') -Encoding UTF8
 try {
     & (Join-Path $unpacked 'install.ps1') -AllowFrom 127.0.0.1 -PublicUrl 'https://127.0.0.1:9810' -EnvFile $envFile
 } catch {
@@ -81,10 +81,18 @@ assert any(f["mountpoint"].upper().startswith("C:") for f in h["filesystems"]), 
 assert h["network"] and h["tcp"] and h["process_count"] > 10 and h["uptime_seconds"] > 0, h
 assert s["docker"] is None and s["containers"] == [], s["docker"]
 assert s["warnings"] == [], s["warnings"]
-assert h["script_checks"] == [{**h["script_checks"][0], "name": "ci", "status": "warning", "text": "CI check"}], h["script_checks"]
 print("OK", h["os"]["name"], len(h["filesystems"]), "drives,", len(h["network"]), "adapters")
 '@
 Assert ($LASTEXITCODE -eq 0) 'snapshot content'
+# The first run of a PowerShell script under a new service account can take a while: wait up to 60 s
+$scriptOk = $false
+foreach ($i in 1..12) {
+    curl.exe -fsSk -H "Authorization: Bearer $token" -o snap.json "$base/api/v1/snapshot"
+    python -c "import json,sys; c=json.load(open('snap.json'))['host']['script_checks']; print(c); sys.exit(0 if [(x['name'], x['status'], x['text']) for x in c] == [('ci', 'warning', 'CI check')] else 1)"
+    if ($LASTEXITCODE -eq 0) { $scriptOk = $true; break }
+    Start-Sleep -Seconds 5
+}
+Assert $scriptOk 'check script result in the snapshot'
 curl.exe -fsSk -H "Authorization: Bearer $token" -o metrics.txt "$base/metrics"
 Assert ((Select-String -Path metrics.txt -Pattern '^moni_host_memory_usage_percent ' -Quiet)) 'metrics'
 Assert (-not (Select-String -Path metrics.txt -Pattern '^moni_docker_up' -Quiet)) 'no Docker metric with Docker off'
