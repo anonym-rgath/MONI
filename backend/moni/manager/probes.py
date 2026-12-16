@@ -112,9 +112,11 @@ def http_probe(url: str, cfg: dict, timeout: float) -> Result:
         try:
             conn.request("GET", path, headers={"User-Agent": f"moni/{__version__}", "Accept": "*/*",
                                                "Accept-Encoding": "identity", "Connection": "close"})
-            resp = conn.getresponse()
             if hop == 0 and conn.sock is not None and url.startswith("https:"):
-                cert = _not_after(conn.sock)  # the certificate of the configured address, not of a redirect target
+                # the certificate of the configured address, not of a redirect target; read before getresponse(),
+                # which drops the socket on "Connection: close" and HTTP/1.0 responses
+                cert = _not_after(conn.sock)
+            resp = conn.getresponse()
             loc = resp.getheader("Location")
             if cfg.get("follow_redirects", True) and resp.status in _REDIRECTS and loc:
                 url = urljoin(url, loc)

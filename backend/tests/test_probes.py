@@ -111,7 +111,11 @@ def tls_server(tmp_path):
             except OSError:
                 return
             try:
-                ctx.wrap_socket(c, server_side=True).close()
+                s = ctx.wrap_socket(c, server_side=True)
+                s.settimeout(2)
+                if s.recv(4096).startswith(b"GET"):  # HTTPS: an HTTP/1.0 answer, which closes the connection
+                    s.sendall(b"HTTP/1.0 200 OK\r\nConnection: close\r\n\r\nok")
+                s.close()
             except (ssl.SSLError, OSError):
                 c.close()
     threading.Thread(target=serve, daemon=True).start()
@@ -124,6 +128,12 @@ def test_tcp_tls_reads_expiry_and_verifies(tls_server):
     r = probes.run("tcp", f"localhost:{port}", {"tls": True, "verify_tls": False}, 3)
     assert r.ok and r.cert_not_after == until
     assert probes.run("tcp", f"localhost:{port}", {"tls": True}, 3).error == "TLS certificate invalid"
+
+
+def test_https_reads_expiry_with_closing_response(tls_server):
+    port, until = tls_server
+    r = probes.run("http", f"https://localhost:{port}/", {"verify_tls": False}, 3)
+    assert r.ok and r.cert_not_after == until
 
 
 def test_split_host_port():

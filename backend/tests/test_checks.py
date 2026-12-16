@@ -143,11 +143,18 @@ def test_checker_runs_due_checks_and_stores_series(conn, settings):
 def test_checker_drops_result_of_changed_check(conn, settings):
     store = checks.CheckStore(conn)
     c = store.create(_http(), T)
-    chk = checks.Checker(settings, probe=FakeProbe(Result(False, None, "Timeout")))
+    import threading
+    gate = threading.Event()
+
+    def slow(*_):
+        gate.wait(5)
+        return Result(False, None, "Timeout")
+    chk = checks.Checker(settings, probe=slow)
     try:
-        chk.run_once(T)
+        chk.run_once(T)  # the probe is still running
+        store.update(c.id, {**_http(), "target": "https://other.example.org"}, T)  # same second as the creation
+        gate.set()
         chk.wait_idle()
-        store.update(c.id, {**_http(), "target": "https://other.example.org"}, T + 1)
         chk.run_once(T + 1)
         assert store.get(c.id).last_run is None
     finally:
