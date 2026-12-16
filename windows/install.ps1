@@ -99,6 +99,30 @@ if ($EnvFile) {
     }
 }
 
+# Port: -Port if given, else MONI_PORT from -EnvFile, else the one already in agent.env (an update without -Port must
+# not move an agent on another port back to 9810), else the default. Checked before the service is stopped.
+if (-not $PSBoundParameters.ContainsKey('Port')) {
+    $known = $null
+    if ($extra.Contains('MONI_PORT')) { $known = $extra['MONI_PORT'] }
+    else {
+        $existing = Join-Path $DataDir 'agent.env'
+        if (Test-Path -LiteralPath $existing) {
+            foreach ($l in [IO.File]::ReadAllLines($existing)) {
+                if ($l.TrimStart([char]0xFEFF) -match '^\s*MONI_PORT\s*=(.*)$') { $known = $Matches[1] }
+            }
+        }
+    }
+    if ($null -ne $known) {
+        $known = $known.Trim()
+        if ($known.Length -ge 2 -and $known[0] -eq $known[-1] -and '"', "'" -contains [string]$known[0]) {
+            $known = $known.Substring(1, $known.Length - 2)  # like winagent.parse_env_file
+        }
+        $p = 0
+        if (-not [int]::TryParse($known, [ref]$p) -or $p -lt 1 -or $p -gt 65535) { throw "MONI_PORT=$known is not a port" }
+        $Port = $p
+    }
+}
+
 # --- Program ---------------------------------------------------------------------------------------------------
 Stop-Agent
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -132,20 +156,6 @@ if (Test-Path -LiteralPath $envPath) {
     foreach ($l in [IO.File]::ReadAllLines($envPath)) { $lines.Add($l.TrimStart([char]0xFEFF)) }
 } else {
     $lines.Add('# Settings of the Moni agent (KEY=VALUE). After a change: Restart-Service MoniAgent')
-}
-# Port: -Port if given, else MONI_PORT from -EnvFile, else the one already in agent.env (an update without -Port must
-# not move an agent on another port back to 9810), else the default.
-if (-not $PSBoundParameters.ContainsKey('Port')) {
-    $known = $null
-    if ($extra.Contains('MONI_PORT')) { $known = $extra['MONI_PORT'] }
-    else {
-        foreach ($l in $lines) { if ($l -match '^\s*MONI_PORT\s*=\s*(.*?)\s*$') { $known = $Matches[1].Trim('"', "'") } }
-    }
-    if ($known) {
-        $p = 0
-        if (-not [int]::TryParse($known, [ref]$p) -or $p -lt 1 -or $p -gt 65535) { throw "MONI_PORT=$known is not a port" }
-        $Port = $p
-    }
 }
 $set = [ordered]@{ 'MONI_PORT' = "$Port" }
 if ($PublicUrl) { $set['MONI_PUBLIC_URL'] = $PublicUrl.TrimEnd('/') }

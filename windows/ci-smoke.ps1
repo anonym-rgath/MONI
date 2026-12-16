@@ -34,7 +34,7 @@ Expand-Archive $zip.FullName -DestinationPath $unpacked -Force
 
 # Installation; an extra variable through -EnvFile, as the manager's install script does
 $envFile = Join-Path $env:RUNNER_TEMP 'extra.env'
-Set-Content -Path $envFile -Value 'MONI_COLLECT_INTERVAL=5' -Encoding UTF8
+Set-Content -Path $envFile -Value @('MONI_COLLECT_INTERVAL=5', 'MONI_PORT="9810"') -Encoding UTF8
 try {
     & (Join-Path $unpacked 'install.ps1') -AllowFrom 127.0.0.1 -PublicUrl 'https://127.0.0.1:9810' -EnvFile $envFile
 } catch {
