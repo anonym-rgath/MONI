@@ -6,10 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.0.0-rc.8] – 2026-12-16
+
+Sixth release candidate of 3.0. Service and script checks, push channels, alert workflow, agent install from the
+manager, Windows agent, push agents, logs, reports, configuration export and a status page. Migrations 0011 to 0017
+(database version 17), applied on start.
 
 ### Added
 
+- Agent download: under **Servers, Install agent** the manager creates an install script for Linux (Docker Compose
+  in `/opt/moni-agent`) or Windows (service, downloads the release zip and checks its SHA-256). The script carries a
+  one-time enrollment token (24 hours, only its hash is stored), the manager address and the manager CA; the new agent
+  registers itself with `POST /api/v1/agent-enrollments/claim` and the manager pairs it over the usual mTLS flow at
+  the URL the admin entered. Waiting installations are listed and can be canceled (`GET`, `POST`,
+  `DELETE /api/v1/agent-enrollments`). New agent variables `MONI_ENROLL_URL`, `MONI_ENROLL_TOKEN`, `MONI_ENROLL_CA`,
+  new Compose variable `MONI_AGENT_PORT`, audit events `agent_enrollment.created` and `agent_enrollment.revoked`,
+  error codes `enroll_token_invalid`, `enroll_in_progress`, `enrollment_not_found`. Migration 0011 (database version
+  11) ([Pairing](docs/pairing.md#installing-an-agent-from-the-manager)).
+- Windows agent: the agent runs natively on Windows Server 2016+ and Windows 10/11 (x64) as the service
+  `MoniAgent` under its own virtual account, measured through psutil (CPU, memory, page file, drives, network, TCP
+  states, uptime, processes; no load average, temperature or Docker). `install.ps1` installs, updates and removes it
+  with a firewall rule limited to the manager; settings in `C:\ProgramData\Moni\agent\agent.env`, logs in a rotated
+  file (`MONI_LOG_FILE`). The release carries `moni-agent-windows-amd64-<VERSION>.zip` with a `.sha256`; CI builds and
+  tests it as a real service on a Windows runner ([Windows agent](docs/windows.md)). Running `install.ps1` again without `-Port`
+  keeps the port from `agent.env`.
+- Agent: `DOCKER_API_BASE=off` switches off the container measurement for hosts without Docker; the snapshot then has
+  `docker: null`, no warning and no `moni_docker_up`, so **Docker API unreachable** does not fire.
+- Agent: `host.os` in the snapshot (`family`, `name`), shown under the uptime in the server detail. The Compose files
+  mount `/etc/os-release` read-only for it ([Upgrade](docs/upgrade.md#notes-for-300-rc8)).
 - Service checks: the manager checks websites (HTTP(S) with expected status, keyword, redirects, TLS verification),
   TCP ports (optionally with TLS), hosts (ping over unprivileged ICMP sockets) and DNS names (A, AAAA, CNAME, MX, TXT,
   NS, optional server and expected value) every 30 to 3600 seconds. New page **Checks** with status, error, response
@@ -103,16 +127,6 @@ Fifth release candidate of 3.0. New alerts, clearer audit log, performance work 
 
 ### Added
 
-- Agent download: under **Servers, Install agent** the manager creates an install script for Linux (Docker Compose
-  in `/opt/moni-agent`) or Windows (service, downloads the release zip and checks its SHA-256). The script carries a
-  one-time enrollment token (24 hours, only its hash is stored), the manager address and the manager CA; the new agent
-  registers itself with `POST /api/v1/agent-enrollments/claim` and the manager pairs it over the usual mTLS flow at
-  the URL the admin entered. Waiting installations are listed and can be canceled (`GET`, `POST`,
-  `DELETE /api/v1/agent-enrollments`). New agent variables `MONI_ENROLL_URL`, `MONI_ENROLL_TOKEN`, `MONI_ENROLL_CA`,
-  new Compose variable `MONI_AGENT_PORT`, audit events `agent_enrollment.created` and `agent_enrollment.revoked`,
-  error codes `enroll_token_invalid`, `enroll_in_progress`, `enrollment_not_found`. Migration 0011 (database version
-  11) ([Pairing](docs/pairing.md#installing-an-agent-from-the-manager)).
-
 - Audit log: readable event names, grouping by day, filters by area (`category`) and text (`q`) on
   `GET /api/v1/audit`, and CSV export (`GET /api/v1/audit/export`, itself audited). New events
   `access.token_rejected` and `access.denied` (at most once per minute per caller, action and IP),
@@ -129,17 +143,6 @@ Fifth release candidate of 3.0. New alerts, clearer audit log, performance work 
 - Alerts: rule option "report once when it disappears" (`notify_missing`): a removed container or unmounted file
   system is reported once after the rule's duration, as the new webhook event `missing`. On for the seed rules
   Container stopped and File system full. Migration 0010 (database version 10).
-- Windows agent: the agent runs natively on Windows Server 2016+ and Windows 10/11 (x64) as the service
-  `MoniAgent` under its own virtual account, measured through psutil (CPU, memory, page file, drives, network, TCP
-  states, uptime, processes; no load average, temperature or Docker). `install.ps1` installs, updates and removes it
-  with a firewall rule limited to the manager; settings in `C:\ProgramData\Moni\agent\agent.env`, logs in a rotated
-  file (`MONI_LOG_FILE`). The release carries `moni-agent-windows-amd64-<VERSION>.zip` with a `.sha256`; CI builds and
-  tests it as a real service on a Windows runner ([Windows agent](docs/windows.md)). Running `install.ps1` again without `-Port`
-  keeps the port from `agent.env`.
-- Agent: `DOCKER_API_BASE=off` switches off the container measurement for hosts without Docker; the snapshot then has
-  `docker: null`, no warning and no `moni_docker_up`, so **Docker API unreachable** does not fire.
-- Agent: `host.os` in the snapshot (`family`, `name`), shown under the uptime in the server detail. The Compose files
-  mount `/etc/os-release` read-only for it ([Upgrade](docs/upgrade.md#notes-for-the-next-version)).
 
 ### Changed
 

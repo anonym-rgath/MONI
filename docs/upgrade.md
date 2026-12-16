@@ -2,7 +2,7 @@
 
 The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 
-## Notes for the next version
+## Notes for 3.0.0-rc.8
 
 - The Compose files mount `/etc/os-release` read-only (`/host/etc/os-release`), so the server detail shows the
   operating system. If you use your own Compose file, add the line, or leave it out: then the name stays empty.
