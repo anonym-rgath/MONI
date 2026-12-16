@@ -35,6 +35,8 @@ Invoke-Checked $py @('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', 
 
 $out = 'build\win\dist\moni-agent'
 Copy-Item windows\install.ps1 $out
+Copy-Item windows\update.ps1 $out
+[IO.File]::WriteAllText("$root\$out\VERSION", "$version`n")  # update.ps1 compares against it
 Copy-Item LICENSE $out
 New-Item -ItemType Directory -Force dist | Out-Null
 Compress-Archive -Path "$out\*" -DestinationPath "dist\$name.zip"

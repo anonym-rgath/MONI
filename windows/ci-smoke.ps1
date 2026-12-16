@@ -86,6 +86,33 @@ $code = (& $exe pair code | Select-Object -Last 1)
 Assert ($code -match '^moni-pair-v1:.+:https://127\.0\.0\.1:9810$') 'pair code with the public URL'
 Assert (-not (Select-String -Path $log -SimpleMatch $token -Quiet)) 'token not in the log'
 
+# Automatic update: the task exists; update.ps1 installs from the local dist folder instead of GitHub
+Assert ($null -ne (Get-ScheduledTask -TaskName 'Moni Agent Update' -ErrorAction SilentlyContinue)) 'update task exists'
+$programDir = Join-Path $env:ProgramFiles 'Moni Agent'
+$installed = (Get-Content (Join-Path $programDir 'VERSION') -Raw).Trim()
+$updateDir = Join-Path $env:ProgramData 'Moni\agent\update'
+$requestFile = Join-Path $updateDir 'request.json'
+$resultFile = Join-Path $env:ProgramData 'Moni\update-status\result.json'
+$dist = (Resolve-Path dist).Path
+function Invoke-Update([string]$Version) {
+    New-Item -ItemType Directory -Force $updateDir | Out-Null
+    Set-Content -LiteralPath $requestFile -Value "{`"version`": `"$Version`"}" -Encoding ASCII
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $programDir 'update.ps1') -Source $dist
+}
+Invoke-Update $installed
+Assert (-not (Test-Path $requestFile) -and -not (Test-Path $resultFile)) 'update request ignored without MONI_AUTO_UPDATE'
+Add-Content -LiteralPath (Join-Path $env:ProgramData 'Moni\agent\agent.env') -Value 'MONI_AUTO_UPDATE=1'
+Invoke-Update '0.0.1'
+$res = Get-Content $resultFile -Raw | ConvertFrom-Json
+Assert ($res.ok -and $res.message -match 'Nothing to do') 'an older version is never installed'
+Set-Content -LiteralPath (Join-Path $programDir 'VERSION') -Value '0.0.1'  # pretend an old installation
+Invoke-Update $installed
+$res = Get-Content $resultFile -Raw | ConvertFrom-Json
+Assert ($res.ok -and $res.version -eq $installed) "automatic update installs $installed ($($res.message))"
+Assert ((Get-Content (Join-Path $programDir 'VERSION') -Raw).Trim() -eq $installed) 'VERSION after the update'
+Assert (Wait-Health) 'agent answers after the automatic update'
+Assert ((Get-NetFirewallRule -DisplayName 'Moni Agent' | Get-NetFirewallAddressFilter).RemoteAddress -contains '127.0.0.1') 'update keeps the firewall addresses'
+
 # Stop, update in place, removal
 Restart-Service MoniAgent
 Assert (Wait-Health) 'restart'
@@ -102,3 +129,4 @@ Assert ($after -eq $code) 'update keeps the pairing state'
 Assert ($null -eq (Get-Service MoniAgent -ErrorAction SilentlyContinue)) 'service removed'
 Assert ($null -eq (Get-NetFirewallRule -DisplayName 'Moni Agent' -ErrorAction SilentlyContinue)) 'firewall rule removed'
 Assert (-not (Test-Path $exe)) 'program removed'
+Assert ($null -eq (Get-ScheduledTask -TaskName 'Moni Agent Update' -ErrorAction SilentlyContinue)) 'update task removed'

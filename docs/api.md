@@ -317,6 +317,11 @@ for the manager itself or when a version cannot be read (development builds). `G
 `update_command` for Linux agents that are out of date: the shell command that updates an agent installed from the
 manager (`/opt/moni-agent`) to the manager's version. See [Upgrade](upgrade.md#updating-agents).
 
+`agent_info` in the single fetch carries `push` and `auto_update`: `{"enabled", "requested", "last_result":
+{"version", "ok", "message", "at"}}` for Windows agents that [update themselves](windows.md#automatic-update)
+(`null` for older agents). The manager sends its version to the agents in the header `X-Moni-Manager-Version` on
+every poll and as `manager_version` in the answer to `POST /api/v1/ingest`.
+
 ## Alert workflow
 
 See [Alerts](alerts.md#acknowledging) for the behavior.

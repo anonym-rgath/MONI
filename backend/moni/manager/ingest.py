@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request
 
+from moni import __version__
 from moni.auth.throttle import throttle_key
 from moni.errors import ApiProblem
 from moni.manager import db
@@ -126,7 +127,7 @@ async def ingest(request: Request):
     inbox.put(server.id, points, info)
     # last_ts is stored (durable); received_ts is only in memory until the next poll cycle commits it. After a restart
     # or a rolled back cycle received_ts falls back, and the agent sends those points again from its buffer.
-    return {"last_ts": _iso(server.last_ts), "received_ts": _iso(inbox.newest(server.id))}
+    return {"last_ts": _iso(server.last_ts), "received_ts": _iso(inbox.newest(server.id)), "manager_version": __version__}
 
 
 def _iso(ts: int | None) -> str | None:

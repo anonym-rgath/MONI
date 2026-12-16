@@ -722,7 +722,7 @@ describe('disks, inodes, services and processes', () => {
 
 describe('agent updates', () => {
   test('an admin sees that the agent is outdated and the command for the host', async () => {
-    const cmd = 'cd /opt/moni-agent && sudo docker compose pull'
+    const cmd = 'sudo docker compose --project-directory /opt/moni-agent pull'
     await show({ server: { ...serverSau, agent_version: '3.0.0', update_available: true, update_command: cmd } })
     expect(screen.getByText('Agent 3.0.0 (update available)', { exact: false })).toBeInTheDocument()
     expect(screen.getByText(cmd)).toBeInTheDocument()
@@ -731,6 +731,14 @@ describe('agent updates', () => {
   test('a Windows agent gets the hint to install.ps1', async () => {
     await show({ server: { ...serverSau, os_family: 'windows', update_available: true } })
     expect(screen.getByText(/run install.ps1 again/)).toBeInTheDocument()
+  })
+
+  test('a Windows agent that updates itself says so, and a failed update shows its reason', async () => {
+    const auto = { enabled: true, requested: '3.1.0', last_result: { version: '3.1.0', ok: false, message: 'The downloaded zip does not match the checksum of the release', at: 1 } }
+    await show({ server: { ...serverSau, os_family: 'windows', update_available: true, agent_info: { version: '3.0.0', auto_update: auto } } })
+    expect(screen.getByText(/updates itself \(MONI_AUTO_UPDATE\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/run install.ps1 again/)).not.toBeInTheDocument()
+    expect(screen.getByText('The automatic update to 3.1.0 failed: The downloaded zip does not match the checksum of the release')).toBeInTheDocument()
   })
 
   test('a viewer sees no update notice', async () => {

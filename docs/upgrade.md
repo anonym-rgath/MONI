@@ -130,7 +130,9 @@ available** for older agents; the server detail of such an agent shows admins wh
   `MONI_AGENT_IMAGE` in `.env` to the manager's version, pulls the image and restarts the agent, each step with `sudo` (the directory is readable by root only). Verify the
   signature first if you want to ([Installation](installation.md#verify-the-image-signature)).
 - **Other Linux agents**: raise `MONI_AGENT_IMAGE` and run `./scripts/redeploy.sh agent` as below.
-- **Windows agents**: download the matching zip and run `install.ps1` again ([Windows agent](windows.md#update)).
+- **Windows agents**: download the matching zip and run `install.ps1` again ([Windows agent](windows.md#update)), or
+  set `MONI_AUTO_UPDATE=1` and they update themselves ([Automatic update](windows.md#automatic-update)). The server
+  detail then says so instead, and shows a failed automatic update with its reason.
 
 An agent older than the manager keeps working within the same major version; new metrics only arrive after the
 update.

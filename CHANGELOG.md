@@ -52,6 +52,12 @@ Entries before 3.0.0 are in German.
   `connection`; new error codes `push_only_name`, `push_token_invalid`, `not_push`, `server_disabled`,
   `schema_unsupported`, `too_many_points`; audit event `server.push_token_renewed`. Migration 0016 (database version
   16) ([Agent connects to the manager](docs/installation.md#agent-connects-to-the-manager)).
+- Windows agents update themselves when asked to: with `MONI_AUTO_UPDATE=1` the agent installs the release the
+  manager runs, through the new scheduled task **Moni Agent Update** (SYSTEM, every 15 minutes). The task takes only
+  the version from the agent's wish, downloads the zip from the GitHub release, checks its SHA-256 and never goes back
+  to an older version. The manager sends its version as `X-Moni-Manager-Version` and `manager_version`; `agent_info`
+  carries `auto_update`, and the server detail shows a failed update. Linux agents keep the update command
+  ([Automatic update](docs/windows.md#automatic-update)).
 
 ### Security
 

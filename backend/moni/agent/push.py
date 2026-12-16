@@ -52,12 +52,13 @@ def batch(points: list[dict]) -> tuple[bytes, int]:
 
 
 class Pusher:
-    def __init__(self, settings: Settings, collector, info, ctx: ssl.SSLContext, clock=time.monotonic):
+    def __init__(self, settings: Settings, collector, info, ctx: ssl.SSLContext, clock=time.monotonic, updater=None):
         self._settings = settings
         self._collector = collector
         self._info = info  # callable that returns the same dict as GET /api/v1/info
         self._ctx = ctx
         self._clock = clock
+        self._updater = updater  # learns the manager's version from its answers (verified TLS, our push token)
         self.confirmed: datetime | None = None  # newest point the manager has, None = not asked yet
         self._asked = False
         self._info_at: float | None = None
@@ -113,6 +114,8 @@ class Pusher:
             return min(max(interval, 15.0) * 2, RETRY_MAX)
         detail = answer.get("detail") if isinstance(answer.get("detail"), str) else f"HTTP {status}"
         if status == 200:
+            if self._updater is not None and isinstance(answer.get("manager_version"), str):
+                self._updater.note(answer["manager_version"])
             if info is not None:
                 self._info_at = now
             # the newer of stored and received-but-not-yet-stored: unstored points the manager lost (restart) are no
@@ -152,7 +155,7 @@ async def run(pusher: Pusher, first_delay: float = 2.0) -> None:
         await asyncio.sleep(wait)
 
 
-def start(settings: Settings, collector, info) -> asyncio.Task | None:
+def start(settings: Settings, collector, info, updater=None) -> asyncio.Task | None:
     if settings.role != "agent" or not settings.push_url:
         return None
     try:
@@ -161,4 +164,4 @@ def start(settings: Settings, collector, info) -> asyncio.Task | None:
         log.error("MONI_PUSH_CA is not a valid certificate; the agent does not send to the manager")
         return None
     log.info("Sending measurements to the manager at %s", settings.push_url)
-    return asyncio.get_running_loop().create_task(run(Pusher(settings, collector, info, ctx)))
+    return asyncio.get_running_loop().create_task(run(Pusher(settings, collector, info, ctx, updater=updater)))

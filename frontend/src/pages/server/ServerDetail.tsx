@@ -34,6 +34,8 @@ function Unknown() {
 }
 
 // Invalid ids (not purely numeric) trigger no request.
+interface AutoUpdate { enabled: boolean; requested: string | null; last_result: { version: string | null; ok: boolean | null; message: string | null; at: number | null } | null }
+
 export function ServerDetail() {
   const param = useParams().id ?? ''
   return /^\d{1,9}$/.test(param) ? <Detail id={Number(param)} /> : <Unknown />
@@ -75,7 +77,9 @@ function Detail({ id }: { id: number }) {
   const z = state(s, a, now)
   const marker = MARKER[z]
   const problem = s.enabled && brauchtAufmerksamkeit(s, a) ? row(s, a, rules.data ?? [], now) : null
+  const autoUpdate = s.agent_info?.auto_update as AutoUpdate | null | undefined
   const security = s.is_local ? t('card.managerLocal')
+    : s.connection === 'push' ? t('card.agentPush')
     : s.security === 'mtls' ? (s.cert_not_after ? t('server.mtlsUntil', { date: local(Date.parse(s.cert_not_after), now) }) : t('server.mtls'))
     : s.security === 'token' ? t('server.token') : null
   const meta = [
@@ -133,8 +137,13 @@ function Detail({ id }: { id: number }) {
         <Notice>
           {s.update_command
             ? <>{t('server.updateLinux')}<code className="code mt-2 block break-all">{s.update_command}</code></>
-            : t(s.os_family === 'windows' ? 'server.updateWindows' : 'server.updateOther')}
+            : s.os_family === 'windows' && autoUpdate?.enabled
+              ? t('server.updateAutomatic')
+              : t(s.os_family === 'windows' ? 'server.updateWindows' : 'server.updateOther')}
         </Notice>
+      )}
+      {admin && autoUpdate?.last_result?.ok === false && (
+        <Notice kind="error">{t('server.updateFailed', { version: autoUpdate.last_result.version ?? '?', message: autoUpdate.last_result.message ?? '' })}</Notice>
       )}
       {s.last_error && s.security === 'mtls' && (
         <Notice>{t('server.pairBefore')}<code className="num">{t('server.pairCommand')}</code>{t('server.pairAfter')}</Notice>

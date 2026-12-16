@@ -8,14 +8,17 @@
     "C:\Program Files\Moni Agent", keeps certificates, tokens and settings in "C:\ProgramData\Moni\agent"
     (only SYSTEM, administrators and the service account may read it), creates the service with its own virtual
     account "NT SERVICE\MoniAgent", allows the port in the Windows firewall and starts the service.
-    Running it again updates the program; agent.env and the pairing are kept.
+    Running it again updates the program; agent.env, the pairing and (without -AllowFrom) the firewall addresses are
+    kept. Also registers the scheduled task "Moni Agent Update" (SYSTEM, every 15 minutes, update.ps1), which only
+    acts when MONI_AUTO_UPDATE=1 is set in agent.env.
 
 .PARAMETER Port
     TCP port of the agent API. Without it the port stays as it is in agent.env (9810 on a new installation).
 
 .PARAMETER AllowFrom
     Who may connect through the firewall: IP addresses or networks of the manager, comma-separated
-    (e.g. 192.0.2.10 or 192.0.2.0/24). Default LocalSubnet. Enter the manager's address if you can.
+    (e.g. 192.0.2.10 or 192.0.2.0/24). Default LocalSubnet, or on an update the addresses of the existing rule.
+    Enter the manager's address if you can.
 
 .PARAMETER PublicUrl
     Address under which the manager reaches this agent (https://host:9810); it ends up in the pairing code.
@@ -47,6 +50,7 @@ $InstallDir = Join-Path $env:ProgramFiles 'Moni Agent'
 $DataDir = Join-Path $env:ProgramData 'Moni\agent'
 $Exe = Join-Path $InstallDir 'moni-agent.exe'
 $KeyPattern = '^[A-Za-z_][A-Za-z0-9_]*$'
+$TaskName = 'Moni Agent Update'
 
 function Invoke-Native([string]$File, [string[]]$Arguments) {
     & $File @Arguments | Out-Null
@@ -77,6 +81,7 @@ if ($Uninstall) {
     Stop-Agent
     if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { Invoke-Native sc.exe @('delete', $ServiceName) }
     Remove-FirewallRule
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
     if (Test-Path $InstallDir) { Remove-Item -LiteralPath $InstallDir -Recurse -Force }
     Write-Host "Moni agent removed. The data in $DataDir (certificates, tokens, agent.env) was kept;"
     Write-Host 'delete it by hand if you do not want to install the agent again.'
@@ -90,6 +95,10 @@ if (-not (Test-Path (Join-Path $source 'moni-agent.exe')) -or -not (Test-Path (J
 }
 if ($PublicUrl -and $PublicUrl -notmatch '^https://[^/\s]+(:\d+)?/?$') {
     throw 'PublicUrl must look like https://host:9810'
+}
+if (-not $PSBoundParameters.ContainsKey('AllowFrom')) {  # an update (also the automatic one) keeps the addresses
+    $old = Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($old) { $AllowFrom = (@(($old | Get-NetFirewallAddressFilter).RemoteAddress) -join ',') }
 }
 $remote = @($AllowFrom -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if ($remote.Count -eq 0) { throw 'AllowFrom must not be empty' }
@@ -138,6 +147,9 @@ $internal = Join-Path $InstallDir '_internal'
 if (Test-Path $internal) { Remove-Item -LiteralPath $internal -Recurse -Force }  # no files of the old version left
 Copy-Item -LiteralPath (Join-Path $source 'moni-agent.exe') -Destination $InstallDir -Force
 Copy-Item -LiteralPath (Join-Path $source '_internal') -Destination $InstallDir -Recurse -Force
+foreach ($f in 'VERSION', 'update.ps1') {
+    if (Test-Path -LiteralPath (Join-Path $source $f)) { Copy-Item -LiteralPath (Join-Path $source $f) -Destination $InstallDir -Force }
+}
 
 # --- Service with its own virtual account (no password, no rights beyond those of a normal user) ---------------
 $binPath = "`"$Exe`""
@@ -179,6 +191,20 @@ foreach ($k in $set.Keys) {
 Remove-FirewallRule
 New-NetFirewallRule -DisplayName $RuleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port `
     -RemoteAddress $remote -Program $Exe -Profile Any | Out-Null
+
+# --- Automatic update: task as SYSTEM, acts only with MONI_AUTO_UPDATE=1 and a request from the agent (update.ps1) -
+$updater = Join-Path $InstallDir 'update.ps1'
+if (Test-Path -LiteralPath $updater) {
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$updater`""
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15) `
+        -RepetitionDuration (New-TimeSpan -Days 3650)
+    $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
+        -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
+        -Description 'Installs a newer Moni agent when the manager runs one and MONI_AUTO_UPDATE=1 is set in agent.env.' `
+        -Force | Out-Null
+}
 
 # --- Start and wait until the port answers ------------------------------------------------------------------------
 Start-Service -Name $ServiceName

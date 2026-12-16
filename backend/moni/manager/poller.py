@@ -81,7 +81,8 @@ class AgentClient:
         self._base = url.rstrip("/")
         auth = {} if ssl_context is not None else {"Authorization": f"Bearer {token}"}
         # own User-Agent: Cloudflare's Browser Integrity Check blocks "Python-urllib" (error 1010); a header set by the admin wins
-        self._headers = {"User-Agent": f"moni/{__version__}", **headers, **auth, "Accept": "application/json"}
+        self._headers = {"User-Agent": f"moni/{__version__}", **headers, **auth, "Accept": "application/json",
+                         "X-Moni-Manager-Version": __version__}  # the agent may update itself to it (autoupdate.py)
         self._timeout = timeout
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, netguard.HTTPHandler,
                                                    netguard.HTTPSHandler(context=ssl_context or _system_context()))

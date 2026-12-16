@@ -1,29 +1,14 @@
 """Agent versions compared with the manager's, and the command that updates an agent to the manager's version."""
-import re
-
 from .. import __version__
+from ..versions import older, parse  # noqa: F401  (parse: used by tests and callers)
 from .enroll import IMAGE
 
 _DIR = "/opt/moni-agent"
 
-# Bounded components: the agent reports its version, and an absurd one must count as unknown, not raise.
-_VERSION = re.compile(r"(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-rc\.(\d{1,9}))?")
-
-
-def parse(version: str | None) -> tuple[int, int, int, float] | None:
-    """3.1.0-rc.2 -> (3, 1, 0, 2); a final version sorts after its release candidates. None if not readable."""
-    m = _VERSION.fullmatch(version or "")
-    if m is None:
-        return None
-    return int(m[1]), int(m[2]), int(m[3]), float(m[4]) if m[4] is not None else float("inf")
-
 
 def outdated(agent_version: str | None, manager_version: str | None = None) -> bool | None:
     """True if the agent is older than the manager; None if either version is unknown (e.g. a development build)."""
-    a, m = parse(agent_version), parse(manager_version or __version__)
-    if a is None or m is None:
-        return None
-    return a < m
+    return older(agent_version, manager_version or __version__)
 
 
 def linux_command(version: str | None = None) -> str:

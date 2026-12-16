@@ -118,8 +118,31 @@ test in the foreground, stop the service and run `moni-agent.exe run` in an admi
 
 ## Update
 
-Unpack the new zip and run `install.ps1` again (with the same `-AllowFrom`). It stops the service, replaces the
-program and starts it again. `agent.env`, the pairing and the tokens are kept.
+Unpack the new zip and run `install.ps1` again. It stops the service, replaces the program and starts it again.
+`agent.env`, the pairing, the tokens, the port and the firewall addresses are kept (give `-AllowFrom` to change them).
+
+### Automatic update
+
+With `MONI_AUTO_UPDATE=1` in `agent.env` (then `Restart-Service MoniAgent`), the agent follows the manager: when the
+manager runs a newer version, the agent installs that release by itself, usually within 15 minutes. How it works:
+
+1. The agent learns the manager's version only from authenticated traffic: a poll that passed its token or
+   certificate check, or the manager's answer when the [agent sends to the manager](installation.md#agent-connects-to-the-manager).
+   If it is newer, the agent writes the wish to `update\request.json` in its data directory. The agent itself cannot
+   change the program: its account has no such rights.
+2. The scheduled task **Moni Agent Update** (set up by `install.ps1`, runs as SYSTEM every 15 minutes, does nothing
+   without `MONI_AUTO_UPDATE=1` and a wish) takes only the version number from the wish. It downloads
+   `moni-agent-windows-amd64-<VERSION>.zip` and its `.sha256` file from the project's GitHub release, checks the hash
+   and the version inside the zip, and runs that release's `install.ps1`.
+3. It never installs a version older than or equal to the installed one (file `VERSION` in the program directory),
+   so a wish cannot roll the agent back. Installations made before this feature have no `VERSION` file: update them
+   once by hand.
+
+The result (`ok` or the reason it failed) is in `%ProgramData%\Moni\update-status\result.json` and `update.log`
+next to it, readable by the agent; the manager shows a failed update in the server detail. After a failure the agent
+asks again after six hours or when the manager's version changes. The host needs HTTPS access to `github.com` and
+`objects.githubusercontent.com`. Linux agents run in a container and are updated with the command the manager shows
+([Updating agents](upgrade.md#updating-agents)).
 
 ## Removing
 

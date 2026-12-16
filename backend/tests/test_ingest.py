@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
+from moni import __version__
 from moni.agent import push
 from moni.auth.sessions import COOKIE
 from moni.config import Settings
@@ -105,9 +106,10 @@ def post(client, token, points, info=None):
 
 def test_ingest_puts_points_into_the_inbox(mgr_client, mgr_app, pushed):
     s, token = pushed
-    assert post(mgr_client, token, []).json() == {"last_ts": None, "received_ts": None}
+    first = post(mgr_client, token, []).json()
+    assert first["last_ts"] is None and first["received_ts"] is None and first["manager_version"] == __version__
     r = post(mgr_client, token, [snap(T), snap(T + 15), snap(T + 15)], {"version": "3.1.0"})
-    assert r.status_code == 200 and r.json() == {"last_ts": None, "received_ts": ts_iso(T + 15)}
+    assert r.status_code == 200 and r.json()["received_ts"] == ts_iso(T + 15)
     points, info = mgr_app.state.inbox.take(s.id)
     assert [p["timestamp"] for p in points] == [ts_iso(T), ts_iso(T + 15)] and info == {"version": "3.1.0"}
     assert mgr_app.state.inbox.take(s.id) == ([], None)
@@ -311,7 +313,8 @@ def test_restarted_manager_reports_only_stored_points(mgr_app, mgr_client, pushe
     s, token = pushed
     post(mgr_client, token, [snap(T), snap(T + 15)])
     mgr_app.state.inbox.take(s.id)  # lost: taken by a cycle that rolled back, or gone with a restart
-    assert post(mgr_client, token, []).json() == {"last_ts": None, "received_ts": None}
+    answer = post(mgr_client, token, []).json()
+    assert answer["last_ts"] is None and answer["received_ts"] is None
 
 
 def test_agent_and_manager_end_to_end(mgr_app, mgr_client, pushed):

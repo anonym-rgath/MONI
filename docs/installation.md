@@ -221,6 +221,7 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `MONI_ENROLL_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs for the registration. Set by the install script |
 | `MONI_PUSH_URL` | agent | empty | Manager address `https://host[:port]`: the agent sends its measurements there instead of being polled. See [Agent connects to the manager](#agent-connects-to-the-manager) |
 | `MONI_PUSH_TOKEN` | agent | empty | Push token the manager shows once when the server is added (`moni_push_…`; both or neither with `MONI_PUSH_URL`) |
+| `MONI_AUTO_UPDATE` | agent (Windows) | `0` | `1`: install newer releases the manager runs, see [Windows agent](windows.md#automatic-update). Ignored with a warning on Linux |
 | `MONI_PUSH_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs when sending. Needed while the manager uses its own certificate (`curl -s https://<manager>/api/v1/ca.crt \| base64 -w0`) |
 | `MONI_ALLOW_PRIVATE_TARGETS` | manager | `1` | `0`: reach agents, webhooks, OIDC providers and SMTP servers only at public addresses (no private networks, no localhost). Link-local and cloud metadata (`169.254.0.0/16`, `fe80::/10`) are always blocked; every resolved address is checked when connecting |
 | `MONI_COLLECT_INTERVAL` | both | `15` | Measuring and polling interval in seconds |

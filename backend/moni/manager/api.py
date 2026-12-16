@@ -77,8 +77,20 @@ def _clean_info(info) -> dict | None:
     caps = info.get("capabilities")
     if isinstance(caps, list) and all(isinstance(c, str) for c in caps):
         out["capabilities"] = caps
-    if isinstance(info.get("paired"), bool):
-        out["paired"] = info["paired"]
+    for k in ("paired", "push"):
+        if isinstance(info.get(k), bool):
+            out[k] = info[k]
+    upd = info.get("auto_update")
+    if isinstance(upd, dict) and isinstance(upd.get("enabled"), bool):
+        last = upd.get("last_result")
+        out["auto_update"] = {
+            "enabled": upd["enabled"],
+            "requested": upd["requested"][:32] if isinstance(upd.get("requested"), str) else None,
+            "last_result": {"version": last["version"][:32] if isinstance(last.get("version"), str) else None,
+                            "ok": last.get("ok") if isinstance(last.get("ok"), bool) else None,
+                            "message": last["message"][:300] if isinstance(last.get("message"), str) else None,
+                            "at": last["at"] if type(last.get("at")) is int else None}
+            if isinstance(last, dict) else None}
     return out
 
 

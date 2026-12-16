@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from moni import __version__, errors, netguard
 from moni.agent import enroll as agent_enroll, pairing_api, push as agent_push
 from moni.agent.api import agent_info, metrics_router, router
+from moni.agent.autoupdate import Updater
 from moni.agent.tls import TlsState
 from moni.auth import admin_api, api as auth_api, audit, oidc
 from moni.auth.throttle import LoginThrottle
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
     setup_logging()
     settings = settings or Settings.from_env()
     manager = settings.role == "manager"
+    updater = Updater(settings) if not manager else None  # MONI_AUTO_UPDATE, Windows agent only
     own_col, own_pol, own_not = collector is None, poller is None, notifier is None
     own_chk = checker is None
     collector = collector or Collector(settings)
@@ -99,7 +101,8 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
             collector.start()
         enrolling = agent_enroll.start(settings, tls_state)  # None unless an unpaired agent has MONI_ENROLL_*
         agent_tls = tls_state if settings.tls == "on" else None
-        pushing = agent_push.start(settings, collector, lambda: agent_info(settings, agent_tls))  # needs MONI_PUSH_URL
+        pushing = agent_push.start(settings, collector, lambda: agent_info(settings, agent_tls, updater),
+                                   updater)  # needs MONI_PUSH_URL
         try:
             if manager and own_pol:
                 poller.start()
@@ -131,6 +134,7 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
     app.state.settings, app.state.collector = settings, collector
     app.state.tokens = TokenStore(Path(settings.data_dir) / "tokens.json")
     app.state.tls = tls_state if not manager and settings.tls == "on" else None
+    app.state.updater = updater
     errors.install(app)
     if manager:
         app.state.box, app.state.poller, app.state.pki = box, poller, manager_pki
