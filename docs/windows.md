@@ -65,6 +65,10 @@ certificate from the manager or a token, but keep the circle small anyway.
 
 ## Pairing
 
+Easiest: create the install script in the manager under **Servers, Install agent** (Windows). It downloads this
+package, runs `install.ps1` and the agent registers itself, see
+[Pairing](pairing.md#installing-an-agent-from-the-manager). For an agent installed by hand:
+
 Get the pairing code in an administrator PowerShell and paste it in the manager under **Servers, Pair server**, as
 described in [Pairing](pairing.md):
 
