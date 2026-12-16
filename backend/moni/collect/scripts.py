@@ -62,6 +62,7 @@ def find(folder: Path) -> tuple[list[Path], list[str]]:
     except OSError as e:
         return [], [f"{folder} cannot be read ({e.strerror})"]
     found: list[Path] = []
+    names: dict[str, str] = {}
     for p in entries:
         if p.name.startswith(".") or p.name.endswith("~"):
             continue
@@ -72,12 +73,15 @@ def find(folder: Path) -> tuple[list[Path], list[str]]:
             reason = _unsafe(p, p.lstat())  # lstat: a symbolic link is not followed
         except OSError as e:
             reason = e.strerror or "cannot be read"
+        if not reason and check_name(p) in names:  # backup.sh and backup.py would share one result
+            reason = f"same name as {names[check_name(p)]}"
         if reason:
             skipped.append(f"{p.name}: {reason}")
         elif len(found) >= MAX_SCRIPTS:
             skipped.append(f"{p.name}: more than {MAX_SCRIPTS} scripts")
         else:
             found.append(p)
+            names[check_name(p)] = p.name
     return found, skipped
 
 
@@ -108,16 +112,34 @@ def run_one(path: Path, timeout: float, env: dict[str, str]) -> dict:
                                 cwd=str(path.parent), env=env, close_fds=True, **extra)
     except OSError as e:
         return _result(path, "unknown", f"Cannot be started: {e.strerror or e}", started)
+    kept = bytearray()
+    reader = threading.Thread(target=_drain, args=(proc.stdout, kept), daemon=True)
+    reader.start()
     try:
-        out, _ = proc.communicate(timeout=timeout)
+        proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         _kill(proc)
+        reader.join(5)
         return _result(path, "unknown", f"No result within {timeout:g} s", started)
+    reader.join(5)  # a child that keeps the pipe open must not hold up the runner
+    out = bytes(kept)
     status = STATUS.get(proc.returncode, "unknown")
     text = _message(out or b"")
     if status == "unknown" and not text:
         text = f"Exit code {proc.returncode}"
     return _result(path, status, text, started)
+
+
+def _drain(pipe, kept: bytearray) -> None:
+    """Reads the script's output to the end, keeping only the first MAX_OUTPUT bytes in memory."""
+    try:
+        while chunk := pipe.read(65536):
+            if len(kept) < MAX_OUTPUT:
+                kept += chunk[:MAX_OUTPUT - len(kept)]
+    except (OSError, ValueError):
+        pass
+    finally:
+        pipe.close()
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -130,7 +152,7 @@ def _kill(proc: subprocess.Popen) -> None:
     except (OSError, subprocess.SubprocessError):
         proc.kill()
     try:
-        proc.communicate(timeout=5)
+        proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
         pass
 
