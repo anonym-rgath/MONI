@@ -250,8 +250,35 @@ def read_disk_counters(proc: str, sys: str) -> dict[str, dict[str, int]] | None:
     return out
 
 
+_UNIT_TYPES = (".service", ".socket", ".timer", ".mount", ".automount", ".swap", ".path", ".scope", ".slice",
+               ".target", ".device")
+
+
 def unit_name(name: str) -> str:
-    return name if "." in name else f"{name}.service"
+    """systemd's own rule: a name without a unit-type suffix is a service (worker@a.example → .service)."""
+    return name if name.endswith(_UNIT_TYPES) else f"{name}.service"
+
+
+def _cgroup_units(root: str, depth: int = 4) -> dict[str, list[str]]:
+    """Unit directories below the root, by name. Descends only into slices (system.slice, custom slices from
+    Slice=, nested slices), so container scopes and the units' own sub-cgroups are not walked."""
+    found: dict[str, list[str]] = {}
+    level = [root]
+    for _ in range(depth):
+        nxt = []
+        for d in level:
+            try:
+                entries = list(os.scandir(d))
+            except OSError:
+                continue
+            for e in entries:
+                if not e.is_dir(follow_symlinks=False):
+                    continue
+                found.setdefault(e.name, []).append(e.path)
+                if e.name.endswith(".slice"):
+                    nxt.append(e.path)
+        level = nxt
+    return found
 
 
 def _cgroup_running(path: str) -> bool | None:
@@ -267,18 +294,17 @@ def read_services(sys: str, names: tuple[str, ...]) -> list[dict] | None:
     A unit without a cgroup has never run or is stopped. None for every unit if the tree cannot be read."""
     if not names:
         return []
-    roots = [r for r in (f"{sys}/fs/cgroup/system.slice", f"{sys}/fs/cgroup/systemd/system.slice") if os.path.isdir(r)]
+    # cgroup v2 (unified) or v1 with the named systemd hierarchy; the root must hold system.slice to count.
+    roots = [r for r in (f"{sys}/fs/cgroup", f"{sys}/fs/cgroup/systemd") if os.path.isdir(f"{r}/system.slice")]
     if not roots:
         return None
+    units: dict[str, list[str]] = {}
+    for r in roots:
+        for k, v in _cgroup_units(r).items():
+            units.setdefault(k, []).extend(v)
     out = []
     for name in names:
-        unit = unit_name(name)
-        paths = [p for r in roots for p in (f"{r}/{unit}", *glob.glob(f"{glob.escape(r)}/*/{glob.escape(unit)}"))]
-        running = False
-        for p in paths:
-            if os.path.isdir(p) and _cgroup_running(p):
-                running = True
-                break
+        running = any(_cgroup_running(p) for p in units.get(unit_name(name), ()))
         out.append({"name": name, "running": running})
     return out
 

@@ -137,6 +137,27 @@ def test_services_from_the_cgroup_tree(tmp_path):
     assert host.read_services(str(tmp_path / "none"), ()) == []
 
 
+def test_service_names_with_dots_get_the_service_suffix():
+    assert host.unit_name("worker@a.example") == "worker@a.example.service"
+    assert host.unit_name("nginx") == "nginx.service"
+    assert host.unit_name("backup.timer") == "backup.timer"
+    assert host.unit_name("data.mount") == "data.mount"
+
+
+def test_services_in_custom_slices(tmp_path):
+    cg = tmp_path / "fs/cgroup"
+    (cg / "system.slice").mkdir(parents=True)
+    write(cg / "workload.slice/nginx.service/cgroup.events", "populated 1\n")
+    write(cg / "workload.slice/workload-web.slice/worker@a.example.service/cgroup.events", "populated 1\n")
+    got = host.read_services(str(tmp_path), ("nginx", "worker@a.example"))
+    assert got == [{"name": "nginx", "running": True}, {"name": "worker@a.example", "running": True}]
+
+
+def test_services_on_cgroup_v1(tmp_path):
+    write(tmp_path / "fs/cgroup/systemd/system.slice/nginx.service/tasks", "42\n")
+    assert host.read_services(str(tmp_path), ("nginx",)) == [{"name": "nginx", "running": True}]
+
+
 def test_watched_processes_by_comm(tmp_path):
     for pid, comm in ((1, "systemd"), (20, "postgres"), (21, "postgres"), (30, "averyveryverylongname")):
         write(tmp_path / str(pid) / "comm", comm + "\n")
