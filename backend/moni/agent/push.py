@@ -115,12 +115,15 @@ class Pusher:
         if status == 200:
             if info is not None:
                 self._info_at = now
-            sent_newest = pending[n - 1]["timestamp"] if n else None
-            try:
-                last = answer.get("last_ts") or sent_newest
-                self.confirmed = parse_iso(last) if last else None
-            except (TypeError, ValueError):
-                self.confirmed = parse_iso(sent_newest) if sent_newest else None
+            # the newer of stored and received-but-not-yet-stored: unstored points the manager lost (restart) are no
+            # longer counted as received, so they go out again
+            marks = []
+            for k in ("last_ts", "received_ts"):
+                try:
+                    marks.append(parse_iso(answer[k]))
+                except (KeyError, TypeError, ValueError):
+                    pass
+            self.confirmed = max(marks) if marks else None
             self._asked = True
             if self._problem is not None:
                 log.info("Sending to the manager works again")

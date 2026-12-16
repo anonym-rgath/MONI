@@ -105,9 +105,9 @@ def post(client, token, points, info=None):
 
 def test_ingest_puts_points_into_the_inbox(mgr_client, mgr_app, pushed):
     s, token = pushed
-    assert post(mgr_client, token, []).json() == {"last_ts": None}
+    assert post(mgr_client, token, []).json() == {"last_ts": None, "received_ts": None}
     r = post(mgr_client, token, [snap(T), snap(T + 15), snap(T + 15)], {"version": "3.1.0"})
-    assert r.status_code == 200 and r.json() == {"last_ts": ts_iso(T + 15)}
+    assert r.status_code == 200 and r.json() == {"last_ts": None, "received_ts": ts_iso(T + 15)}
     points, info = mgr_app.state.inbox.take(s.id)
     assert [p["timestamp"] for p in points] == [ts_iso(T), ts_iso(T + 15)] and info == {"version": "3.1.0"}
     assert mgr_app.state.inbox.take(s.id) == ([], None)
@@ -251,7 +251,7 @@ def test_agent_first_asks_then_sends_what_the_manager_lacks():
 def test_agent_sends_a_backlog_in_several_requests_without_waiting(monkeypatch):
     monkeypatch.setattr(push, "MAX_POINTS", 2)
     points = [snap(T + i * 15) for i in range(5)]
-    answers = [(200, {"last_ts": None}, None)] + [(200, {}, None)] * 3
+    answers = [(200, {"last_ts": None}, None)] + [(200, {"received_ts": ts_iso(T + i * 15)}, None) for i in (1, 3, 4)]
     wire = Wire(answers)
     p = pusher(points, wire)
     p.once()
@@ -286,6 +286,32 @@ def test_agent_skips_a_single_point_too_large_for_the_proxy():
     finally:
         m.MAX_POINTS = old
     assert wire.bodies[2]["points"][0]["timestamp"] == ts_iso(T + 15)
+
+
+def test_agent_sends_again_what_a_restarted_manager_lost():
+    points = [snap(T + i * 15) for i in range(3)]
+    wire = Wire([(200, {"last_ts": None}, None),
+                 (200, {"last_ts": None, "received_ts": ts_iso(T + 30)}, None),  # received, not stored yet
+                 (200, {"last_ts": ts_iso(T), "received_ts": None}, None),  # restarted: only T was stored
+                 (200, {"last_ts": ts_iso(T), "received_ts": ts_iso(T + 45)}, None)])
+    p = pusher(points, wire)
+    p.once()
+    p.once()
+    assert p.confirmed.timestamp() == T + 30
+    points.append(snap(T + 45))
+    p.once()
+    assert [x["timestamp"] for x in wire.bodies[-1]["points"]] == [ts_iso(T + 45)]
+    assert p.confirmed.timestamp() == T
+    p.once()
+    assert [x["timestamp"] for x in wire.bodies[-1]["points"]] == [ts_iso(T + i * 15) for i in (1, 2, 3)]
+    assert p.confirmed.timestamp() == T + 45
+
+
+def test_restarted_manager_reports_only_stored_points(mgr_app, mgr_client, pushed):
+    s, token = pushed
+    post(mgr_client, token, [snap(T), snap(T + 15)])
+    mgr_app.state.inbox.take(s.id)  # lost: taken by a cycle that rolled back, or gone with a restart
+    assert post(mgr_client, token, []).json() == {"last_ts": None, "received_ts": None}
 
 
 def test_agent_and_manager_end_to_end(mgr_app, mgr_client, pushed):

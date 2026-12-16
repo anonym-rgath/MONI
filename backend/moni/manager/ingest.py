@@ -124,6 +124,10 @@ async def ingest(request: Request):
     points, info = _points(body)
     inbox: Inbox = request.app.state.inbox
     inbox.put(server.id, points, info)
-    known = [t for t in (server.last_ts, inbox.newest(server.id)) if t is not None]
-    newest = max(known) if known else None
-    return {"last_ts": iso(datetime.fromtimestamp(newest, timezone.utc)) if newest is not None else None}
+    # last_ts is stored (durable); received_ts is only in memory until the next poll cycle commits it. After a restart
+    # or a rolled back cycle received_ts falls back, and the agent sends those points again from its buffer.
+    return {"last_ts": _iso(server.last_ts), "received_ts": _iso(inbox.newest(server.id))}
+
+
+def _iso(ts: int | None) -> str | None:
+    return iso(datetime.fromtimestamp(ts, timezone.utc)) if ts is not None else None

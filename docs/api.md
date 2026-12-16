@@ -280,9 +280,11 @@ An agent can send its measurements to the manager instead of being polled
 
 Without sign-in, for the agent: `POST /api/v1/ingest` with `Authorization: Bearer moni_push_…` and
 `{"points": [<snapshot>, …], "info": {…} | null}`, at most 500 points and 1 MiB. Points use the agent's
-[snapshot format](#metrics-and-readiness) (`schema_version` 1). The manager answers `200 {"last_ts": …}`: the newest
-point it has for the server (`null` before the first). The agent sends everything after it in the next request, so
-an empty `points` list is how it asks. The points are stored with the manager's next poll cycle. Errors:
+[snapshot format](#metrics-and-readiness) (`schema_version` 1). The manager answers `200 {"last_ts": …, "received_ts": …}`:
+the newest point stored for the server and the newest one received but not yet stored (each `null` if none). The
+points are stored with the manager's next poll cycle; a restart before that loses only the received ones, and
+`received_ts` then falls back. The agent sends everything after the newer of the two in the next request, so an empty
+`points` list is how it asks. Errors:
 `401 push_token_invalid` (10 failures per IP in 15 minutes lead to `429`), `403 server_disabled`,
 `422 schema_unsupported`, `422 too_many_points`, `422 invalid_input`.
 
