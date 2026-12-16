@@ -26,6 +26,10 @@ Entries before 3.0.0 are in German.
   and "Service responds with HTTP …". Migration 0013 (database version 13)
   ([Alerts](docs/alerts.md#push-services)).
 
+### Security
+
+- Images take `login.defs` and `passwd` from the Debian update (CVE-2026-150246).
+
 ## [3.0.0-rc.7] – 2026-12-16
 
 Fifth release candidate of 3.0. New alerts, clearer audit log, performance work and cleanup. Migration 0010

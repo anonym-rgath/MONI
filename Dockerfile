@@ -15,9 +15,9 @@ FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916
 WORKDIR /app
 
 # Fixes from Debian updates that are not yet in the base image (zlib1g, libzstd1: CVE-2026-124851; OpenSSL: CVE-2026-107494;
-# glibc: CVE-2026-136270);
+# glibc: CVE-2026-136270; login.defs, passwd: CVE-2026-150246);
 # goes away with a newer digest
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy \
+RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy login.defs passwd \
     && rm -rf /var/lib/apt/lists/*
 
 # pip and setuptools are not needed at runtime; without them their bundled dependencies go away (Trivy)
@@ -61,6 +61,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl3t64 \
     openssl \
     openssl-provider-legacy \
+    login.defs \
+    passwd \
     && sed -i 's|^user .*|# user directive disabled for non-root runtime;|' /etc/nginx/nginx.conf \
     && sed -i 's|^pid .*|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
     && sed -i 's|^[[:space:]]*error_log .*|error_log /dev/stderr warn;|' /etc/nginx/nginx.conf \

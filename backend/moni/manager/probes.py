@@ -59,6 +59,7 @@ def error_text(e: BaseException) -> str:
 
 def _tls_context(verify: bool) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     if not verify:  # still reads the certificate for its expiry date
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
