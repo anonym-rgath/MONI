@@ -34,7 +34,7 @@ Expand-Archive $zip.FullName -DestinationPath $unpacked -Force
 
 # Installation; an extra variable through -EnvFile, as the manager's install script does
 $envFile = Join-Path $env:RUNNER_TEMP 'extra.env'
-Set-Content -Path $envFile -Value 'MONI_COLLECT_INTERVAL=5' -Encoding UTF8
+Set-Content -Path $envFile -Value @('MONI_COLLECT_INTERVAL=5', 'MONI_PORT="9810"') -Encoding UTF8
 try {
     & (Join-Path $unpacked 'install.ps1') -AllowFrom 127.0.0.1 -PublicUrl 'https://127.0.0.1:9810' -EnvFile $envFile
 } catch {
@@ -89,8 +89,12 @@ Assert (-not (Select-String -Path $log -SimpleMatch $token -Quiet)) 'token not i
 # Stop, update in place, removal
 Restart-Service MoniAgent
 Assert (Wait-Health) 'restart'
+& (Join-Path $unpacked 'install.ps1') -AllowFrom 127.0.0.1 -Port 9811
+$base = 'https://127.0.0.1:9811'
+Assert (Wait-Health) 'update with -Port moves the agent'
 & (Join-Path $unpacked 'install.ps1') -AllowFrom 127.0.0.1
-Assert (Wait-Health) 'update keeps working'
+Assert (Wait-Health) 'update without -Port keeps the port'
+Assert ((Get-NetFirewallRule -DisplayName 'Moni Agent' | Get-NetFirewallPortFilter).LocalPort -eq '9811') 'firewall rule keeps the port'
 Assert ((Get-Content (Join-Path $env:ProgramData 'Moni\agent\agent.env')) -contains 'MONI_COLLECT_INTERVAL=5') 'update keeps agent.env'
 $after = (& $exe pair code | Select-Object -Last 1)
 Assert ($after -eq $code) 'update keeps the pairing state'

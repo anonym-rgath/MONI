@@ -11,7 +11,7 @@
     Running it again updates the program; agent.env and the pairing are kept.
 
 .PARAMETER Port
-    TCP port of the agent API (default 9810).
+    TCP port of the agent API. Without it the port stays as it is in agent.env (9810 on a new installation).
 
 .PARAMETER AllowFrom
     Who may connect through the firewall: IP addresses or networks of the manager, comma-separated
@@ -59,6 +59,14 @@ function Stop-Agent {
         Stop-Service -Name $ServiceName -Force
         $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
     }
+    # "Stopped" comes before the process has exited and released its files (the PyInstaller starter waits for its
+    # child); replacing _internal right away fails with "access denied".
+    $deadline = (Get-Date).AddSeconds(30)
+    while ($running = @(Get-Process -Name 'moni-agent' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) })) {
+        if ((Get-Date) -gt $deadline) { $running | Stop-Process -Force; Start-Sleep -Seconds 2; break }
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 function Remove-FirewallRule {
@@ -99,6 +107,30 @@ if ($EnvFile) {
     }
 }
 
+# Port: -Port if given, else MONI_PORT from -EnvFile, else the one already in agent.env (an update without -Port must
+# not move an agent on another port back to 9810), else the default. Checked before the service is stopped.
+if (-not $PSBoundParameters.ContainsKey('Port')) {
+    $known = $null
+    if ($extra.Contains('MONI_PORT')) { $known = $extra['MONI_PORT'] }
+    else {
+        $existing = Join-Path $DataDir 'agent.env'
+        if (Test-Path -LiteralPath $existing) {
+            foreach ($l in [IO.File]::ReadAllLines($existing)) {
+                if ($l.TrimStart([char]0xFEFF) -match '^\s*MONI_PORT\s*=(.*)$') { $known = $Matches[1] }
+            }
+        }
+    }
+    if ($null -ne $known) {
+        $known = $known.Trim()
+        if ($known.Length -ge 2 -and $known[0] -eq $known[-1] -and '"', "'" -contains [string]$known[0]) {
+            $known = $known.Substring(1, $known.Length - 2)  # like winagent.parse_env_file
+        }
+        $p = 0
+        if (-not [int]::TryParse($known, [ref]$p) -or $p -lt 1 -or $p -gt 65535) { throw "MONI_PORT=$known is not a port" }
+        $Port = $p
+    }
+}
+
 # --- Program ---------------------------------------------------------------------------------------------------
 Stop-Agent
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -135,7 +167,7 @@ if (Test-Path -LiteralPath $envPath) {
 }
 $set = [ordered]@{ 'MONI_PORT' = "$Port" }
 if ($PublicUrl) { $set['MONI_PUBLIC_URL'] = $PublicUrl.TrimEnd('/') }
-foreach ($k in $extra.Keys) { $set[$k] = $extra[$k] }
+foreach ($k in $extra.Keys) { if ($k -ne 'MONI_PORT') { $set[$k] = $extra[$k] } }
 foreach ($k in $set.Keys) {
     $i = -1
     for ($j = 0; $j -lt $lines.Count; $j++) { if ($lines[$j] -match "^\s*$([regex]::Escape($k))\s*=") { $i = $j } }
