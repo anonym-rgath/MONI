@@ -1,0 +1,170 @@
+#Requires -RunAsAdministrator
+<#
+.SYNOPSIS
+    Installs, updates or removes the Moni agent as the Windows service MoniAgent.
+
+.DESCRIPTION
+    Run from the unpacked release zip in an administrator PowerShell. Copies the program to
+    "C:\Program Files\Moni Agent", keeps certificates, tokens and settings in "C:\ProgramData\Moni\agent"
+    (only SYSTEM, administrators and the service account may read it), creates the service with its own virtual
+    account "NT SERVICE\MoniAgent", allows the port in the Windows firewall and starts the service.
+    Running it again updates the program; agent.env and the pairing are kept.
+
+.PARAMETER Port
+    TCP port of the agent API (default 9810).
+
+.PARAMETER AllowFrom
+    Who may connect through the firewall: IP addresses or networks of the manager, comma-separated
+    (e.g. 192.0.2.10 or 192.0.2.0/24). Default LocalSubnet. Enter the manager's address if you can.
+
+.PARAMETER PublicUrl
+    Address under which the manager reaches this agent (https://host:9810); it ends up in the pairing code.
+
+.PARAMETER EnvFile
+    File with further KEY=VALUE lines that are written to agent.env (e.g. a secret that must not be on the
+    command line). The file itself is not changed.
+
+.PARAMETER Uninstall
+    Stops and removes service, firewall rule and program. The data directory stays.
+
+.EXAMPLE
+    .\install.ps1 -AllowFrom 192.0.2.10 -PublicUrl https://winsrv1.example.org:9810
+#>
+[CmdletBinding()]
+param(
+    [ValidateRange(1, 65535)][int]$Port = 9810,
+    [string]$AllowFrom = 'LocalSubnet',
+    [string]$PublicUrl = '',
+    [string]$EnvFile = '',
+    [switch]$Uninstall
+)
+
+$ErrorActionPreference = 'Stop'
+$ServiceName = 'MoniAgent'
+$Account = "NT SERVICE\$ServiceName"
+$RuleName = 'Moni Agent'
+$InstallDir = Join-Path $env:ProgramFiles 'Moni Agent'
+$DataDir = Join-Path $env:ProgramData 'Moni\agent'
+$Exe = Join-Path $InstallDir 'moni-agent.exe'
+$KeyPattern = '^[A-Za-z_][A-Za-z0-9_]*$'
+
+function Invoke-Native([string]$File, [string[]]$Arguments) {
+    & $File @Arguments | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "$File $($Arguments -join ' ') failed with exit code $LASTEXITCODE" }
+}
+
+function Stop-Agent {
+    $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+    if ($svc -and $svc.Status -ne 'Stopped') {
+        Stop-Service -Name $ServiceName -Force
+        $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    }
+}
+
+function Remove-FirewallRule {
+    Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+
+if ($Uninstall) {
+    Stop-Agent
+    if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { Invoke-Native sc.exe @('delete', $ServiceName) }
+    Remove-FirewallRule
+    if (Test-Path $InstallDir) { Remove-Item -LiteralPath $InstallDir -Recurse -Force }
+    Write-Host "Moni agent removed. The data in $DataDir (certificates, tokens, agent.env) was kept;"
+    Write-Host 'delete it by hand if you do not want to install the agent again.'
+    return
+}
+
+# --- Check the input before anything changes ---------------------------------------------------------------
+$source = $PSScriptRoot
+if (-not (Test-Path (Join-Path $source 'moni-agent.exe')) -or -not (Test-Path (Join-Path $source '_internal'))) {
+    throw 'moni-agent.exe and _internal must be next to install.ps1 (unpack the whole release zip).'
+}
+if ($PublicUrl -and $PublicUrl -notmatch '^https://[^/\s]+(:\d+)?/?$') {
+    throw 'PublicUrl must look like https://host:9810'
+}
+$remote = @($AllowFrom -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($remote.Count -eq 0) { throw 'AllowFrom must not be empty' }
+$extra = [ordered]@{}
+if ($EnvFile) {
+    if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) { throw "EnvFile $EnvFile not found" }
+    $n = 0
+    foreach ($line in Get-Content -LiteralPath $EnvFile -Encoding UTF8) {
+        $n++
+        $line = $line.Trim()
+        if (-not $line -or $line.StartsWith('#')) { continue }
+        $key, $value = $line -split '=', 2
+        if ($null -eq $value -or $key.Trim() -notmatch $KeyPattern) { throw "EnvFile line $n is not KEY=VALUE" }
+        $extra[$key.Trim()] = $value.Trim()
+    }
+}
+
+# --- Program ---------------------------------------------------------------------------------------------------
+Stop-Agent
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+$internal = Join-Path $InstallDir '_internal'
+if (Test-Path $internal) { Remove-Item -LiteralPath $internal -Recurse -Force }  # no files of the old version left
+Copy-Item -LiteralPath (Join-Path $source 'moni-agent.exe') -Destination $InstallDir -Force
+Copy-Item -LiteralPath (Join-Path $source '_internal') -Destination $InstallDir -Recurse -Force
+
+# --- Service with its own virtual account (no password, no rights beyond those of a normal user) ---------------
+$binPath = "`"$Exe`""
+if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
+    New-Service -Name $ServiceName -BinaryPathName $binPath -DisplayName 'Moni Agent' -StartupType Automatic `
+        -Description 'Measures this Windows host and provides the data to the Moni manager through an encrypted API.' | Out-Null
+}
+Invoke-Native sc.exe @('config', $ServiceName, 'binPath=', $binPath, 'start=', 'auto', 'obj=', $Account)
+Invoke-Native sc.exe @('sidtype', $ServiceName, 'unrestricted')
+Invoke-Native sc.exe @('failure', $ServiceName, 'reset=', '86400', 'actions=', 'restart/5000/restart/5000/restart/60000')
+
+# --- Data directory: SYSTEM and administrators full access, the service may change, nobody else reads -------------
+New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
+Invoke-Native icacls.exe @($DataDir, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F',
+    "${Account}:(OI)(CI)M")
+if (Get-ChildItem -LiteralPath $DataDir -Force) {  # files of an earlier installation take over the new rights
+    Invoke-Native icacls.exe @((Join-Path $DataDir '*'), '/reset', '/T', '/C', '/Q')
+}
+
+# --- agent.env: change only the given keys, keep everything else ------------------------------------------------
+$envPath = Join-Path $DataDir 'agent.env'
+$lines = New-Object System.Collections.Generic.List[string]
+if (Test-Path -LiteralPath $envPath) {
+    foreach ($l in [IO.File]::ReadAllLines($envPath)) { $lines.Add($l.TrimStart([char]0xFEFF)) }
+} else {
+    $lines.Add('# Settings of the Moni agent (KEY=VALUE). After a change: Restart-Service MoniAgent')
+}
+$set = [ordered]@{ 'MONI_PORT' = "$Port" }
+if ($PublicUrl) { $set['MONI_PUBLIC_URL'] = $PublicUrl.TrimEnd('/') }
+foreach ($k in $extra.Keys) { $set[$k] = $extra[$k] }
+foreach ($k in $set.Keys) {
+    $i = -1
+    for ($j = 0; $j -lt $lines.Count; $j++) { if ($lines[$j] -match "^\s*$([regex]::Escape($k))\s*=") { $i = $j } }
+    if ($i -ge 0) { $lines[$i] = "$k=$($set[$k])" } else { $lines.Add("$k=$($set[$k])") }
+}
+[IO.File]::WriteAllLines($envPath, $lines, (New-Object System.Text.UTF8Encoding $false))
+
+# --- Firewall: only the port, only for this program, only from the given addresses ---------------------------
+Remove-FirewallRule
+New-NetFirewallRule -DisplayName $RuleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port `
+    -RemoteAddress $remote -Program $Exe -Profile Any | Out-Null
+
+# --- Start and wait until the port answers ------------------------------------------------------------------------
+Start-Service -Name $ServiceName
+$deadline = (Get-Date).AddSeconds(60)
+$up = $false
+while (-not $up -and (Get-Date) -lt $deadline) {
+    Start-Sleep -Seconds 1
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    try { $tcp.Connect('127.0.0.1', $Port); $up = $true } catch { } finally { $tcp.Close() }
+    if ((Get-Service -Name $ServiceName).Status -eq 'Stopped') { break }
+}
+if (-not $up) {
+    $logFile = Join-Path $DataDir 'logs\agent.log'
+    Write-Host "Service state: $((Get-Service -Name $ServiceName).Status)"
+    if (Test-Path $logFile) { Write-Host 'Last lines of the log:'; Get-Content $logFile -Tail 20 | Write-Host }
+    throw "The service does not answer on port $Port. Log: $logFile, Windows event log: Application"
+}
+
+Write-Host "Moni agent is running on port $Port (service $ServiceName)."
+Write-Host 'Next step, the pairing code for the manager (contains a secret, pass it on only through a secure channel):'
+Write-Host "  & `"$Exe`" pair code"

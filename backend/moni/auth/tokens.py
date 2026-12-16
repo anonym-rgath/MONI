@@ -1,4 +1,3 @@
-import fcntl
 import hashlib
 import hmac
 import json
@@ -14,7 +13,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, StringConstraints, field_validator
 
-from ..fsutil import write_private
+from ..fsutil import lock_exclusive, write_private
 from ..timeutil import iso, parse_iso, utcnow
 
 log = logging.getLogger(__name__)
@@ -100,7 +99,7 @@ class TokenStore:
         # sidecar lock: protects read-modify-write across processes
         fd = os.open(self.path.with_name(self.path.name + ".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            lock_exclusive(fd)  # released by close
             yield
         finally:
             os.close(fd)

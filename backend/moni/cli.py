@@ -213,7 +213,8 @@ def _pair(args) -> int:
         st = TlsState(Path(s.data_dir))
         if args.cmd == "reset":
             print(st.reset(utcnow(), s.public_url))
-            print("Please restart the agent: docker compose restart moni-agent")
+            print("Please restart the agent: " + ("Restart-Service MoniAgent" if sys.platform == "win32"
+                                                  else "docker compose restart moni-agent"))
             return 0
         st.ensure(utcnow())
         code = st.pairing_code(s.public_url)

@@ -279,6 +279,12 @@ describe('Server detail', () => {
     expect(await screen.findByText('No file systems reported.')).toBeInTheDocument()
   })
 
+  test('a Windows agent shows its version under the uptime and no Docker table', async () => {
+    await show({ snapshot: { timestamp: snapshotSau.timestamp, docker: null, host: { uptime_seconds: 3600, os: { family: 'windows', name: 'Windows Server 2022 Standard (21H2)' } } } })
+    expect(await screen.findByText('Windows Server 2022 Standard (21H2)')).toBeInTheDocument()
+    expect(screen.getByText('Docker is not available on this server.')).toBeInTheDocument()
+  })
+
   test('without a snapshot (404) the page stays usable', async () => {
     await show({ snapshot: null })
     expect((await screen.findAllByText('not available')).length).toBeGreaterThan(0)

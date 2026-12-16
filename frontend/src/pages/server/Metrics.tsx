@@ -33,7 +33,7 @@ function tiles(s: Snapshot | undefined): Tile[] {
     },
     { label: t('server.temperature'), icon: 'activity', meter: hottest ? { value: hottest.celsius!, ...TEMPERATURE } : undefined, value: hottest ? formatValue('moni_host_temperature_celsius', hottest.celsius) : null, below: hottest?.name ? t('server.temperatureSub', { zone: hottest.name }) : undefined },
     { label: t('server.storage'), icon: 'disk', meter: full ? { value: full.usage_percent!, ...PERCENT } : undefined, value: full ? formatValue('moni_filesystem_usage_percent', full.usage_percent) : null, below: full?.mountpoint },
-    { label: t('server.uptime'), icon: 'clock', value: isNumber(h?.uptime_seconds) ? formatValue('moni_host_uptime_seconds', h.uptime_seconds) : null },
+    { label: t('server.uptime'), icon: 'clock', value: isNumber(h?.uptime_seconds) ? formatValue('moni_host_uptime_seconds', h.uptime_seconds) : null, below: h?.os?.name ?? undefined },
   ]
 }
 

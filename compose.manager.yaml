@@ -2,7 +2,7 @@ name: moni-manager
 
 services:
   moni-manager:
-    image: ${MONI_MANAGER_IMAGE:-ghcr.io/anonym-rgath/moni-manager:3.0.0-rc.6}
+    image: ${MONI_MANAGER_IMAGE:-ghcr.io/anonym-rgath/moni-manager:3.0.0-rc.7}
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -16,6 +16,7 @@ services:
       - /sys:/host/sys:ro
       - /:/host/root:ro,rslave
       - /etc/hostname:/host/etc/hostname:ro
+      - /etc/os-release:/host/etc/os-release:ro
       - moni-manager-data:/data
     environment:
       - HOST_PROC=/host/proc

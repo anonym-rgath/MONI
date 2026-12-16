@@ -1,5 +1,6 @@
 """Collector: raw measurement, pure derivation (derive) and ring buffer."""
 import logging
+import sys
 import threading
 from collections import deque
 from datetime import datetime
@@ -13,28 +14,41 @@ SCHEMA_VERSION = 1
 log = logging.getLogger("moni.collector")
 
 
-def read_raw(settings: Settings, client: DockerClient, cpu_prev: dict | None = None) -> dict:
-    """cpu_prev: container CPU counters of the previous call, updated in place (see collect_containers)."""
+def read_host(settings: Settings) -> dict:
+    """Raw host measurement of the platform the agent runs on (Linux: /proc and /sys, Windows: psutil)."""
+    if sys.platform == "win32":
+        from moni.collect import host_windows
+        return host_windows.read_host()
     proc = settings.host_proc
-    memory = hostmod.read_memory(proc)
-    containers, docker_status, warnings = collect_containers(client, settings, memory["total_bytes"], cpu_prev)
     return {
-        "taken_at": utcnow(),
         "cpu_times": hostmod.read_cpu_times(proc),
         "net": hostmod.read_net_counters(proc),
         "host": {
             "hostname": hostmod.read_hostname(settings.host_etc),
+            "os": hostmod.read_os(settings.host_etc),
             "uptime_seconds": hostmod.read_uptime_seconds(proc),
             "process_count": hostmod.read_process_count(proc),
             "cpu_info": hostmod.read_cpu_info(settings.host_sys),
-            "memory": memory,
+            "memory": hostmod.read_memory(proc),
             "load": hostmod.read_load(proc),
             "filesystems": hostmod.read_filesystems(proc, settings.host_root),
             "temperature": hostmod.read_temperatures(settings.host_sys),
             "tcp": hostmod.read_tcp_states(proc, 1),
         },
-        "containers": containers, "docker": docker_status, "warnings": warnings,
+        "unsupported": frozenset(),
     }
+
+
+def read_raw(settings: Settings, client: DockerClient | None, cpu_prev: dict | None = None) -> dict:
+    """cpu_prev: container CPU counters of the previous call, updated in place (see collect_containers).
+    client None: Docker is switched off (DOCKER_API_BASE=off), the snapshot then has no Docker part and no warning."""
+    raw = read_host(settings)
+    if client is None:
+        containers, docker_status, warnings = [], None, []
+    else:
+        containers, docker_status, warnings = collect_containers(client, settings, raw["host"]["memory"]["total_bytes"],
+                                                                 cpu_prev)
+    return {"taken_at": utcnow(), **raw, "containers": containers, "docker": docker_status, "warnings": warnings}
 
 
 def _rate(prev: int | None, cur: int | None, elapsed: float) -> float | None:
@@ -74,19 +88,20 @@ def derive(prev: dict | None, cur: dict) -> dict:
         out["tx_bytes_per_second"] = _rate(before["tx_bytes"], c["tx_bytes"], elapsed) if before else None
         containers.append(out)
 
-    for ok, text in ((h["memory"]["available"], "Host memory not readable"),
-                     (h["filesystems"] is not None, "File systems not readable"),
-                     (cur["net"] is not None, "Network not readable"),
-                     (h["tcp"] is not None, "TCP connections not readable"),
-                     (h["load"]["available"], "Load average not readable"),
-                     (h["temperature"]["available"], "Temperature not readable")):
-        if not ok:
+    unsupported = cur.get("unsupported", frozenset())  # does not exist on this platform: not a warning
+    for key, ok, text in (("memory", h["memory"]["available"], "Host memory not readable"),
+                          ("filesystems", h["filesystems"] is not None, "File systems not readable"),
+                          ("network", cur["net"] is not None, "Network not readable"),
+                          ("tcp", h["tcp"] is not None, "TCP connections not readable"),
+                          ("load", h["load"]["available"], "Load average not readable"),
+                          ("temperature", h["temperature"]["available"], "Temperature not readable")):
+        if not ok and key not in unsupported:
             warnings.append(text)
 
     return {
         "schema_version": SCHEMA_VERSION, "timestamp": iso(cur["taken_at"]),
         "host": {
-            "hostname": h["hostname"], "uptime_seconds": h["uptime_seconds"],
+            "hostname": h["hostname"], "os": h.get("os"), "uptime_seconds": h["uptime_seconds"],
             "process_count": h["process_count"],
             "cpu": {"usage_percent": usage, "cores": h["cpu_info"]["cores"],
                     "frequency_mhz": h["cpu_info"]["frequency_mhz"], "available": usage is not None},
@@ -100,7 +115,8 @@ def derive(prev: dict | None, cur: dict) -> dict:
 class Collector:
     def __init__(self, settings: Settings, client: DockerClient | None = None):
         self._settings = settings
-        self._client = client if client is not None else DockerClient(settings.docker_api_base)
+        self._client = client if client is not None else (
+            None if settings.docker_api_base == "off" else DockerClient(settings.docker_api_base))
         self._buffer: deque[tuple[datetime, dict]] = deque(
             maxlen=max(1, settings.buffer_seconds // settings.collect_interval_seconds))
         self._lock = threading.Lock()
