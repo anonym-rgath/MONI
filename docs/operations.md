@@ -23,6 +23,8 @@ token, pairing codes or the master key. For error reports in issues use `diagnos
 ## Logs
 
 Moni writes structured **JSON logs** (`ts`, `level`, `logger`, `msg`) to stdout; Docker rotates them (10 MB, 3 files).
+The [Windows agent](windows.md#logs) writes the same lines to `C:\ProgramData\Moni\agent\logs\agent.log`
+(`MONI_LOG_FILE`).
 Moni writes no passwords, tokens, pairing codes or keys to the log. The only exception is the **setup token** on the
 manager's first start (see [Installation](installation.md#installing-the-manager)); it is valid only until the first
 admin exists. The manager's access logs contain no query strings.

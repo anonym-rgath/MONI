@@ -2,6 +2,12 @@
 
 The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 
+## Notes for the next version
+
+- The Compose files mount `/etc/os-release` read-only (`/host/etc/os-release`), so the server detail shows the
+  operating system. If you use your own Compose file, add the line, or leave it out: then the name stays empty.
+- New: the [Windows agent](windows.md) as a native service. Nothing changes for existing Linux agents.
+
 ## From 2.2.x to 3.0.0
 
 3.0 switches Moni to English: user interface, API error texts, notifications, logs and documentation. It is a major

@@ -16,6 +16,9 @@ firewall only for the manager).
    docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli pair code
    ```
 
+   On the [Windows agent](windows.md#pairing): `& "C:\Program Files\Moni Agent\moni-agent.exe" pair code` in an
+   administrator PowerShell.
+
    The code has the form `moni-pair-v1:<fingerprint>:<token>` and, if `MONI_PUBLIC_URL` is set, `:<URL>` at the end.
    It contains a secret: pass it on only through a secure channel and do not share it in tickets or logs. If the
    agent is already paired, the command says so and prints no code.

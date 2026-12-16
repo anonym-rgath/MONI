@@ -144,6 +144,13 @@ Prometheus.
 | `moni_snapshot_timestamp_seconds` | – | Time of the snapshot (Unix seconds) |
 | `moni_build_info` | `role`, `version` | Always 1 |
 
+A series is missing when the host does not provide it. The [Windows agent](windows.md#what-is-measured) has no load
+average and no temperature, and an agent with `DOCKER_API_BASE=off` sends no container series and no `moni_docker_up`.
+In the snapshot (`GET /api/v1/snapshot` on the agent, `GET /api/v1/servers/{id}/snapshot` on the manager) `docker` is
+then `null`. `host.os` names the operating system: `family` (`linux` or `windows`) and `name` (for example
+`Windows Server 2022 Standard (21H2)`; on Linux `PRETTY_NAME` from `/etc/os-release`, `null` if the file is not
+mounted). Older agents send no `host.os`.
+
 Alert rules can also use metrics the manager computes itself and does not export: `moni_server_up`,
 `moni_filesystem_days_until_full`, `moni_cert_days_left` and `moni_alert_delivery_failures`
 (see [Alerts](alerts.md#metrics-computed-by-the-manager)). Rules carry the field `notify_missing`, and alert events

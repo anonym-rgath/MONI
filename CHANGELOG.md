@@ -26,6 +26,16 @@ Entries before 3.0.0 are in German.
 - Alerts: rule option "report once when it disappears" (`notify_missing`): a removed container or unmounted file
   system is reported once after the rule's duration, as the new webhook event `missing`. On for the seed rules
   Container stopped and File system full. Migration 0010 (database version 10).
+- Windows agent: the agent runs natively on Windows Server 2016+ and Windows 10/11 (x64) as the service
+  `MoniAgent` under its own virtual account, measured through psutil (CPU, memory, page file, drives, network, TCP
+  states, uptime, processes; no load average, temperature or Docker). `install.ps1` installs, updates and removes it
+  with a firewall rule limited to the manager; settings in `C:\ProgramData\Moni\agent\agent.env`, logs in a rotated
+  file (`MONI_LOG_FILE`). The release carries `moni-agent-windows-amd64-<VERSION>.zip` with a `.sha256`; CI builds and
+  tests it as a real service on a Windows runner ([Windows agent](docs/windows.md)).
+- Agent: `DOCKER_API_BASE=off` switches off the container measurement for hosts without Docker; the snapshot then has
+  `docker: null`, no warning and no `moni_docker_up`, so **Docker API unreachable** does not fire.
+- Agent: `host.os` in the snapshot (`family`, `name`), shown under the uptime in the server detail. The Compose files
+  mount `/etc/os-release` read-only for it ([Upgrade](docs/upgrade.md#notes-for-the-next-version)).
 
 ### Changed
 

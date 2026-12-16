@@ -53,7 +53,7 @@ export interface Snapshot {
     cpu?: { usage_percent?: number | null; cores?: number | null }
     load?: { load1?: number | null; load5?: number | null; load15?: number | null }
     memory?: { total_bytes?: number | null; used_bytes?: number | null; usage_percent?: number | null; swap_used_bytes?: number | null }
-    os?: { family?: string; name?: string | null } | null // from agent 3.1
+    os?: { family?: string; name?: string | null } | null // only from newer agents
     uptime_seconds?: number | null
     process_count?: number | null
     temperature?: { zones?: { name?: string; id?: string; celsius?: number | null }[] }

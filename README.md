@@ -11,7 +11,8 @@
 
 - **Agent** (`moni-agent`): a measuring service without a user interface on every host. It reports CPU, memory, file
   systems, network, temperature and the state of the Docker containers through an encrypted, token-protected API and in
-  Prometheus format (`/metrics`).
+  Prometheus format (`/metrics`). On Linux it runs as a container, on Windows as a native service
+  ([Windows agent](docs/windows.md)).
 - **Manager** (`moni-manager`): polls several agents, stores history in SQLite (configurable retention), evaluates
   alert rules (webhook, email) and shows everything in a web interface with sign-in, mandatory 2FA, optional OIDC and
   roles (admin, viewer).
@@ -71,6 +72,7 @@ Details: [Installation](docs/installation.md) and [Pairing](docs/pairing.md).
 |---|---|
 | Requirements, variables, signature check, socket proxy | [Installation](docs/installation.md) |
 | Connecting agent and manager, certificates, token mode | [Pairing](docs/pairing.md) |
+| Agent on Windows Server and Windows 10/11 as a service | [Windows agent](docs/windows.md) |
 | Reverse proxy, Traefik, Cloudflare Tunnel, OIDC | [Proxy](docs/proxy.md) |
 | Tokens, error format, metrics, OpenAPI | [API](docs/api.md) |
 | Rules, channels, webhook with HMAC | [Alerts](docs/alerts.md) |

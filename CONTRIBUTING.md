@@ -111,6 +111,8 @@ Commits before 3.0 have German subjects.
 ## Changing dependencies
 
 Direct packages are listed in `backend/requirements-docker.in` (runtime) and `backend/requirements-dev.in` (tests).
+`backend/requirements-windows.in` adds psutil, pywin32 and PyInstaller for the [Windows agent](docs/windows.md);
+`requirements-windows.txt` is generated for Windows only and takes the versions of `requirements-docker.txt`.
 From them `requirements-docker.txt` and `requirements-dev.txt` are generated with all packages and hashes. Image and CI
 install only these two files, with verified hashes. Dependabot (ecosystem `uv`) keeps both up to date and only
 proposes versions that are at least 14 days old.
@@ -118,7 +120,7 @@ proposes versions that are at least 14 days old.
 If you change a package yourself, regenerate both files, again only with versions that are at least 14 days old:
 
 ```bash
-cd backend && export UV_EXCLUDE_NEWER=<date 14 days ago> && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-docker.txt requirements-docker.in && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in
+cd backend && export UV_EXCLUDE_NEWER=<date 14 days ago> && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-docker.txt requirements-docker.in && uv pip compile --universal --python-version 3.14 --generate-hashes --output-file requirements-dev.txt requirements-dev.in && uv pip compile --python-platform x86_64-pc-windows-msvc --python-version 3.14 --generate-hashes --output-file requirements-windows.txt requirements-windows.in
 ```
 
 The limit is deliberately set in the environment, not in the command: the command ends up in the file header, and

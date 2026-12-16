@@ -107,6 +107,8 @@ MONI_PUBLIC_URL=https://agent.example.org:9810
 and allow port 9810 in the firewall only from the manager. `MONI_PUBLIC_URL` is embedded in the pairing code;
 without it you enter the URL yourself when pairing. Continue with [Pairing](pairing.md).
 
+For Windows hosts there is a native agent without Docker, see [Windows agent](windows.md).
+
 Manager and agent on the same host are possible. The Compose files carry fixed project names (`moni-manager` and
 `moni-agent`), so both stacks do not get in each other's way and `docker compose -f compose.<role>.yaml …` always hits
 the right stack.
@@ -201,18 +203,20 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `DOCKER_STATS_TIMEOUT` | both | `2.5` | Timeout per Docker stats query in seconds |
 | `DOCKER_INSPECT_TIMEOUT` | both | `1.0` | Timeout per container inspect in seconds |
 | `MAX_DOCKER_WORKERS` | both | `8` | Parallel workers for container metrics |
+| `DOCKER_API_BASE` | both | proxy from the Compose file (`off` on Windows) | Docker API of the socket proxy. `off`: measure no containers; the snapshot then has no Docker part and the rule **Docker API unreachable** does not fire (hosts without Docker) |
 
 The following variables are set by the image or the Compose file. Only change them if you know why.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MONI_ROLE` | `agent` (`manager` in the manager image) | Role of the process |
-| `MONI_DATA_DIR` | `/data` | Data directory in the container (the volume) |
+| `MONI_DATA_DIR` | `/data` (Windows agent: `C:\ProgramData\Moni\agent`) | Data directory in the container (the volume) |
 | `MONI_PORT` | `9810` (manager internally `8001`) | Port of the Python process in the container |
 | `MONI_BIND_HOST` | `0.0.0.0` (manager internally `127.0.0.1`) | Bind address of the Python process |
 | `MONI_TRUST_LOCAL_PROXY` | empty (manager internally `1`) | Evaluate forwarding headers from the nginx in the manager image |
 | `MONI_BUFFER_SECONDS` | `7200` | Size of the ring buffer in the agent (seconds) |
 | `MONI_RATE_LIMIT_PER_MINUTE` | `120` | Requests per minute and client before the API answers with 429 |
+| `MONI_LOG_FILE` | empty (Windows agent: `<MONI_DATA_DIR>\logs\agent.log`) | Log to this file instead of stdout, rotated at 10 MB with three old files |
 
 Invalid values prevent the start with an error message (`docker compose logs`).
 

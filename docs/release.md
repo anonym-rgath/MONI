@@ -17,12 +17,15 @@ A release is created when someone pushes a tag `vX.Y.Z` (also `vX.Y.Z-rc.1`). Th
 4. Set **tags** (`X.Y.Z`, `X.Y`, `X`, `latest`; pre-releases only their own tag, without `latest`) with `imagetools`
    on the same index digest and cross-check the digest.
 5. **release**: GitHub release from the matching section of `CHANGELOG.md` (pre-releases as pre-release).
+6. **windows-agent**: builds the [Windows agent](windows.md) on a Windows runner (`windows/build.ps1`), installs and
+   checks it as a service (`windows/ci-smoke.ps1`) and attaches `moni-agent-windows-amd64-<VERSION>.zip` and its
+   `.sha256` to the release. If this step fails, the images and the release stay; run the job again.
 
 A failure before step 4 leaves no tag behind: a user who pulls `:3.0.0` never gets an unchecked image.
 
 **Dry run in a pull request:** if a PR changes `.github/workflows/release.yml`, the `Dockerfile` or
 `backend/requirements-docker.txt` or `.in`, only the `verify` job runs (build, smoke test, Trivy). No login, no push, no
-signature, no release.
+signature, no release. The Windows agent is built and tested in every PR by the CI job `windows-agent`.
 
 ## Cutting a release
 
