@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [3.0.0-rc.7] – 2026-12-15
+## [3.0.0-rc.7] – 2026-12-16
 
 Fifth release candidate of 3.0. New alerts, clearer audit log, performance work and cleanup. Migration 0010
 (database version 10), applied on start.
