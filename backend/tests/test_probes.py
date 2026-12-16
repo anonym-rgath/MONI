@@ -173,11 +173,19 @@ def _answer(query: bytes, records: list[tuple[int, bytes]], rcode=0, tc=False) -
 def dns_server():
     """UDP and TCP DNS on 127.0.0.1 with a free port; the probe is pointed at it through _exchange's port."""
     answers = {}
-    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    udp.bind(("127.0.0.1", 0))
-    port = udp.getsockname()[1]
-    tcp = socket.socket()
-    tcp.bind(("127.0.0.1", port))
+    for _ in range(50):  # a free UDP port can still be taken for TCP: try again with another one
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.bind(("127.0.0.1", 0))
+        port = udp.getsockname()[1]
+        tcp = socket.socket()
+        try:
+            tcp.bind(("127.0.0.1", port))
+            break
+        except OSError:
+            udp.close()
+            tcp.close()
+    else:
+        pytest.fail("No port free for both UDP and TCP")
     tcp.listen()
 
     def serve_udp():
