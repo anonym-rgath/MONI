@@ -47,11 +47,16 @@ class Updater:
             now = self._clock()
             if self._requested and self._requested[0] == manager_version and now - self._requested[1] < AGAIN_AFTER:
                 return
-            self._dir.mkdir(parents=True, exist_ok=True)
-            tmp = self._dir / "request.json.tmp"
-            tmp.write_text(json.dumps({"version": manager_version, "requested_at": int(time.time())}), encoding="utf-8")
-            os.replace(tmp, self._dir / "request.json")
-            self._requested = (manager_version, now)
+            self._requested = (manager_version, now)  # also on failure: try again after AGAIN_AFTER, log once
+            try:
+                self._dir.mkdir(parents=True, exist_ok=True)
+                tmp = self._dir / "request.json.tmp"
+                tmp.write_text(json.dumps({"version": manager_version, "requested_at": int(time.time())}),
+                               encoding="utf-8")
+                os.replace(tmp, self._dir / "request.json")
+            except OSError as e:  # an optional update must never stop the measurements
+                log.warning("Update request cannot be written (%s); trying again later", type(e).__name__)
+                return
         log.info("Manager runs %s, this agent %s: update requested, the task installs it within 15 minutes",
                  manager_version, self._version)
 

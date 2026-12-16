@@ -128,3 +128,32 @@ def test_manager_keeps_only_the_known_update_fields():
         "enabled": True, "requested": ("3.1.0" * 20)[:32],
         "last_result": {"version": "3.1.0", "ok": None, "message": "m" * 300, "at": None}}
     assert "auto_update" not in _clean_info({"auto_update": {"enabled": "on"}})
+
+
+def test_unwritable_request_does_not_stop_the_agent(agent_settings, tmp_path, caplog):
+    (tmp_path / "update").write_text("a file where the folder should be")
+    u = updater(agent_settings, tmp_path)
+    with caplog.at_level(logging.WARNING, logger="moni.agent.autoupdate"):
+        u.note("3.2.0")
+        u.note("3.2.0")
+    assert caplog.text.count("cannot be written") == 1
+
+
+def test_push_loop_survives_an_unexpected_error(monkeypatch):
+    import asyncio
+    calls = []
+
+    class Boom:
+        def once(self):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("x")
+            raise asyncio.CancelledError
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr(push.asyncio, "sleep", no_sleep)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(push.run(Boom(), first_delay=0))
+    assert len(calls) == 2

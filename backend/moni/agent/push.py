@@ -151,7 +151,11 @@ class Pusher:
 async def run(pusher: Pusher, first_delay: float = 2.0) -> None:
     await asyncio.sleep(first_delay)
     while True:
-        wait = await asyncio.to_thread(pusher.once)
+        try:
+            wait = await asyncio.to_thread(pusher.once)
+        except Exception as e:  # an unexpected error must not end sending for good
+            log.error("Sending to the manager failed unexpectedly (%s)", type(e).__name__)
+            wait = RETRY_MAX / 4
         await asyncio.sleep(wait)
 
 
