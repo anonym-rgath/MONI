@@ -18,13 +18,13 @@ export const CATEGORIES: { id: Category | null; label: StringKey }[] = [
 
 const SIGNIN = new Set(['logout', 'oidc.login', 'oidc.failure', 'recovery_code.used'])
 const PROBLEM = new Set(['login.failure', 'login.locked', 'oidc.failure', 'mfa.failure', 'password.failure', 'access.denied', 'access.token_rejected', 'agent_cert.renewal_failed'])
-const NOTICE = new Set(['login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked'])
+const NOTICE = new Set(['login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked', 'agent_enrollment.revoked'])
 
 function category(action: string): Category | null {
   if (action.startsWith('login.') || action.startsWith('access.') || action.startsWith('mfa.') || SIGNIN.has(action)) return 'signin'
   const head = action.split('.')[0]
   if (['user', 'password', 'totp', 'recovery_codes', 'setup'].includes(head!)) return 'users'
-  if (head === 'server' || head === 'agent_token' || head === 'agent_cert') return 'servers'
+  if (['server', 'agent_token', 'agent_cert', 'agent_enrollment'].includes(head!)) return 'servers'
   if (['rule', 'channel', 'alerting'].includes(head!)) return 'alerting'
   if (head === 'token') return 'tokens'
   if (action === 'oidc.config_changed' || head === 'secret' || head === 'system' || head === 'audit') return 'system'
@@ -55,6 +55,7 @@ export function actor(raw: string | null): string {
   if (raw === 'cli') return t('audit.actorCli')
   if (raw === 'setup') return t('audit.actorSetup')
   if (raw === 'system') return t('audit.actorSystem')
+  if (raw === 'enrollment') return t('audit.actorEnrollment')
   return raw
 }
 
@@ -62,7 +63,7 @@ export function actor(raw: string | null): string {
 export function targetKind(action: string): string | null {
   const head = action.split('.')[0]!
   if (category(action) === 'signin' || category(action) === 'users') return t('audit.kindUser')
-  if (head === 'server' || head === 'agent_token' || head === 'agent_cert') return t('audit.kindServer')
+  if (['server', 'agent_token', 'agent_cert', 'agent_enrollment'].includes(head)) return t('audit.kindServer')
   if (head === 'rule') return t('audit.kindRule')
   if (head === 'channel') return t('audit.kindChannel')
   if (head === 'token') return t('audit.kindToken')
@@ -76,7 +77,7 @@ export const isSelf = (e: AuditEntry) => !!e.target && e.actor === `user:${e.tar
 
 const KEYS: Record<string, StringKey> = {
   method: 'audit.dMethod', until: 'audit.dUntil', role: 'audit.dRole', kind: 'audit.dKind', token_id: 'audit.dTokenId', url: 'audit.dUrl',
-  security: 'audit.dSecurity', header_names: 'audit.dHeaderNames', enabled: 'audit.dEnabled', ok: 'audit.dOk', provider: 'audit.dProvider',
+  security: 'audit.dSecurity', os: 'audit.dOs', manager_url: 'audit.dManagerUrl', enrolled_by: 'audit.dEnrolledBy', header_names: 'audit.dHeaderNames', enabled: 'audit.dEnabled', ok: 'audit.dOk', provider: 'audit.dProvider',
   deleted: 'audit.dDeleted', scope: 'audit.dScope', reason: 'audit.dReason', disabled: 'audit.dDisabled', name: 'audit.dName',
   public_url: 'audit.dPublicUrl', remind_minutes: 'audit.dRemindMinutes', device: 'audit.dDevice', version: 'audit.dVersion',
   previous: 'audit.dPrevious', path: 'audit.dPath', rows: 'audit.dRows', category: 'audit.dCategory', q: 'audit.dQuery', bound: 'audit.dBound',

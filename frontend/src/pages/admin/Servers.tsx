@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { queryKeys, useServer } from '../../api/queries'
+import { queryKeys, useEnrollments, useServer } from '../../api/queries'
 import { api } from '../../api/client'
-import type { Server as ServerEntry } from '../../api/types'
+import type { Enrollment, Server as ServerEntry } from '../../api/types'
 import { t, type StringKey } from '../../strings/en'
 import { Dialog } from '../../ui/Dialog'
 import { Notice } from '../../ui/Notice'
@@ -14,7 +14,8 @@ import { EmptyState } from '../../ui/EmptyState'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { AgentTokens } from './AgentTokens'
-import { day } from './helpers'
+import { day, instant } from './helpers'
+import { InstallAgent } from './InstallAgent'
 import { Pair } from './Pair'
 
 const STATUS: Record<ServerEntry['status'], { text: StringKey; tone: Tone }> = {
@@ -23,12 +24,16 @@ const STATUS: Record<ServerEntry['status'], { text: StringKey; tone: Tone }> = {
 }
 const kind = (s: ServerEntry): StringKey => (s.is_local ? 'card.managerLocal' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken')
 const COLUMNS: StringKey[] = ['admin.colName', 'admin.colKind', 'admin.colStatus', 'admin.colUrl', 'admin.colCertificate', 'admin.colActions']
+const WAITING: StringKey[] = ['admin.colName', 'admin.colOs', 'admin.colUrl', 'admin.colValidUntil', 'admin.colActions']
 
 type Action = { kind: 'remove' | 'disable'; server: ServerEntry }
 
 export function Server() {
   const qc = useQueryClient()
   const list = useServer()
+  const waiting = useEnrollments()
+  const [install, setInstall] = useState(false)
+  const [cancel, setCancel] = useState<Enrollment | null>(null)
   const [params, setParams] = useSearchParams()
   const [pair, setPair] = useState(false)
   const [action, setAction] = useState<Action | null>(null)
@@ -48,7 +53,10 @@ export function Server() {
   })
 
   const header = (
-    <Button kind="primary" onClick={() => { setMessage(''); setPair(true) }}>{t('admin.pair')}</Button>
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => { setMessage(''); setInstall(true) }}>{t('admin.install')}</Button>
+      <Button kind="primary" onClick={() => { setMessage(''); setPair(true) }}>{t('admin.pair')}</Button>
+    </div>
   )
 
   return (
@@ -85,6 +93,30 @@ export function Server() {
         </Table>
       )}
 
+      {waiting.data && waiting.data.length > 0 && (
+        <Table id="waiting-h" title={t('admin.waitingList')} header={WAITING.map((k) => t(k))}>
+          {waiting.data.map((e) => (
+            <tr key={e.id} className="border-t border-border">
+              <RowHeader>{e.name}</RowHeader>
+              <Cell>{t(e.os === 'linux' ? 'admin.installLinux' : 'admin.installWindows')}</Cell>
+              <Cell><span className="code break-all">{e.url}</span></Cell>
+              <Cell num>{instant(e.expires_at)}</Cell>
+              <Cell><Button onClick={() => { setMessage(''); setCancel(e) }}>{t('admin.cancelInstall')}{' '}<span className="sr-only">{e.name}</span></Button></Cell>
+            </tr>
+          ))}
+        </Table>
+      )}
+
+      <Dialog title={t('admin.install')} isOpen={install} onClose={() => setInstall(false)}>
+        <InstallAgent onCancel={() => setInstall(false)} onDone={() => setInstall(false)} />
+      </Dialog>
+      <Confirm title={t('admin.cancelInstallTitle')} text={cancel ? t('admin.cancelInstallText', { name: cancel.name }) : ''} action={t('admin.cancelInstallTitle')}
+        isOpen={cancel !== null} onClose={() => setCancel(null)}
+        onConfirm={async () => {
+          await api.delete(`/agent-enrollments/${cancel!.id}`)
+          await qc.invalidateQueries({ queryKey: queryKeys.enrollments, exact: true })
+          setMessage(t('admin.installCanceled'))
+        }} />
       <Dialog title={t('admin.pair')} isOpen={pair} onClose={() => setPair(false)}>
         <Pair onCancel={() => setPair(false)} onDone={() => { setPair(false); setMessage(t('admin.paired')) }} />
       </Dialog>

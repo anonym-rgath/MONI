@@ -20,6 +20,7 @@ PRE_AUTH = {
     ("POST", "/api/v1/auth/logout"),
     ("GET", "/api/v1/auth/oidc/start"),
     ("GET", "/api/v1/auth/oidc/callback/{pid}"),
+    ("POST", "/api/v1/agent-enrollments/claim"),  # the new agent with its one-time token (enroll_api.py)
 }
 BODIES = {
     ("POST", "/api/v1/servers"): {"name": "a", "url": "https://a", "token": "t"},
@@ -38,6 +39,8 @@ BODIES = {
     ("PATCH", "/api/v1/alert-channels/{channel_id}"): {"enabled": False},
     ("PUT", "/api/v1/servers/{server_id}/mute"): {"until": "2999-01-01T00:00:00Z"},
     ("PUT", "/api/v1/alert-settings"): {"remind_minutes": 60},
+    ("POST", "/api/v1/agent-enrollments"): {"name": "n", "url": "https://n.example.org:9810", "os": "linux",
+                                            "manager_url": "https://moni.example.org"},
 }
 NO_ROLE = "Permission denied"
 NO_CSRF = "CSRF token missing or invalid"
@@ -103,7 +106,7 @@ def test_every_write_route_checks_role_csrf_and_login(mgr_app, make_user, login_
 
 @pytest.mark.parametrize("path", ["/api/v1/users", "/api/v1/tokens", "/api/v1/audit", "/api/v1/auth/oidc/providers",
                                   "/api/v1/alert-channels", "/api/v1/alert-settings",
-                                  "/api/v1/servers/{id}/agent-tokens"])
+                                  "/api/v1/servers/{id}/agent-tokens", "/api/v1/agent-enrollments"])
 def test_viewer_cannot_read_admin_lists(mgr_client, make_user, login_cookie, path):
     path = path.replace("{id}", "999999")
     mgr_client.cookies.set(COOKIE, login_cookie(make_user("viewer"))[0])

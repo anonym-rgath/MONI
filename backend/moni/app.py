@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from moni import __version__, errors, netguard
-from moni.agent import pairing_api
+from moni.agent import enroll as agent_enroll, pairing_api
 from moni.agent.api import metrics_router, router
 from moni.agent.tls import TlsState
 from moni.auth import admin_api, api as auth_api, audit, oidc
@@ -20,7 +20,7 @@ from moni.bodylimit import BodyLimitMiddleware
 from moni.collector import Collector
 from moni.collect.host import read_hostname
 from moni.config import Settings
-from moni.manager import alert_api, db
+from moni.manager import alert_api, db, enroll_api
 from moni.manager.api import router as manager_router
 from moni.manager.ca import ManagerPki
 from moni.manager.notifier import Notifier
@@ -93,6 +93,7 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
                 c.close()
         if own_col:
             collector.start()
+        enrolling = agent_enroll.start(settings, tls_state)  # None unless an unpaired agent has MONI_ENROLL_*
         try:
             if manager and own_pol:
                 poller.start()
@@ -106,6 +107,8 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
                 if manager and own_pol:
                     poller.stop()
         finally:
+            if enrolling is not None:
+                enrolling.cancel()
             if own_col:
                 collector.stop()
 
@@ -124,7 +127,9 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
         app.state.setup_hash, app.state.throttle = setup_hash, LoginThrottle()
         app.state.pair_throttle = LoginThrottle(max_failures=5, window=900)  # wrong passwords per account and IP (M2)
         app.state.oidc_flows = oidc.Flows()
+        app.state.enroll_throttle = LoginThrottle(max_failures=10, window=900)  # wrong enrollment tokens per IP
         app.include_router(manager_router)
+        app.include_router(enroll_api.router)
         app.include_router(alert_api.router)
         app.include_router(auth_api.router)
         app.include_router(admin_api.router)

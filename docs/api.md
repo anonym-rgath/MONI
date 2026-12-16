@@ -70,6 +70,9 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `conflict` | 409 | Conflict, e.g. name or email already taken (`detail` names it) |
 | `csrf_invalid` | 403 | CSRF token missing or invalid |
 | `database_busy` | 503 | Database busy, try again |
+| `enroll_in_progress` | 409 | The agent is registering with this enrollment token right now |
+| `enroll_token_invalid` | 401 | Enrollment token unknown, expired or used up |
+| `enrollment_not_found` | 404 | Agent installation unknown |
 | `internal_error` | 500 | Internal error |
 | `invalid_input` | 422 | Invalid value (`detail` names the reason) |
 | `invalid_label` | 422 | Parameter `label` not in the form `key:value` |
@@ -218,6 +221,24 @@ Two read routes derive views from the stored history; they need scope `read`:
 - `GET /api/v1/servers/{id}/forecast` returns per file system the current size and use, the linear growth per day
   over the last 14 days (hourly averages) and `days_until_full`, only for file systems in the last snapshot. With less than two days of data `enough_data` is
   false; a file system that does not grow has no date.
+
+## Agent installation
+
+Admin routes for the [agent download](pairing.md#installing-an-agent-from-the-manager):
+
+- `POST /api/v1/agent-enrollments` with `{"name": "web-1", "url": "https://web-1.example.org:9810", "os": "linux",
+  "manager_url": "https://moni.example.org:8443"}` (`os`: `linux` or `windows`) checks name and URL like pairing and
+  answers `201` with the entry plus `filename` and `script`. The script contains the one-time token; it is returned
+  only here and cannot be fetched again.
+- `GET /api/v1/agent-enrollments` lists waiting installations (`id`, `name`, `url`, `os`, `created_by`,
+  `created_at`, `expires_at`) without token or script; expired ones are removed.
+- `DELETE /api/v1/agent-enrollments/{id}` cancels one (`204`, `404 enrollment_not_found`).
+
+Without sign-in, for the new agent: `POST /api/v1/agent-enrollments/claim` with the header
+`X-Moni-Enroll-Token: <TOKEN>` and `{"pairing_code": "moni-pair-v1:<fingerprint>:<token>"}` (no URL in the code). The
+manager pairs the agent at the stored URL and answers `201 {"name": …}`. Errors: `401 enroll_token_invalid` (unknown,
+expired or used up; 10 failures per IP in 15 minutes lead to `429`), `409 enroll_in_progress`, `422 invalid_input`,
+`pairing_failed` as with `POST /api/v1/servers`.
 
 ## Audit log
 

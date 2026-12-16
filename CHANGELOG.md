@@ -10,6 +10,16 @@ Entries before 3.0.0 are in German.
 
 ### Added
 
+- Agent download: under **Servers, Install agent** the manager creates an install script for Linux (Docker Compose
+  in `/opt/moni-agent`) or Windows (service, downloads the release zip and checks its SHA-256). The script carries a
+  one-time enrollment token (24 hours, only its hash is stored), the manager address and the manager CA; the new agent
+  registers itself with `POST /api/v1/agent-enrollments/claim` and the manager pairs it over the usual mTLS flow at
+  the URL the admin entered. Waiting installations are listed and can be canceled (`GET`, `POST`,
+  `DELETE /api/v1/agent-enrollments`). New agent variables `MONI_ENROLL_URL`, `MONI_ENROLL_TOKEN`, `MONI_ENROLL_CA`,
+  new Compose variable `MONI_AGENT_PORT`, audit events `agent_enrollment.created` and `agent_enrollment.revoked`,
+  error codes `enroll_token_invalid`, `enroll_in_progress`, `enrollment_not_found`. Migration 0011 (database version
+  11) ([Pairing](docs/pairing.md#installing-an-agent-from-the-manager)).
+
 - Audit log: readable event names, grouping by day, filters by area (`category`) and text (`q`) on
   `GET /api/v1/audit`, and CSV export (`GET /api/v1/audit/export`, itself audited). New events
   `access.token_rejected` and `access.denied` (at most once per minute per caller, action and IP),

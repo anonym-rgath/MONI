@@ -179,6 +179,19 @@ export interface AgentToken {
   expires_at: string | null
   token?: string
 }
+export interface Enrollment {
+  id: number
+  name: string
+  url: string
+  os: 'linux' | 'windows'
+  created_by: string | null
+  created_at: string
+  expires_at: string
+}
+export interface NewEnrollment extends Enrollment {
+  filename: string
+  script: string
+}
 export interface AuditEntry {
   id: number
   ts: string

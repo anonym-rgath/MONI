@@ -110,6 +110,21 @@
         "title": "ChannelPatch",
         "type": "object"
       },
+      "Claim": {
+        "additionalProperties": false,
+        "properties": {
+          "pairing_code": {
+            "maxLength": 512,
+            "title": "Pairing Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pairing_code"
+        ],
+        "title": "Claim",
+        "type": "object"
+      },
       "CodeBody": {
         "additionalProperties": false,
         "properties": {
@@ -265,6 +280,42 @@
           "kind"
         ],
         "title": "NewChannel",
+        "type": "object"
+      },
+      "NewEnrollment": {
+        "additionalProperties": false,
+        "properties": {
+          "manager_url": {
+            "maxLength": 512,
+            "title": "Manager Url",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "title": "Name",
+            "type": "string"
+          },
+          "os": {
+            "enum": [
+              "linux",
+              "windows"
+            ],
+            "title": "Os",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 512,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "os",
+          "manager_url"
+        ],
+        "title": "NewEnrollment",
         "type": "object"
       },
       "NewServer": {
@@ -912,6 +963,147 @@
           }
         },
         "summary": "Regenerate Recovery Codes"
+      }
+    },
+    "/api/v1/agent-enrollments": {
+      "get": {
+        "operationId": "list_enrollments_api_v1_agent_enrollments_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Enrollments"
+      },
+      "post": {
+        "description": "The token is only inside `script`; it is not stored and cannot be fetched again.",
+        "operationId": "create_enrollment_api_v1_agent_enrollments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEnrollment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Enrollment"
+      }
+    },
+    "/api/v1/agent-enrollments/claim": {
+      "post": {
+        "description": "Without sign-in: the new agent presents its one-time token and its pairing code; the manager pairs it.",
+        "operationId": "claim_enrollment_api_v1_agent_enrollments_claim_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Moni-Enroll-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Moni-Enroll-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Claim"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim Enrollment"
+      }
+    },
+    "/api/v1/agent-enrollments/{enrollment_id}": {
+      "delete": {
+        "operationId": "delete_enrollment_api_v1_agent_enrollments__enrollment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Enrollment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Enrollment"
       }
     },
     "/api/v1/alert-channels": {

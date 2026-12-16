@@ -109,7 +109,8 @@ Procedure: install the new stack, pair the agent, check that it works (`./script
    (`moni.db.bak-v…`, see [Backup](backup.md)). If a migration fails, the database stays unchanged and the manager
    does not start; the message is in the log.
 
-Going back to an older version after a migration is not supported: restore the backup for that. The agent has no
+Going back to an older version after a migration is not supported: restore the backup for that. Migration 0011 (3.1)
+only adds the table for waiting agent installations. The agent has no
 database; agent and manager of one major version work together, even if the agent is older.
 
 ### Notes for 2.1

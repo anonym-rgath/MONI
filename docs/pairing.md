@@ -1,10 +1,56 @@
 # Pairing agent and manager
 
-The manager polls the agents (pull). The agent never opens a connection itself and knows no credentials for the
-manager. The connection is secured with mTLS: the manager runs its own small CA, and for manager access the agent
+The manager polls the agents (pull). The agent knows no credentials for the manager and opens no connection to it,
+with one exception: right after an [installation from the manager](#installing-an-agent-from-the-manager) it registers
+itself once. The connection is secured with mTLS: the manager runs its own small CA, and for manager access the agent
 accepts only client certificates from this CA. You need a running [agent](installation.md#installing-the-agent) with
 `MONI_TLS=on` (default) that the manager can reach on the network (`MONI_AGENT_BIND=0.0.0.0`, port 9810 open in the
 firewall only for the manager).
+
+There are two ways to connect a new server: let the manager create an install script that sets up the agent and
+registers it ([below](#installing-an-agent-from-the-manager)), or install the agent yourself and paste its pairing code
+in the manager ([Process](#process)). Both end in the same mTLS pairing.
+
+## Installing an agent from the manager
+
+Under **Servers, Install agent** enter the server's name, its operating system, the **agent URL** under which the
+manager reaches the new server (`https://web-1.example.org:9810`) and the **manager address** under which the server
+reaches the manager (prefilled with the address in your browser). The manager creates an install script and your
+browser downloads it:
+
+| System | File | Run on the new server |
+|---|---|---|
+| Linux with Docker Engine and the Compose plugin | `install-moni-agent.sh` | `sudo sh install-moni-agent.sh` |
+| Windows (service, x64) | `install-moni-agent.ps1` | PowerShell as Administrator: `powershell -ExecutionPolicy Bypass -File .\install-moni-agent.ps1` |
+
+- **Linux:** the script writes `compose.yaml` and `.env` (mode 0600) to `/opt/moni-agent` and starts the agent with the
+  manager's version (`ghcr.io/anonym-rgath/moni-agent:<VERSION>`) on `0.0.0.0` and the port of the agent URL. It
+  refuses to overwrite an existing `/opt/moni-agent/compose.yaml`.
+- **Windows:** the script downloads `moni-agent-windows-amd64-<VERSION>.zip` of the manager's version from the GitHub
+  release, checks it against the published SHA-256, and runs the `install.ps1` it contains (service `MoniAgent`,
+  firewall rule "Moni Agent", default for the local subnet; `-AllowFrom <IP or CIDR of the manager>` narrows it). The
+  token reaches the agent as a file, never as an argument.
+
+The script contains a **one-time enrollment token** (valid for 24 hours, used up by the first successful
+registration), the manager address and the manager's CA certificate. Treat it like a password and delete it after
+use. Only the token's SHA-256 is stored in the manager, so the script cannot be downloaded again later; create a new
+one instead.
+
+After its start the agent calls `POST /api/v1/agent-enrollments/claim` on the manager with the token and its pairing
+code (without URL) and checks the manager's certificate against the system CAs and the CA from the script. The manager
+then pairs the agent exactly as with a pasted code, at the agent URL entered by the admin, never at an address the
+agent names. The server then appears in the list; until then it is shown under **Waiting for agents**, where
+**Cancel** invalidates the script. If the manager cannot reach the agent yet, the agent tries again with growing
+pauses (up to 10 minutes) as long as the token is valid. A used-up, expired or canceled token stops the attempts with
+an error in the agent log; then pair by hand with the pairing code.
+
+Requirements: the manager address must use a name or IP from the manager's HTTPS certificate
+(`MONI_MANAGER_HOSTNAMES`) or a certificate the server trusts anyway (proxy with a public certificate), and the
+manager must reach the agent URL. Once the agent is paired, the `MONI_ENROLL_*` variables are ignored.
+
+**Updates:** Linux: set `MONI_AGENT_IMAGE` in `/opt/moni-agent/.env` to the new version and run
+`docker compose --project-directory /opt/moni-agent pull && docker compose --project-directory /opt/moni-agent up -d`.
+Windows: run `install.ps1` from the newer release zip again; the configuration stays.
 
 ## Process
 

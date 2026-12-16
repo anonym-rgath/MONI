@@ -46,6 +46,22 @@ def _check_host(host: str) -> None:
             raise ValueError("MONI_BIND_HOST must be an IP address or a host name") from None
 
 
+_ENROLL_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")  # secrets.token_urlsafe(32), see manager/enroll.py
+_BASE64 = re.compile(r"[A-Za-z0-9+/=]{1,16384}")
+
+
+def _enroll_token(raw: str) -> str:
+    if raw and not _ENROLL_TOKEN.fullmatch(raw):
+        raise ValueError("MONI_ENROLL_TOKEN has an invalid format")  # never the value itself
+    return raw
+
+
+def _enroll_ca(raw: str) -> str:
+    if raw and not _BASE64.fullmatch(raw):
+        raise ValueError("MONI_ENROLL_CA must be a base64-encoded PEM certificate")
+    return raw
+
+
 def _list(raw: str) -> list[str]:
     return [x.strip() for x in raw.split(",") if x.strip()]
 
@@ -83,11 +99,11 @@ def _manager_hostnames(raw: str, host_etc: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
-def _public_url(raw: str) -> str:
+def _public_url(raw: str, name: str = "MONI_PUBLIC_URL") -> str:
     url = raw.removesuffix("/")
     if not url:
         return ""
-    err = "MONI_PUBLIC_URL must be https://host[:port]"
+    err = f"{name} must be https://host[:port]"
     try:
         p = urlsplit(url)
         port = p.port  # ValueError for a broken or too large port
@@ -133,6 +149,10 @@ class Settings:
     manager_hostnames: tuple[str, ...] = ("localhost", "127.0.0.1")
     api_docs: bool = False  # N3: /api/v1/docs and /api/v1/openapi.json only when explicitly requested
     https_port: int = 8443  # externally reachable HTTPS port of the manager, target of the redirect from port 80
+    # agent only: self-registration with the manager after an installation from the manager's download (enroll.py)
+    enroll_url: str = ""
+    enroll_token: str = field(default="", repr=False)
+    enroll_ca: str = field(default="", repr=False)
 
     @property
     def db_path(self) -> Path:
@@ -173,6 +193,9 @@ class Settings:
             https_port=_int(env, "MONI_HTTPS_PORT", "8443"),
             api_docs=_flag(g("MONI_API_DOCS", ""), "MONI_API_DOCS"),
             manager_hostnames=_manager_hostnames(g("MONI_MANAGER_HOSTNAMES", ""), g("HOST_ETC", "/etc")),
+            enroll_url=_public_url(g("MONI_ENROLL_URL", ""), "MONI_ENROLL_URL"),
+            enroll_token=_enroll_token(g("MONI_ENROLL_TOKEN", "").strip()),
+            enroll_ca=_enroll_ca(g("MONI_ENROLL_CA", "").strip()),
         )
         if s.role not in ("agent", "manager"):
             raise ValueError(f"MONI_ROLE must be agent or manager, not {s.role!r}")
@@ -203,6 +226,8 @@ class Settings:
                         ("MONI_POLL_TIMEOUT", s.poll_timeout_seconds)]:
             if not (math.isfinite(v) and v > 0):  # nan/inf
                 raise ValueError(f"{name} must be > 0")
+        if bool(s.enroll_url) != bool(s.enroll_token):
+            raise ValueError("MONI_ENROLL_URL and MONI_ENROLL_TOKEN must be set together")
         if s.role == "manager" and not s.secret_key:
             raise ValueError("MONI_SECRET_KEY missing – generate with: python -m moni.cli secret generate")
         return s

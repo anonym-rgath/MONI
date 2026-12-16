@@ -72,5 +72,8 @@ actor `cli`, automatic ones (manager start with version, agent certificate renew
 - Sign-ins carry a coarse device (`Firefox · macOS`); the raw User-Agent is not stored.
 - Changes carry before/after values (`{"changes": {field: {"from": …, "to": …}}}`). URLs, secrets, user names and
   recipients of alert channels appear only as `{"hidden": true}`.
+- Agent installations from the manager appear as `agent_enrollment.created` (with agent URL, operating system and
+  manager address, never the token) and `agent_enrollment.revoked`. When the agent registers itself, the manager
+  records `server.added` with the actor `enrollment` and the admin who created the script (`enrolled_by`).
 - **Export CSV** (`GET /api/v1/audit/export`, same filters) downloads the entries; the export is itself recorded as
   `audit.exported`. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so spreadsheets do not run them.

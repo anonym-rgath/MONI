@@ -93,6 +93,10 @@ never as an argument: arguments end up in the shell history.
 
 ## Installing the agent
 
+The simplest way for a new Linux or Windows server is the install script from the manager (**Servers, Install
+agent**): it installs the agent and registers it with the manager, see
+[Pairing](pairing.md#installing-an-agent-from-the-manager). To install by hand from the repository:
+
 ```
 ./scripts/start.sh agent
 ```
@@ -187,7 +191,11 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `MONI_HTTPS_PORT` | manager | `8443` | Published HTTPS port on the host (target of the redirect from port 8080, health check). With `MONI_TLS=on` the manager sends HSTS (`max-age=31536000`, without subdomains) |
 | `MONI_MANAGER_HOSTNAMES` | manager | host name, `localhost`, `127.0.0.1` | Names and IPs in the HTTPS certificate, comma-separated. Port 8080 redirects only requests to these names to HTTPS and answers all others with 400 |
 | `MONI_AGENT_BIND` | agent | `127.0.0.1` | Host address for port 9810; `0.0.0.0` for a manager on another machine |
+| `MONI_AGENT_PORT` | agent | `9810` | Published host port of the agent (the container always listens on 9810) |
 | `MONI_PUBLIC_URL` | agent | empty | `https://host[:port]`, embedded in the pairing code; no path |
+| `MONI_ENROLL_URL` | agent | empty | Manager address `https://host[:port]` for the one-time registration after an [installation from the manager](pairing.md#installing-an-agent-from-the-manager). Set by the install script, ignored once paired |
+| `MONI_ENROLL_TOKEN` | agent | empty | One-time enrollment token for `MONI_ENROLL_URL` (both or neither). Set by the install script |
+| `MONI_ENROLL_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs for the registration. Set by the install script |
 | `MONI_ALLOW_PRIVATE_TARGETS` | manager | `1` | `0`: reach agents, webhooks, OIDC providers and SMTP servers only at public addresses (no private networks, no localhost). Link-local and cloud metadata (`169.254.0.0/16`, `fe80::/10`) are always blocked; every resolved address is checked when connecting |
 | `MONI_COLLECT_INTERVAL` | both | `15` | Measuring and polling interval in seconds |
 | `MONI_POLL_TIMEOUT` | manager | `10` | Timeout per agent poll in seconds |

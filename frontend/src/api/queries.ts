@@ -1,6 +1,6 @@
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { ApiError, api } from './client'
-import type { AgentToken, Availability, Forecast, Alert, AuditEntry, Users, Channel, OidcConfig, Rule, Page, Server, Snapshot, Token, History, HistoryEntry } from './types'
+import type { AgentToken, Availability, Forecast, Alert, AuditEntry, Enrollment, Users, Channel, OidcConfig, Rule, Page, Server, Snapshot, Token, History, HistoryEntry } from './types'
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -11,6 +11,7 @@ export const queryKeys = {
   tokens: ['tokens'] as const,
   audit: ['audit'] as const,
   agentTokens: (id: number) => ['agent-tokens', id] as const,
+  enrollments: ['agent-enrollments'] as const,
   server: ['server'] as const,
   singleServer: (id: number) => ['server', id] as const,
   snapshot: (id: number) => ['server', id, 'snapshot'] as const,
@@ -89,6 +90,8 @@ export const useReminder = () => useQuery({ queryKey: queryKeys.reminder, queryF
 export const useUsers = () => useQuery({ queryKey: queryKeys.users, queryFn: () => api.get<Users[]>('/users') })
 export const useTokens = () => useQuery({ queryKey: queryKeys.tokens, queryFn: () => api.get<Token[]>('/tokens') })
 export const useAgentTokens = (id: number) => useQuery({ queryKey: queryKeys.agentTokens(id), queryFn: () => api.get<AgentToken[]>(`/servers/${id}/agent-tokens`) })
+// Waiting agent installations: polled like the server list, an agent that registered itself disappears from here.
+export const useEnrollments = () => useQuery({ queryKey: queryKeys.enrollments, queryFn: () => api.get<Enrollment[]>('/agent-enrollments'), refetchInterval: LIVE_MS })
 export const useOidcConfig = () => useQuery({ queryKey: queryKeys.oidcConfig, queryFn: () => api.get<OidcConfig>('/auth/oidc/providers') })
 const AUDIT_PAGE = 50
 // category and q filter on the server, so "Load older" keeps paging within the filter.

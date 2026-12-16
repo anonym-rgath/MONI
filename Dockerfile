@@ -76,6 +76,8 @@ RUN pip install --no-cache-dir --require-hashes --no-deps -r backend/requirement
     && pip uninstall -y pip setuptools
 
 COPY backend/moni ./moni
+# template for the agent install script that the manager offers for download (moni/manager/enroll.py)
+COPY compose.agent.yaml ./moni/manager/installers/compose.agent.yaml
 
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 

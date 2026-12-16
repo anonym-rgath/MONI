@@ -32,6 +32,10 @@ services:
       - MONI_API_DOCS=${MONI_API_DOCS:-0}
       - MONI_PUBLIC_URL=${MONI_PUBLIC_URL:-}
       - MONI_TRUSTED_PROXIES=${MONI_TRUSTED_PROXIES:-}
+      # Self-registration after an installation from the manager (install-moni-agent.sh); ignored once paired
+      - MONI_ENROLL_URL=${MONI_ENROLL_URL:-}
+      - MONI_ENROLL_TOKEN=${MONI_ENROLL_TOKEN:-}
+      - MONI_ENROLL_CA=${MONI_ENROLL_CA:-}
     logging:
       driver: json-file
       options:
@@ -39,7 +43,7 @@ services:
         max-file: "3"
     # Only localhost by default (safer). For the mTLS connection from the manager: MONI_AGENT_BIND=0.0.0.0 (see .env.example).
     ports:
-      - "${MONI_AGENT_BIND:-127.0.0.1}:9810:9810"
+      - "${MONI_AGENT_BIND:-127.0.0.1}:${MONI_AGENT_PORT:-9810}:9810"
     networks:
       - default
       - socket-proxy

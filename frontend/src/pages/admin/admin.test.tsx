@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
 import { describe, expect, test, vi } from 'vitest'
-import type { AgentToken, AuditEntry, Users, OidcConfig, Token } from '../../api/types'
+import type { AgentToken, AuditEntry, Enrollment, Users, OidcConfig, Token } from '../../api/types'
 import { allServers, serverOne, sessionAdmin, sessionViewer } from '../../test/fixtures'
 import { showApp } from '../../test/render'
 import { BASE, problem, server, sessionResponse } from '../../test/server'
@@ -26,7 +26,7 @@ const byMethod = (method: string) => calls.filter((a) => a.method === method)
 
 interface Data {
   server?: typeof allServers; users?: Users[]; tokens?: Token[]; agentTokens?: AgentToken[]; audit?: (url: URL) => { entries: AuditEntry[]; next_before: number | null }
-  oidc?: OidcConfig
+  oidc?: OidcConfig; enrollments?: Enrollment[]
 }
 function data(d: Data = {}) {
   calls.length = 0
@@ -34,6 +34,7 @@ function data(d: Data = {}) {
     http.get(`${BASE}/servers`, () => HttpResponse.json(d.server ?? allServers)),
     http.get(`${BASE}/users`, () => HttpResponse.json(d.users ?? [users(1, { role: 'admin', name: 'Robin' }), users(2), users(3, { locked: true }), users(4, { kind: 'oidc', totp_enabled: false, disabled: true })])),
     http.get(`${BASE}/tokens`, () => HttpResponse.json(d.tokens ?? [token('t1'), token('t2', { scope: 'admin', expires_at: '2027-01-01T00:00:00Z' })])),
+    http.get(`${BASE}/agent-enrollments`, () => HttpResponse.json(d.enrollments ?? [])),
     http.get(`${BASE}/servers/:id/agent-tokens`, () => HttpResponse.json(d.agentTokens ?? [{ id: 'a1', name: 'Prometheus', scope: 'read', created_at: '2026-11-01T08:00:00Z', expires_at: null }])),
     http.get(`${BASE}/audit`, ({ request }) => {
       const url = new URL(request.url)
@@ -171,6 +172,70 @@ describe('Servers', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disable' }))
     await waitFor(() => expect(byMethod('PATCH')).toHaveLength(2))
     expect(latest().body).toEqual({ enabled: false })
+  })
+})
+
+const waitingWeb: Enrollment = { id: 7, name: 'web-1', url: 'https://web-1.example.test:9810', os: 'windows', created_by: 'user:robin@example.test', created_at: '2026-12-16T08:00:00Z', expires_at: '2026-12-17T08:00:00Z' }
+
+describe('Agent installation', () => {
+  test('creates the install script, downloads it and explains the next step', async () => {
+    data()
+    const created: Blob[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { created.push(b); return 'blob:x' }, revokeObjectURL: () => {} }))
+    const user = userEvent.setup()
+    await show('/admin/servers', 'Manage servers')
+    await user.click(await screen.findByRole('button', { name: 'Install agent' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Install agent' })
+    await user.type(within(dialog).getByLabelText('Name'), 'web-1')
+    await user.click(within(dialog).getByLabelText('Windows (service)'))
+    await user.type(within(dialog).getByLabelText('Agent URL'), 'https://web-1.example.test:9810')
+    expect(within(dialog).getByLabelText('Manager address')).toHaveValue(window.location.origin)
+    await user.clear(within(dialog).getByLabelText('Manager address'))
+    await user.type(within(dialog).getByLabelText('Manager address'), 'https://moni.example.test')
+    record('post', '/agent-enrollments', () => HttpResponse.json({ ...waitingWeb, filename: 'install-moni-agent.ps1', script: '# script with token' }, { status: 201 }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create install script' }))
+    expect(await within(dialog).findByRole('heading', { name: 'Install script for web-1' })).toHaveFocus()
+    expect(latest().body).toEqual({ name: 'web-1', os: 'windows', url: 'https://web-1.example.test:9810', manager_url: 'https://moni.example.test' })
+    expect(dialog).toHaveTextContent('powershell -ExecutionPolicy Bypass -File .\\install-moni-agent.ps1')
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(await created[0]!.text()).toBe('# script with token')
+    await user.click(within(dialog).getByRole('button', { name: 'Download again' }))
+    expect(click).toHaveBeenCalledTimes(2)
+    expect(await axe(dialog)).toHaveNoViolations()
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    click.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  test('errors stay in the form', async () => {
+    data()
+    const user = userEvent.setup()
+    await show('/admin/servers', 'Manage servers')
+    await user.click(await screen.findByRole('button', { name: 'Install agent' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Install agent' })
+    await user.type(within(dialog).getByLabelText('Name'), 'web-1')
+    await user.type(within(dialog).getByLabelText('Agent URL'), 'http://web-1')
+    record('post', '/agent-enrollments', () => problem(422, 'mTLS requires an https:// URL', 'invalid_input'))
+    await user.click(within(dialog).getByRole('button', { name: 'Create install script' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('mTLS requires an https:// URL')
+    expect(latest().body).toMatchObject({ os: 'linux' })
+  })
+
+  test('waiting installations are listed and can be canceled', async () => {
+    data({ enrollments: [waitingWeb] })
+    const user = userEvent.setup()
+    await show('/admin/servers', 'Manage servers')
+    const table = await screen.findByRole('region', { name: 'Waiting for agents' })
+    expect(table).toHaveTextContent('web-1')
+    expect(table).toHaveTextContent('Windows (service)')
+    record('delete', '/agent-enrollments/7')
+    await user.click(within(table).getByRole('button', { name: 'Cancel web-1' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Cancel agent installation' })
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel agent installation' }))
+    expect(await screen.findByText('Agent installation canceled.')).toBeInTheDocument()
+    expect(latest()).toMatchObject({ method: 'DELETE', path: '/agent-enrollments/7' })
   })
 })
 

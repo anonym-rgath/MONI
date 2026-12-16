@@ -48,7 +48,7 @@ def test_appearance_values_mapped(v8):
     for e, d in (("a@x.org", "auto"), ("h@x.org", "hell"), ("d@x.org", "dunkel")):
         _user(c, e, d)
     c.commit()
-    assert db.migrate(p) == 10
+    assert db.migrate(p) == 11
     c2 = db.connect(p)
     assert dict(c2.execute("SELECT email, appearance FROM users").fetchall()) == {
         "a@x.org": "auto", "h@x.org": "light", "d@x.org": "dark"}
@@ -86,7 +86,7 @@ def test_target_name_taken(v8):
     c.execute("INSERT INTO alert_rules (name, metric, func, op, critical, for_seconds, key_labels, require_prior_ok, "
               "created_at, updated_at) VALUES ('CPU usage', 'moni_host_load1', 'value', '>', 4, 0, '[]', 0, 1, 1)")
     c.commit()
-    assert db.migrate(p) == 10
+    assert db.migrate(p) == 11
     names = _names(p)
     assert names["CPU usage"] == "moni_host_load1" and names["CPU-Auslastung"] == "moni_host_cpu_usage_percent"
 

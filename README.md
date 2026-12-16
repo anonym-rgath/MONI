@@ -55,7 +55,10 @@ docker compose -f compose.manager.yaml logs moni-manager | grep "setup token"
 Then open `https://localhost:8443` (browser warning because of the own CA), create the first admin with the setup token
 and set up 2FA. Back up the master key separately from the data ([Backup](docs/backup.md)).
 
-**Pair an agent** (on the host to be monitored, with `MONI_AGENT_BIND=0.0.0.0` in `.env`):
+**Add a server:** in the manager under **Servers, Install agent**, download the install script for Linux or Windows
+and run it on the new server. The agent installs itself and registers with the manager.
+
+**Or pair an agent by hand** (on the host to be monitored, with `MONI_AGENT_BIND=0.0.0.0` in `.env`):
 
 ```
 ./scripts/start.sh agent
