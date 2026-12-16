@@ -15,7 +15,8 @@ fine. Admins manage checks in the interface (**Checks**) or through the API (`/a
 | `dns` | name to resolve | the DNS server answers with at least one record of the type and, if set, the expected value | `record_type` (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`; default `A`), `server` (IP address; default the first `nameserver` of the manager host), `expected` (compared without case and trailing dot; MX by host name) |
 
 For `https://` URLs and `tcp` with `tls` the manager also reads the expiry of the certificate, even with
-`verify_tls` off. With redirects it is the certificate of the configured address, not of the redirect target.
+`verify_tls` off. With redirects it is the certificate of the configured address, not of the redirect target. TLS
+checks require TLS 1.2 or newer; an older server fails with "TLS handshake failed".
 
 Every check has an **interval** (30 to 3600 seconds, default 60) and a **timeout** (1 to 60 seconds, default 10,
 shorter than the interval). The response time covers the whole exchange: for HTTP from the connection to the end of

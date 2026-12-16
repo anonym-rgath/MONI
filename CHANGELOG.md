@@ -20,6 +20,10 @@ Entries before 3.0.0 are in German.
   `GET /api/v1/checks/{id}/history`, error code `check_not_found`, audit events `check.created`, `check.updated`,
   `check.deleted`. Migration 0012 (database version 12) ([Service checks](docs/checks.md)).
 
+### Security
+
+- Images take `login.defs` and `passwd` from the Debian update (CVE-2026-150246).
+
 ## [3.0.0-rc.7] – 2026-12-16
 
 Fifth release candidate of 3.0. New alerts, clearer audit log, performance work and cleanup. Migration 0010
