@@ -13,6 +13,7 @@ export function Alerts({ children }: { children: ReactNode }) {
     { to: '/alerts', end: true, text: isOpen === undefined ? t('alerts.navOpen') : t('alerts.navOpenCount', { n: isOpen }) },
     { to: '/alerts/history', text: t('alerts.navHistory') },
     { to: '/alerts/rules', text: t('alerts.navRules') },
+    { to: '/alerts/maintenance', text: t('alerts.navMaintenance') },
     ...(user?.role === 'admin' ? [{ to: '/alerts/channels', text: t('alerts.navChannels') }] : []),
   ]
   return (

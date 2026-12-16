@@ -53,7 +53,7 @@ describe('Section navigation', () => {
     const isOpen = within(nav).getByRole('link', { name: /Open/ })
     expect(isOpen).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'History' })).not.toHaveAttribute('aria-current')
-    expect(within(nav).getAllByRole('link')).toHaveLength(4)
+    expect(within(nav).getAllByRole('link')).toHaveLength(5)
     expect(within(nav).queryByRole('tab')).not.toBeInTheDocument()
     await user.click(within(nav).getByRole('link', { name: 'Rules' }))
     await screen.findByRole('heading', { level: 2, name: 'Rules' })
@@ -380,7 +380,7 @@ describe('Viewer', () => {
     await screen.findByRole('row', { name: /File system full/ })
     const nav = screen.getByRole('navigation', { name: 'Alert sections' })
     expect(within(nav).queryByRole('link', { name: 'Channels' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(3)
+    expect(within(nav).getAllByRole('link')).toHaveLength(4)
     expect(screen.queryByRole('button', { name: /Edit|Delete|Create rule/ })).not.toBeInTheDocument()
   })
 

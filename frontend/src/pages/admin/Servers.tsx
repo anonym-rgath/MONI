@@ -17,6 +17,7 @@ import { AgentTokens } from './AgentTokens'
 import { day, instant } from './helpers'
 import { InstallAgent } from './InstallAgent'
 import { Pair } from './Pair'
+import { ServerGrouping } from './ServerGrouping'
 
 const STATUS: Record<ServerEntry['status'], { text: StringKey; tone: Tone }> = {
   ok: { text: 'status.ok', tone: 'ok' }, unknown: { text: 'status.unknown', tone: 'neutral' },
@@ -38,6 +39,7 @@ export function Server() {
   const [pair, setPair] = useState(false)
   const [action, setAction] = useState<Action | null>(null)
   const [tokensOf, setTokensOf] = useState<ServerEntry | null>(null)
+  const [grouping, setGrouping] = useState<ServerEntry | null>(null)
   const [message, setMessage] = useState('')
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.server, exact: true })
 
@@ -73,7 +75,12 @@ export function Server() {
             const name = <>{' '}<span className="sr-only">{s.name}</span></>
             return (
               <tr key={s.id} className="border-t border-border">
-                <RowHeader>{s.name}</RowHeader>
+                <RowHeader>
+                  {s.name}
+                  {(s.tags ?? []).length > 0 && <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
+                    {s.tags.map((tag) => <span key={tag} className="rounded-full bg-surface-2 px-2 py-0.5 text-meta font-normal text-muted">{tag}</span>)}
+                  </span>}
+                </RowHeader>
                 <Cell>{t(kind(s))}</Cell>
                 <Cell><StatusBadge tone={st.tone}>{t(st.text)}</StatusBadge></Cell>
                 <Cell><span className="code break-all">{s.url ?? '–'}</span></Cell>
@@ -83,6 +90,7 @@ export function Server() {
                     {s.enabled
                       ? <Button onClick={() => { setMessage(''); setAction({ kind: 'disable', server: s }) }}>{t('server.disable')}{name}</Button>
                       : <Button disabled={enable.isPending} onClick={() => { setMessage(''); enable.mutate(s) }}>{t('server.enable')}{name}</Button>}
+                    <Button onClick={() => { setMessage(''); setGrouping(s) }}>{t('admin.edit')}{name}</Button>
                     {s.security === 'mtls' && <Button onClick={() => { setMessage(''); setTokensOf(s) }}>{t('admin.agentTokens')}{name}</Button>}
                     {!s.is_local && <Button onClick={() => { setMessage(''); setAction({ kind: 'remove', server: s }) }}>{t('admin.remove')}{name}</Button>}
                   </div>
@@ -119,6 +127,10 @@ export function Server() {
         }} />
       <Dialog title={t('admin.pair')} isOpen={pair} onClose={() => setPair(false)}>
         <Pair onCancel={() => setPair(false)} onDone={() => { setPair(false); setMessage(t('admin.paired')) }} />
+      </Dialog>
+      <Dialog title={grouping ? t('admin.editServer', { name: grouping.name }) : ''} isOpen={grouping !== null} onClose={() => setGrouping(null)}>
+        {grouping && <ServerGrouping server={grouping} onDone={() => { setGrouping(null); setMessage(t('admin.serverSaved')) }} />}
+        <Button onClick={() => setGrouping(null)}>{t('admin.cancel')}</Button>
       </Dialog>
       <AgentTokens server={tokensOf} onClose={() => setTokensOf(null)} />
       <Confirm title={t('admin.removeTitle')} text={action?.kind === 'remove' ? t('admin.removeText', { name: action.server.name }) : ''} action={t('admin.remove')}

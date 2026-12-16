@@ -42,6 +42,8 @@ export interface Server {
   security: string | null
   cert_not_after: string | null
   muted_until: string | null
+  tags: string[]
+  parent_id: number | null // depends on this server
   summary?: ServerSummary | null
   agent_info?: Record<string, unknown> | null // only in the single fetch
 }
@@ -97,6 +99,23 @@ export interface Alert {
   value: number | null
   since: string | null
   muted: boolean
+  key: string
+  suppressed_by: 'muted' | 'maintenance' | 'dependency' | null
+  acknowledged: { by: string; at: string | null; comment: string | null } | null
+}
+export interface MaintenanceWindow {
+  id: number
+  name: string
+  server_id: number | null
+  tag: string | null
+  weekdays: number[] // 0 Monday ... 6 Sunday
+  start: string // HH:MM
+  duration_minutes: number
+  timezone: string
+  enabled: boolean
+  active: boolean
+  created_at: string | null
+  updated_at: string | null
 }
 export interface HistoryEntry {
   id: number
@@ -130,6 +149,7 @@ export interface Rule {
   require_prior_ok: boolean
   notify_missing: boolean
   server_id: number | null
+  server_tag: string | null
   enabled: boolean
   created_at: string | null
   updated_at: string | null

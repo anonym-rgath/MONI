@@ -67,7 +67,7 @@ export function Rules() {
             {columns.has('warning') && <Cell num>{thresholdText(r, r.warning)}</Cell>}
             {columns.has('critical') && <Cell num>{thresholdText(r, r.critical)}</Cell>}
             {columns.has('duration') && <Cell>{r.for_seconds === 0 ? t('alerts.immediately') : duration(r.for_seconds)}</Cell>}
-            {columns.has('appliesTo') && <Cell>{r.server_id == null ? t('alerts.allServersLower') : (server.find((s) => s.id === r.server_id)?.name ?? t('alerts.serverNumber', { id: r.server_id }))}</Cell>}
+            {columns.has('appliesTo') && <Cell>{r.server_tag ? t('alerts.scopeTag', { tag: r.server_tag }) : r.server_id == null ? t('alerts.allServersLower') : (server.find((s) => s.id === r.server_id)?.name ?? t('alerts.serverNumber', { id: r.server_id }))}</Cell>}
             {columns.has('active') && <Cell><StatusBadge tone={r.enabled ? 'ok' : 'neutral'}>{t(r.enabled ? 'alerts.activeYes' : 'alerts.activeNo')}</StatusBadge></Cell>}
             {admin && (
               <td className="px-3 py-2">

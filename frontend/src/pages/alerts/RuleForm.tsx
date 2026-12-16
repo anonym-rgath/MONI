@@ -8,6 +8,7 @@ import { METRICS } from '../../strings/metrics'
 import { Field } from '../../ui/Field'
 import { Form } from '../../ui/Form'
 import { Selection, Section, Checkbox, commaList, rows } from './fields'
+import { allTags } from '../../ui/tags'
 
 type Payload = Omit<Rule, 'id' | 'created_at' | 'updated_at'>
 const OPERATORS = [['>', 'alerts.opGreater'], ['>=', 'alerts.opGreaterEqual'], ['<', 'alerts.opLess'], ['<=', 'alerts.opLessEqual']] as const
@@ -42,7 +43,9 @@ export function RuleForm({ rule, onDone }: { rule: Rule | null; onDone: () => vo
   const [filter, setFilter] = useState(Object.entries(rule?.label_filter ?? {}).map(([k, v]) => `${k}=${v}`).join('\n'))
   const [previousOk, setPreviousOk] = useState(rule?.require_prior_ok ?? false)
   const [missing, setMissing] = useState(rule?.notify_missing ?? false)
-  const [serverId, setServerId] = useState(rule?.server_id == null ? '' : String(rule.server_id))
+  // One field for the scope: '' all servers, 's:<id>' one server, 't:<tag>' servers with a tag.
+  const [scope, setScope] = useState(rule?.server_id != null ? `s:${rule.server_id}` : rule?.server_tag ? `t:${rule.server_tag}` : '')
+  const tags = allTags(server)
   const [active, setActive] = useState(rule?.enabled ?? true)
   const [filterError, setFilterError] = useState<string>()
 
@@ -53,7 +56,8 @@ export function RuleForm({ rule, onDone }: { rule: Rule | null; onDone: () => vo
     const fresh: Payload = {
       name: name.trim(), metric, func, window_seconds: func === 'increase' && timeWindow.trim() !== '' ? Math.round(Number(timeWindow) * 60) : null, op,
       warning: amount(warning), critical: amount(critical), for_seconds: Math.round(Number(duration || 0) * 60), key_labels: commaList(labels),
-      label_filter: f.obj, require_prior_ok: previousOk, notify_missing: missing, server_id: serverId ? Number(serverId) : null, enabled: active,
+      label_filter: f.obj, require_prior_ok: previousOk, notify_missing: missing,
+      server_id: scope.startsWith('s:') ? Number(scope.slice(2)) : null, server_tag: scope.startsWith('t:') ? scope.slice(2) : null, enabled: active,
     }
     if (!rule) await api.post('/alert-rules', fresh)
     else {
@@ -86,9 +90,14 @@ export function RuleForm({ rule, onDone }: { rule: Rule | null; onDone: () => vo
       <Section label={t('alerts.fFilter')} notice={t('alerts.fFilterHint')} error={filterError} value={filter} onChange={(e) => setFilter(e.target.value)} spellCheck={false} />
       <Checkbox label={t('alerts.fPreviousOk')} checked={previousOk} onChange={setPreviousOk} />
       <Checkbox label={t('alerts.fNotifyMissing')} checked={missing} onChange={setMissing} />
-      <Selection label={t('alerts.fServer')} value={serverId} onChange={(e) => setServerId(e.target.value)}>
+      <Selection label={t('alerts.fServer')} value={scope} onChange={(e) => setScope(e.target.value)}>
         <option value="">{t('alerts.allServers')}</option>
-        {server.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        <optgroup label={t('alerts.scopeServers')}>
+          {server.map((s) => <option key={s.id} value={`s:${s.id}`}>{s.name}</option>)}
+        </optgroup>
+        {tags.length > 0 && <optgroup label={t('alerts.scopeTags')}>
+          {tags.map((tag) => <option key={tag} value={`t:${tag}`}>{t('alerts.scopeTag', { tag })}</option>)}
+        </optgroup>}
       </Selection>
       <Checkbox label={t('alerts.fActive')} checked={active} onChange={setActive} />
     </Form>

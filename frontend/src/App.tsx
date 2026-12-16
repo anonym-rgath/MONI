@@ -9,6 +9,7 @@ import { SecondFactor } from './pages/signin/SecondFactor'
 import { Account, AccountDetails, AccountSettings, AccountSecurity } from './pages/account/Account'
 import { Alerts } from './pages/alerts/Alerts'
 import { Channels } from './pages/alerts/Channels'
+import { Maintenance } from './pages/alerts/Maintenance'
 import { Open } from './pages/alerts/Open'
 import { Rules } from './pages/alerts/Rules'
 import { History } from './pages/alerts/History'
@@ -61,6 +62,7 @@ export function AppRoutes() {
           <Route path="alerts" element={<Alerts><Open /></Alerts>} />
           <Route path="alerts/history" element={<Alerts><History /></Alerts>} />
           <Route path="alerts/rules" element={<Alerts><Rules /></Alerts>} />
+          <Route path="alerts/maintenance" element={<Alerts><Maintenance /></Alerts>} />
           <Route path="alerts/channels" element={<Protected stage="full" requiredRole="admin"><Alerts><Channels /></Alerts></Protected>} />
           <Route path="admin" element={<Protected stage="full" requiredRole="admin"><Outlet /></Protected>}>
             <Route index element={<Navigate to="users" replace />} />

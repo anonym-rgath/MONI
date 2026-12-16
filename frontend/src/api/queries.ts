@@ -1,6 +1,6 @@
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { ApiError, api } from './client'
-import type { AgentToken, Availability, Check, Forecast, Alert, AuditEntry, Enrollment, Users, Channel, OidcConfig, Rule, Page, Server, Snapshot, Token, History, HistoryEntry } from './types'
+import type { MaintenanceWindow, AgentToken, Availability, Check, Forecast, Alert, AuditEntry, Enrollment, Users, Channel, OidcConfig, Rule, Page, Server, Snapshot, Token, History, HistoryEntry } from './types'
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -20,6 +20,7 @@ export const queryKeys = {
   alerts: ['alerts'] as const,
   rules: ['rules'] as const,
   checks: ['checks'] as const,
+  maintenance: ['maintenance'] as const,
   channels: ['channels'] as const,
   reminder: ['reminder'] as const,
   alertHistory: (serverId: number | null) => ['alerts', 'history', serverId] as const, // under ['alerts']: rule changes reload it too
@@ -50,6 +51,7 @@ export const useAlerts = () => useQuery({ queryKey: queryKeys.alerts, queryFn: (
 // Thresholds for the overview alert rows; they rarely change, so no polling.
 export const useRules = () => useQuery({ queryKey: queryKeys.rules, queryFn: () => api.get<Rule[]>('/alert-rules'), staleTime: 60_000 })
 
+export const useMaintenance = () => useQuery({ queryKey: queryKeys.maintenance, queryFn: () => api.get<MaintenanceWindow[]>('/maintenance-windows'), refetchInterval: 60_000 })
 export const useChecks = () => useQuery({ queryKey: queryKeys.checks, queryFn: () => api.get<Check[]>('/checks'), refetchInterval: LIVE_MS })
 
 // D7: history every 60 s. The window is computed at fetch time so it moves along and the key stays stable.
