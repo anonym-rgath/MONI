@@ -21,6 +21,7 @@ PRE_AUTH = {
     ("GET", "/api/v1/auth/oidc/start"),
     ("GET", "/api/v1/auth/oidc/callback/{pid}"),
     ("POST", "/api/v1/agent-enrollments/claim"),  # the new agent with its one-time token (enroll_api.py)
+    ("POST", "/api/v1/ingest"),  # agents that connect to the manager, with their push token (ingest.py)
 }
 BODIES = {
     ("POST", "/api/v1/servers"): {"name": "a", "url": "https://a", "token": "t"},

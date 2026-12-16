@@ -197,7 +197,7 @@ def test_migration_v3_keeps_servers(tmp_path, monkeypatch):
     c.commit()
     c.close()
     monkeypatch.undo()
-    assert db.migrate(p) == 15
+    assert db.migrate(p) == 16
     c = db.connect(p)
     r = c.execute("SELECT name, token_enc, security, cert_not_after, cert_renew_tried FROM servers").fetchone()
     assert tuple(r) == ("old", "x", "token", None, None)

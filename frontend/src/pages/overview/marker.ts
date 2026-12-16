@@ -13,9 +13,10 @@ export const MARKER: Record<State, { text: StringKey; tone: Tone}> = {
 }
 
 // Server kind as text ("Manager · local"); sidebar and table show the same.
-export const kind = (s: { is_local: boolean; security: string | null }): StringKey =>
-  s.is_local ? 'card.managerLocal' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken'
+type Kind = { is_local: boolean; security: string | null; connection?: 'pull' | 'push' }
+export const kind = (s: Kind): StringKey =>
+  s.is_local ? 'card.managerLocal' : s.connection === 'push' ? 'card.agentPush' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken'
 
 // Short form for the narrow sidebar ("Manager", "mTLS", "Token").
-export const kindShort = (s: { is_local: boolean; security: string | null }): StringKey =>
-  s.is_local ? 'card.managerShort' : s.security === 'mtls' ? 'card.mtlsShort' : 'card.tokenShort'
+export const kindShort = (s: Kind): StringKey =>
+  s.is_local ? 'card.managerShort' : s.connection === 'push' ? 'card.pushShort' : s.security === 'mtls' ? 'card.mtlsShort' : 'card.tokenShort'

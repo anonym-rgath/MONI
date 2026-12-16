@@ -24,13 +24,16 @@ def ready(request: Request):
     return {"status": "ready"}
 
 
+def agent_info(settings, tls) -> dict:
+    """Also sent to the manager by an agent that connects to it (agent/push.py)."""
+    return {"version": __version__, "role": "agent", "api_version": "v1", "hostname": read_hostname(settings.host_etc),
+            "capabilities": ["snapshot", "history", "metrics"], "paired": tls is not None and tls.paired,
+            "tls": settings.tls, "push": bool(settings.push_url)}
+
+
 @router.get("/info", dependencies=[read])
 def info(request: Request):
-    tls = request.app.state.tls
-    return {"version": __version__, "role": "agent", "api_version": "v1",
-            "hostname": read_hostname(request.app.state.settings.host_etc),
-            "capabilities": ["snapshot", "history", "metrics"], "paired": tls is not None and tls.paired,
-            "tls": request.app.state.settings.tls}
+    return agent_info(request.app.state.settings, request.app.state.tls)
 
 
 @router.get("/snapshot", dependencies=[read])

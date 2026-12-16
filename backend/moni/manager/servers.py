@@ -1,7 +1,9 @@
 """Server management of the manager. Token and header values live only encrypted in the DB."""
+import hashlib
 import json
 import logging
 import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -18,6 +20,7 @@ _HEADER_NAME = re.compile(r"^[A-Za-z0-9-]+$")
 _FORBIDDEN_HEADERS = {"content-length", "transfer-encoding", "connection", "upgrade", "proxy-authorization", "te",
                       "trailer", "keep-alive"}
 _UNREACHABLE_AFTER = 3
+PUSH_TOKEN_PREFIX = "moni_push_"
 
 
 @dataclass(frozen=True)
@@ -40,13 +43,24 @@ class Server:
     muted_until: int | None  # alerts muted until (Unix seconds, D5)
     tags: list[str]
     parent_id: int | None  # depends on this server: no alerts while it is down
+    connection: str = "pull"  # "pull": the manager polls the agent; "push": the agent sends to the manager
 
 
 def _server(r: sqlite3.Row) -> Server:
     return Server(r["id"], r["name"], r["url"], bool(r["is_local"]), json.loads(r["header_names"]), bool(r["enabled"]),
                   r["status"], r["failures"], r["last_error"], r["last_seen"], r["last_ts"], r["created_at"],
                   r["security"], r["cert_not_after"], r["muted_until"],
-                  workflow.server_tags(r["tags"]), r["parent_id"])
+                  workflow.server_tags(r["tags"]), r["parent_id"], r["connection"])
+
+
+def _push_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_push_token() -> tuple[str, str]:
+    """(token, hash); the token is shown once, only the hash is stored."""
+    tok = PUSH_TOKEN_PREFIX + secrets.token_urlsafe(32)
+    return tok, _push_hash(tok)
 
 
 def _visible_ascii(value: str, allow_space: bool = False) -> bool:
@@ -164,6 +178,36 @@ class ServerStore:
         except sqlite3.IntegrityError:
             raise ValueError("Name is already taken") from None
         return _server(self._row(cur.lastrowid))
+
+    def add_push(self, name: str) -> tuple[Server, str]:
+        """The agent connects to the manager: no URL, no credentials for the agent; returns the push token once."""
+        _check_name(name)
+        token, digest = new_push_token()
+        try:
+            with self._tx():
+                cur = self._conn.execute(
+                    "INSERT INTO servers (name, connection, push_token_hash, created_at) "
+                    "VALUES (?, 'push', ?, strftime('%s','now'))", (name, digest))
+        except sqlite3.IntegrityError:
+            raise ValueError("Name is already taken") from None
+        return _server(self._row(cur.lastrowid)), token
+
+    def renew_push_token(self, server_id: int) -> str:
+        """New token; the old one stops working at once. ValueError for a server that is not a push server."""
+        token, digest = new_push_token()
+        with self._tx():
+            n = self._conn.execute("UPDATE servers SET push_token_hash=? WHERE id=? AND connection='push'",
+                                   (digest, server_id)).rowcount
+        if not n:
+            raise ValueError("The server does not connect to the manager")
+        return token
+
+    def by_push_token(self, token: str) -> Server | None:
+        if not token.startswith(PUSH_TOKEN_PREFIX) or len(token) > 128:
+            return None
+        r = self._conn.execute("SELECT * FROM servers WHERE push_token_hash=? AND connection='push'",
+                               (_push_hash(token),)).fetchone()
+        return _server(r) if r else None
 
     def list(self) -> list[Server]:
         return [_server(r) for r in self._conn.execute("SELECT * FROM servers ORDER BY id")]

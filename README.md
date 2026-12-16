@@ -22,7 +22,8 @@
 - **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers and server tags
   ([Alerts](docs/alerts.md#acknowledging)).
 - Manager and agent talk to each other over **mTLS** (own CA, pairing with a pairing code). Behind a reverse proxy or
-  Cloudflare Tunnel a token mode works as well.
+  Cloudflare Tunnel a token mode works as well. Or the **agent connects to the manager** and sends its measurements
+  itself, without an open port ([Installation](docs/installation.md#agent-connects-to-the-manager)).
 - Docker is only reached through a **socket proxy with a tight allowlist**, never through the socket itself. The
   containers run `read_only`, without capabilities and without new privileges.
 - Images for amd64 and arm64 on GHCR, signed (cosign) and with an SBOM.
@@ -71,7 +72,8 @@ and run it on the new server. The agent installs itself and registers with the m
 docker compose -f compose.agent.yaml exec moni-agent python -m moni.cli pair code
 ```
 
-Paste the printed pairing code in the manager under **Servers, Pair server**.
+Paste the printed pairing code in the manager under **Servers, Pair server**. Behind NAT or without an open port, let
+the agent [connect to the manager](docs/installation.md#agent-connects-to-the-manager) instead.
 Details: [Installation](docs/installation.md) and [Pairing](docs/pairing.md).
 
 ## Documentation

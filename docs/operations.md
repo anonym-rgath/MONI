@@ -77,6 +77,8 @@ actor `cli`, automatic ones (manager start with version, agent certificate renew
 - Agent installations from the manager appear as `agent_enrollment.created` (with agent URL, operating system and
   manager address, never the token) and `agent_enrollment.revoked`. When the agent registers itself, the manager
   records `server.added` with the actor `enrollment` and the admin who created the script (`enrolled_by`).
+- Servers added with **Agent connects to the manager** appear as `server.added` with `{"connection": "push"}`; a new
+  push token as `server.push_token_renewed`. The token itself is never recorded.
 - [Service checks](checks.md) appear as `check.created`, `check.updated` and `check.deleted` (area `servers`); the
   target only as hidden, since a URL can carry a token.
 - Acknowledged alerts appear as `alert.acknowledged` (with the comment) and `alert.unacknowledged`, maintenance

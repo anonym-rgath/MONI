@@ -93,6 +93,9 @@ MONI_PUBLIC_URL=https://winsrv1.example.org:9810
 MONI_COLLECT_INTERVAL=15
 ```
 
+To let the agent send to the manager instead of opening a port, add `MONI_PUSH_URL`, `MONI_PUSH_TOKEN` and, if
+needed, `MONI_PUSH_CA` ([Agent connects to the manager](installation.md#agent-connects-to-the-manager)).
+
 After a change: `Restart-Service MoniAgent`. If you change the port by hand, adjust the firewall rule **Moni Agent**
 as well, or simply run `install.ps1` again with `-Port`.
 

@@ -113,6 +113,27 @@ without it you enter the URL yourself when pairing. Continue with [Pairing](pair
 
 For Windows hosts there is a native agent without Docker, see [Windows agent](windows.md).
 
+### Agent connects to the manager
+
+Instead of opening a port for the manager, the agent can send its measurements to the manager itself: useful behind
+NAT, on a home connection or when only outgoing connections are allowed. In the manager, **Admin, Servers, Pair
+server**, choose **Agent connects to the manager** and give a name; the manager shows a push token once. Put it into
+the agent's `.env`:
+
+```
+MONI_PUSH_URL=https://moni.example.org:8443
+MONI_PUSH_TOKEN=moni_push_…
+MONI_PUSH_CA=<only while the manager uses its own certificate, see Variables>
+```
+
+and start the agent (`./scripts/start.sh agent`; with your own Compose file, pass the three variables into its
+`environment`). The agent's port then needs no firewall rule and can stay on `127.0.0.1`. The agent sends every
+collect interval and, after an outage, everything the manager is missing from its buffer
+(`MONI_HISTORY_MINUTES`). A server that sends nothing for two intervals is marked as failing like a polled one and
+becomes **unreachable** after three cycles. **Renew token** in the server's admin view issues a new token; the old one
+stops working at once. Agents behind one address count together against `MONI_RATE_LIMIT_PER_MINUTE` (120 requests a
+minute, an agent sends four at the default interval); raise it for many agents behind one NAT.
+
 Manager and agent on the same host are possible. The Compose files carry fixed project names (`moni-manager` and
 `moni-agent`), so both stacks do not get in each other's way and `docker compose -f compose.<role>.yaml …` always hits
 the right stack.
@@ -198,6 +219,9 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `MONI_ENROLL_URL` | agent | empty | Manager address `https://host[:port]` for the one-time registration after an [installation from the manager](pairing.md#installing-an-agent-from-the-manager). Set by the install script, ignored once paired |
 | `MONI_ENROLL_TOKEN` | agent | empty | One-time enrollment token for `MONI_ENROLL_URL` (both or neither). Set by the install script |
 | `MONI_ENROLL_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs for the registration. Set by the install script |
+| `MONI_PUSH_URL` | agent | empty | Manager address `https://host[:port]`: the agent sends its measurements there instead of being polled. See [Agent connects to the manager](#agent-connects-to-the-manager) |
+| `MONI_PUSH_TOKEN` | agent | empty | Push token the manager shows once when the server is added (`moni_push_…`; both or neither with `MONI_PUSH_URL`) |
+| `MONI_PUSH_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs when sending. Needed while the manager uses its own certificate (`curl -s https://<manager>/api/v1/ca.crt \| base64 -w0`) |
 | `MONI_ALLOW_PRIVATE_TARGETS` | manager | `1` | `0`: reach agents, webhooks, OIDC providers and SMTP servers only at public addresses (no private networks, no localhost). Link-local and cloud metadata (`169.254.0.0/16`, `fe80::/10`) are always blocked; every resolved address is checked when connecting |
 | `MONI_COLLECT_INTERVAL` | both | `15` | Measuring and polling interval in seconds |
 | `MONI_POLL_TIMEOUT` | manager | `10` | Timeout per agent poll in seconds |

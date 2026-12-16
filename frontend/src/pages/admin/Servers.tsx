@@ -16,18 +16,18 @@ import { Table, RowHeader, Cell } from '../../ui/Table'
 import { AgentTokens } from './AgentTokens'
 import { day, instant } from './helpers'
 import { InstallAgent } from './InstallAgent'
-import { Pair } from './Pair'
+import { Pair, PushToken } from './Pair'
+import { kind } from '../overview/marker'
 import { ServerGrouping } from './ServerGrouping'
 
 const STATUS: Record<ServerEntry['status'], { text: StringKey; tone: Tone }> = {
   ok: { text: 'status.ok', tone: 'ok' }, unknown: { text: 'status.unknown', tone: 'neutral' },
   unreachable: { text: 'status.unreachable', tone: 'crit' }, error: { text: 'status.error', tone: 'crit' },
 }
-const kind = (s: ServerEntry): StringKey => (s.is_local ? 'card.managerLocal' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken')
 const COLUMNS: StringKey[] = ['admin.colName', 'admin.colKind', 'admin.colStatus', 'admin.colAgent', 'admin.colUrl', 'admin.colCertificate', 'admin.colActions']
 const WAITING: StringKey[] = ['admin.colName', 'admin.colOs', 'admin.colUrl', 'admin.colValidUntil', 'admin.colActions']
 
-type Action = { kind: 'remove' | 'disable'; server: ServerEntry }
+type Action = { kind: 'remove' | 'disable' | 'renew'; server: ServerEntry }
 
 export function Server() {
   const qc = useQueryClient()
@@ -41,6 +41,7 @@ export function Server() {
   const [tokensOf, setTokensOf] = useState<ServerEntry | null>(null)
   const [grouping, setGrouping] = useState<ServerEntry | null>(null)
   const [message, setMessage] = useState('')
+  const [renewed, setRenewed] = useState<{ name: string; token: string } | null>(null) // one-time value: state only
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.server, exact: true })
 
   // ?pair=1 (link from the overview) opens the dialog once; then the parameter disappears.
@@ -97,6 +98,7 @@ export function Server() {
                       ? <Button onClick={() => { setMessage(''); setAction({ kind: 'disable', server: s }) }}>{t('server.disable')}{name}</Button>
                       : <Button disabled={enable.isPending} onClick={() => { setMessage(''); enable.mutate(s) }}>{t('server.enable')}{name}</Button>}
                     <Button onClick={() => { setMessage(''); setGrouping(s) }}>{t('admin.edit')}{name}</Button>
+                    {s.connection === 'push' && <Button onClick={() => { setMessage(''); setAction({ kind: 'renew', server: s }) }}>{t('admin.renewPushToken')}{name}</Button>}
                     {s.security === 'mtls' && <Button onClick={() => { setMessage(''); setTokensOf(s) }}>{t('admin.agentTokens')}{name}</Button>}
                     {!s.is_local && <Button onClick={() => { setMessage(''); setAction({ kind: 'remove', server: s }) }}>{t('admin.remove')}{name}</Button>}
                   </div>
@@ -132,7 +134,7 @@ export function Server() {
           setMessage(t('admin.installCanceled'))
         }} />
       <Dialog title={t('admin.pair')} isOpen={pair} onClose={() => setPair(false)}>
-        <Pair onCancel={() => setPair(false)} onDone={() => { setPair(false); setMessage(t('admin.paired')) }} />
+        <Pair onCancel={() => setPair(false)} onDone={(pushed) => { setPair(false); setMessage(t(pushed ? 'admin.pushAdded' : 'admin.paired')) }} />
       </Dialog>
       <Dialog title={grouping ? t('admin.editServer', { name: grouping.name }) : ''} isOpen={grouping !== null} onClose={() => setGrouping(null)}>
         {grouping && <ServerGrouping server={grouping} onDone={() => { setGrouping(null); setMessage(t('admin.serverSaved')) }} />}
@@ -142,6 +144,16 @@ export function Server() {
       <Confirm title={t('admin.removeTitle')} text={action?.kind === 'remove' ? t('admin.removeText', { name: action.server.name }) : ''} action={t('admin.remove')}
         isOpen={action?.kind === 'remove'} onClose={() => setAction(null)}
         onConfirm={async () => { await api.delete(`/servers/${action!.server.id}`); await reload(); setMessage(t('admin.removed')) }} />
+      <Confirm title={t('admin.renewPushTokenTitle')} text={action?.kind === 'renew' ? t('admin.renewPushTokenText', { name: action.server.name }) : ''} action={t('admin.renewPushToken')}
+        isOpen={action?.kind === 'renew'} onClose={() => setAction(null)}
+        onConfirm={async () => {
+          const s = action!.server
+          const r = await api.post<{ push_token: string }>(`/servers/${s.id}/push-token`, {})
+          setRenewed({ name: s.name, token: r.push_token })
+        }} />
+      <Dialog title={renewed ? t('admin.pushTokenFor', { name: renewed.name }) : ''} isOpen={renewed !== null} onClose={() => setRenewed(null)}>
+        {renewed && <PushToken name={renewed.name} token={renewed.token} onDone={() => { setRenewed(null); setMessage(t('admin.pushTokenRenewed')) }} />}
+      </Dialog>
       <Confirm title={t('server.disableTitle')} text={action?.kind === 'disable' ? t('server.disableText', { name: action.server.name }) : ''} action={t('server.disable')}
         isOpen={action?.kind === 'disable'} onClose={() => setAction(null)}
         onConfirm={async () => { await api.patch(`/servers/${action!.server.id}`, { enabled: false }); await reload(); setMessage(t('server.disabledMessage')) }} />

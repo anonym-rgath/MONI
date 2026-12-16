@@ -2,7 +2,8 @@
 
 The manager polls the agents (pull). The agent knows no credentials for the manager and opens no connection to it,
 with one exception: right after an [installation from the manager](#installing-an-agent-from-the-manager) it registers
-itself once. The connection is secured with mTLS: the manager runs its own small CA, and for manager access the agent
+itself once. The other way round, an agent can also [connect to the manager](installation.md#agent-connects-to-the-manager)
+and send its measurements itself (push token instead of pairing); this page is about the polled agents. The connection is secured with mTLS: the manager runs its own small CA, and for manager access the agent
 accepts only client certificates from this CA. You need a running [agent](installation.md#installing-the-agent) with
 `MONI_TLS=on` (default) that the manager can reach on the network (`MONI_AGENT_BIND=0.0.0.0`, port 9810 open in the
 firewall only for the manager).

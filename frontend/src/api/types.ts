@@ -29,7 +29,7 @@ interface ServerSummary {
 export interface Server {
   id: number
   name: string
-  url: string
+  url: string | null
   is_local: boolean
   enabled: boolean
   status: 'unknown' | 'ok' | 'unreachable' | 'error'
@@ -44,6 +44,7 @@ export interface Server {
   muted_until: string | null
   tags: string[]
   parent_id: number | null // depends on this server
+  connection?: 'pull' | 'push' // push: the agent sends to the manager
   os_family?: 'linux' | 'windows' | null
   update_available?: boolean | null // agent older than the manager; null: unknown or the manager itself
   update_command?: string | null // only in the single fetch, Linux agents installed from the manager

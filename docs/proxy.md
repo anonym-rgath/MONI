@@ -73,6 +73,13 @@ http:
 and in the manager's `.env` `MONI_TLS=off`, `MONI_TRUSTED_PROXIES=<address of Traefik>`. Traefik sets
 `X-Forwarded-For` and `X-Forwarded-Proto` on its own.
 
+## Agents that send to the manager
+
+[Agents that connect to the manager](installation.md#agent-connects-to-the-manager) post to `/api/v1/ingest` on the
+manager's address, with request bodies up to 1 MiB. A proxy in front of the manager must pass this path and allow
+that size (Traefik does by default; nginx needs `client_max_body_size 1m` or more). With the manager behind a proxy,
+the agent only needs an outgoing connection, so no tunnel is needed for the agent.
+
 ## Example: Cloudflare Tunnel (agent without an open port)
 
 The agent does not need to open a port to the internet: the tunnel (`cloudflared`) builds the connection outward.

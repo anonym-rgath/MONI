@@ -45,6 +45,13 @@ Entries before 3.0.0 are in German.
   manager; the server detail shows admins the update command for Linux agents installed from the manager and the
   way for Windows agents. Servers carry `os_family` and `update_available`, the single fetch `update_command`
   ([Updating agents](docs/upgrade.md#updating-agents)).
+- Agents can connect to the manager: with `MONI_PUSH_URL` and `MONI_PUSH_TOKEN` the agent sends its measurements to
+  `POST /api/v1/ingest` instead of being polled, catching up from its buffer after an outage, so it needs no open
+  port. Add such a server with **Agent connects to the manager** (`POST /api/v1/servers` with `connection: "push"`,
+  the push token is shown once), renew the token with `POST /api/v1/servers/{id}/push-token`. Servers carry
+  `connection`; new error codes `push_only_name`, `push_token_invalid`, `not_push`, `server_disabled`,
+  `schema_unsupported`, `too_many_points`; audit event `server.push_token_renewed`. Migration 0016 (database version
+  16) ([Agent connects to the manager](docs/installation.md#agent-connects-to-the-manager)).
 
 ### Security
 

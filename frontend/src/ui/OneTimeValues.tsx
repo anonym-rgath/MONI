@@ -4,8 +4,9 @@ import { Button } from './Button'
 
 // One-time values live only in this tree's props/state (D5): no cache, no storage, no logs.
 // confirmation and filename adapt the text to values other than recovery codes (such as tokens).
-export function OneTimeValues({ title, values, onDone, confirmation = t('oneTime.confirmation'), filename = t('oneTime.filename') }:
-  { title: string; values: string[]; onDone: () => void; confirmation?: string; filename?: string }) {
+// intro explains what to do with the values; wide puts each value on its own full-width line (long values).
+export function OneTimeValues({ title, values, onDone, confirmation = t('oneTime.confirmation'), filename = t('oneTime.filename'), intro, wide = false }:
+  { title: string; values: string[]; onDone: () => void; confirmation?: string; filename?: string; intro?: string; wide?: boolean }) {
   const [confirmed, setConfirmed] = useState(false)
   const [message, setMessage] = useState('')
   const box = useId()
@@ -39,7 +40,8 @@ export function OneTimeValues({ title, values, onDone, confirmation = t('oneTime
   return (
     <section className="flex flex-col gap-4.5">
       <h2 ref={titleRef} tabIndex={-1} className="text-title font-semibold tracking-tight">{title}</h2>
-      <ul className="code grid grid-cols-1 gap-1.5 rounded-lg bg-bg p-3 text-lg sm:grid-cols-2">
+      {intro && <p className="m-0 text-sm">{intro}</p>}
+      <ul className={`code grid grid-cols-1 gap-1.5 rounded-lg bg-bg p-3 ${wide ? 'break-all text-sm' : 'text-lg sm:grid-cols-2'}`}>
         {values.map((w) => <li key={w}>{w}</li>)}
       </ul>
       <div className="flex flex-wrap gap-2">

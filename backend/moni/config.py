@@ -57,9 +57,18 @@ def _enroll_token(raw: str) -> str:
     return raw
 
 
-def _enroll_ca(raw: str) -> str:
+def _enroll_ca(raw: str, name: str = "MONI_ENROLL_CA") -> str:
     if raw and not _BASE64.fullmatch(raw):
-        raise ValueError("MONI_ENROLL_CA must be a base64-encoded PEM certificate")
+        raise ValueError(f"{name} must be a base64-encoded PEM certificate")
+    return raw
+
+
+_PUSH_TOKEN = re.compile(r"moni_push_[A-Za-z0-9_-]{43}")  # manager/servers.py new_push_token
+
+
+def _push_token(raw: str) -> str:
+    if raw and not _PUSH_TOKEN.fullmatch(raw):
+        raise ValueError("MONI_PUSH_TOKEN has an invalid format")  # never the value itself
     return raw
 
 
@@ -179,6 +188,10 @@ class Settings:
     enroll_url: str = ""
     enroll_token: str = field(default="", repr=False)
     enroll_ca: str = field(default="", repr=False)
+    # agent only: send measurements to the manager instead of being polled (agent/push.py)
+    push_url: str = ""
+    push_token: str = field(default="", repr=False)
+    push_ca: str = field(default="", repr=False)
     # agent only: services (systemd units, Windows services) and process names to watch
     watch_services: tuple[str, ...] = ()
     watch_processes: tuple[str, ...] = ()
@@ -225,6 +238,9 @@ class Settings:
             enroll_url=_public_url(g("MONI_ENROLL_URL", ""), "MONI_ENROLL_URL"),
             enroll_token=_enroll_token(g("MONI_ENROLL_TOKEN", "").strip()),
             enroll_ca=_enroll_ca(g("MONI_ENROLL_CA", "").strip()),
+            push_url=_public_url(g("MONI_PUSH_URL", ""), "MONI_PUSH_URL"),
+            push_token=_push_token(g("MONI_PUSH_TOKEN", "").strip()),
+            push_ca=_enroll_ca(g("MONI_PUSH_CA", "").strip(), "MONI_PUSH_CA"),
             watch_services=_names(g("MONI_WATCH_SERVICES", ""), "MONI_WATCH_SERVICES"),
             watch_processes=_names(g("MONI_WATCH_PROCESSES", ""), "MONI_WATCH_PROCESSES"),
         )
@@ -259,6 +275,8 @@ class Settings:
                 raise ValueError(f"{name} must be > 0")
         if bool(s.enroll_url) != bool(s.enroll_token):
             raise ValueError("MONI_ENROLL_URL and MONI_ENROLL_TOKEN must be set together")
+        if bool(s.push_url) != bool(s.push_token):
+            raise ValueError("MONI_PUSH_URL and MONI_PUSH_TOKEN must be set together")
         if s.role == "manager" and not s.secret_key:
             raise ValueError("MONI_SECRET_KEY missing – generate with: python -m moni.cli secret generate")
         return s

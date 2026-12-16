@@ -88,6 +88,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `no_fields` | 422 | No field to change given |
 | `no_measurement` | 503 | No measurement yet |
 | `no_snapshot` | 404 | No snapshot yet |
+| `not_push` | 422 | The server does not connect to the manager |
 | `not_ready` | 503 | Not ready yet |
 | `not_signed_in` | 401 | Not signed in |
 | `oidc_consumer_issuer` | 422 | Microsoft: tenant-specific issuer URL required |
@@ -95,11 +96,15 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `pairing_failed` | 409/500/502/504 | Pairing failed (`detail` names the reason) |
 | `pairing_token_invalid` | 401 | Pairing token invalid (agent and `POST /api/v1/servers`) |
 | `permission_denied` | 403 | Role not sufficient |
+| `push_only_name` | 422 | An agent that connects to the manager is added with a name only |
+| `push_token_invalid` | 401 | Push token missing or invalid (`POST /api/v1/ingest`) |
 | `provider_not_found` | 404 | SSO provider unknown |
 | `provider_unreachable` | 422 | SSO provider unreachable |
 | `rate_limited` | 429 | Too many requests or failed attempts (`Retry-After`) |
 | `rule_not_found` | 404 | Alert rule unknown |
+| `schema_unsupported` | 422 | Snapshot schema version not supported |
 | `scope_missing` | 403 | Token lacks the required scope |
+| `server_disabled` | 403 | The server is disabled in the manager (`POST /api/v1/ingest`) |
 | `server_not_found` | 404 | Server unknown |
 | `setup_complete` | 409 | Initial setup already completed |
 | `setup_token_invalid` | 403 | Setup token invalid |
@@ -107,6 +112,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `token_invalid` | 401 | Token missing or invalid |
 | `token_not_found` | 404 | Token unknown |
 | `token_or_pairing_code` | 422 | Give either `token` or `pairing_code` |
+| `too_many_points` | 422 | More than 500 points in one request (`POST /api/v1/ingest`) |
 | `user_not_found` | 404 | User unknown |
 
 ## Metrics and readiness
@@ -259,6 +265,26 @@ Without sign-in, for the new agent: `POST /api/v1/agent-enrollments/claim` with 
 manager pairs the agent at the stored URL and answers `201 {"name": …}`. Errors: `401 enroll_token_invalid` (unknown,
 expired or used up; 10 failures per IP in 15 minutes lead to `429`), `409 enroll_in_progress`, `422 invalid_input`,
 `pairing_failed` as with `POST /api/v1/servers`.
+
+## Agents that connect to the manager
+
+An agent can send its measurements to the manager instead of being polled
+([Installation](installation.md#agent-connects-to-the-manager)):
+
+- `POST /api/v1/servers` with `{"name": "edge-1", "connection": "push"}` (admin, nothing else allowed:
+  `422 push_only_name`) adds such a server and answers `201` with the server plus `push_token`. The token is returned
+  only here; the manager keeps its SHA-256 hash.
+- `POST /api/v1/servers/{id}/push-token` (admin) issues a new token and answers `{"push_token": …}`; the old one stops
+  working at once. `422 not_push` for a polled server.
+- Every server in `GET /api/v1/servers` has `connection`: `pull` (the manager polls the agent) or `push`.
+
+Without sign-in, for the agent: `POST /api/v1/ingest` with `Authorization: Bearer moni_push_…` and
+`{"points": [<snapshot>, …], "info": {…} | null}`, at most 500 points and 1 MiB. Points use the agent's
+[snapshot format](#metrics-and-readiness) (`schema_version` 1). The manager answers `200 {"last_ts": …}`: the newest
+point it has for the server (`null` before the first). The agent sends everything after it in the next request, so
+an empty `points` list is how it asks. The points are stored with the manager's next poll cycle. Errors:
+`401 push_token_invalid` (10 failures per IP in 15 minutes lead to `429`), `403 server_disabled`,
+`422 schema_unsupported`, `422 too_many_points`, `422 invalid_input`.
 
 ## Service checks
 

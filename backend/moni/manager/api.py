@@ -4,7 +4,7 @@ import logging
 import math
 import sqlite3
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
@@ -34,9 +34,11 @@ admin = Depends(require_scope("admin"))
 
 
 class NewServer(BaseModel):
-    """Either token mode {name, url, token, headers?} or mTLS {name, pairing_code, url?}."""
+    """Token mode {name, url, token, headers?}, mTLS {name, pairing_code, url?}, or the agent connects to the manager
+    {name, connection: "push"}."""
     model_config = ConfigDict(extra="forbid")
     name: str
+    connection: Literal["pull", "push"] = "pull"
     url: str | None = None
     token: str | None = None
     headers: dict[str, str] | None = None
@@ -129,7 +131,7 @@ def _out(conn, s: Server, detail: bool = False) -> dict:
            "agent_version": (info or {}).get("version"), "security": s.security,
            "cert_not_after": iso(datetime.fromtimestamp(s.cert_not_after, timezone.utc)) if s.cert_not_after is not None else None,
            "muted_until": iso(datetime.fromtimestamp(s.muted_until, timezone.utc)) if s.muted_until is not None else None,
-           "tags": s.tags, "parent_id": s.parent_id,
+           "tags": s.tags, "parent_id": s.parent_id, "connection": s.connection,
            "os_family": family, "update_available": None if s.is_local else agent_update.outdated((info or {}).get("version")),
            "summary": _summary(snap)}
     if detail:
@@ -197,6 +199,17 @@ def list_servers(request: Request):
 
 @router.post("/servers", status_code=201)
 def create_server(request: Request, body: NewServer, p: Principal = admin):
+    if body.connection == "push":
+        if any(v is not None for v in (body.url, body.token, body.headers, body.pairing_code)):
+            raise ApiProblem(422, "push_only_name", "An agent that connects to the manager needs only a name")
+        with _store(request) as (conn, store):
+            try:
+                s, token = store.add_push(body.name)
+            except ValueError as e:
+                raise ApiProblem(422, "invalid_input", str(e)) from None
+            audit.record(conn, p.actor, "server.added", target=s.name, ip=client_ip(request),
+                         details={"connection": "push"})
+            return {**_out(conn, s), "push_token": token}
     if (body.token is None) == (body.pairing_code is None) or (body.pairing_code is not None and body.headers is not None):
         raise ApiProblem(422, "token_or_pairing_code", "Specify either token or pairing_code")
     with _store(request) as (conn, store):  # no open transaction during pairing
@@ -247,6 +260,19 @@ def patch_server(request: Request, server_id: ServerId, body: Patch, p: Principa
             audit.record(conn, p.actor, "server.updated", target=s.name, ip=client_ip(request),
                          details=audit.changes(old, new, fields))
         return _out(conn, s)
+
+
+@router.post("/servers/{server_id}/push-token")
+def renew_push_token(request: Request, server_id: ServerId, p: Principal = admin):
+    """New push token for an agent that connects to the manager; the old one stops working at once. Shown once."""
+    with _store(request) as (conn, store):
+        s = _get(store, server_id)
+        try:
+            token = store.renew_push_token(server_id)
+        except ValueError as e:
+            raise ApiProblem(422, "not_push", str(e)) from None
+        audit.record(conn, p.actor, "server.push_token_renewed", target=s.name, ip=client_ip(request))
+        return {"push_token": token}
 
 
 @router.delete("/servers/{server_id}", status_code=204)

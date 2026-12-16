@@ -22,6 +22,9 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
   stopped** and **Process not running**. Update the agents for the new metrics; for services and processes add
   `MONI_WATCH_SERVICES` and `MONI_WATCH_PROCESSES` to the agent's `.env` and, with your own Compose file, to its
   `environment`.
+- New: [agents that connect to the manager](installation.md#agent-connects-to-the-manager). Migration 0016 (database
+  version 16) adds the columns; existing servers stay polled. `GET /api/v1/servers` carries `connection`. A manager
+  behind your own proxy must let `POST /api/v1/ingest` through (up to 1 MiB).
 
 ## From 2.2.x to 3.0.0
 

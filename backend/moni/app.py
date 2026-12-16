@@ -9,8 +9,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from moni import __version__, errors, netguard
-from moni.agent import enroll as agent_enroll, pairing_api
-from moni.agent.api import metrics_router, router
+from moni.agent import enroll as agent_enroll, pairing_api, push as agent_push
+from moni.agent.api import agent_info, metrics_router, router
 from moni.agent.tls import TlsState
 from moni.auth import admin_api, api as auth_api, audit, oidc
 from moni.auth.throttle import LoginThrottle
@@ -20,7 +20,7 @@ from moni.bodylimit import BodyLimitMiddleware
 from moni.collector import Collector
 from moni.collect.host import read_hostname
 from moni.config import Settings
-from moni.manager import alert_api, check_api, db, enroll_api
+from moni.manager import alert_api, check_api, db, enroll_api, ingest
 from moni.manager.checks import Checker
 from moni.manager.api import router as manager_router
 from moni.manager.ca import ManagerPki
@@ -98,6 +98,8 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
         if own_col:
             collector.start()
         enrolling = agent_enroll.start(settings, tls_state)  # None unless an unpaired agent has MONI_ENROLL_*
+        agent_tls = tls_state if settings.tls == "on" else None
+        pushing = agent_push.start(settings, collector, lambda: agent_info(settings, agent_tls))  # needs MONI_PUSH_URL
         try:
             if manager and own_pol:
                 poller.start()
@@ -117,6 +119,8 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
         finally:
             if enrolling is not None:
                 enrolling.cancel()
+            if pushing is not None:
+                pushing.cancel()
             if own_col:
                 collector.stop()
 
@@ -136,8 +140,11 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
         app.state.pair_throttle = LoginThrottle(max_failures=5, window=900)  # wrong passwords per account and IP (M2)
         app.state.oidc_flows = oidc.Flows()
         app.state.enroll_throttle = LoginThrottle(max_failures=10, window=900)  # wrong enrollment tokens per IP
+        app.state.push_throttle = LoginThrottle(max_failures=10, window=900)  # wrong push tokens per IP
+        app.state.inbox = getattr(poller, "inbox", None) or ingest.Inbox()  # test doubles have none
         app.include_router(manager_router)
         app.include_router(enroll_api.router)
+        app.include_router(ingest.router)
         app.include_router(alert_api.router)
         app.include_router(check_api.router)
         app.include_router(auth_api.router)

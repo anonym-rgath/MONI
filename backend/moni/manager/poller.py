@@ -22,6 +22,7 @@ from ..config import Settings
 from ..secretbox import SecretBox, SecretError
 from ..timeutil import iso, parse_iso
 from . import alerting, db, tsdb
+from .ingest import Inbox
 from .selfmetrics import PollStats
 from .servers import ServerStore
 
@@ -182,8 +183,10 @@ def fetch_new(client: AgentClient, last_ts: int | None, now: int, interval: int)
 
 
 class Poller:
-    def __init__(self, settings: Settings, box: SecretBox, collector: Collector, client_factory=AgentClient, pki=None):
+    def __init__(self, settings: Settings, box: SecretBox, collector: Collector, client_factory=AgentClient, pki=None,
+                 inbox: Inbox | None = None):
         self._settings = settings
+        self.inbox = inbox or Inbox()  # points from agents that connect to the manager (ingest.py)
         self._pki = pki  # ManagerPki; without it mTLS servers cannot be polled
         self._box = box
         self._collector = collector
@@ -233,6 +236,7 @@ class Poller:
         if not snaps:  # nothing new since last_ts: is the agent (or the local collector) hanging?
             if now - (server.last_seen or server.created_at) > 2 * self._settings.collect_interval_seconds:
                 self._fail(store, server, now, "Local measurement delivers no new data" if server.is_local
+                           else "Agent has not sent data" if server.connection == "push"
                            else "Agent delivers no new data")
             return
         plausible = [s for s in snaps if now - _MAX_PAST <= _ts(s) <= now + _MAX_FUTURE]
@@ -307,9 +311,15 @@ class Poller:
             self._conn = db.connect(self._settings.db_path)
         conn = self._conn
         store = ServerStore(conn, self._box)
-        enabled = [s for s in store.list() if s.enabled]
+        servers = store.list()
+        self.inbox.drop({s.id for s in servers if s.connection == "push" and s.enabled})
+        enabled = [s for s in servers if s.enabled]
         results, jobs = {}, []
         for s in enabled:
+            if s.connection == "push":  # the agent sent them; checked in the ingest route, filtered here
+                snaps, info = self.inbox.take(s.id)
+                results[s.id] = ([x for x in snaps if s.last_ts is None or _ts(x) > s.last_ts], info)
+                continue
             if s.is_local:  # all points since last_ts from the buffer, not just the newest (P2-R8)
                 snaps = [self._collector.latest()] if s.last_ts is None else \
                     self._collector.history(datetime.fromtimestamp(s.last_ts, timezone.utc))[0]

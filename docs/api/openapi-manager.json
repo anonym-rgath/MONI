@@ -588,8 +588,17 @@
       },
       "NewServer": {
         "additionalProperties": false,
-        "description": "Either token mode {name, url, token, headers?} or mTLS {name, pairing_code, url?}.",
+        "description": "Token mode {name, url, token, headers?}, mTLS {name, pairing_code, url?}, or the agent connects to the manager\n{name, connection: \"push\"}.",
         "properties": {
+          "connection": {
+            "default": "pull",
+            "enum": [
+              "pull",
+              "push"
+            ],
+            "title": "Connection",
+            "type": "string"
+          },
           "headers": {
             "anyOf": [
               {
@@ -2848,6 +2857,23 @@
         "summary": "Info"
       }
     },
+    "/api/v1/ingest": {
+      "post": {
+        "description": "Without sign-in: the agent authenticates with its push token (Authorization: Bearer moni_push_...).",
+        "operationId": "ingest_api_v1_ingest_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ingest"
+      }
+    },
     "/api/v1/maintenance-windows": {
       "get": {
         "operationId": "list_windows_api_v1_maintenance_windows_get",
@@ -3602,6 +3628,46 @@
           }
         },
         "summary": "Mute"
+      }
+    },
+    "/api/v1/servers/{server_id}/push-token": {
+      "post": {
+        "description": "New push token for an agent that connects to the manager; the old one stops working at once. Shown once.",
+        "operationId": "renew_push_token_api_v1_servers__server_id__push_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Server Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Renew Push Token"
       }
     },
     "/api/v1/servers/{server_id}/series": {

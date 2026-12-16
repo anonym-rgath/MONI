@@ -40,6 +40,10 @@ services:
       - MONI_ENROLL_URL=${MONI_ENROLL_URL:-}
       - MONI_ENROLL_TOKEN=${MONI_ENROLL_TOKEN:-}
       - MONI_ENROLL_CA=${MONI_ENROLL_CA:-}
+      # Send to the manager instead of being polled (docs/installation.md#agent-connects-to-the-manager)
+      - MONI_PUSH_URL=${MONI_PUSH_URL:-}
+      - MONI_PUSH_TOKEN=${MONI_PUSH_TOKEN:-}
+      - MONI_PUSH_CA=${MONI_PUSH_CA:-}
     logging:
       driver: json-file
       options:
