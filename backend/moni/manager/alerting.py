@@ -11,8 +11,8 @@ from dataclasses import replace
 
 from ..metrics_model import Sample, flatten
 from .alert_eval import Instance, Transition, evaluate, increase, instance_key, values_for
-from . import insights
-from .alert_rules import DERIVED, Rule, RuleStore
+from . import checks, insights
+from .alert_rules import CHECK_METRICS, DERIVED, Rule, RuleStore
 
 log = logging.getLogger("moni.manager.alerting")
 _RANK = {"warning": 0, "critical": 1}
@@ -154,6 +154,10 @@ def _derived(conn, rule: Rule, srv: sqlite3.Row, now: int, cache: dict, certs: d
         if srv["cert_not_after"] is not None:
             ends["agent"] = srv["cert_not_after"]
         return [Sample(rule.metric, (("cert", k),), round((v - now) / 86400, 1)) for k, v in sorted(ends.items())]
+    if rule.metric in CHECK_METRICS:  # the manager runs the checks, whatever the state of the server they belong to
+        if "checks" not in cache:
+            cache["checks"] = checks.samples(conn, now)
+        return cache["checks"].get(srv["id"], [])
     if rule.metric == "moni_alert_delivery_failures":
         if not srv["is_local"]:  # manager-wide, shown on the manager's own server
             return []

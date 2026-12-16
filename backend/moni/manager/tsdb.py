@@ -57,6 +57,18 @@ def write_snapshots(conn: sqlite3.Connection, server_id: int, snapshots: list[di
     return newest
 
 
+def write_samples(conn: sqlite3.Connection, server_id: int, ts: int, samples) -> None:
+    """Values the manager measures itself (service checks) at one point in time; non-finite values are dropped."""
+    for s in samples:
+        value = float(s.value)
+        if not math.isfinite(value) or abs(value) > 2 ** 63:
+            continue
+        key = (s.name, _labels_json(s.labels))
+        conn.execute("INSERT OR IGNORE INTO series (server_id, name, labels) VALUES (?, ?, ?)", (server_id, *key))
+        sid = conn.execute("SELECT id FROM series WHERE server_id=? AND name=? AND labels=?", (server_id, *key)).fetchone()[0]
+        conn.execute("INSERT OR IGNORE INTO samples_raw (series_id, ts, value) VALUES (?, ?, ?)", (sid, ts, value))
+
+
 def _until(conn, key: str) -> int:
     r = conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
     return int(r[0]) if r else 0

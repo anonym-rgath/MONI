@@ -67,6 +67,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `browser_session_only` | 400 | Only possible with a browser session |
 | `certificate_mismatch` | 422 | Certificate does not match the key |
 | `channel_not_found` | 404 | Alert channel unknown |
+| `check_not_found` | 404 | Service check unknown |
 | `conflict` | 409 | Conflict, e.g. name or email already taken (`detail` names it) |
 | `csrf_invalid` | 403 | CSRF token missing or invalid |
 | `database_busy` | 503 | Database busy, try again |
@@ -246,6 +247,27 @@ Without sign-in, for the new agent: `POST /api/v1/agent-enrollments/claim` with 
 manager pairs the agent at the stored URL and answers `201 {"name": …}`. Errors: `401 enroll_token_invalid` (unknown,
 expired or used up; 10 failures per IP in 15 minutes lead to `429`), `409 enroll_in_progress`, `422 invalid_input`,
 `pairing_failed` as with `POST /api/v1/servers`.
+
+## Service checks
+
+[Service checks](checks.md) are read with scope `read` and managed with `admin`:
+
+- `GET /api/v1/checks` lists all checks with their settings and state: `status` (`up`, `down`, `pending` before the
+  first run, `disabled`), `last_run`, `last_ok`, `last_seconds`, `last_error` (a fixed text), `cert_not_after`,
+  `cert_days_left`, and the share of successful runs `uptime_24h` and `uptime_30d` in percent (`null` without data).
+  `GET /api/v1/checks/{id}` returns one.
+- `POST /api/v1/checks` with `{"name": "Website", "kind": "http", "target": "https://www.example.org/health",
+  "config": {"keyword": "ok"}, "interval_seconds": 60, "timeout_seconds": 10, "server_id": null, "enabled": true}`
+  creates one (`201`); only `name`, `kind` and `target` are required. `config` takes the options of the kind (unknown
+  ones are rejected). `server_id` names the server the check is shown and alerted on, `null` is the manager's own.
+- `PATCH /api/v1/checks/{id}` changes the given fields; changing `kind` without `config` resets the options to the
+  defaults of the new kind. `DELETE /api/v1/checks/{id}` deletes one (`204`).
+- `GET /api/v1/checks/{id}/history?metric=response_seconds&from=…&to=…&max_points=…` returns the stored points of
+  `up`, `response_seconds` or `cert_days_left` (default the last 24 hours) as `{"resolution", "step_seconds",
+  "points"}`, in the same point format as the [server history](#history).
+
+Errors: `404 check_not_found`, `409 conflict` (name taken), `422 invalid_input` (`detail` names the field, for example
+"Interval must be between 30 and 3600 seconds").
 
 ## Audit log
 

@@ -25,7 +25,7 @@ def _data(**over):
 
 def test_migration_seeds_default_rules(conn):
     rules = {r.name: r for r in RuleStore(conn).list()}
-    assert len(rules) == 17
+    assert len(rules) == 20
     disk = rules["File system full"]
     assert (disk.metric, disk.op, disk.warning, disk.critical, disk.for_seconds, disk.key_labels) == \
         ("moni_filesystem_usage_percent", ">", 75, 85, 300, ("mountpoint",))
@@ -53,7 +53,10 @@ def test_migration_seeds_default_rules(conn):
         "Disk full soon": ("moni_filesystem_days_until_full", "value", None, "<", 14, 3, 0, ("mountpoint",), False),
         "Certificate expiring": ("moni_cert_days_left", "value", None, "<", 21, 7, 0, ("cert",), False),
         "Alert delivery failed": ("moni_alert_delivery_failures", "value", None, ">=", 1, None, 0, ("channel",), False),
-        "Server restarted": ("moni_host_uptime_seconds", "value", None, "<", 900, None, 0, (), False)}
+        "Server restarted": ("moni_host_uptime_seconds", "value", None, "<", 900, None, 0, (), False),
+        "Check failed": ("moni_check_up", "value", None, "<", None, 1, 60, ("check",), False),
+        "Check slow": ("moni_check_response_seconds", "value", None, ">", 2, 5, 300, ("check",), False),
+        "Check certificate expiring": ("moni_check_cert_days_left", "value", None, "<", 21, 7, 0, ("check",), False)}
     assert {n for n, r in rules.items() if r.notify_missing} == {"Container stopped", "File system full"}
     assert all(r.enabled and r.server_id is None and r.label_filter == {} for r in rules.values())
 
@@ -127,7 +130,7 @@ def test_no_commit_inside_foreign_transaction(conn):
     RuleStore(conn).create(_data(), 1)
     assert conn.in_transaction
     conn.rollback()
-    assert len(RuleStore(conn).list()) == 17
+    assert len(RuleStore(conn).list()) == 20
 
 
 def test_transaction_is_public_and_commits(conn):

@@ -17,6 +17,7 @@ export const server = setupServer(
   http.get(`${BASE}/servers`, () => HttpResponse.json([])),
   http.get(`${BASE}/alerts`, () => HttpResponse.json([])),
   http.get(`${BASE}/alert-rules`, () => HttpResponse.json([])),
+  http.get(`${BASE}/checks`, () => HttpResponse.json([])),
   http.get(`${BASE}/auth/oidc`, () => HttpResponse.json({ providers: [] })),
   http.put(`${BASE}/account/appearance`, () => new HttpResponse(null, { status: 204 })),
 )

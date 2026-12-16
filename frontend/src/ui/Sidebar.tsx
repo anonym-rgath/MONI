@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { useAlerts, useServer } from '../api/queries'
+import { useAlerts, useChecks, useServer } from '../api/queries'
 import { useSession } from '../auth/Session'
 import { sortRows, state } from '../pages/overview/urgency'
 import { kindShort, MARKER } from '../pages/overview/marker'
@@ -47,6 +47,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
   const servers = useServer().data ?? []
   const alerts = useAlerts().data ?? []
   const openAlerts = alerts.filter((a) => a.state === 'firing').length
+  const checksDown = (useChecks().data ?? []).filter((c) => c.status === 'down').length
   const [search, setSearch] = useState('')
   const [manual, setManual] = useState<boolean | null>(null)
   const admin = user?.role === 'admin'
@@ -84,6 +85,14 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
           {openAlerts > 0 && (
             <span className="num ml-auto rounded-full bg-crit-bg px-2 text-meta font-medium text-crit-text">
               {openAlerts} <span className="sr-only">{t('frame.alertsOpen')}</span>
+            </span>
+          )}
+        </NavLink>
+        <NavLink to="/checks" className={entry} onClick={onClose}>
+          <Icon name="checkc" />{t('frame.checks')}{' '}
+          {checksDown > 0 && (
+            <span className="num ml-auto rounded-full bg-crit-bg px-2 text-meta font-medium text-crit-text">
+              {checksDown} <span className="sr-only">{t('frame.checksDown')}</span>
             </span>
           )}
         </NavLink>

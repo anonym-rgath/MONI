@@ -18,13 +18,13 @@ export const CATEGORIES: { id: Category | null; label: StringKey }[] = [
 
 const SIGNIN = new Set(['logout', 'oidc.login', 'oidc.failure', 'recovery_code.used'])
 const PROBLEM = new Set(['login.failure', 'login.locked', 'oidc.failure', 'mfa.failure', 'password.failure', 'access.denied', 'access.token_rejected', 'agent_cert.renewal_failed'])
-const NOTICE = new Set(['login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked', 'agent_enrollment.revoked'])
+const NOTICE = new Set(['check.deleted', 'login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked', 'agent_enrollment.revoked'])
 
 function category(action: string): Category | null {
   if (action.startsWith('login.') || action.startsWith('access.') || action.startsWith('mfa.') || SIGNIN.has(action)) return 'signin'
   const head = action.split('.')[0]
   if (['user', 'password', 'totp', 'recovery_codes', 'setup'].includes(head!)) return 'users'
-  if (['server', 'agent_token', 'agent_cert', 'agent_enrollment'].includes(head!)) return 'servers'
+  if (['server', 'agent_token', 'agent_cert', 'agent_enrollment', 'check'].includes(head!)) return 'servers'
   if (['rule', 'channel', 'alerting'].includes(head!)) return 'alerting'
   if (head === 'token') return 'tokens'
   if (action === 'oidc.config_changed' || head === 'secret' || head === 'system' || head === 'audit') return 'system'
@@ -65,6 +65,7 @@ export function targetKind(action: string): string | null {
   if (category(action) === 'signin' || category(action) === 'users') return t('audit.kindUser')
   if (['server', 'agent_token', 'agent_cert', 'agent_enrollment'].includes(head)) return t('audit.kindServer')
   if (head === 'rule') return t('audit.kindRule')
+  if (head === 'check') return t('audit.kindCheck')
   if (head === 'channel') return t('audit.kindChannel')
   if (head === 'token') return t('audit.kindToken')
   if (head === 'alerting') return t('audit.kindSettings')

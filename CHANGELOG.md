@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Added
+
+- Service checks: the manager checks websites (HTTP(S) with expected status, keyword, redirects, TLS verification),
+  TCP ports (optionally with TLS), hosts (ping over unprivileged ICMP sockets) and DNS names (A, AAAA, CNAME, MX, TXT,
+  NS, optional server and expected value) every 30 to 3600 seconds. New page **Checks** with status, error, response
+  time, availability over 24 hours and 30 days and certificate expiry; failing checks are counted in the sidebar. A
+  check is shown and alerted on a server of choice (default the manager's own). New metrics `moni_check_up`,
+  `moni_check_response_seconds`, `moni_check_cert_days_left` and default rules **Check failed**, **Check slow** and
+  **Check certificate expiring**. Routes `GET`, `POST /api/v1/checks`, `GET`, `PATCH`, `DELETE /api/v1/checks/{id}`,
+  `GET /api/v1/checks/{id}/history`, error code `check_not_found`, audit events `check.created`, `check.updated`,
+  `check.deleted`. Migration 0012 (database version 12) ([Service checks](docs/checks.md)).
+
 ## [3.0.0-rc.7] – 2026-12-16
 
 Fifth release candidate of 3.0. New alerts, clearer audit log, performance work and cleanup. Migration 0010

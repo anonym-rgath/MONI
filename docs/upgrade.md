@@ -7,6 +7,9 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 - The Compose files mount `/etc/os-release` read-only (`/host/etc/os-release`), so the server detail shows the
   operating system. If you use your own Compose file, add the line, or leave it out: then the name stays empty.
 - New: the [Windows agent](windows.md) as a native service. Nothing changes for existing Linux agents.
+- New: [service checks](checks.md). Migration 0012 (database version 12) adds the table and the default rules **Check
+  failed**, **Check slow** and **Check certificate expiring**; without checks they never fire. Ping checks need
+  unprivileged ICMP sockets in the manager container, which Docker 20.10 and newer allows by default.
 
 ## From 2.2.x to 3.0.0
 

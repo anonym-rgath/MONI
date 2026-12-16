@@ -134,6 +134,39 @@ export interface Rule {
   created_at: string | null
   updated_at: string | null
 }
+export type CheckKind = 'http' | 'tcp' | 'ping' | 'dns'
+export interface CheckConfig {
+  expected_status?: string
+  keyword?: string | null
+  verify_tls?: boolean
+  follow_redirects?: boolean
+  tls?: boolean
+  record_type?: string
+  server?: string | null
+  expected?: string | null
+}
+export interface Check {
+  id: number
+  name: string
+  kind: CheckKind
+  target: string
+  config: CheckConfig
+  interval_seconds: number
+  timeout_seconds: number
+  server_id: number | null
+  enabled: boolean
+  created_at: string
+  updated_at: string
+  last_run: string | null
+  last_ok: boolean | null
+  last_seconds: number | null
+  last_error: string | null
+  cert_not_after: string | null
+  cert_days_left: number | null
+  status: 'up' | 'down' | 'pending' | 'disabled'
+  uptime_24h: number | null
+  uptime_30d: number | null
+}
 export interface Channel {
   id: number
   name: string

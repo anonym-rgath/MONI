@@ -10,8 +10,9 @@ from ..auth.users import Conflict
 from ..metrics_model import HELP
 
 # Computed by the manager, not reported by agents (see alerting._derived).
+CHECK_METRICS = frozenset({"moni_check_up", "moni_check_response_seconds", "moni_check_cert_days_left"})
 DERIVED = frozenset({"moni_server_up", "moni_filesystem_days_until_full", "moni_cert_days_left",
-                     "moni_alert_delivery_failures"})
+                     "moni_alert_delivery_failures"}) | CHECK_METRICS
 KNOWN_METRICS = frozenset(HELP) | DERIVED
 _LABEL = re.compile(r"[a-z_]+")
 _OPS = (">", ">=", "<", "<=")

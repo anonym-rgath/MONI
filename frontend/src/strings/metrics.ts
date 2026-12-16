@@ -2,7 +2,7 @@ import { duration } from '../ui/Time'
 
 // Plain names for the manager's metrics (backend/moni/metrics_model.py HELP plus the derived ones in alert_rules.DERIVED);
 // shared by alerts and history.
-type Unit = 'percent' | 'celsius' | 'bytes' | 'bytes_per_s' | 'count' | 'duration' | 'state' | 'days'
+type Unit = 'percent' | 'celsius' | 'bytes' | 'bytes_per_s' | 'count' | 'duration' | 'state' | 'days' | 'seconds'
 interface MetricInfo { name: string; unit: Unit; bad?: string; good?: string } // bad/good: state word for value 0 and 1
 
 export const METRICS: Record<string, MetricInfo> = {
@@ -43,6 +43,9 @@ export const METRICS: Record<string, MetricInfo> = {
   moni_filesystem_days_until_full: { name: 'Days until file system full (forecast)', unit: 'days' },
   moni_cert_days_left: { name: 'Days until certificate expires', unit: 'days' },
   moni_alert_delivery_failures: { name: 'Failed alert deliveries (24 h)', unit: 'count' },
+  moni_check_up: { name: 'Check', unit: 'state', bad: 'failing', good: 'up' },
+  moni_check_response_seconds: { name: 'Check response time', unit: 'seconds' },
+  moni_check_cert_days_left: { name: 'Days until the certificate of a check expires', unit: 'days' },
 }
 
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
@@ -57,6 +60,9 @@ function bytes(value: number): string {
   return `${ONE.format(w)} ${SIZES[i]}`
 }
 
+// Response times: milliseconds below one second, otherwise seconds.
+export const responseTime = (seconds: number) => (seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${ONE.format(seconds)} s`)
+
 export const metricName = (metric: string) => METRICS[metric]?.name ?? metric
 export const isState = (metric: string) => METRICS[metric]?.unit === 'state'
 
@@ -70,12 +76,13 @@ export function formatValue(metric: string, value: number | null | undefined): s
     case 'bytes_per_s': return `${bytes(value)}/s`
     case 'duration': return duration(value)
     case 'days': return `${NUMBER.format(value)} d`
+    case 'seconds': return responseTime(value)
     case 'state': return (value === 0 ? m.bad : m.good) ?? NUMBER.format(value)
     default: return NUMBER.format(value)
   }
 }
 
-const LABEL: Record<string, string> = { mountpoint: 'Mount point', name: 'Container', zone: 'Zone', interface: 'Interface', cert: 'Certificate', channel: 'Channel' }
+const LABEL: Record<string, string> = { mountpoint: 'Mount point', name: 'Container', zone: 'Zone', interface: 'Interface', cert: 'Certificate', channel: 'Channel', check: 'Check', kind: 'Kind' }
 export const labelName = (key: string) => LABEL[key] ?? key
 export const labelText = (labels: Record<string, string>) =>
   Object.entries(labels).map(([k, v]) => `${labelName(k)} ${v}`).join(', ')

@@ -13,6 +13,7 @@ import { Open } from './pages/alerts/Open'
 import { Rules } from './pages/alerts/Rules'
 import { History } from './pages/alerts/History'
 import { Overview } from './pages/overview/Overview'
+import { Checks } from './pages/checks/Checks'
 import { SsoProviders } from './pages/admin/SsoProviders'
 import { Audit } from './pages/admin/Audit'
 import { Users } from './pages/admin/Users'
@@ -56,6 +57,7 @@ export function AppRoutes() {
             <Route path="network" element={<NetworkTab />} />
             <Route path="alerts" element={<AlertsTab />} />
           </Route>
+          <Route path="checks" element={<Checks />} />
           <Route path="alerts" element={<Alerts><Open /></Alerts>} />
           <Route path="alerts/history" element={<Alerts><History /></Alerts>} />
           <Route path="alerts/rules" element={<Alerts><Rules /></Alerts>} />

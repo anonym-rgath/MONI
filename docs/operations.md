@@ -77,5 +77,7 @@ actor `cli`, automatic ones (manager start with version, agent certificate renew
 - Agent installations from the manager appear as `agent_enrollment.created` (with agent URL, operating system and
   manager address, never the token) and `agent_enrollment.revoked`. When the agent registers itself, the manager
   records `server.added` with the actor `enrollment` and the admin who created the script (`enrolled_by`).
+- [Service checks](checks.md) appear as `check.created`, `check.updated` and `check.deleted` (area `servers`); the
+  target only as hidden, since a URL can carry a token.
 - **Export CSV** (`GET /api/v1/audit/export`, same filters) downloads the entries; the export is itself recorded as
   `audit.exported`. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so spreadsheets do not run them.

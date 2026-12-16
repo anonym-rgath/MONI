@@ -30,6 +30,7 @@ current value (`func` `value`):
 | `moni_filesystem_days_until_full` | days until the file system is full, from the trend of the last 14 days (the same forecast as in the interface); only file systems that grow and have at least two days of history; label `mountpoint` |
 | `moni_cert_days_left` | days until a certificate expires; label `cert`: `agent` (mTLS certificate of a paired agent), and on the manager's own server `manager_ca`, `manager_client` and, with `MONI_TLS=on`, `manager_https`. Evaluated even while a server is unreachable |
 | `moni_alert_delivery_failures` | notifications a channel gave up on in the last 24 hours, per channel (label `channel`), on the manager's own server; deliveries dropped because the channel was disabled do not count |
+| `moni_check_up`, `moni_check_response_seconds`, `moni_check_cert_days_left` | result of the [service checks](checks.md#alerts) (labels `check` and `kind`), on the server a check is shown on; evaluated whatever the state of that server |
 
 ### Default rules
 
@@ -52,6 +53,9 @@ On the first start the manager creates these rules (warning/critical, duration).
 | Certificate expiring | < 21 / 7 days left, per certificate | immediately |
 | Alert delivery failed | a channel gave up on at least one message in 24 h (warning), per channel | immediately |
 | Server restarted | uptime < 15 min (warning); resolves by itself | immediately |
+| Check failed | a [service check](checks.md) fails (critical), per check | 1 min |
+| Check slow | response time > 2 s / 5 s, per check | 5 min |
+| Check certificate expiring | certificate of a check target: < 21 / 7 days left, per check | immediately |
 
 **Container stopped** and **File system full** also report a removed container or an unmounted file system once
 ("no longer reported"). The certificates renew themselves 30 days (manager client certificate: 60 days) before
@@ -60,8 +64,8 @@ they expire, so **Certificate expiring** only fires when the renewal keeps faili
 
 "Unreachable" means: the manager failed to reach the agent several times when polling.
 
-Existing installations get the last four rules and the "no longer reported" option on the two seed rules with
-migration 0010; rules you created yourself stay unchanged. Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
+Existing installations get the rules from Disk full soon to Server restarted and the "no longer reported" option on
+the two seed rules with migration 0010, the three check rules with migration 0012; rules you created yourself stay unchanged. Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
 already exists (see [Upgrade](upgrade.md)).
 
 ## States and reminders
