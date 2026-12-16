@@ -59,6 +59,15 @@ function Stop-Agent {
         Stop-Service -Name $ServiceName -Force
         $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
     }
+    # "Stopped" comes before the process has exited and released its DLLs; replacing _internal would then fail.
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $deadline) {
+        $running = @(Get-Process -Name 'moni-agent' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) })
+        if ($running.Count -eq 0) { return }
+        $running | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
+    }
+    throw "The Moni agent in $InstallDir did not exit, aborting"
 }
 
 function Remove-FirewallRule {
