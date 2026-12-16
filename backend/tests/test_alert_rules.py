@@ -25,7 +25,7 @@ def _data(**over):
 
 def test_migration_seeds_default_rules(conn):
     rules = {r.name: r for r in RuleStore(conn).list()}
-    assert len(rules) == 24
+    assert len(rules) == 25
     disk = rules["File system full"]
     assert (disk.metric, disk.op, disk.warning, disk.critical, disk.for_seconds, disk.key_labels) == \
         ("moni_filesystem_usage_percent", ">", 75, 85, 300, ("mountpoint",))
@@ -60,7 +60,8 @@ def test_migration_seeds_default_rules(conn):
         "Inodes running out": ("moni_filesystem_inodes_usage_percent", "value", None, ">", 80, 90, 300, ("mountpoint",), False),
         "Disk busy": ("moni_disk_busy_percent", "value", None, ">", 90, None, 600, ("device",), False),
         "Service stopped": ("moni_service_up", "value", None, "<", None, 1, 60, ("service",), False),
-        "Process not running": ("moni_process_count", "value", None, "<", None, 1, 60, ("process",), False)}
+        "Process not running": ("moni_process_count", "value", None, "<", None, 1, 60, ("process",), False),
+        "Script check failed": ("moni_script_status", "value", None, ">", 0, 1, 0, ("script",), False)}
     assert {n for n, r in rules.items() if r.notify_missing} == {"Container stopped", "File system full"}
     assert all(r.enabled and r.server_id is None and r.label_filter == {} for r in rules.values())
 
@@ -134,7 +135,7 @@ def test_no_commit_inside_foreign_transaction(conn):
     RuleStore(conn).create(_data(), 1)
     assert conn.in_transaction
     conn.rollback()
-    assert len(RuleStore(conn).list()) == 24
+    assert len(RuleStore(conn).list()) == 25
 
 
 def test_transaction_is_public_and_commits(conn):

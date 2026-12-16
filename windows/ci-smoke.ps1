@@ -57,6 +57,11 @@ Assert ((Get-CimInstance Win32_Service -Filter "Name='MoniAgent'").StartName -eq
 Assert ($null -ne (Get-NetFirewallRule -DisplayName 'Moni Agent' -ErrorAction SilentlyContinue)) 'firewall rule exists'
 $acl = (Get-Acl (Join-Path $env:ProgramData 'Moni\agent')).Access | ForEach-Object { $_.IdentityReference.Value }
 Assert (-not ($acl -match 'Users$|Everyone')) 'data directory is not readable for users'
+$checksDir = Join-Path $env:ProgramData 'Moni\checks'
+$acl = (Get-Acl $checksDir).Access | Where-Object { $_.FileSystemRights -match 'Write|Modify|FullControl' } | ForEach-Object { $_.IdentityReference.Value }
+Assert (-not ($acl -match 'Users$|Everyone|MoniAgent')) 'only administrators may change check scripts'
+Set-Content -LiteralPath (Join-Path $checksDir 'ci.ps1') -Value "Write-Output 'CI check|x=1'; exit 1" -Encoding ASCII
+Restart-Service MoniAgent  # the scripts run at the start and every MONI_CHECKS_INTERVAL
 Assert (Wait-Health) 'health answers over HTTPS'
 Assert ((curl.exe -sk -o NUL -w '%{http_code}' "$base/api/v1/snapshot") -eq '401') 'snapshot needs a token'
 
@@ -76,6 +81,7 @@ assert any(f["mountpoint"].upper().startswith("C:") for f in h["filesystems"]), 
 assert h["network"] and h["tcp"] and h["process_count"] > 10 and h["uptime_seconds"] > 0, h
 assert s["docker"] is None and s["containers"] == [], s["docker"]
 assert s["warnings"] == [], s["warnings"]
+assert h["script_checks"] == [{**h["script_checks"][0], "name": "ci", "status": "warning", "text": "CI check"}], h["script_checks"]
 print("OK", h["os"]["name"], len(h["filesystems"]), "drives,", len(h["network"]), "adapters")
 '@
 Assert ($LASTEXITCODE -eq 0) 'snapshot content'

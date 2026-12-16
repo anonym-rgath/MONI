@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from moni.timeutil import parse_iso
 
+_SCRIPT_STATUS = {"ok": 0, "warning": 1, "critical": 2, "unknown": 3}
+
 HELP = {
     "moni_host_cpu_usage_percent": "Host CPU usage in percent",
     "moni_host_load1": "Load average 1 minute", "moni_host_load5": "Load average 5 minutes",
@@ -23,6 +25,7 @@ HELP = {
     "moni_disk_busy_percent": "Share of time the disk was busy in percent",
     "moni_service_up": "1 if the watched service is running",
     "moni_process_count": "Number of processes with the watched name",
+    "moni_script_status": "Result of a custom check script: 0 OK, 1 warning, 2 critical, 3 unknown",
     "moni_network_receive_bytes": "Received bytes per interface (cumulative)",
     "moni_network_transmit_bytes": "Transmitted bytes per interface (cumulative)",
     "moni_network_receive_packets": "Received packets per interface (cumulative)",
@@ -87,6 +90,8 @@ def flatten(snapshot: dict) -> list[Sample]:
         add("moni_service_up", s.get("running"), service=s.get("name"))
     for p in h.get("watched_processes") or []:
         add("moni_process_count", p.get("count"), process=p.get("name"))
+    for c in h.get("script_checks") or []:
+        add("moni_script_status", _SCRIPT_STATUS.get(c.get("status")), script=c.get("name"))
     for n in h.get("network") or []:
         add("moni_network_receive_bytes", n.get("rx_bytes"), interface=n.get("interface"))
         add("moni_network_transmit_bytes", n.get("tx_bytes"), interface=n.get("interface"))

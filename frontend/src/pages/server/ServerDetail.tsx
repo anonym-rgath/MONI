@@ -91,8 +91,10 @@ function Detail({ id }: { id: number }) {
   ].filter(Boolean).join(' · ')
 
   const count = snap?.containers?.length ?? 0
-  const watched = (snap?.host?.services?.length ?? 0) + (snap?.host?.watched_processes?.length ?? 0)
+  const scripts = snap?.host?.script_checks ?? []
+  const watched = (snap?.host?.services?.length ?? 0) + (snap?.host?.watched_processes?.length ?? 0) + scripts.length
   const down = (snap?.host?.services ?? []).filter((x) => !x.running).length + (snap?.host?.watched_processes ?? []).filter((x) => x.count === 0).length
+    + scripts.filter((x) => x.status !== 'ok').length
   const admin = user?.role === 'admin'
   const tab: Tabs[] = [
     { to: `/server/${id}`, text: t('server.summary'), end: true },

@@ -61,6 +61,7 @@ On the first start the manager creates these rules (warning/critical, duration).
 | Disk busy | busy > 90 % of the time (warning), per disk | 10 min |
 | Service stopped | a [watched service](installation.md#watching-services-and-processes) is not running (critical) | 1 min |
 | Process not running | no process with a watched name (critical) | 1 min |
+| Script check failed | a [check script](checks.md#script-checks) ends with warning (1) or critical (2) or gives no result (unknown, critical), per script | immediately |
 
 **Container stopped** and **File system full** also report a removed container or an unmounted file system once
 ("no longer reported"). The certificates renew themselves 30 days (manager client certificate: 60 days) before

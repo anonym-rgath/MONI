@@ -27,6 +27,7 @@ export const METRICS: Record<string, MetricInfo> = {
   moni_disk_busy_percent: { name: 'Disk busy', unit: 'percent' },
   moni_service_up: { name: 'Service', unit: 'state', bad: 'stopped', good: 'running' },
   moni_process_count: { name: 'Processes with name', unit: 'count' },
+  moni_script_status: { name: 'Script check result', unit: 'count' },
   moni_network_receive_bytes: { name: 'Network received', unit: 'bytes' },
   moni_network_transmit_bytes: { name: 'Network sent', unit: 'bytes' },
   moni_network_receive_packets: { name: 'Packets received', unit: 'count' },

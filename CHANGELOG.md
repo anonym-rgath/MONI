@@ -58,6 +58,13 @@ Entries before 3.0.0 are in German.
   to an older version. The manager sends its version as `X-Moni-Manager-Version` and `manager_version`; `agent_info`
   carries `auto_update`, and the server detail shows a failed update. Linux agents keep the update command
   ([Automatic update](docs/windows.md#automatic-update)).
+- Script checks: the agent runs the scripts an operator puts into a fixed folder of the host (`./checks` next to
+  the Compose file, mounted read-only at `/checks`; `C:\ProgramData\Moni\checks` on Windows) every
+  `MONI_CHECKS_INTERVAL` seconds with the plugin exit codes (0 OK, 1 warning, 2 critical, else unknown) and the first
+  output line as message. The manager cannot send or start scripts. Only regular, executable files that group and
+  others cannot change run, with a small environment and a timeout (`MONI_CHECKS_TIMEOUT`). Results in
+  `host.script_checks`, the **Services** tab, metric `moni_script_status{script}` and the default rule **Script check
+  failed**. Migration 0017 (database version 17) ([Script checks](docs/checks.md#script-checks)).
 - Logs for troubleshooting: admins read the last 50 to 500 lines of a container or systemd service in the new
   server tab **Logs**, fetched from the host on demand and never stored. Switched off by default (`MONI_LOGS=1`);
   containers through the socket proxy, which now allows `GET` on container `logs`, services from the host's journal

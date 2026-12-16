@@ -152,6 +152,9 @@ jobs:
       - name: Agent smoke test
         run: |
           set -euo pipefail
+          # A check script in the mounted folder (./checks, read-only at /checks): exit 1 = warning
+          mkdir -p checks && chmod 755 checks
+          printf '#!/bin/sh\necho "CI check|x=1"\nexit 1\n' > checks/ci.sh && chmod 755 checks/ci.sh
           docker compose -f compose.agent.yaml up -d
           ok=0
           for _ in $(seq 1 30); do curl -fsSk https://127.0.0.1:9810/api/v1/health > agent-health.json 2>/dev/null && grep -q '"ok"' agent-health.json && { ok=1; break; }; sleep 1; done
@@ -160,7 +163,7 @@ jobs:
           TOKEN=$(docker compose -f compose.agent.yaml exec -T moni-agent python -m moni.cli token create --name ci | tail -n1)
           sleep 20   # wait for at least one measurement (interval 15 s)
           curl -fsSk -H "Authorization: Bearer $TOKEN" https://127.0.0.1:9810/api/v1/snapshot > snap.json
-          python3 -c "import json; s=json.load(open('snap.json')); assert s['docker']['reachable'], s['warnings']; assert s['host']['filesystems'], 'no file systems'; print('OK', len(s['containers']), 'containers')"
+          python3 -c "import json; s=json.load(open('snap.json')); assert s['docker']['reachable'], s['warnings']; assert s['host']['filesystems'], 'no file systems'; c=s['host']['script_checks']; assert [(x['name'], x['status'], x['text']) for x in c] == [('ci', 'warning', 'CI check')], c; print('OK', len(s['containers']), 'containers')"
           curl -fsSk -H "Authorization: Bearer $TOKEN" https://127.0.0.1:9810/api/v1/info > info.json
           python3 -c "import json; assert json.load(open('info.json'))['paired'] is False, 'unexpectedly paired'"
           # Logs are off by default (409); the image can load libsystemd for service logs

@@ -121,6 +121,12 @@ test in the foreground, stop the service and run `moni-agent.exe run` in an admi
 Unpack the new zip and run `install.ps1` again. It stops the service, replaces the program and starts it again.
 `agent.env`, the pairing, the tokens, the port and the firewall addresses are kept (give `-AllowFrom` to change them).
 
+### Check scripts
+
+The installer creates `C:\ProgramData\Moni\checks` (only administrators and SYSTEM may change it). `.ps1`, `.bat`,
+`.cmd` and `.exe` files there run as [script checks](checks.md#script-checks) under the agent's service account.
+Uninstalling keeps the folder.
+
 ### Logs
 
 With `MONI_LOGS=1` in `agent.env` admins can read the last lines of Docker containers on the host, if Docker runs.

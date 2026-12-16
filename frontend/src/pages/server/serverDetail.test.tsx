@@ -713,6 +713,18 @@ describe('disks, inodes, services and processes', () => {
     expect(within(processes).getByRole('rowheader', { name: 'postgres' }).closest('tr')).toHaveTextContent('3')
   })
 
+  test('script checks appear with their state and message', async () => {
+    const user = userEvent.setup()
+    await show({ snapshot: { ...snapshotSau, host: { ...snapshotSau.host, script_checks: [
+      { name: 'backup', status: 'warning', text: 'last run 30 h ago', duration_seconds: 0.1, ran_at: '2026-11-11T09:00:00Z' },
+      { name: 'raid', status: 'ok', text: '', duration_seconds: 0.1, ran_at: '2026-11-11T09:00:00Z' },
+    ] } } })
+    await user.click(await screen.findByRole('link', { name: /^Services\s*1/ }))
+    const table = await screen.findByRole('region', { name: 'Script checks' })
+    expect(within(table).getByRole('rowheader', { name: 'backup' }).closest('tr')).toHaveTextContent('Warninglast run 30 h ago')
+    expect(within(table).getByRole('rowheader', { name: 'raid' }).closest('tr')).toHaveTextContent('OK–')
+  })
+
   test('without watched names there is no services tab', async () => {
     await show()
     await screen.findByRole('link', { name: /^Network/ })

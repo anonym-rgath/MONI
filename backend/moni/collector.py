@@ -7,6 +7,7 @@ from datetime import datetime
 
 from moni.collect import host as hostmod
 from moni.collect.docker import DockerClient, collect_containers
+from moni.collect.scripts import ScriptRunner
 from moni.config import Settings
 from moni.timeutil import iso, utcnow
 
@@ -128,6 +129,7 @@ def derive(prev: dict | None, cur: dict) -> dict:
             "load": h["load"], "memory": h["memory"], "filesystems": h["filesystems"],
             "network": network, "tcp": h["tcp"], "temperature": h["temperature"], "disks": disks,
             "services": h.get("services"), "watched_processes": h.get("watched_processes"),
+            "script_checks": cur.get("script_checks"),
         },
         "containers": containers, "docker": cur["docker"], "warnings": warnings,
     }
@@ -145,9 +147,11 @@ class Collector:
         self._cpu_prev: dict = {}  # only the collector thread touches it
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._scripts = ScriptRunner(settings) if settings.checks_dir else None  # MONI_CHECKS_DIR
 
     def collect_once(self) -> dict:
         cur = read_raw(self._settings, self._client, self._cpu_prev)
+        cur["script_checks"] = self._scripts.results() if self._scripts else None
         snap = derive(self._prev_raw, cur)
         self._prev_raw = cur
         with self._lock:
@@ -182,8 +186,12 @@ class Collector:
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="moni-collector", daemon=True)
         self._thread.start()
+        if self._scripts:
+            self._scripts.start()
 
     def stop(self) -> None:
         self._stop.set()
+        if self._scripts:
+            self._scripts.stop()
         if self._thread:
             self._thread.join(timeout=5)

@@ -151,6 +151,7 @@ Prometheus.
 | `moni_disk_busy_percent` | `device` | Share of time the disk was busy; missing in the first cycle |
 | `moni_service_up` | `service` | 1 if a service from `MONI_WATCH_SERVICES` runs |
 | `moni_process_count` | `process` | Number of processes with a name from `MONI_WATCH_PROCESSES` |
+| `moni_script_status` | `script` | Result of a [check script](checks.md#script-checks): 0 OK, 1 warning, 2 critical, 3 unknown |
 | `moni_network_receive_bytes`, `moni_network_transmit_bytes` | `interface` | Bytes per interface (cumulative) |
 | `moni_network_receive_packets`, `moni_network_transmit_packets` | `interface` | Packets per interface (cumulative) |
 | `moni_network_receive_errors`, `moni_network_transmit_errors` | `interface` | Errors per interface (cumulative) |
@@ -175,7 +176,8 @@ then `null`. `host.os` names the operating system: `family` (`linux` or `windows
 mounted). Older agents send no `host.os`. `host.disks` lists per disk `device`, the counters `read_bytes`,
 `write_bytes`, `busy_ms` and the rates `read_bytes_per_second`, `write_bytes_per_second` and `busy_percent`;
 `host.services` (`name`, `running`) and `host.watched_processes` (`name`, `count`) are empty lists without watched
-names. File systems carry `inodes_total`, `inodes_used` and `inodes_usage_percent` (`null` without a limit). The
+names. `host.script_checks` lists the results of [check scripts](checks.md#script-checks) (`name`, `status` `ok`,
+`warning`, `critical` or `unknown`, `text`, `duration_seconds`, `ran_at`), `null` without a checks folder. File systems carry `inodes_total`, `inodes_used` and `inodes_usage_percent` (`null` without a limit). The
 warnings "Disk counters not readable", "Services not readable (cgroup tree missing)" and "Watched processes not
 readable" name a part the agent could not read.
 

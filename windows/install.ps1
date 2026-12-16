@@ -170,6 +170,12 @@ if (Get-ChildItem -LiteralPath $DataDir -Force) {  # files of an earlier install
     Invoke-Native icacls.exe @((Join-Path $DataDir '*'), '/reset', '/T', '/C', '/Q')
 }
 
+# --- Folder for custom check scripts: only SYSTEM and administrators write, the service reads and runs -----------
+$ChecksDir = Join-Path $env:ProgramData 'Moni\checks'
+New-Item -ItemType Directory -Force -Path $ChecksDir | Out-Null
+Invoke-Native icacls.exe @($ChecksDir, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F',
+    "${Account}:(OI)(CI)RX")
+
 # --- agent.env: change only the given keys, keep everything else ------------------------------------------------
 $envPath = Join-Path $DataDir 'agent.env'
 $lines = New-Object System.Collections.Generic.List[string]

@@ -64,3 +64,54 @@ successful runs over 24 hours and 30 days; `GET /api/v1/checks/{id}/history` ret
   contents never reach the API, the log or a notification.
 - The audit log records `check.created`, `check.updated` and `check.deleted`; the target appears only as hidden,
   since a URL can carry a token in its query ([Operations](operations.md#audit-log)).
+
+## Script checks
+
+For anything Moni does not measure itself (a backup that must have run, a RAID state, a queue length), put a small
+script into the **checks folder** of a host. The agent runs every script there every `MONI_CHECKS_INTERVAL` seconds
+(10 to 3600, default 60) and reports the result with its measurements. The manager cannot send, change or start
+scripts; it only sees the results. They appear in the server's **Services** tab and as the metric
+`moni_script_status{script}` with the default rule **Script check failed**.
+
+A script follows the usual plugin convention:
+
+| Exit code | Result | Value of `moni_script_status` |
+|---|---|---|
+| 0 | OK | 0 |
+| 1 | Warning | 1 |
+| 2 | Critical | 2 |
+| anything else, or no result within `MONI_CHECKS_TIMEOUT` seconds (1 to 300, default 10) | Unknown | 3 |
+
+The first line of the output is the message (up to 300 characters; anything after `|`, as plugins write performance
+data, is dropped). The name is the file name without its extension: letters, digits and `._-`, up to 64 characters.
+**Script check failed** warns at 1 and is critical from 2, so an unknown result counts as critical.
+
+```sh
+#!/bin/sh
+# /opt/moni-agent/checks/backup.sh: warns when the last backup is older than a day
+last=$(stat -c %Y /host/root/srv/backup/last.tar 2>/dev/null) || { echo "No backup found"; exit 2; }
+age=$(( ($(date +%s) - last) / 3600 ))
+[ "$age" -lt 24 ] && { echo "Last backup $age h ago"; exit 0; }
+echo "Last backup $age h ago"; exit 1
+```
+
+### Linux
+
+The Compose files mount the folder `checks` next to them (`/opt/moni-agent/checks` for an agent installed from the
+manager; another one with `MONI_CHECKS_HOST_DIR`) read-only at `/checks`. Docker creates it if it is missing.
+
+- Scripts run **inside the agent container**, as its user, without capabilities and with a read-only file system
+  (`/tmp` is writable). `sh`, the core utilities and Python 3 are there; the host's files are under `/host/root`,
+  `/host/proc` and `/host/sys` (read-only), which the scripts also get as `HOST_ROOT`, `HOST_PROC`, `HOST_SYS` and
+  `HOST_ETC`. They get no other variables of the agent, so no keys or tokens.
+- A script runs only if it is a regular file, executable for the agent (`chmod 755`) and not writable by group or
+  others; the folder must not be writable by group or others either. Symbolic links, hidden files and files ending
+  in `~` are skipped. The agent logs each skipped file once (`docker compose logs`).
+- At most 50 scripts per host. They run one after another, so keep each one short.
+
+### Windows
+
+The [Windows agent](windows.md) runs `.ps1`, `.bat`, `.cmd` and `.exe` files from `C:\ProgramData\Moni\checks`,
+which the installer creates so that only administrators and SYSTEM can change it. Scripts run under the agent's
+service account (`NT SERVICE\MoniAgent`); PowerShell scripts with `-ExecutionPolicy Bypass`. Another folder can be
+set with `MONI_CHECKS_DIR`; it must be just as protected, because whoever can write there runs code as the agent.

@@ -168,6 +168,7 @@ def test_windows_defaults(monkeypatch):
     s = Settings.from_env({"ProgramData": "C:\\ProgramData"})
     assert s.docker_api_base == "off"
     assert s.data_dir.startswith("C:\\ProgramData") and s.data_dir.endswith("agent")
+    assert s.checks_dir.startswith("C:\\ProgramData") and s.checks_dir.endswith("checks")
 
 
 def test_services_and_processes_on_windows():

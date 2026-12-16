@@ -25,6 +25,10 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 - New: [agents that connect to the manager](installation.md#agent-connects-to-the-manager). Migration 0016 (database
   version 16) adds the columns; existing servers stay polled. `GET /api/v1/servers` carries `connection`. A manager
   behind your own proxy must let `POST /api/v1/ingest` through (up to 1 MiB).
+- New: [script checks](checks.md#script-checks). Migration 0017 (database version 17) adds the default rule **Script
+  check failed**; without scripts it never fires. The Compose files now mount `./checks` read-only at `/checks`
+  (Docker creates the empty folder) and pass `MONI_CHECKS_DIR`, `MONI_CHECKS_INTERVAL` and `MONI_CHECKS_TIMEOUT`.
+  On Windows, run the new `install.ps1` to get the protected folder.
 - New: [logs for troubleshooting](installation.md#logs-for-troubleshooting), switched off by default. The Compose
   files now pass `MONI_LOGS`, add the container to the group `MONI_JOURNAL_GID` (default `65534`, which grants
   nothing) and let the socket proxy read container `logs`. If you use your own Compose file or a central socket

@@ -225,6 +225,10 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `MONI_PUSH_TOKEN` | agent | empty | Push token the manager shows once when the server is added (`moni_push_…`; both or neither with `MONI_PUSH_URL`) |
 | `MONI_LOGS` | agent, manager | `0` | `1`: admins may read the last lines of containers and services on this host, see [Logs for troubleshooting](#logs-for-troubleshooting) |
 | `MONI_JOURNAL_GID` | agent, manager (Compose) | `65534` | Group of the host that may read the systemd journal (`getent group systemd-journal`), for service logs |
+| `MONI_CHECKS_DIR` | agent, manager | empty (Compose: `/checks`; Windows: `C:\ProgramData\Moni\checks`) | Folder with [check scripts](checks.md#script-checks); empty switches them off |
+| `MONI_CHECKS_HOST_DIR` | agent, manager (Compose) | `./checks` | Host folder mounted read-only at `/checks` |
+| `MONI_CHECKS_INTERVAL` | agent, manager | `60` | Seconds between two runs of the check scripts (10 to 3600) |
+| `MONI_CHECKS_TIMEOUT` | agent, manager | `10` | Seconds a check script may run (1 to 300, at most the interval); then it is ended and counts as unknown |
 | `MONI_AUTO_UPDATE` | agent (Windows) | `0` | `1`: install newer releases the manager runs, see [Windows agent](windows.md#automatic-update). Ignored with a warning on Linux |
 | `MONI_PUSH_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs when sending. Needed while the manager uses its own certificate (`curl -s https://<manager>/api/v1/ca.crt \| base64 -w0`) |
 | `MONI_ALLOW_PRIVATE_TARGETS` | manager | `1` | `0`: reach agents, webhooks, OIDC providers and SMTP servers only at public addresses (no private networks, no localhost). Link-local and cloud metadata (`169.254.0.0/16`, `fe80::/10`) are always blocked; every resolved address is checked when connecting |

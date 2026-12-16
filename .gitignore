@@ -19,3 +19,6 @@ frontend/playwright-report/
 
 # Local test setup (local/README.md) and any other .env
 **/.env
+
+# Check scripts of the local host (compose: ./checks mounted at /checks)
+/checks/

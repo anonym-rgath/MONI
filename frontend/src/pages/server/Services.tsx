@@ -1,14 +1,19 @@
 import type { Snapshot } from '../../api/types'
-import { t } from '../../strings/en'
+import { t, type StringKey } from '../../strings/en'
 import { EmptyState } from '../../ui/EmptyState'
-import { StatusBadge } from '../../ui/StatusBadge'
+import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+
+const SCRIPT = {
+  ok: ['ok', 'server.scriptOk'], warning: ['warn', 'server.scriptWarning'], critical: ['crit', 'server.scriptCritical'], unknown: ['crit', 'server.scriptUnknown'],
+} as const satisfies Record<string, readonly [Tone, StringKey]>
 
 // Services and processes the agent watches (MONI_WATCH_SERVICES, MONI_WATCH_PROCESSES); the state always as text.
 export function Services({ snapshot }: { snapshot: Snapshot | undefined }) {
   const services = snapshot?.host?.services ?? []
   const processes = snapshot?.host?.watched_processes ?? []
-  if (services.length === 0 && processes.length === 0) return <EmptyState text={t('server.noServices')} />
+  const scripts = snapshot?.host?.script_checks ?? []
+  if (services.length === 0 && processes.length === 0 && scripts.length === 0) return <EmptyState text={t('server.noServices')} />
   return (
     <>
       {services.length > 0 && (
@@ -27,6 +32,17 @@ export function Services({ snapshot }: { snapshot: Snapshot | undefined }) {
             <tr key={`${p.name}-${i}`} className="border-b border-border last:border-0">
               <RowHeader>{p.name ?? ''}</RowHeader>
               <Cell num>{p.count === 0 ? <StatusBadge tone="crit">{t('server.noProcess')}</StatusBadge> : String(p.count ?? '–')}</Cell>
+            </tr>
+          ))}
+        </Table>
+      )}
+      {scripts.length > 0 && (
+        <Table id="scripts-h" title={t('server.scriptChecks')} header={[t('server.script'), t('server.state'), t('server.scriptMessage')]}>
+          {scripts.map((c, i) => (
+            <tr key={`${c.name}-${i}`} className="border-b border-border last:border-0">
+              <RowHeader>{c.name ?? ''}</RowHeader>
+              <Cell><StatusBadge tone={SCRIPT[c.status ?? 'unknown'][0]}>{t(SCRIPT[c.status ?? 'unknown'][1])}</StatusBadge></Cell>
+              <Cell>{c.text || '–'}</Cell>
             </tr>
           ))}
         </Table>

@@ -21,6 +21,8 @@ services:
       - /:/host/root:ro,rslave
       - /etc/hostname:/host/etc/hostname:ro
       - /etc/os-release:/host/etc/os-release:ro
+      # Custom check scripts the operator puts here (docs/checks.md#script-checks); the folder is created if missing
+      - ${MONI_CHECKS_HOST_DIR:-./checks}:/checks:ro
       - moni-manager-data:/data
     environment:
       - HOST_PROC=/host/proc
@@ -29,6 +31,9 @@ services:
       - HOST_ROOT=/host/root
       # Last lines of containers and services on demand (docs/installation.md#logs-for-troubleshooting)
       - MONI_LOGS=${MONI_LOGS:-0}
+      - MONI_CHECKS_DIR=/checks
+      - MONI_CHECKS_INTERVAL=${MONI_CHECKS_INTERVAL:-60}
+      - MONI_CHECKS_TIMEOUT=${MONI_CHECKS_TIMEOUT:-10}
       - DOCKER_API_BASE=http://docker-socket-proxy:2375
       - MONI_SECRET_KEY=${MONI_SECRET_KEY:?MONI_SECRET_KEY muss gesetzt sein (python -m moni.cli secret generate)}
       - API_CORS_ORIGINS=${API_CORS_ORIGINS:-}

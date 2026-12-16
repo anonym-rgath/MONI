@@ -21,6 +21,8 @@
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
 - **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers and server tags
   ([Alerts](docs/alerts.md#acknowledging)).
+- **Script checks:** scripts the operator puts into a fixed folder on a host run as checks with the usual exit codes
+  (OK, warning, critical); the manager only sees the results ([Script checks](docs/checks.md#script-checks)).
 - **Logs for troubleshooting:** admins read the last lines of a container or systemd service on demand; switched off
   by default, nothing is stored ([Installation](docs/installation.md#logs-for-troubleshooting)).
 - Manager and agent talk to each other over **mTLS** (own CA, pairing with a pairing code). Behind a reverse proxy or

@@ -1,7 +1,9 @@
 import ipaddress
 import logging
 import math
+import ntpath
 import os
+import posixpath
 import re
 import sys
 from collections.abc import Mapping
@@ -151,6 +153,14 @@ def _default_data_dir(env: Mapping[str, str]) -> str:
     return "/data"
 
 
+def _default_checks_dir(env: Mapping[str, str]) -> str:
+    """Windows agent: the folder install.ps1 creates (only administrators and SYSTEM write). Linux: off unless the
+    Compose file mounts a folder and sets MONI_CHECKS_DIR."""
+    if _WINDOWS:
+        return os.path.join(env.get("ProgramData", r"C:\ProgramData"), "Moni", "checks")
+    return ""
+
+
 @dataclass(frozen=True)
 class Settings:
     role: str
@@ -196,6 +206,10 @@ class Settings:
     auto_update: bool = False
     # last lines of containers and services on demand (agent/logs.py); manager too, for its own host
     logs: bool = False
+    # custom checks: scripts in a fixed folder of the host (collect/scripts.py); empty = off
+    checks_dir: str = ""
+    checks_interval_seconds: int = 60
+    checks_timeout_seconds: int = 10
     # agent only: services (systemd units, Windows services) and process names to watch
     watch_services: tuple[str, ...] = ()
     watch_processes: tuple[str, ...] = ()
@@ -247,6 +261,9 @@ class Settings:
             push_ca=_enroll_ca(g("MONI_PUSH_CA", "").strip(), "MONI_PUSH_CA"),
             auto_update=_flag(g("MONI_AUTO_UPDATE", ""), "MONI_AUTO_UPDATE"),
             logs=_flag(g("MONI_LOGS", ""), "MONI_LOGS"),
+            checks_dir=g("MONI_CHECKS_DIR", "").strip() or _default_checks_dir(env),
+            checks_interval_seconds=_int(env, "MONI_CHECKS_INTERVAL", "60"),
+            checks_timeout_seconds=_int(env, "MONI_CHECKS_TIMEOUT", "10"),
             watch_services=_names(g("MONI_WATCH_SERVICES", ""), "MONI_WATCH_SERVICES"),
             watch_processes=_names(g("MONI_WATCH_PROCESSES", ""), "MONI_WATCH_PROCESSES"),
         )
@@ -279,6 +296,12 @@ class Settings:
                         ("MONI_POLL_TIMEOUT", s.poll_timeout_seconds)]:
             if not (math.isfinite(v) and v > 0):  # nan/inf
                 raise ValueError(f"{name} must be > 0")
+        if not 10 <= s.checks_interval_seconds <= 3600:
+            raise ValueError("MONI_CHECKS_INTERVAL must be between 10 and 3600")
+        if not 1 <= s.checks_timeout_seconds <= min(300, s.checks_interval_seconds):
+            raise ValueError("MONI_CHECKS_TIMEOUT must be between 1 and 300 and not above MONI_CHECKS_INTERVAL")
+        if s.checks_dir and not (ntpath if _WINDOWS else posixpath).isabs(s.checks_dir):
+            raise ValueError("MONI_CHECKS_DIR must be an absolute path")
         if bool(s.enroll_url) != bool(s.enroll_token):
             raise ValueError("MONI_ENROLL_URL and MONI_ENROLL_TOKEN must be set together")
         if bool(s.push_url) != bool(s.push_token):
