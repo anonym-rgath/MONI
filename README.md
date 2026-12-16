@@ -21,10 +21,12 @@
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
 - **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers and server tags
   ([Alerts](docs/alerts.md#acknowledging)).
+- **Logs for troubleshooting:** admins read the last lines of a container or systemd service on demand; switched off
+  by default, nothing is stored ([Installation](docs/installation.md#logs-for-troubleshooting)).
 - Manager and agent talk to each other over **mTLS** (own CA, pairing with a pairing code). Behind a reverse proxy or
   Cloudflare Tunnel a token mode works as well. Or the **agent connects to the manager** and sends its measurements
   itself, without an open port ([Installation](docs/installation.md#agent-connects-to-the-manager)).
-- Docker is only reached through a **socket proxy with a tight allowlist**, never through the socket itself. The
+- Docker is only reached through a **socket proxy with a tight read-only allowlist**, never through the socket itself. The
   containers run `read_only`, without capabilities and without new privileges.
 - Images for amd64 and arm64 on GHCR, signed (cosign) and with an SBOM.
 

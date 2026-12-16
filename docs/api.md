@@ -69,6 +69,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `certificate_mismatch` | 422 | Certificate does not match the key |
 | `channel_not_found` | 404 | Alert channel unknown |
 | `check_not_found` | 404 | Service check unknown |
+| `credentials_unreadable` | 500 | Stored agent credentials cannot be decrypted (master key changed?) |
 | `conflict` | 409 | Conflict, e.g. name or email already taken (`detail` names it) |
 | `csrf_invalid` | 403 | CSRF token missing or invalid |
 | `database_busy` | 503 | Database busy, try again |
@@ -81,6 +82,10 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `invalid_mute` | 422 | Mute not in the future or longer than 30 days |
 | `invalid_parameters` | 422 | Parameters missing or not matching the schema |
 | `invalid_time` | 422 | Time is not an ISO 8601 timestamp with time zone |
+| `log_source_not_found` | 404 | Container or service unknown, or nothing logged yet |
+| `logs_disabled` | 409 | Logs are switched off on the host (`MONI_LOGS=1`) |
+| `logs_not_supported` | 501 | No such logs on this host (no Docker, service logs on Windows) |
+| `logs_unavailable` | 503 | The logs cannot be read on the host (socket proxy, journal rights) |
 | `local_account_only` | 400/422 | Local accounts only |
 | `manager_certificates_unreadable` | 500 | Manager certificates not readable |
 | `maintenance_window_not_found` | 404 | Maintenance window unknown |
@@ -88,6 +93,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `no_fields` | 422 | No field to change given |
 | `no_measurement` | 503 | No measurement yet |
 | `no_snapshot` | 404 | No snapshot yet |
+| `not_for_push` | 422 | Not possible for an agent that connects to the manager |
 | `not_push` | 422 | The server does not connect to the manager |
 | `not_ready` | 503 | Not ready yet |
 | `not_signed_in` | 401 | Not signed in |
@@ -287,6 +293,20 @@ points are stored with the manager's next poll cycle; a restart before that lose
 `points` list is how it asks. Errors:
 `401 push_token_invalid` (10 failures per IP in 15 minutes lead to `429`), `403 server_disabled`,
 `422 schema_unsupported`, `422 too_many_points`, `422 invalid_input`.
+
+## Logs
+
+[Logs for troubleshooting](installation.md#logs-for-troubleshooting) are read on demand and never stored:
+
+- Manager: `GET /api/v1/servers/{id}/logs?kind=container|service&name=…&lines=100` (admin, `lines` 1 to 500, default
+  100). Each call is recorded as `server.logs_viewed`. For the manager's own host it reads directly, otherwise it asks
+  the agent.
+- Agent: `GET /api/v1/logs` with the same parameters (scope `read`), only with `MONI_LOGS=1`.
+
+Both answer `{"kind", "name", "lines": [{"time", "stream", "priority", "text"}, …]}`, oldest line first. `time` is an
+ISO time stamp or `null`, `stream` is `stdout` or `stderr` for containers, `priority` the syslog priority (0 to 7) for
+services. Names may contain letters, digits and `@._:+-` (up to 128 characters). Errors: `404 log_source_not_found`,
+`409 logs_disabled`, `422 not_for_push`, `501 logs_not_supported`, `503 logs_unavailable`, `502 agent_unreachable`.
 
 ## Service checks
 

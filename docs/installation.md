@@ -142,11 +142,13 @@ the right stack.
 
 Moni reads container information through the Docker API but never gets the socket itself. Every Compose file brings
 its own `docker-socket-proxy` (`wollomatic/socket-proxy`, pinned by digest). Its allowlist permits only `GET` on the
-container list and `inspect` and `stats` of individual containers. No `logs`, no `exec`, no write methods. Only the
-respective Moni service may connect; the `socket-proxy` network is `internal`.
+container list and `inspect`, `stats` and `logs` of individual containers. No `exec`, no write methods. Only the
+respective Moni service may connect; the `socket-proxy` network is `internal`. Moni reads `logs` only when an admin
+asks for them and `MONI_LOGS=1` is set (see [Logs for troubleshooting](#logs-for-troubleshooting)).
 
-To be honest: `inspect` also returns the environment variables of other containers, so a compromised Moni could read
-them. That is why the proxy allows only `GET` on exactly these three paths, and the agent works read-only.
+To be honest: `inspect` also returns the environment variables of other containers, and `logs` whatever the
+containers write, so a compromised Moni could read them. That is why the proxy allows only `GET` on exactly these
+paths, and the agent works read-only.
 
 ### `DOCKER_GID`
 
@@ -183,7 +185,7 @@ networks:
 Compose reads `compose.override.yaml` only if you call `docker compose` without `-f` or name both files with `-f`.
 The scripts call `docker compose -f compose.<role>.yaml` and therefore do not read the override; in that case start
 with `docker compose -f compose.agent.yaml -f compose.override.yaml up -d`. The central proxy must enforce the same
-allowlist (only `GET`, only container list, `inspect`, `stats`).
+allowlist (only `GET`, only container list, `inspect`, `stats`, and `logs` if you switch logs on).
 
 ## Building images locally
 
@@ -221,6 +223,8 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `MONI_ENROLL_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs for the registration. Set by the install script |
 | `MONI_PUSH_URL` | agent | empty | Manager address `https://host[:port]`: the agent sends its measurements there instead of being polled. See [Agent connects to the manager](#agent-connects-to-the-manager) |
 | `MONI_PUSH_TOKEN` | agent | empty | Push token the manager shows once when the server is added (`moni_push_…`; both or neither with `MONI_PUSH_URL`) |
+| `MONI_LOGS` | agent, manager | `0` | `1`: admins may read the last lines of containers and services on this host, see [Logs for troubleshooting](#logs-for-troubleshooting) |
+| `MONI_JOURNAL_GID` | agent, manager (Compose) | `65534` | Group of the host that may read the systemd journal (`getent group systemd-journal`), for service logs |
 | `MONI_AUTO_UPDATE` | agent (Windows) | `0` | `1`: install newer releases the manager runs, see [Windows agent](windows.md#automatic-update). Ignored with a warning on Linux |
 | `MONI_PUSH_CA` | agent | empty | Base64 of the manager's CA certificate (PEM), trusted in addition to the system CAs when sending. Needed while the manager uses its own certificate (`curl -s https://<manager>/api/v1/ca.crt \| base64 -w0`) |
 | `MONI_ALLOW_PRIVATE_TARGETS` | manager | `1` | `0`: reach agents, webhooks, OIDC providers and SMTP servers only at public addresses (no private networks, no localhost). Link-local and cloud metadata (`169.254.0.0/16`, `fe80::/10`) are always blocked; every resolved address is checked when connecting |
@@ -282,6 +286,37 @@ New metrics `moni_service_up{service}`, `moni_process_count{process}`, `moni_dis
 **Service stopped**, **Process not running**, **Disk busy** and **Inodes running out** (see
 [Alerts](alerts.md#default-rules)). Names may contain letters, digits and `@._:+-`; anything else stops the start
 with an error message.
+
+## Logs for troubleshooting
+
+When a container or service misbehaves, admins can read its last lines in the server detail (tab **Logs**) without
+signing in to the host. It is meant for a quick look, not as a log store: Moni reads the lines from the host when
+you ask, shows up to 500 of them and keeps nothing. Every view is recorded in the audit log as `server.logs_viewed`
+with source, name and number of lines.
+
+Logs are switched off by default. To switch them on for a host, add to its `.env` and restart the agent (or the
+manager for its own host):
+
+```
+MONI_LOGS=1
+MONI_JOURNAL_GID=101   # getent group systemd-journal | cut -d: -f3
+```
+
+- **Containers** are read through the socket proxy (`GET /containers/{name}/logs`, standard output and errors with
+  time stamps). The shipped Compose files allow this path; a [central socket proxy](#using-an-existing-central-socket-proxy)
+  must allow it too, otherwise Moni answers "The logs cannot be read on the host".
+- **Services** (systemd units) are read from the host's journal under `/var/log/journal` and `/run/log/journal`
+  through the read-only root mount, with `libsystemd` in the image. The container needs the journal's group:
+  `group_add` in the Compose files takes `MONI_JOURNAL_GID` (on some systems the group is `adm`). Without it the
+  answer is "No lines" or "The logs cannot be read on the host". A name without a unit-type suffix gets `.service`,
+  as for [watched services](#watching-services-and-processes).
+- On **Windows** only container logs exist; service logs answer "Not available on this host".
+- An agent that [connects to the manager](#agent-connects-to-the-manager) offers no logs, since the manager cannot
+  reach it.
+- The manager reads its own host the same way, with `MONI_LOGS` and `MONI_JOURNAL_GID` in its `.env`.
+
+Lines are cut at 2,000 characters, control characters are removed. Errors and journal entries of priority `err` and
+above are shown in red.
 
 ## Checking
 

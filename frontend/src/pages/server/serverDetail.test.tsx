@@ -720,6 +720,48 @@ describe('disks, inodes, services and processes', () => {
   })
 })
 
+describe('logs', () => {
+  test('an admin reads the last lines of a container; errors are shown in words', async () => {
+    const user = userEvent.setup()
+    const asked: URL[] = []
+    server.use(http.get(`${BASE}/servers/${serverSau.id}/logs`, ({ request }) => {
+      const u = new URL(request.url)
+      asked.push(u)
+      if (u.searchParams.get('name') === 'gone') return problem(404, 'Unknown container or service, or nothing logged yet')
+      return HttpResponse.json({ kind: 'container', name: 'web', lines: [
+        { time: '2026-11-11T09:00:01Z', stream: 'stdout', priority: null, text: 'listening on :80' },
+        { time: null, stream: 'stderr', priority: null, text: 'warning: slow' },
+      ] })
+    }))
+    const { container } = await show()
+    await user.click(await screen.findByRole('link', { name: /^Logs/ }))
+    await user.type(await screen.findByRole('combobox', { name: 'Name' }), 'web')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Lines' }), '200')
+    await user.click(screen.getByRole('button', { name: 'Show logs' }))
+    const list = await screen.findByRole('list', { name: 'Log lines, oldest first' })
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('listening on :80')
+    expect(asked[0]!.searchParams.get('kind')).toBe('container')
+    expect(asked[0]!.searchParams.get('lines')).toBe('200')
+    expect(await axe(container)).toHaveNoViolations()
+    await user.clear(screen.getByRole('combobox', { name: 'Name' }))
+    await user.type(screen.getByRole('combobox', { name: 'Name' }), 'gone')
+    await user.click(screen.getByRole('button', { name: 'Show logs' }))
+    expect(await screen.findByText(/could not be read: Unknown container/)).toBeInTheDocument()
+  })
+
+  test('viewers have no logs tab', async () => {
+    await show({}, sessionViewer)
+    await screen.findByRole('link', { name: /^Network/ })
+    expect(screen.queryByRole('link', { name: /^Logs/ })).not.toBeInTheDocument()
+  })
+
+  test('no logs tab for a server that connects to the manager', async () => {
+    await show({ server: { ...serverSau, connection: 'push' } })
+    await screen.findByRole('link', { name: /^Network/ })
+    expect(screen.queryByRole('link', { name: /^Logs/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('agent updates', () => {
   test('an admin sees that the agent is outdated and the command for the host', async () => {
     const cmd = 'sudo docker compose --project-directory /opt/moni-agent pull'

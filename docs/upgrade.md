@@ -25,6 +25,10 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 - New: [agents that connect to the manager](installation.md#agent-connects-to-the-manager). Migration 0016 (database
   version 16) adds the columns; existing servers stay polled. `GET /api/v1/servers` carries `connection`. A manager
   behind your own proxy must let `POST /api/v1/ingest` through (up to 1 MiB).
+- New: [logs for troubleshooting](installation.md#logs-for-troubleshooting), switched off by default. The Compose
+  files now pass `MONI_LOGS`, add the container to the group `MONI_JOURNAL_GID` (default `65534`, which grants
+  nothing) and let the socket proxy read container `logs`. If you use your own Compose file or a central socket
+  proxy, take over these lines only if you want logs.
 
 ## From 2.2.x to 3.0.0
 

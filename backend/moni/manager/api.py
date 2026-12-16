@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr, St
 from moni import __version__
 from moni.agent.pairing_api import NewToken as NewAgentToken  # same validation as on the agent, extra=forbid
 from moni.agent import prometheus
+from moni.agent.api import SERVICE_NAME, read_logs
+from moni.agent.logs import MAX_LINE, MAX_LINES, LogError
 from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
 from moni.collect.host import read_hostname
@@ -403,6 +405,72 @@ def _call(fn):
         return fn()
     except AgentError:  # the agent's text stays internal: it can contain response details
         raise ApiProblem(502, "agent_unreachable", _UNREACHABLE) from None
+
+
+_LOG_ERRORS = {404: "log_source_not_found", 409: "logs_disabled", 501: "logs_not_supported", 503: "logs_unavailable"}
+_LOG_TEXT = {404: "Unknown container or service, or nothing logged yet", 409: "Logs are switched off on this host "
+             "(MONI_LOGS=1 switches them on)", 501: "Not available on this host", 503: "The logs cannot be read on the host"}
+
+
+@router.get("/servers/{server_id}/logs")
+def server_logs(request: Request, server_id: ServerId, kind: Literal["container", "service"],
+                name: Annotated[str, Query(min_length=1, max_length=128)],
+                lines: Annotated[int, Query(ge=1, le=MAX_LINES)] = 100, p: Principal = admin):
+    """Admins only: last lines from the host, fetched now and not stored. Each fetch is recorded in the audit log."""
+    if not SERVICE_NAME.fullmatch(name):
+        raise ApiProblem(404, "log_source_not_found", _LOG_TEXT[404])
+    with _store(request) as (conn, store):
+        s = _get(store, server_id)
+        audit.record(conn, p.actor, "server.logs_viewed", target=s.name, ip=client_ip(request),
+                     details={"kind": kind, "name": name, "lines": lines})
+    if s.is_local:
+        try:
+            got = read_logs(request.app.state.settings, kind, name, lines)
+        except LogError as e:
+            raise ApiProblem(e.status, e.code, e.text) from None
+    elif s.connection == "push":
+        raise ApiProblem(422, "not_for_push", "The manager cannot reach an agent that connects to it")
+    else:
+        client = _client(request, s)
+        try:
+            got = client.get("/api/v1/logs", {"kind": kind, "name": name, "lines": lines})
+        except AgentError as e:
+            if e.status in _LOG_ERRORS:
+                raise ApiProblem(e.status, _LOG_ERRORS[e.status], _LOG_TEXT[e.status]) from None
+            raise ApiProblem(502, "agent_unreachable", _UNREACHABLE) from None
+    return {"kind": kind, "name": name, "lines": _clean_lines(got.get("lines") if isinstance(got, dict) else None)}
+
+
+def _clean_lines(lines) -> list[dict]:
+    """The agent's answer is not trustworthy: known fields only, bounded."""
+    if not isinstance(lines, list):
+        raise ApiProblem(502, "agent_unreachable", _UNREACHABLE)
+    out = []
+    for ln in lines[:MAX_LINES]:
+        if not isinstance(ln, dict) or not isinstance(ln.get("text"), str):
+            continue
+        out.append({"time": ln["time"][:40] if isinstance(ln.get("time"), str) else None,
+                    "stream": ln["stream"] if ln.get("stream") in ("stdout", "stderr") else None,
+                    "priority": ln["priority"] if type(ln.get("priority")) is int and 0 <= ln["priority"] <= 7 else None,
+                    "text": ln["text"][:MAX_LINE + 2]})
+    return out
+
+
+def _client(request: Request, s: Server) -> AgentClient:
+    """Client for a polled agent, mTLS or token, like the poller."""
+    timeout = request.app.state.settings.poll_timeout_seconds
+    if s.security == "mtls":
+        try:
+            ctx = request.app.state.pki.client_context()
+        except (SecretError, OSError, ValueError):
+            raise ApiProblem(500, "manager_certificates_unreadable", "Manager certificates not readable") from None
+        return AgentClient(s.url, "", {}, timeout, ssl_context=ctx)
+    with _store(request) as (_, store):
+        try:
+            token, headers = store.credentials(s.id)
+        except (SecretError, ValueError):
+            raise ApiProblem(500, "credentials_unreadable", "Credentials cannot be decrypted") from None
+    return AgentClient(s.url, token, headers, timeout)
 
 
 @router.get("/servers/{server_id}/agent-tokens")

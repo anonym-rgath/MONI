@@ -84,7 +84,7 @@ const KEYS: Record<string, StringKey> = {
   deleted: 'audit.dDeleted', scope: 'audit.dScope', reason: 'audit.dReason', disabled: 'audit.dDisabled', name: 'audit.dName',
   public_url: 'audit.dPublicUrl', remind_minutes: 'audit.dRemindMinutes', device: 'audit.dDevice', version: 'audit.dVersion',
   previous: 'audit.dPrevious', path: 'audit.dPath', rows: 'audit.dRows', category: 'audit.dCategory', q: 'audit.dQuery', bound: 'audit.dBound',
-  min_severity: 'audit.dMinSeverity', comment: 'audit.dComment', tags: 'audit.dTags', parent_id: 'audit.dParent', warning: 'audit.dWarning', critical: 'audit.dCritical',
+  min_severity: 'audit.dMinSeverity', comment: 'audit.dComment', tags: 'audit.dTags', parent_id: 'audit.dParent', warning: 'audit.dWarning', lines: 'audit.dLines', critical: 'audit.dCritical',
 }
 const name = (k: string) => (KEYS[k] ? t(KEYS[k]) : k)
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?Z$/

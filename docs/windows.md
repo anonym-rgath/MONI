@@ -121,6 +121,12 @@ test in the foreground, stop the service and run `moni-agent.exe run` in an admi
 Unpack the new zip and run `install.ps1` again. It stops the service, replaces the program and starts it again.
 `agent.env`, the pairing, the tokens, the port and the firewall addresses are kept (give `-AllowFrom` to change them).
 
+### Logs
+
+With `MONI_LOGS=1` in `agent.env` admins can read the last lines of Docker containers on the host, if Docker runs.
+Windows services have no journal; their logs answer "Not available on this host"
+([Logs for troubleshooting](installation.md#logs-for-troubleshooting)).
+
 ### Automatic update
 
 With `MONI_AUTO_UPDATE=1` in `agent.env` (then `Restart-Service MoniAgent`), the agent follows the manager: when the

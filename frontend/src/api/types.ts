@@ -287,3 +287,10 @@ export interface DiskForecast {
   full_at: string | null
 }
 export interface Forecast { days: number; filesystems: DiskForecast[] }
+
+// GET /servers/{id}/logs: last lines, fetched on demand and not stored
+export interface LogLines {
+  kind: 'container' | 'service'
+  name: string
+  lines: { time: string | null; stream: 'stdout' | 'stderr' | null; priority: number | null; text: string }[]
+}

@@ -32,13 +32,14 @@ import { Frame } from './ui/Frame'
 // Recharts lives only here; the page loads on demand so the main bundle stays small.
 const ServerDetail = lazy(() => import('./pages/server/ServerDetail').then((m) => ({ default: m.ServerDetail })))
 // The tab contents share one chunk (Tabs.tsx pulls in the charts); the layout part loads them through Outlet.
-const tab = (name: 'Summary' | 'ContainersTab' | 'FileSystemsTab' | 'NetworkTab' | 'ServicesTab' | 'AlertsTab') =>
+const tab = (name: 'Summary' | 'ContainersTab' | 'FileSystemsTab' | 'NetworkTab' | 'ServicesTab' | 'LogsTab' | 'AlertsTab') =>
   lazy(() => import('./pages/server/Tabs').then((m) => ({ default: m[name] })))
 const Summary = tab('Summary')
 const ContainersTab = tab('ContainersTab')
 const FileSystemsTab = tab('FileSystemsTab')
 const NetworkTab = tab('NetworkTab')
 const ServicesTab = tab('ServicesTab')
+const LogsTab = tab('LogsTab')
 const AlertsTab = tab('AlertsTab')
 
 // All routes from D9. The outer error boundary is the last one, mainly for the sign-in pages without a frame.
@@ -58,6 +59,7 @@ export function AppRoutes() {
             <Route path="file-systems" element={<FileSystemsTab />} />
             <Route path="network" element={<NetworkTab />} />
             <Route path="services" element={<ServicesTab />} />
+            <Route path="logs" element={<Protected stage="full" requiredRole="admin"><LogsTab /></Protected>} />
             <Route path="alerts" element={<AlertsTab />} />
           </Route>
           <Route path="checks" element={<Checks />} />

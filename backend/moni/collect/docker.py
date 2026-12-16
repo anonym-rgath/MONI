@@ -22,6 +22,34 @@ class DockerClient:
     def __init__(self, base: str):
         self.base = base
 
+    def raw(self, endpoint: str, timeout: float, limit: int) -> tuple[int | None, bytes | None]:
+        """(HTTP status, body up to `limit` bytes) for endpoints that do not answer JSON (logs). (None, None) if the
+        API cannot be reached."""
+        if not endpoint.startswith("/"):
+            endpoint = f"/{endpoint}"
+        try:
+            if self.base.startswith(("http://", "https://")):
+                try:
+                    with urlrequest.urlopen(f"{self.base.rstrip('/')}{endpoint}", timeout=timeout) as resp:
+                        return resp.status, resp.read(limit)
+                except urlrequest.HTTPError as e:
+                    e.close()
+                    return e.code, None
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                sock.settimeout(timeout)
+                sock.connect(self.base.removeprefix("unix://"))
+                sock.sendall(f"GET {endpoint} HTTP/1.0\r\nHost: localhost\r\n\r\n".encode())
+                response = b""
+                while len(response) < limit + 65536 and (chunk := sock.recv(65536)):
+                    response += chunk
+            head, sep, body = response.partition(b"\r\n\r\n")
+            parts = head.split(b"\r\n", 1)[0].split()
+            if sep and len(parts) >= 2 and parts[1].isdigit():
+                return int(parts[1]), body[:limit]
+        except (OSError, http.client.HTTPException) as e:
+            log.warning("Docker API error: %s", e)
+        return None, None
+
     def get(self, endpoint: str, timeout: float) -> Any | None:
         if not endpoint.startswith("/"):
             endpoint = f"/{endpoint}"

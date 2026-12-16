@@ -58,6 +58,13 @@ Entries before 3.0.0 are in German.
   to an older version. The manager sends its version as `X-Moni-Manager-Version` and `manager_version`; `agent_info`
   carries `auto_update`, and the server detail shows a failed update. Linux agents keep the update command
   ([Automatic update](docs/windows.md#automatic-update)).
+- Logs for troubleshooting: admins read the last 50 to 500 lines of a container or systemd service in the new
+  server tab **Logs**, fetched from the host on demand and never stored. Switched off by default (`MONI_LOGS=1`);
+  containers through the socket proxy, which now allows `GET` on container `logs`, services from the host's journal
+  (group `MONI_JOURNAL_GID`, `libsystemd` in the image). Routes `GET /api/v1/servers/{id}/logs` (manager, admin) and
+  `GET /api/v1/logs` (agent), error codes `log_source_not_found`, `logs_disabled`, `logs_not_supported`,
+  `logs_unavailable`, `not_for_push`, audit event `server.logs_viewed`
+  ([Logs for troubleshooting](docs/installation.md#logs-for-troubleshooting)).
 
 ### Security
 

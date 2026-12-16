@@ -15,6 +15,7 @@ import { EVENT } from '../alerts/History'
 import { Container } from './Container'
 import { Disks, FileSystems } from './FileSystems'
 import { Services } from './Services'
+import { Logs } from './Logs'
 import { AvailabilityCard, ForecastCard } from './Insights'
 import { Metrics } from './Metrics'
 import { Network } from './Network'
@@ -58,6 +59,11 @@ export function FileSystemsTab() {
 export function ServicesTab() {
   const k = useServerContext()
   return <Services snapshot={k.snapshot} />
+}
+
+export function LogsTab() {
+  const k = useServerContext()
+  return <Logs serverId={k.id} snapshot={k.snapshot} />
 }
 
 export function NetworkTab() {

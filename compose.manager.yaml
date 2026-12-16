@@ -11,6 +11,10 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # Read access to the systemd journal for service logs: group systemd-journal (or adm) of the host,
+    # MONI_JOURNAL_GID=$(getent group systemd-journal | cut -d: -f3); 65534 (nogroup) grants nothing
+    group_add:
+      - "${MONI_JOURNAL_GID:-65534}"
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
@@ -23,6 +27,8 @@ services:
       - HOST_SYS=/host/sys
       - HOST_ETC=/host/etc
       - HOST_ROOT=/host/root
+      # Last lines of containers and services on demand (docs/installation.md#logs-for-troubleshooting)
+      - MONI_LOGS=${MONI_LOGS:-0}
       - DOCKER_API_BASE=http://docker-socket-proxy:2375
       - MONI_SECRET_KEY=${MONI_SECRET_KEY:?MONI_SECRET_KEY muss gesetzt sein (python -m moni.cli secret generate)}
       - API_CORS_ORIGINS=${API_CORS_ORIGINS:-}
@@ -58,7 +64,8 @@ services:
   docker-socket-proxy:
     image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
     restart: unless-stopped
-    # Allowlist instead of section access (D4): only list, inspect and stats of containers; no logs/archive/exec, no other methods.
+    # Allowlist instead of section access (D4): only list, inspect, stats and logs of containers (logs are read only on
+    # demand, with MONI_LOGS=1); no archive/exec, no other methods.
     # Only the Moni service may connect. The group must be the Docker socket group: DOCKER_GID=$(stat -c %g /var/run/docker.sock)
     user: "65534:${DOCKER_GID:?DOCKER_GID setzen: stat -c %g /var/run/docker.sock (Docker Desktop auf macOS: 0)}"
     read_only: true
@@ -69,7 +76,7 @@ services:
     command:
       - '-listenip=0.0.0.0'
       - '-allowfrom=moni-manager'
-      - '-allowGET=^/(v[0-9.]+/)?containers/(json|[a-zA-Z0-9][a-zA-Z0-9_.-]*/(json|stats))$'
+      - '-allowGET=^/(v[0-9.]+/)?containers/(json|[a-zA-Z0-9][a-zA-Z0-9_.-]*/(json|stats|logs))$'
       - '-allowhealthcheck'
       - '-watchdoginterval=60'
       - '-stoponwatchdog'

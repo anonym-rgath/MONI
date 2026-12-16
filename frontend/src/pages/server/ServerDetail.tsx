@@ -93,17 +93,18 @@ function Detail({ id }: { id: number }) {
   const count = snap?.containers?.length ?? 0
   const watched = (snap?.host?.services?.length ?? 0) + (snap?.host?.watched_processes?.length ?? 0)
   const down = (snap?.host?.services ?? []).filter((x) => !x.running).length + (snap?.host?.watched_processes ?? []).filter((x) => x.count === 0).length
+  const admin = user?.role === 'admin'
   const tab: Tabs[] = [
     { to: `/server/${id}`, text: t('server.summary'), end: true },
     { to: `/server/${id}/containers`, text: t('server.containers'), addition: count > 0 ? String(count) : undefined },
     { to: `/server/${id}/file-systems`, text: t('server.fileSystems') },
     { to: `/server/${id}/network`, text: t('server.network') },
     ...(watched > 0 ? [{ to: `/server/${id}/services`, text: t('server.services'), addition: down > 0 ? String(down) : undefined }] : []),
+    ...(admin && s.connection !== 'push' ? [{ to: `/server/${id}/logs`, text: t('server.logs') }] : []),
     { to: `/server/${id}/alerts`, text: t('frame.alerts') },
   ]
 
-  const rangeVisible = !/\/(file-systems|alerts|services)\/?$/.test(pathname) // no effect there
-  const admin = user?.role === 'admin'
+  const rangeVisible = !/\/(file-systems|alerts|services|logs)\/?$/.test(pathname) // no effect there
   return (
     <>
       <PageHeader

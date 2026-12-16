@@ -194,6 +194,8 @@ class Settings:
     push_ca: str = field(default="", repr=False)
     # agent only, Windows only: install newer releases the manager announces (agent/autoupdate.py, windows/update.ps1)
     auto_update: bool = False
+    # last lines of containers and services on demand (agent/logs.py); manager too, for its own host
+    logs: bool = False
     # agent only: services (systemd units, Windows services) and process names to watch
     watch_services: tuple[str, ...] = ()
     watch_processes: tuple[str, ...] = ()
@@ -244,6 +246,7 @@ class Settings:
             push_token=_push_token(g("MONI_PUSH_TOKEN", "").strip()),
             push_ca=_enroll_ca(g("MONI_PUSH_CA", "").strip(), "MONI_PUSH_CA"),
             auto_update=_flag(g("MONI_AUTO_UPDATE", ""), "MONI_AUTO_UPDATE"),
+            logs=_flag(g("MONI_LOGS", ""), "MONI_LOGS"),
             watch_services=_names(g("MONI_WATCH_SERVICES", ""), "MONI_WATCH_SERVICES"),
             watch_processes=_names(g("MONI_WATCH_PROCESSES", ""), "MONI_WATCH_PROCESSES"),
         )
