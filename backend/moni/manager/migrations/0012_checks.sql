@@ -13,6 +13,7 @@ CREATE TABLE checks (
   enabled INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 0,  -- +1 on every change: a probe result of older settings is dropped
   last_run INTEGER,
   last_ok INTEGER,
   last_seconds REAL,

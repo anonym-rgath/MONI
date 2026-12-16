@@ -229,7 +229,7 @@ class CheckStore:
                 reset = any(getattr(old, k) != v[k] for k in _PROBE_FIELDS) or (v["enabled"] and not old.enabled)
                 self._conn.execute(
                     "UPDATE checks SET name=?, kind=?, target=?, config=?, interval_seconds=?, timeout_seconds=?, "
-                    "server_id=?, enabled=?, updated_at=? WHERE id=?",
+                    "server_id=?, enabled=?, updated_at=?, revision=revision+1 WHERE id=?",
                     (v["name"], v["kind"], v["target"], json.dumps(v["config"], sort_keys=True), v["interval_seconds"],
                      v["timeout_seconds"], v["server_id"], int(v["enabled"]), now, check_id))
                 if reset:
@@ -311,26 +311,26 @@ class Checker:
         self._settings, self._probe, self._tick = settings, probe, tick
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._running: dict[int, tuple[Future, int, int]] = {}  # check ID -> (future, start, updated_at)
+        self._running: dict[int, tuple[Future, int, int]] = {}  # check ID -> (future, start, revision)
         self._pool: ThreadPoolExecutor | None = None
 
     def alive(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
     def _due(self, conn, now: int) -> list[sqlite3.Row]:
-        return conn.execute("SELECT id, kind, target, config, timeout_seconds, updated_at FROM checks WHERE enabled=1 "
+        return conn.execute("SELECT id, kind, target, config, timeout_seconds, revision FROM checks WHERE enabled=1 "
                             "AND (last_run IS NULL OR last_run + interval_seconds <= ?) ORDER BY id", (now,)).fetchall()
 
     def _store(self, conn, done: list[tuple[int, int, int, probes.Result]]) -> None:
         local = local_server_id(conn)
         conn.execute("BEGIN IMMEDIATE")
         try:
-            for cid, start, updated_at, res in done:
+            for cid, start, revision, res in done:
                 # changed or deleted meanwhile: the result belongs to the old settings
                 if not conn.execute("UPDATE checks SET last_run=?, last_ok=?, last_seconds=?, last_error=?, "
-                                    "cert_not_after=? WHERE id=? AND updated_at=?",
+                                    "cert_not_after=? WHERE id=? AND revision=?",
                                     (start, int(res.ok), res.seconds, res.error, res.cert_not_after, cid,
-                                     updated_at)).rowcount or local is None:
+                                     revision)).rowcount or local is None:
                     continue
                 lab = tuple(series_labels(cid).items())
                 rows = [Sample("moni_check_up", lab, int(res.ok))]
@@ -357,7 +357,7 @@ class Checker:
                     continue
                 fut = self._pool.submit(self._probe, r["kind"], r["target"], json.loads(r["config"]),
                                         r["timeout_seconds"])
-                self._running[r["id"]] = (fut, now, r["updated_at"])
+                self._running[r["id"]] = (fut, now, r["revision"])
             done = [(cid, start, upd, f.result()) for cid, (f, start, upd) in list(self._running.items()) if f.done()]
             for cid, *_ in done:
                 del self._running[cid]
