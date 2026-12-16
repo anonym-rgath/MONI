@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -AllowFrom 192.0.2.10 -Pu
 |---|---|---|
 | `-AllowFrom` | `LocalSubnet` | Who may reach the port through the Windows firewall: the manager's IP address or network, comma-separated. Enter the manager's address if you can |
 | `-PublicUrl` | empty | Address under which the manager reaches this agent; it ends up in the pairing code (`MONI_PUBLIC_URL`) |
-| `-Port` | `9810` | Port of the agent API (`MONI_PORT`) |
+| `-Port` | `9810` | Port of the agent API (`MONI_PORT`). An update without `-Port` keeps the port from `agent.env` |
 | `-EnvFile` | empty | File with further `KEY=VALUE` lines for `agent.env`, for values that must not be on the command line |
 | `-Uninstall` | – | Removes service, firewall rule and program, see [below](#removing) |
 

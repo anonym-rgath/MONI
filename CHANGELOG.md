@@ -34,7 +34,8 @@ Fifth release candidate of 3.0. New alerts, clearer audit log, performance work 
   states, uptime, processes; no load average, temperature or Docker). `install.ps1` installs, updates and removes it
   with a firewall rule limited to the manager; settings in `C:\ProgramData\Moni\agent\agent.env`, logs in a rotated
   file (`MONI_LOG_FILE`). The release carries `moni-agent-windows-amd64-<VERSION>.zip` with a `.sha256`; CI builds and
-  tests it as a real service on a Windows runner ([Windows agent](docs/windows.md)).
+  tests it as a real service on a Windows runner ([Windows agent](docs/windows.md)). Running `install.ps1` again without `-Port`
+  keeps the port from `agent.env`.
 - Agent: `DOCKER_API_BASE=off` switches off the container measurement for hosts without Docker; the snapshot then has
   `docker: null`, no warning and no `moni_docker_up`, so **Docker API unreachable** does not fire.
 - Agent: `host.os` in the snapshot (`family`, `name`), shown under the uptime in the server detail. The Compose files

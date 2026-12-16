@@ -11,7 +11,7 @@
     Running it again updates the program; agent.env and the pairing are kept.
 
 .PARAMETER Port
-    TCP port of the agent API (default 9810).
+    TCP port of the agent API. Without it the port stays as it is in agent.env (9810 on a new installation).
 
 .PARAMETER AllowFrom
     Who may connect through the firewall: IP addresses or networks of the manager, comma-separated
@@ -133,9 +133,23 @@ if (Test-Path -LiteralPath $envPath) {
 } else {
     $lines.Add('# Settings of the Moni agent (KEY=VALUE). After a change: Restart-Service MoniAgent')
 }
+# Port: -Port if given, else MONI_PORT from -EnvFile, else the one already in agent.env (an update without -Port must
+# not move an agent on another port back to 9810), else the default.
+if (-not $PSBoundParameters.ContainsKey('Port')) {
+    $known = $null
+    if ($extra.Contains('MONI_PORT')) { $known = $extra['MONI_PORT'] }
+    else {
+        foreach ($l in $lines) { if ($l -match '^\s*MONI_PORT\s*=\s*(.*?)\s*$') { $known = $Matches[1].Trim('"', "'") } }
+    }
+    if ($known) {
+        $p = 0
+        if (-not [int]::TryParse($known, [ref]$p) -or $p -lt 1 -or $p -gt 65535) { throw "MONI_PORT=$known is not a port" }
+        $Port = $p
+    }
+}
 $set = [ordered]@{ 'MONI_PORT' = "$Port" }
 if ($PublicUrl) { $set['MONI_PUBLIC_URL'] = $PublicUrl.TrimEnd('/') }
-foreach ($k in $extra.Keys) { $set[$k] = $extra[$k] }
+foreach ($k in $extra.Keys) { if ($k -ne 'MONI_PORT') { $set[$k] = $extra[$k] } }
 foreach ($k in $set.Keys) {
     $i = -1
     for ($j = 0; $j -lt $lines.Count; $j++) { if ($lines[$j] -match "^\s*$([regex]::Escape($k))\s*=") { $i = $j } }
