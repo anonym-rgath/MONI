@@ -49,6 +49,10 @@ Entries before 3.0.0 are in German.
 
 ### Dependencies
 
+- Frontend: TypeScript 7.0.2 checks the types (`tsc`, about five times faster). typescript-eslint and msw still need
+  the TypeScript 6 API, which 7.0 does not ship, so `typescript` points to the compatibility package
+  `@typescript/typescript6` and TypeScript 7 is installed as `@typescript/native`
+  ([Contributing](CONTRIBUTING.md#local-development)). @testing-library/jest-dom 8.0.0. Replaces Dependabot PR #88.
 - uvicorn 0.55.0; in the release workflow `sigstore/cosign-installer` 4.1.4; for the frontend build cross-spawn 7.1.2 and the
   minimatch pin 11.0.10.
 
