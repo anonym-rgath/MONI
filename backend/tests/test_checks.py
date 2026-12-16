@@ -175,6 +175,21 @@ def test_uptime_mixes_tiers(conn):
     assert checks.uptime(conn, 8, b, local) is None
 
 
+def test_uptime_counts_partial_boundary_hours_from_minutes(conn):
+    # a month in Asia/Kathmandu starts at :15 UTC: the run at :20 belongs to it, the one at :05 does not
+    local = checks.local_server_id(conn)
+    from moni.metrics_model import Sample
+    from moni.manager import tsdb
+    lab = tuple(checks.series_labels(7).items())
+    b = T - T % 3600 - 7200
+    tsdb.write_samples(conn, local, b + 300, [Sample("moni_check_up", lab, 0)])
+    tsdb.write_samples(conn, local, b + 1200, [Sample("moni_check_up", lab, 1)])
+    tsdb.write_samples(conn, local, b + 4200, [Sample("moni_check_up", lab, 1)])  # :10 of the next hour
+    tsdb.write_samples(conn, local, b + 4500, [Sample("moni_check_up", lab, 0)])  # after the end
+    tsdb.rollup(conn, b + 7200)  # everything rolled up into minutes and hours
+    assert checks.uptime(conn, 7, b + 900, local, b + 4500) == 100.0
+
+
 # --- alerts ---------------------------------------------------------------------------------------------------------
 
 def _result(conn, cid, ok, seconds=0.1, error=None, cert=None, at=T):
