@@ -88,6 +88,7 @@ Assert (-not (Select-String -Path $log -SimpleMatch $token -Quiet)) 'token not i
 
 # Automatic update: the task exists; update.ps1 installs from the local dist folder instead of GitHub
 Assert ($null -ne (Get-ScheduledTask -TaskName 'Moni Agent Update' -ErrorAction SilentlyContinue)) 'update task exists'
+Disable-ScheduledTask -TaskName 'Moni Agent Update' | Out-Null  # runs below are by hand; the task would take the requests
 $programDir = Join-Path $env:ProgramFiles 'Moni Agent'
 $installed = (Get-Content (Join-Path $programDir 'VERSION') -Raw).Trim()
 $updateDir = Join-Path $env:ProgramData 'Moni\agent\update'

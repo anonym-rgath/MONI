@@ -65,6 +65,10 @@ function Get-Setting([string]$Key) {
 }
 
 if (-not (Test-Path -LiteralPath $Request)) { return }
+# One run at a time: the task and a run by hand would otherwise clear each other's work folder.
+$mutex = New-Object System.Threading.Mutex($false, 'Global\MoniAgentUpdate')
+try { $owned = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
+if (-not $owned) { return }
 if (-not (Test-Path -LiteralPath $Status)) {
     New-Item -ItemType Directory -Force -Path $Status | Out-Null
     & icacls.exe $Status /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' `
@@ -136,4 +140,5 @@ try {
     Write-Result $target $false $_.Exception.Message
 } finally {
     if (Test-Path -LiteralPath $Work) { Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue }
+    $mutex.ReleaseMutex()
 }
