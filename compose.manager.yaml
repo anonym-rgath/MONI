@@ -16,6 +16,7 @@ services:
       - /sys:/host/sys:ro
       - /:/host/root:ro,rslave
       - /etc/hostname:/host/etc/hostname:ro
+      - /etc/os-release:/host/etc/os-release:ro
       - moni-manager-data:/data
     environment:
       - HOST_PROC=/host/proc

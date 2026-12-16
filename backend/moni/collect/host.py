@@ -120,6 +120,17 @@ def read_hostname(etc: str) -> str:
     return text.strip() if text and text.strip() else socket.gethostname()
 
 
+def read_os(etc: str) -> dict:
+    """PRETTY_NAME from os-release (e.g. "Debian GNU/Linux 13 (trixie)"); None if the file is not mounted."""
+    name = None
+    for line in (_read(f"{etc}/os-release") or "").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip() == "PRETTY_NAME":
+            name = value.strip().strip('"').strip("'") or None
+            break
+    return {"family": "linux", "name": name}
+
+
 def read_temperatures(sys: str) -> dict:
     zones = []
     for zone in sorted(glob.glob(f"{sys}/class/thermal/thermal_zone*")):

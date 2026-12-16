@@ -3,6 +3,7 @@ import logging
 import math
 import os
 import re
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -100,6 +101,16 @@ def _public_url(raw: str) -> str:
     return url
 
 
+_WINDOWS = sys.platform == "win32"
+
+
+def _default_data_dir(env: Mapping[str, str]) -> str:
+    """Container: the volume /data. Windows agent: below ProgramData, which only administrators and SYSTEM may write."""
+    if _WINDOWS:
+        return os.path.join(env.get("ProgramData", r"C:\ProgramData"), "Moni", "agent")
+    return "/data"
+
+
 @dataclass(frozen=True)
 class Settings:
     role: str
@@ -147,13 +158,13 @@ class Settings:
             host_sys=g("HOST_SYS", "/sys"),
             host_etc=g("HOST_ETC", "/etc"),
             host_root=g("HOST_ROOT", "/"),
-            docker_api_base=g("DOCKER_API_BASE", "unix:///var/run/docker.sock"),
+            docker_api_base=g("DOCKER_API_BASE", "off" if _WINDOWS else "unix:///var/run/docker.sock"),
             docker_stats_timeout=_float(env, "DOCKER_STATS_TIMEOUT", "2.5"),
             docker_inspect_timeout=_float(env, "DOCKER_INSPECT_TIMEOUT", "1.0"),
             max_docker_workers=_int(env, "MAX_DOCKER_WORKERS", "8"),
             collect_interval_seconds=_int(env, "MONI_COLLECT_INTERVAL", "15"),
             buffer_seconds=_int(env, "MONI_BUFFER_SECONDS", "7200"),
-            data_dir=g("MONI_DATA_DIR", "/data"),
+            data_dir=g("MONI_DATA_DIR", _default_data_dir(env)),
             tls=g("MONI_TLS", "on"),
             port=_int(env, "MONI_PORT", "9810"),
             rate_limit_per_minute=_int(env, "MONI_RATE_LIMIT_PER_MINUTE", "120"),
