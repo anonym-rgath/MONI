@@ -197,3 +197,26 @@ def test_manager_logs_need_admin_and_a_reachable_agent(mgr_app, make_user, login
     assert r.status_code == 422 and r.json()["code"] == "not_for_push"
     local = admin.get("/api/v1/servers/1/logs", params={"kind": "container", "name": "x"})
     assert local.status_code == 409 and local.json()["code"] == "logs_disabled"  # the manager's own host, MONI_LOGS off
+
+
+def test_too_large_answers_ask_for_fewer_lines_so_the_newest_stay(monkeypatch):
+    from moni.agent import logs
+    monkeypatch.setattr(logs, "MAX_BYTES", 100)
+
+    class Sized(FakeDocker):
+        def raw(self, endpoint, timeout, limit):
+            self.calls.append(endpoint)
+            n = int(endpoint.rsplit("=", 1)[1])
+            lines = "".join(f"2026-12-16T13:00:{i:02d}Z line {i}\n" for i in range(60 - n, 60))
+            return 200, frame(1, lines)[:limit]
+    d = Sized()
+    got = container_logs(d, "web", 20, 5)
+    assert [c.rsplit("=", 1)[1] for c in d.calls] == ["20", "10", "5", "2"]
+    assert got[-1]["text"] == "line 59" and len(got) == 2
+
+
+def test_a_single_huge_line_is_refused(monkeypatch):
+    from moni.agent import logs
+    monkeypatch.setattr(logs, "MAX_BYTES", 10)
+    with pytest.raises(LogError, match="too large"):
+        container_logs(FakeDocker(body=frame(1, "x" * 50)), "web", 4, 5)
