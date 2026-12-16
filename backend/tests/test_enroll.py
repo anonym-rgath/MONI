@@ -322,3 +322,17 @@ def test_agent_start_only_for_unpaired_agent_with_enrollment():
         assert task is not None
         task.cancel()
     asyncio.run(check())
+
+
+def test_claim_cleanup_never_touches_a_replacement_with_the_same_id(api, agent_tls_server, monkeypatch):
+    """Canceled during pairing, then recreated: SQLite may reuse the id; the finished claim must keep the new one."""
+    token = _enroll_for(api, agent_tls_server)
+    real = enroll.add_server
+
+    def cancel_and_recreate(*a, **kw):
+        _sql(api, "DELETE FROM agent_enrollments")
+        assert api.post("/api/v1/agent-enrollments", json={**LINUX, "name": "other"}).json()["id"] == 1
+        return real(*a, **kw)
+    monkeypatch.setattr(enroll, "add_server", cancel_and_recreate)
+    assert _claim(api, token, agent_tls_server.code).status_code == 201
+    assert [e["name"] for e in api.get("/api/v1/agent-enrollments").json()] == ["other"]

@@ -132,14 +132,15 @@ def claim(conn: sqlite3.Connection, store: ServerStore, mp: ManagerPki, token, c
     if code_url is not None:  # the URL is the one the admin entered, never one the agent brings along
         raise EnrollError(422, "invalid_input", "Pairing code must not contain a URL")
     e = _take(conn, token, int(now.timestamp()))
+    # cleanup by token hash, not by id: an admin may cancel during pairing, and SQLite may give the id to a new row
     try:
         server = add_server(store, mp, e.name, code, e.url, now, timeout)
     except BaseException:
         with conn:
-            conn.execute("UPDATE agent_enrollments SET claimed_at=NULL WHERE id=?", (e.id,))
+            conn.execute("UPDATE agent_enrollments SET claimed_at=NULL WHERE token_hash=?", (_hash(token),))
         raise
     with conn:
-        conn.execute("DELETE FROM agent_enrollments WHERE id=?", (e.id,))
+        conn.execute("DELETE FROM agent_enrollments WHERE token_hash=?", (_hash(token),))
     return e, server
 
 
