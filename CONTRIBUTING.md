@@ -25,6 +25,11 @@ npm test
 npm run build
 ```
 
+`npm run typecheck` and the build use TypeScript 7 (`tsc`, package `@typescript/native`). ESLint and msw need the
+TypeScript 6 API that 7.0 does not have, so the `typescript` entry in `package.json` is an alias for
+`@typescript/typescript6` (its compiler is `npx tsc6`). Keep both until typescript-eslint supports TypeScript 7, then
+drop the alias.
+
 The end-to-end tests in the browser (`npm run test:e2e`) run in CI against the real stack. Image build, Trivy and the
 test with manager and agent in a Compose setup run there as well.
 
