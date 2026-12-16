@@ -159,7 +159,10 @@ while (-not $up -and (Get-Date) -lt $deadline) {
     if ((Get-Service -Name $ServiceName).Status -eq 'Stopped') { break }
 }
 if (-not $up) {
-    throw "The service does not answer on port $Port. Log: $(Join-Path $DataDir 'logs\agent.log')"
+    $logFile = Join-Path $DataDir 'logs\agent.log'
+    Write-Host "Service state: $((Get-Service -Name $ServiceName).Status)"
+    if (Test-Path $logFile) { Write-Host 'Last lines of the log:'; Get-Content $logFile -Tail 20 | Write-Host }
+    throw "The service does not answer on port $Port. Log: $logFile, Windows event log: Application"
 }
 
 Write-Host "Moni agent is running on port $Port (service $ServiceName)."

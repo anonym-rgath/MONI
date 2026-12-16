@@ -35,7 +35,23 @@ Expand-Archive $zip.FullName -DestinationPath $unpacked -Force
 # Installation; an extra variable through -EnvFile, as the manager's install script does
 $envFile = Join-Path $env:RUNNER_TEMP 'extra.env'
 Set-Content -Path $envFile -Value 'MONI_COLLECT_INTERVAL=5' -Encoding UTF8
-& (Join-Path $unpacked 'install.ps1') -AllowFrom 127.0.0.1 -PublicUrl 'https://127.0.0.1:9810' -EnvFile $envFile
+try {
+    & (Join-Path $unpacked 'install.ps1') -AllowFrom 127.0.0.1 -PublicUrl 'https://127.0.0.1:9810' -EnvFile $envFile
+} catch {
+    Write-Host '--- Application event log (newest 15 errors and warnings) ---'
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2, 3; StartTime = (Get-Date).AddMinutes(-10) } -MaxEvents 15 -ErrorAction SilentlyContinue |
+        Format-List TimeCreated, ProviderName, Message | Out-String -Width 300 | Write-Host
+    Write-Host '--- System event log (service control manager) ---'
+    Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Service Control Manager'; StartTime = (Get-Date).AddMinutes(-10) } -MaxEvents 10 -ErrorAction SilentlyContinue |
+        Format-List TimeCreated, Message | Out-String -Width 300 | Write-Host
+    Write-Host '--- moni-agent.exe run in the console for 15 s ---'
+    Stop-Service MoniAgent -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath $exe -ArgumentList 'run' -NoNewWindow -PassThru -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'run.err')
+    Start-Sleep -Seconds 15
+    if (-not $p.HasExited) { Stop-Process $p -Force }
+    Get-Content (Join-Path $env:RUNNER_TEMP 'run.err') -Tail 40 | Write-Host
+    throw
+}
 Assert ((Get-Service MoniAgent).Status -eq 'Running') 'service is running'
 Assert ((Get-CimInstance Win32_Service -Filter "Name='MoniAgent'").StartName -eq 'NT SERVICE\MoniAgent') 'service runs under its virtual account'
 Assert ($null -ne (Get-NetFirewallRule -DisplayName 'Moni Agent' -ErrorAction SilentlyContinue)) 'firewall rule exists'
