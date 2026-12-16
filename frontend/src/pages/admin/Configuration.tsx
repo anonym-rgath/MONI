@@ -32,7 +32,7 @@ export function Configuration() {
   const [doc, setDoc] = useState<unknown>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const run = useMutation({
-    mutationFn: (apply: boolean) => api.post<Plan>(`/config/import${apply ? '?dry_run=false' : ''}`, doc),
+    mutationFn: ({ file, apply }: { file: unknown; apply: boolean }) => api.post<Plan>(`/config/import${apply ? '?dry_run=false' : ''}`, file),
     onSuccess: (plan) => { if (plan.applied) void client.invalidateQueries() },
   })
   const choose = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -45,7 +45,7 @@ export function Configuration() {
     try {
       const parsed: unknown = JSON.parse(await file.text())
       setDoc(parsed)
-      run.mutate(false)
+      run.mutate({ file: parsed, apply: false }) // the parsed value itself: state from this render is not set yet
     } catch {
       setFileError(t('config.notJson'))
     }
@@ -88,7 +88,7 @@ export function Configuration() {
             </Table>
           )}
           {!plan.applied && plan.summary.error === 0 && plan.summary.create + plan.summary.update > 0 && (
-            <div><Button kind="primary" disabled={run.isPending} onClick={() => run.mutate(true)}>{t('config.apply')}</Button></div>
+            <div><Button kind="primary" disabled={run.isPending} onClick={() => run.mutate({ file: doc, apply: true })}>{t('config.apply')}</Button></div>
           )}
         </>
       )}

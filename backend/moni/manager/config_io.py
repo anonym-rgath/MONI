@@ -143,6 +143,13 @@ def _guard(plan: _Plan, section: str, name, fn) -> None:
 
 def _servers(conn, ids, items, plan) -> None:
     store = ServerStore(conn, None)  # grouping only: no credentials are read
+    # Dependencies are checked against the final graph: first lift the old parents of every server in the file that
+    # gets a different one, then set the new ones (a -> b and b -> none must not fail on the old b -> a).
+    for item in items:
+        name = item.get("name")
+        if name in ids and isinstance(item.get("parent"), (str, type(None))):
+            new = ids.get(item.get("parent")) if item.get("parent") is not None else None
+            conn.execute("UPDATE servers SET parent_id=NULL WHERE id=? AND parent_id IS NOT ?", (ids[name], new))
     for item in items:
         name = item.get("name")
 
