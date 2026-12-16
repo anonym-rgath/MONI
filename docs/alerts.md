@@ -99,7 +99,8 @@ three reasons:
 - **Muted by hand** until a point in time, at most 30 days (server detail, **Mute**, or `PUT
   /api/v1/servers/{id}/mute` with `{"until": "<ISO 8601 time>"}`, unmute with `DELETE`).
 - **Recurring maintenance windows** (**Alerts, Maintenance**): on chosen weekdays from a start time (`HH:MM`) for 1 to
-  1440 minutes, in a time zone of choice (default the browser's), for one server, all servers with a tag, or all
+  1440 minutes (on the day of a daylight saving change the window still lasts that many real minutes), in a time
+  zone of choice (default the browser's), for one server, all servers with a tag, or all
   servers. A window that crosses midnight counts for the weekday it starts on. At most 100 windows.
 - **Dependencies:** a server that depends on another one (for example a NAS behind a router) is suppressed while the
   server it depends on, or one further up the chain, is unreachable. Only the alert of the router goes out.

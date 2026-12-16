@@ -139,6 +139,14 @@ def test_window_active_by_weekday_time_zone_and_midnight(conn):
         store.create(_window(), 0)
 
 
+def test_window_across_daylight_saving_change():
+    # Saturday 23:30 for 24 hours in Berlin; the clocks jump forward on Sunday 2027-03-28, so it ends Monday 00:30
+    w = workflow.validate_window(_window(weekdays=[5], start="23:30", duration_minutes=1440, timezone="Europe/Berlin"))
+    win = workflow.Window(1, w["name"], None, None, w["weekdays"], w["start"], 1440, w["timezone"], True, 0, 0)
+    monday_0015 = int(datetime(2027, 3, 28, 22, 15, tzinfo=timezone.utc).timestamp())  # 00:15 CEST
+    assert win.active(monday_0015) and not win.active(monday_0015 + 1800)
+
+
 @pytest.mark.parametrize("over, text", [
     ({"weekdays": []}, "weekday"), ({"weekdays": [7]}, "weekday"), ({"start": "24:00"}, "HH:MM"),
     ({"duration_minutes": 0}, "Duration"), ({"duration_minutes": 1441}, "Duration"),

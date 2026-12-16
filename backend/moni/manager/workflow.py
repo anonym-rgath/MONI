@@ -117,7 +117,7 @@ class Window:
             tz = ZoneInfo("UTC")
         hh, mm = map(int, self.start.split(":"))
         today = datetime.fromtimestamp(now, tz).date()
-        for back in (0, 1):  # a window lasts at most a day, so it started today or yesterday
+        for back in (0, 1, 2):  # at most a day, but a daylight saving change can stretch it into a third date
             day: date = today - timedelta(days=back)
             if day.weekday() not in self.weekdays:
                 continue
