@@ -12,7 +12,9 @@ for Windows; Docker Desktop or WSL would only measure their Linux VM, not Window
 | Area | On Windows |
 |---|---|
 | CPU, memory, page file, uptime, processes | yes |
-| Drives | local drives with a file system (`C:\`, `D:\`, …); CD/DVD drives and drives without a medium are left out |
+| Drives | local drives with a file system (`C:\`, `D:\`, …); CD/DVD drives and drives without a medium are left out. No inode share (NTFS has no fixed limit) |
+| Disk load | bytes read and written and busy share per physical disk (`PhysicalDrive0`, …) |
+| Services and processes | the [watched](installation.md#watching-services-and-processes) Windows services (service name, e.g. `W3SVC`) and process names (with or without `.exe`, case ignored) |
 | Network | adapters that are up or have traffic; the loopback is left out |
 | TCP connections by state | yes (states only, never addresses) |
 | Load average | no, Windows has none |

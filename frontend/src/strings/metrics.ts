@@ -21,6 +21,12 @@ export const METRICS: Record<string, MetricInfo> = {
   moni_filesystem_size_bytes: { name: 'File system size', unit: 'bytes' },
   moni_filesystem_used_bytes: { name: 'File system used', unit: 'bytes' },
   moni_filesystem_usage_percent: { name: 'File system usage', unit: 'percent' },
+  moni_filesystem_inodes_usage_percent: { name: 'Inodes used', unit: 'percent' },
+  moni_disk_read_bytes: { name: 'Disk read', unit: 'bytes' },
+  moni_disk_write_bytes: { name: 'Disk written', unit: 'bytes' },
+  moni_disk_busy_percent: { name: 'Disk busy', unit: 'percent' },
+  moni_service_up: { name: 'Service', unit: 'state', bad: 'stopped', good: 'running' },
+  moni_process_count: { name: 'Processes with name', unit: 'count' },
   moni_network_receive_bytes: { name: 'Network received', unit: 'bytes' },
   moni_network_transmit_bytes: { name: 'Network sent', unit: 'bytes' },
   moni_network_receive_packets: { name: 'Packets received', unit: 'count' },
@@ -66,6 +72,8 @@ export const responseTime = (seconds: number) => (seconds < 1 ? `${Math.round(se
 export const metricName = (metric: string) => METRICS[metric]?.name ?? metric
 export const isState = (metric: string) => METRICS[metric]?.unit === 'state'
 
+export const byteRate = (value: number) => `${bytes(value)}/s`
+
 export function formatValue(metric: string, value: number | null | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 'no data'
   const m = METRICS[metric]
@@ -82,7 +90,7 @@ export function formatValue(metric: string, value: number | null | undefined): s
   }
 }
 
-const LABEL: Record<string, string> = { mountpoint: 'Mount point', name: 'Container', zone: 'Zone', interface: 'Interface', cert: 'Certificate', channel: 'Channel', check: 'Check', kind: 'Kind' }
+const LABEL: Record<string, string> = { mountpoint: 'Mount point', name: 'Container', zone: 'Zone', interface: 'Interface', cert: 'Certificate', channel: 'Channel', check: 'Check', kind: 'Kind', device: 'Disk', service: 'Service', process: 'Process' }
 export const labelName = (key: string) => LABEL[key] ?? key
 export const labelText = (labels: Record<string, string>) =>
   Object.entries(labels).map(([k, v]) => `${labelName(k)} ${v}`).join(', ')

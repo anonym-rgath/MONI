@@ -18,11 +18,12 @@ def read_host(settings: Settings) -> dict:
     """Raw host measurement of the platform the agent runs on (Linux: /proc and /sys, Windows: psutil)."""
     if sys.platform == "win32":
         from moni.collect import host_windows
-        return host_windows.read_host()
+        return host_windows.read_host(services=settings.watch_services, processes=settings.watch_processes)
     proc = settings.host_proc
     return {
         "cpu_times": hostmod.read_cpu_times(proc),
         "net": hostmod.read_net_counters(proc),
+        "disks": hostmod.read_disk_counters(proc, settings.host_sys),
         "host": {
             "hostname": hostmod.read_hostname(settings.host_etc),
             "os": hostmod.read_os(settings.host_etc),
@@ -34,6 +35,8 @@ def read_host(settings: Settings) -> dict:
             "filesystems": hostmod.read_filesystems(proc, settings.host_root),
             "temperature": hostmod.read_temperatures(settings.host_sys),
             "tcp": hostmod.read_tcp_states(proc, 1),
+            "services": hostmod.read_services(settings.host_sys, settings.watch_services),
+            "watched_processes": hostmod.read_watched_processes(proc, settings.watch_processes),
         },
         "unsupported": frozenset(),
     }
@@ -79,6 +82,20 @@ def derive(prev: dict | None, cur: dict) -> dict:
                 "tx_bytes_per_second": _rate(before["tx_bytes"], n["tx_bytes"], elapsed) if before else None,
             })
 
+    prev_disks = (prev or {}).get("disks") or {}
+    disks = None
+    if cur.get("disks") is not None:
+        disks = []
+        for name, d in sorted(cur["disks"].items()):
+            before = prev_disks.get(name)
+            busy = _rate(before["busy_ms"], d["busy_ms"], elapsed) if before else None
+            disks.append({
+                "device": name, **d,
+                "read_bytes_per_second": _rate(before["read_bytes"], d["read_bytes"], elapsed) if before else None,
+                "write_bytes_per_second": _rate(before["write_bytes"], d["write_bytes"], elapsed) if before else None,
+                "busy_percent": None if busy is None else min(100.0, round(busy / 10, 1)),  # ms per second -> %
+            })
+
     prev_c = {c["full_id"]: c for c in (prev or {}).get("containers", [])}
     containers = []
     for c in cur["containers"]:
@@ -93,6 +110,9 @@ def derive(prev: dict | None, cur: dict) -> dict:
                           ("filesystems", h["filesystems"] is not None, "File systems not readable"),
                           ("network", cur["net"] is not None, "Network not readable"),
                           ("tcp", h["tcp"] is not None, "TCP connections not readable"),
+                          ("disks", cur.get("disks") is not None, "Disk counters not readable"),
+                          ("services", h.get("services") is not None, "Services not readable (cgroup tree missing)"),
+                          ("watched_processes", h.get("watched_processes") is not None, "Watched processes not readable"),
                           ("load", h["load"]["available"], "Load average not readable"),
                           ("temperature", h["temperature"]["available"], "Temperature not readable")):
         if not ok and key not in unsupported:
@@ -106,7 +126,8 @@ def derive(prev: dict | None, cur: dict) -> dict:
             "cpu": {"usage_percent": usage, "cores": h["cpu_info"]["cores"],
                     "frequency_mhz": h["cpu_info"]["frequency_mhz"], "available": usage is not None},
             "load": h["load"], "memory": h["memory"], "filesystems": h["filesystems"],
-            "network": network, "tcp": h["tcp"], "temperature": h["temperature"],
+            "network": network, "tcp": h["tcp"], "temperature": h["temperature"], "disks": disks,
+            "services": h.get("services"), "watched_processes": h.get("watched_processes"),
         },
         "containers": containers, "docker": cur["docker"], "warnings": warnings,
     }

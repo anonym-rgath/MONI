@@ -25,7 +25,7 @@ def _data(**over):
 
 def test_migration_seeds_default_rules(conn):
     rules = {r.name: r for r in RuleStore(conn).list()}
-    assert len(rules) == 20
+    assert len(rules) == 24
     disk = rules["File system full"]
     assert (disk.metric, disk.op, disk.warning, disk.critical, disk.for_seconds, disk.key_labels) == \
         ("moni_filesystem_usage_percent", ">", 75, 85, 300, ("mountpoint",))
@@ -56,7 +56,11 @@ def test_migration_seeds_default_rules(conn):
         "Server restarted": ("moni_host_uptime_seconds", "value", None, "<", 900, None, 0, (), False),
         "Check failed": ("moni_check_up", "value", None, "<", None, 1, 60, ("check",), False),
         "Check slow": ("moni_check_response_seconds", "value", None, ">", 2, 5, 300, ("check",), False),
-        "Check certificate expiring": ("moni_check_cert_days_left", "value", None, "<", 21, 7, 0, ("check",), False)}
+        "Check certificate expiring": ("moni_check_cert_days_left", "value", None, "<", 21, 7, 0, ("check",), False),
+        "Inodes running out": ("moni_filesystem_inodes_usage_percent", "value", None, ">", 80, 90, 300, ("mountpoint",), False),
+        "Disk busy": ("moni_disk_busy_percent", "value", None, ">", 90, None, 600, ("device",), False),
+        "Service stopped": ("moni_service_up", "value", None, "<", None, 1, 60, ("service",), False),
+        "Process not running": ("moni_process_count", "value", None, "<", None, 1, 60, ("process",), False)}
     assert {n for n, r in rules.items() if r.notify_missing} == {"Container stopped", "File system full"}
     assert all(r.enabled and r.server_id is None and r.label_filter == {} for r in rules.values())
 
@@ -130,7 +134,7 @@ def test_no_commit_inside_foreign_transaction(conn):
     RuleStore(conn).create(_data(), 1)
     assert conn.in_transaction
     conn.rollback()
-    assert len(RuleStore(conn).list()) == 20
+    assert len(RuleStore(conn).list()) == 24
 
 
 def test_transaction_is_public_and_commits(conn):

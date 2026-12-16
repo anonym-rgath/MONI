@@ -57,6 +57,10 @@ On the first start the manager creates these rules (warning/critical, duration).
 | Check failed | a [service check](checks.md) fails (critical), per check | 1 min |
 | Check slow | response time > 2 s / 5 s, per check | 5 min |
 | Check certificate expiring | certificate of a check target: < 21 / 7 days left, per check | immediately |
+| Inodes running out | > 80 % / 90 % of the inodes used, per mount point | 5 min |
+| Disk busy | busy > 90 % of the time (warning), per disk | 10 min |
+| Service stopped | a [watched service](installation.md#watching-services-and-processes) is not running (critical) | 1 min |
+| Process not running | no process with a watched name (critical) | 1 min |
 
 **Container stopped** and **File system full** also report a removed container or an unmounted file system once
 ("no longer reported"). The certificates renew themselves 30 days (manager client certificate: 60 days) before
@@ -66,7 +70,8 @@ they expire, so **Certificate expiring** only fires when the renewal keeps faili
 "Unreachable" means: the manager failed to reach the agent several times when polling.
 
 Existing installations get the rules from Disk full soon to Server restarted and the "no longer reported" option on
-the two seed rules with migration 0010, the three check rules with migration 0012; rules you created yourself stay unchanged. Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
+the two seed rules with migration 0010, the three check rules with migration 0012, the inode, disk, service and
+process rules with migration 0015; rules you created yourself stay unchanged. Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
 already exists (see [Upgrade](upgrade.md)).
 
 ## States and reminders

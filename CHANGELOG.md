@@ -34,6 +34,13 @@ Entries before 3.0.0 are in German.
   /api/v1/servers/{id}` takes `tags` and `parent_id`, rules take `server_tag`. Error codes `alert_not_found`,
   `maintenance_window_not_found`, audit events `alert.acknowledged`, `alert.unacknowledged`, `maintenance.*`.
   Migration 0014 (database version 14) ([Alerts](docs/alerts.md#acknowledging)).
+- Host checks: share of used inodes per file system, disk load per disk (bytes read and written, busy share), and
+  watched services and processes from `MONI_WATCH_SERVICES` and `MONI_WATCH_PROCESSES` (Linux: systemd units from
+  the cgroup tree, without D-Bus; Windows: services by name). New metrics `moni_filesystem_inodes_usage_percent`,
+  `moni_disk_read_bytes`, `moni_disk_write_bytes`, `moni_disk_busy_percent`, `moni_service_up`,
+  `moni_process_count`, default rules **Inodes running out**, **Disk busy**, **Service stopped** and **Process not
+  running**, a **Services** tab in the server detail. Migration 0015 (database version 15)
+  ([Watching services and processes](docs/installation.md#watching-services-and-processes)).
 
 ### Security
 

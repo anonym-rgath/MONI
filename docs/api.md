@@ -134,6 +134,11 @@ Prometheus.
 | `moni_host_uptime_seconds`, `moni_host_processes` | – | Uptime, number of processes |
 | `moni_host_temperature_celsius` | `zone`, `id` | Temperature per zone |
 | `moni_filesystem_size_bytes`, `moni_filesystem_used_bytes`, `moni_filesystem_usage_percent` | `mountpoint`, `device`, `fstype` | Size, use and usage per file system |
+| `moni_filesystem_inodes_usage_percent` | `mountpoint`, `device`, `fstype` | Share of used inodes; missing where the file system has no inode limit (btrfs, NTFS) |
+| `moni_disk_read_bytes`, `moni_disk_write_bytes` | `device` | Bytes read and written per whole disk (cumulative) |
+| `moni_disk_busy_percent` | `device` | Share of time the disk was busy; missing in the first cycle |
+| `moni_service_up` | `service` | 1 if a service from `MONI_WATCH_SERVICES` runs |
+| `moni_process_count` | `process` | Number of processes with a name from `MONI_WATCH_PROCESSES` |
 | `moni_network_receive_bytes`, `moni_network_transmit_bytes` | `interface` | Bytes per interface (cumulative) |
 | `moni_network_receive_packets`, `moni_network_transmit_packets` | `interface` | Packets per interface (cumulative) |
 | `moni_network_receive_errors`, `moni_network_transmit_errors` | `interface` | Errors per interface (cumulative) |
@@ -155,7 +160,12 @@ average and no temperature, and an agent with `DOCKER_API_BASE=off` sends no con
 In the snapshot (`GET /api/v1/snapshot` on the agent, `GET /api/v1/servers/{id}/snapshot` on the manager) `docker` is
 then `null`. `host.os` names the operating system: `family` (`linux` or `windows`) and `name` (for example
 `Windows Server 2022 Standard (21H2)`; on Linux `PRETTY_NAME` from `/etc/os-release`, `null` if the file is not
-mounted). Older agents send no `host.os`.
+mounted). Older agents send no `host.os`. `host.disks` lists per disk `device`, the counters `read_bytes`,
+`write_bytes`, `busy_ms` and the rates `read_bytes_per_second`, `write_bytes_per_second` and `busy_percent`;
+`host.services` (`name`, `running`) and `host.watched_processes` (`name`, `count`) are empty lists without watched
+names. File systems carry `inodes_total`, `inodes_used` and `inodes_usage_percent` (`null` without a limit). The
+warnings "Disk counters not readable", "Services not readable (cgroup tree missing)" and "Watched processes not
+readable" name a part the agent could not read.
 
 Alert rules can also use metrics the manager computes itself and does not export: `moni_server_up`,
 `moni_filesystem_days_until_full`, `moni_cert_days_left` and `moni_alert_delivery_failures`

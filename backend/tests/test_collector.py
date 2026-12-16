@@ -139,3 +139,16 @@ def test_failing_cycle_is_logged_and_survives(monkeypatch, caplog):
     with caplog.at_level("ERROR", logger="moni.collector"):
         c._run_one_cycle()
     assert "Measurement cycle failed" in caplog.text and c.latest() is None
+
+
+def test_disk_rates_busy_and_watch_lists():
+    d1 = {"sda": {"read_bytes": 1000, "write_bytes": 2000, "busy_ms": 100}}
+    d2 = {"sda": {"read_bytes": 11000, "write_bytes": 2000, "busy_ms": 20100}}
+    a, b = raw(T0), raw(T0 + timedelta(seconds=10), services=[{"name": "nginx", "running": True}], watched_processes=[])
+    a["disks"], b["disks"] = d1, d2
+    s = collector.derive(a, b)
+    assert s["host"]["disks"] == [{"device": "sda", "read_bytes": 11000, "write_bytes": 2000, "busy_ms": 20100,
+                                   "read_bytes_per_second": 1000.0, "write_bytes_per_second": 0.0, "busy_percent": 100.0}]
+    assert s["host"]["services"] == [{"name": "nginx", "running": True}] and s["host"]["watched_processes"] == []
+    b["host"]["services"] = None
+    assert "Services not readable (cgroup tree missing)" in collector.derive(a, b)["warnings"]

@@ -13,7 +13,8 @@ import { duration, local, secondsSince, useNow } from '../../ui/Time'
 import { openAlerts } from '../overview/urgency'
 import { EVENT } from '../alerts/History'
 import { Container } from './Container'
-import { FileSystems } from './FileSystems'
+import { Disks, FileSystems } from './FileSystems'
+import { Services } from './Services'
 import { AvailabilityCard, ForecastCard } from './Insights'
 import { Metrics } from './Metrics'
 import { Network } from './Network'
@@ -46,7 +47,17 @@ export function ContainersTab() {
 
 export function FileSystemsTab() {
   const k = useServerContext()
-  return <FileSystems serverId={k.id} snapshot={k.snapshot} />
+  return (
+    <>
+      <FileSystems serverId={k.id} snapshot={k.snapshot} />
+      <Disks snapshot={k.snapshot} />
+    </>
+  )
+}
+
+export function ServicesTab() {
+  const k = useServerContext()
+  return <Services snapshot={k.snapshot} />
 }
 
 export function NetworkTab() {

@@ -50,3 +50,16 @@ def test_flatten_tcp():
     for st, v in t.items():
         assert Sample("moni_tcp_connections", (("state", st),), v) in out
         assert Sample("moni_container_tcp_connections", (("name", "web"), ("state", st)), v) in out
+
+
+def test_flatten_disks_inodes_services_processes():
+    out = flatten({"timestamp": "2026-11-04T12:00:00Z", "host": {
+        "filesystems": [{"mountpoint": "/", "device": "sda1", "fstype": "ext4", "inodes_usage_percent": 42.0}],
+        "disks": [{"device": "sda", "read_bytes": 1, "write_bytes": 2, "busy_percent": 7.5}],
+        "services": [{"name": "nginx", "running": False}], "watched_processes": [{"name": "postgres", "count": 3}]}})
+    lab = (("mountpoint", "/"), ("device", "sda1"), ("fstype", "ext4"))
+    assert Sample("moni_filesystem_inodes_usage_percent", lab, 42.0) in out
+    assert Sample("moni_disk_busy_percent", (("device", "sda"),), 7.5) in out
+    assert Sample("moni_disk_write_bytes", (("device", "sda"),), 2) in out
+    assert Sample("moni_service_up", (("service", "nginx"),), 0) in out
+    assert Sample("moni_process_count", (("process", "postgres"),), 3) in out

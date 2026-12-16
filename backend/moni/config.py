@@ -100,6 +100,21 @@ def _manager_hostnames(raw: str, host_etc: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
+_WATCH_NAME = re.compile(r"[A-Za-z0-9@._:+-]{1,128}")
+WATCH_MAX = 50
+
+
+def _names(raw: str, name: str) -> tuple[str, ...]:
+    """Comma-separated names to watch; letters, digits and @._:+- only (they end up in labels and paths)."""
+    out = tuple(dict.fromkeys(x.strip() for x in raw.split(",") if x.strip()))
+    if len(out) > WATCH_MAX:
+        raise ValueError(f"{name}: at most {WATCH_MAX} names")
+    for x in out:
+        if not _WATCH_NAME.fullmatch(x) or x in (".", ".."):
+            raise ValueError(f"{name} contains an invalid name: {x[:40]}")
+    return out
+
+
 def _public_url(raw: str, name: str = "MONI_PUBLIC_URL") -> str:
     url = raw.removesuffix("/")
     if not url:
@@ -164,6 +179,9 @@ class Settings:
     enroll_url: str = ""
     enroll_token: str = field(default="", repr=False)
     enroll_ca: str = field(default="", repr=False)
+    # agent only: services (systemd units, Windows services) and process names to watch
+    watch_services: tuple[str, ...] = ()
+    watch_processes: tuple[str, ...] = ()
 
     @property
     def db_path(self) -> Path:
@@ -207,6 +225,8 @@ class Settings:
             enroll_url=_public_url(g("MONI_ENROLL_URL", ""), "MONI_ENROLL_URL"),
             enroll_token=_enroll_token(g("MONI_ENROLL_TOKEN", "").strip()),
             enroll_ca=_enroll_ca(g("MONI_ENROLL_CA", "").strip()),
+            watch_services=_names(g("MONI_WATCH_SERVICES", ""), "MONI_WATCH_SERVICES"),
+            watch_processes=_names(g("MONI_WATCH_PROCESSES", ""), "MONI_WATCH_PROCESSES"),
         )
         if s.role not in ("agent", "manager"):
             raise ValueError(f"MONI_ROLE must be agent or manager, not {s.role!r}")

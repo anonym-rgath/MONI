@@ -263,7 +263,7 @@ describe('Server detail', () => {
     const region = await screen.findByRole('region', { name: 'File systems' })
     expect(region).toHaveAttribute('tabindex', '0')
     expect(within(region).getByRole('rowheader', { name: '/var' })).toBeInTheDocument()
-    expect(within(region).getAllByRole('columnheader').length).toBe(6)
+    expect(within(region).getAllByRole('columnheader').length).toBe(7)
     await user.click(screen.getByRole('link', { name: 'Network' }))
     const net = await screen.findByRole('region', { name: 'Network' })
     expect(within(net).getByRole('rowheader', { name: 'eth0' })).toBeInTheDocument()
@@ -680,4 +680,42 @@ test('a forecast for a replaced disk on the same mount point is not shown', asyn
   const row = within(region).getByRole('rowheader', { name: '/var' }).closest('tr')!
   await new Promise((r) => setTimeout(r, 50))
   expect(row).not.toHaveTextContent('full in about')
+})
+
+describe('disks, inodes, services and processes', () => {
+  const snapshot: Snapshot = {
+    ...snapshotSau,
+    host: {
+      ...snapshotSau.host,
+      filesystems: [{ mountpoint: '/', device: 'sda1', fstype: 'ext4', total_bytes: 100, used_bytes: 50, usage_percent: 50, inodes_usage_percent: 91 }],
+      disks: [{ device: 'sda', read_bytes_per_second: 2048, write_bytes_per_second: 0, busy_percent: 12.5 }],
+      services: [{ name: 'nginx', running: true }, { name: 'backup', running: false }],
+      watched_processes: [{ name: 'postgres', count: 3 }, { name: 'redis', count: 0 }],
+    },
+  }
+
+  test('the file systems tab shows inodes and disk load', async () => {
+    await show({ snapshot }, sessionAdmin, '/file-systems')
+    const fs = await screen.findByRole('region', { name: 'File systems' })
+    expect(within(fs).getByRole('rowheader', { name: '/' }).closest('tr')).toHaveTextContent('91 % critical')
+    const disks = screen.getByRole('region', { name: 'Disks' })
+    expect(within(disks).getByRole('rowheader', { name: 'sda' }).closest('tr')).toHaveTextContent('12.5 %')
+  })
+
+  test('the services tab counts what is down and shows each state in words', async () => {
+    const user = userEvent.setup()
+    await show({ snapshot })
+    await user.click(await screen.findByRole('link', { name: /^Services/ }))
+    const services = await screen.findByRole('region', { name: 'Services' })
+    expect(within(services).getByRole('rowheader', { name: 'backup' }).closest('tr')).toHaveTextContent('Stopped')
+    const processes = screen.getByRole('region', { name: 'Watched processes' })
+    expect(within(processes).getByRole('rowheader', { name: 'redis' }).closest('tr')).toHaveTextContent('None running')
+    expect(within(processes).getByRole('rowheader', { name: 'postgres' }).closest('tr')).toHaveTextContent('3')
+  })
+
+  test('without watched names there is no services tab', async () => {
+    await show()
+    await screen.findByRole('link', { name: /^Network/ })
+    expect(screen.queryByRole('link', { name: /^Services/ })).not.toBeInTheDocument()
+  })
 })

@@ -125,8 +125,52 @@ def read_filesystems(ps) -> list[dict] | None:
             continue
         result.append({"mountpoint": p.mountpoint, "device": p.device, "fstype": p.fstype,
                        "total_bytes": u.total, "used_bytes": u.used, "free_bytes": u.free,
-                       "usage_percent": _pct(u.used, u.used + u.free)})
+                       "usage_percent": _pct(u.used, u.used + u.free),
+                       "inodes_total": None, "inodes_used": None, "inodes_usage_percent": None})  # NTFS: no limit
     return result
+
+
+def read_disk_counters(ps) -> dict[str, dict[str, int]] | None:
+    """Per physical disk; busy time as the sum of read and write time (capped at 100 % in derive)."""
+    try:
+        disks = ps.disk_io_counters(perdisk=True) or {}
+    except Exception as e:
+        log.warning("Disk counters not readable: %s", e)
+        return None
+    return {name: {"read_bytes": d.read_bytes, "write_bytes": d.write_bytes,
+                   "busy_ms": getattr(d, "busy_time", None) or (d.read_time + d.write_time)}
+            for name, d in disks.items()}
+
+
+def read_services(ps, names: tuple[str, ...]) -> list[dict] | None:
+    """Windows services by service name (not the display name); an unknown service counts as not running."""
+    out = []
+    for name in names:
+        try:
+            running = ps.win_service_get(name).status() == "running"
+        except Exception as e:  # psutil.NoSuchProcess for an unknown service
+            log.debug("Service %s not readable: %s", name, e)
+            running = False
+        out.append({"name": name, "running": running})
+    return out
+
+
+def read_watched_processes(ps, names: tuple[str, ...]) -> list[dict] | None:
+    """Number of processes per name, compared without case and without ".exe"."""
+    if not names:
+        return []
+    key = lambda n: n.lower().removesuffix(".exe")  # noqa: E731
+    counts = dict.fromkeys(names, 0)
+    wanted = {key(n): n for n in names}
+    try:
+        for p in ps.process_iter(["name"]):
+            n = wanted.get(key(p.info.get("name") or ""))
+            if n is not None:
+                counts[n] += 1
+    except Exception as e:
+        log.warning("Processes not readable: %s", e)
+        return None
+    return [{"name": n, "count": c} for n, c in counts.items()]
 
 
 def _registry_version() -> dict:
@@ -163,7 +207,7 @@ def read_os() -> dict:
     return {"family": "windows", "name": name}
 
 
-def read_host(ps=None) -> dict:
+def read_host(ps=None, services: tuple[str, ...] = (), processes: tuple[str, ...] = ()) -> dict:
     """Raw measurement in the shape that collector.derive expects."""
     if ps is None:
         import psutil as ps
@@ -171,6 +215,7 @@ def read_host(ps=None) -> dict:
     return {
         "cpu_times": read_cpu_times(ps),
         "net": read_net_counters(ps),
+        "disks": read_disk_counters(ps),
         "host": {
             "hostname": socket.gethostname(),
             "os": read_os(),
@@ -182,6 +227,8 @@ def read_host(ps=None) -> dict:
             "filesystems": read_filesystems(ps),
             "temperature": {"max_celsius": None, "zones": [], "available": False},
             "tcp": read_tcp_states(ps),
+            "services": read_services(ps, services),
+            "watched_processes": read_watched_processes(ps, processes),
         },
         "unsupported": UNSUPPORTED,
     }

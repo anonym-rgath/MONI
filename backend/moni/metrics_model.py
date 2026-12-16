@@ -17,6 +17,12 @@ HELP = {
     "moni_filesystem_size_bytes": "File system size in bytes",
     "moni_filesystem_used_bytes": "Used file system space in bytes",
     "moni_filesystem_usage_percent": "File system usage in percent",
+    "moni_filesystem_inodes_usage_percent": "Used inodes of the file system in percent",
+    "moni_disk_read_bytes": "Bytes read per disk (cumulative)",
+    "moni_disk_write_bytes": "Bytes written per disk (cumulative)",
+    "moni_disk_busy_percent": "Share of time the disk was busy in percent",
+    "moni_service_up": "1 if the watched service is running",
+    "moni_process_count": "Number of processes with the watched name",
     "moni_network_receive_bytes": "Received bytes per interface (cumulative)",
     "moni_network_transmit_bytes": "Transmitted bytes per interface (cumulative)",
     "moni_network_receive_packets": "Received packets per interface (cumulative)",
@@ -72,6 +78,15 @@ def flatten(snapshot: dict) -> list[Sample]:
         add("moni_filesystem_size_bytes", f.get("total_bytes"), **lab)
         add("moni_filesystem_used_bytes", f.get("used_bytes"), **lab)
         add("moni_filesystem_usage_percent", f.get("usage_percent"), **lab)
+        add("moni_filesystem_inodes_usage_percent", f.get("inodes_usage_percent"), **lab)
+    for d in h.get("disks") or []:
+        add("moni_disk_read_bytes", d.get("read_bytes"), device=d.get("device"))
+        add("moni_disk_write_bytes", d.get("write_bytes"), device=d.get("device"))
+        add("moni_disk_busy_percent", d.get("busy_percent"), device=d.get("device"))
+    for s in h.get("services") or []:
+        add("moni_service_up", s.get("running"), service=s.get("name"))
+    for p in h.get("watched_processes") or []:
+        add("moni_process_count", p.get("count"), process=p.get("name"))
     for n in h.get("network") or []:
         add("moni_network_receive_bytes", n.get("rx_bytes"), interface=n.get("interface"))
         add("moni_network_transmit_bytes", n.get("tx_bytes"), interface=n.get("interface"))

@@ -52,6 +52,17 @@ class FakePsutil:
                 NS(device="E:\\", mountpoint="E:\\", fstype="", opts="removable"),
                 NS(device="F:\\", mountpoint="F:\\", fstype="NTFS", opts="rw,fixed")]
 
+    def disk_io_counters(self, perdisk):
+        return {"PhysicalDrive0": NS(read_bytes=1000, write_bytes=2000, read_time=30, write_time=40)}
+
+    def win_service_get(self, name):
+        if name == "missing":
+            raise LookupError("no such service")
+        return NS(status=lambda: "running" if name == "W3SVC" else "stopped")
+
+    def process_iter(self, attrs):
+        return [NS(info={"name": n}) for n in ("sqlservr.exe", "SQLSERVR.EXE", "explorer.exe")]
+
     def disk_usage(self, mountpoint):
         if mountpoint == "F:\\":
             raise PermissionError("locked")
@@ -73,6 +84,8 @@ def test_host_measurement_has_the_linux_shape():
     assert h["memory"]["usage_percent"] == 25.0 and h["memory"]["swap_percent"] == 25.0
     assert h["cpu_info"]["frequency_mhz"] == 2900 and h["process_count"] == 4
     assert h["uptime_seconds"] > 0 and h["os"]["family"] == "windows"
+    assert raw["disks"] == {"PhysicalDrive0": {"read_bytes": 1000, "write_bytes": 2000, "busy_ms": 70}}
+
     assert h["load"]["available"] is False and h["temperature"]["available"] is False
     assert raw["unsupported"] == {"load", "temperature"}
 
@@ -155,3 +168,10 @@ def test_windows_defaults(monkeypatch):
     s = Settings.from_env({"ProgramData": "C:\\ProgramData"})
     assert s.docker_api_base == "off"
     assert s.data_dir.startswith("C:\\ProgramData") and s.data_dir.endswith("agent")
+
+
+def test_services_and_processes_on_windows():
+    raw = host_windows.read_host(FakePsutil(), services=("W3SVC", "Spooler", "missing"), processes=("sqlservr", "nginx.exe"))
+    assert raw["host"]["services"] == [{"name": "W3SVC", "running": True}, {"name": "Spooler", "running": False},
+                                       {"name": "missing", "running": False}]
+    assert raw["host"]["watched_processes"] == [{"name": "sqlservr", "count": 2}, {"name": "nginx.exe", "count": 0}]

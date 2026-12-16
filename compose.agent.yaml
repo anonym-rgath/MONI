@@ -33,6 +33,9 @@ services:
       - MONI_API_DOCS=${MONI_API_DOCS:-0}
       - MONI_PUBLIC_URL=${MONI_PUBLIC_URL:-}
       - MONI_TRUSTED_PROXIES=${MONI_TRUSTED_PROXIES:-}
+      # Services (systemd units) and process names to watch, comma-separated (docs/installation.md)
+      - MONI_WATCH_SERVICES=${MONI_WATCH_SERVICES:-}
+      - MONI_WATCH_PROCESSES=${MONI_WATCH_PROCESSES:-}
       # Self-registration after an installation from the manager (install-moni-agent.sh); ignored once paired
       - MONI_ENROLL_URL=${MONI_ENROLL_URL:-}
       - MONI_ENROLL_TOKEN=${MONI_ENROLL_TOKEN:-}

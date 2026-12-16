@@ -17,6 +17,11 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
   (database version 14) adds the columns and the table; existing rules, mutes and servers stay as they are. `muted` in
   `GET /api/v1/alerts` is now also true during maintenance windows and while a server it depends on is down.
   `PATCH /api/v1/servers/{id}` no longer records an audit entry when nothing changes.
+- New: inodes, disk load, [watched services and processes](installation.md#watching-services-and-processes).
+  Migration 0015 (database version 15) adds the default rules **Inodes running out**, **Disk busy**, **Service
+  stopped** and **Process not running**. Update the agents for the new metrics; for services and processes add
+  `MONI_WATCH_SERVICES` and `MONI_WATCH_PROCESSES` to the agent's `.env` and, with your own Compose file, to its
+  `environment`.
 
 ## From 2.2.x to 3.0.0
 

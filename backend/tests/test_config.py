@@ -188,3 +188,12 @@ def test_tls_off_with_trusted_proxies_does_not_warn(caplog):
     with caplog.at_level("WARNING"):
         Settings.from_env({"MONI_ROLE": "manager", "MONI_SECRET_KEY": "x", "MONI_TLS": "off", "MONI_TRUSTED_PROXIES": "10.0.0.1"})
     assert not any("all clients" in r.message for r in caplog.records)
+
+
+def test_watch_lists():
+    s = Settings.from_env({"MONI_WATCH_SERVICES": " nginx, getty@tty1 ,nginx", "MONI_WATCH_PROCESSES": "postgres"})
+    assert s.watch_services == ("nginx", "getty@tty1") and s.watch_processes == ("postgres",)
+    assert Settings.from_env({}).watch_services == ()
+    for bad in ("../etc", "a b", ",".join(f"s{i}" for i in range(51)), ".."):
+        with pytest.raises(ValueError, match="MONI_WATCH_SERVICES"):
+            Settings.from_env({"MONI_WATCH_SERVICES": bad})

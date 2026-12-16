@@ -59,7 +59,10 @@ export interface Snapshot {
     uptime_seconds?: number | null
     process_count?: number | null
     temperature?: { zones?: { name?: string; id?: string; celsius?: number | null }[] }
-    filesystems?: { mountpoint?: string; device?: string; fstype?: string; total_bytes?: number | null; used_bytes?: number | null; usage_percent?: number | null }[]
+    filesystems?: { mountpoint?: string; device?: string; fstype?: string; total_bytes?: number | null; used_bytes?: number | null; usage_percent?: number | null; inodes_usage_percent?: number | null }[]
+    disks?: { device?: string; read_bytes_per_second?: number | null; write_bytes_per_second?: number | null; busy_percent?: number | null }[] | null
+    services?: { name?: string; running?: boolean }[] | null // watched services (MONI_WATCH_SERVICES)
+    watched_processes?: { name?: string; count?: number | null }[] | null
     // packets, errors, drops: cumulative, only from agent 2.2
     network?: { interface?: string; rx_bytes?: number | null; tx_bytes?: number | null; rx_packets?: number | null; tx_packets?: number | null; rx_errors?: number | null; tx_errors?: number | null; rx_dropped?: number | null; tx_dropped?: number | null }[]
     tcp?: TcpCounter | null

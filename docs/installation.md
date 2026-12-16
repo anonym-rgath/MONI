@@ -211,6 +211,8 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `DOCKER_STATS_TIMEOUT` | both | `2.5` | Timeout per Docker stats query in seconds |
 | `DOCKER_INSPECT_TIMEOUT` | both | `1.0` | Timeout per container inspect in seconds |
 | `MAX_DOCKER_WORKERS` | both | `8` | Parallel workers for container metrics |
+| `MONI_WATCH_SERVICES` | agent | empty | Services to watch, comma-separated, up to 50: systemd units (`nginx` means `nginx.service`) or Windows service names. See [Watching services and processes](#watching-services-and-processes) |
+| `MONI_WATCH_PROCESSES` | agent | empty | Process names to count, comma-separated, up to 50 (Linux: the kernel name of up to 15 characters, as `ps -o comm` shows it) |
 | `DOCKER_API_BASE` | both | proxy from the Compose file (`off` on Windows) | Docker API of the socket proxy. `off`: measure no containers; the snapshot then has no Docker part and the rule **Docker API unreachable** does not fire (hosts without Docker) |
 
 The following variables are set by the image or the Compose file. Only change them if you know why.
@@ -227,6 +229,33 @@ The following variables are set by the image or the Compose file. Only change th
 | `MONI_LOG_FILE` | empty (Windows agent: `<MONI_DATA_DIR>\logs\agent.log`) | Log to this file instead of stdout, rotated at 10 MB with three old files |
 
 Invalid values prevent the start with an error message (`docker compose logs`).
+
+## Watching services and processes
+
+Besides CPU, memory, file systems (with the share of used inodes) and disk load (bytes read and written and the busy
+share per disk), the agent watches services and processes you name. Add the variables to the agent's `.env` (Linux)
+or `agent.env` (Windows) and restart the agent:
+
+```
+MONI_WATCH_SERVICES=nginx,postgresql,getty@tty1
+MONI_WATCH_PROCESSES=java,node
+```
+
+and in `compose.agent.yaml` under `environment` (the shipped file passes them on):
+`MONI_WATCH_SERVICES=${MONI_WATCH_SERVICES:-}` and `MONI_WATCH_PROCESSES=${MONI_WATCH_PROCESSES:-}`.
+
+- **Services on Linux** are read from the cgroup tree under `/sys/fs/cgroup` (already mounted read-only as
+  `/host/sys`), without D-Bus or extra rights. A unit counts as running while at least one of its processes lives.
+  A oneshot unit that has finished therefore counts as stopped: watch only long-running services. A unit name
+  without a suffix gets `.service`.
+- **Services on Windows** are read by their service name (not the display name). An unknown name counts as stopped.
+- **Processes** are counted by name across the whole host.
+
+New metrics `moni_service_up{service}`, `moni_process_count{process}`, `moni_disk_busy_percent{device}`,
+`moni_disk_read_bytes` and `moni_disk_write_bytes{device}` and `moni_filesystem_inodes_usage_percent`, default rules
+**Service stopped**, **Process not running**, **Disk busy** and **Inodes running out** (see
+[Alerts](alerts.md#default-rules)). Names may contain letters, digits and `@._:+-`; anything else stops the start
+with an error message.
 
 ## Checking
 

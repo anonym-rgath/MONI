@@ -91,7 +91,7 @@ def test_filesystems_filters_and_dedupes(tmp_path, monkeypatch):
           "overlay /var/lib/docker/overlay2/x/merged overlay rw 0 0\n"
           "/dev/root /home ext4 rw 0 0\n"
           "/dev/vda2 /oldroot erofs ro 0 0\n")
-    class St: f_blocks, f_bfree, f_bavail, f_frsize = 1000, 400, 300, 4096
+    class St: f_blocks, f_bfree, f_bavail, f_frsize, f_files, f_ffree = 1000, 400, 300, 4096, 200, 50
     seen = []
     monkeypatch.setattr(host.os, "statvfs", lambda p: seen.append(p) or St)
     fs = host.read_filesystems(str(tmp_path), "/host/root")
@@ -99,7 +99,50 @@ def test_filesystems_filters_and_dedupes(tmp_path, monkeypatch):
     assert seen == ["/host/root/", "/host/root/mnt/data"]
     assert fs[0] == {"mountpoint": "/", "device": "/dev/root", "fstype": "ext4",
                           "total_bytes": 4_096_000, "used_bytes": 2_457_600,
-                          "free_bytes": 1_228_800, "usage_percent": 66.7}
+                          "free_bytes": 1_228_800, "usage_percent": 66.7,
+                          "inodes_total": 200, "inodes_used": 150, "inodes_usage_percent": 75.0}
+
+
+def test_filesystem_without_inode_limit(tmp_path, monkeypatch):
+    write(tmp_path / "1/mounts", "/dev/sda1 / btrfs rw 0 0\n")
+    class St: f_blocks, f_bfree, f_bavail, f_frsize, f_files, f_ffree = 1000, 400, 300, 4096, 0, 0
+    monkeypatch.setattr(host.os, "statvfs", lambda p: St)
+    fs = host.read_filesystems(str(tmp_path), "/")
+    assert (fs[0]["inodes_total"], fs[0]["inodes_usage_percent"]) == (None, None)
+
+
+def test_disk_counters_whole_disks_only(tmp_path):
+    write(tmp_path / "proc/diskstats",
+          "   8       0 sda 100 0 2000 50 200 0 4000 80 0 120 130 0 0 0 0\n"
+          "   8       1 sda1 90 0 1800 40 150 0 3000 70 0 100 110 0 0 0 0\n"
+          "   7       0 loop0 1 0 8 0 0 0 0 0 0 1 1 0 0 0 0\n"
+          " 259       0 nvme0n1 10 0 16 1 20 0 32 2 0 7 3 0 0 0 0\n")
+    for d in ("sda", "loop0", "nvme0n1"):
+        (tmp_path / "sys/block" / d).mkdir(parents=True)
+    got = host.read_disk_counters(str(tmp_path / "proc"), str(tmp_path / "sys"))
+    assert got == {"sda": {"read_bytes": 2000 * 512, "write_bytes": 4000 * 512, "busy_ms": 120},
+                   "nvme0n1": {"read_bytes": 16 * 512, "write_bytes": 32 * 512, "busy_ms": 7}}
+    assert host.read_disk_counters(str(tmp_path / "missing"), str(tmp_path / "sys")) is None
+
+
+def test_services_from_the_cgroup_tree(tmp_path):
+    root = tmp_path / "fs/cgroup/system.slice"
+    write(root / "nginx.service/cgroup.events", "populated 1\nfrozen 0\n")
+    write(root / "backup.service/cgroup.events", "populated 0\nfrozen 0\n")
+    write(root / "system-getty.slice/getty@tty1.service/cgroup.events", "populated 1\n")
+    got = host.read_services(str(tmp_path), ("nginx", "backup.service", "getty@tty1", "missing"))
+    assert got == [{"name": "nginx", "running": True}, {"name": "backup.service", "running": False},
+                   {"name": "getty@tty1", "running": True}, {"name": "missing", "running": False}]
+    assert host.read_services(str(tmp_path / "none"), ("nginx",)) is None
+    assert host.read_services(str(tmp_path / "none"), ()) == []
+
+
+def test_watched_processes_by_comm(tmp_path):
+    for pid, comm in ((1, "systemd"), (20, "postgres"), (21, "postgres"), (30, "averyveryverylongname")):
+        write(tmp_path / str(pid) / "comm", comm + "\n")
+    got = host.read_watched_processes(str(tmp_path), ("postgres", "averyveryverylongname-x", "redis"))
+    assert got == [{"name": "postgres", "count": 2}, {"name": "averyveryverylongname-x", "count": 0},
+                   {"name": "redis", "count": 0}]
 
 
 def test_filesystems_unreadable_mounts_is_none(tmp_path):
