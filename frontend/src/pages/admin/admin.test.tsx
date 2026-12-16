@@ -103,10 +103,12 @@ describe('Configuration', () => {
     expect(within(table).getByRole('rowheader', { name: 'Hook' }).closest('tr')).toHaveTextContent('ChannelHookSkippedNeeds its secret')
     expect(within(table).queryByRole('rowheader', { name: 'CPU' })).toBeNull() // unchanged entries are not listed
     expect(calls[0]!.url.searchParams.get('dry_run')).toBeNull() // the server checks by default
+    expect(calls[0]!.body).toEqual({ format: 'moni-config', version: 1 }) // the chosen file, not an empty value
     expect(await axe(container)).toHaveNoViolations()
     await user.click(screen.getByRole('button', { name: 'Apply import' }))
     expect(await screen.findByText('The configuration was imported.')).toBeInTheDocument()
     expect(calls[1]!.url.searchParams.get('dry_run')).toBe('false')
+    expect(calls[1]!.body).toEqual({ format: 'moni-config', version: 1 })
     expect(screen.queryByRole('button', { name: 'Apply import' })).toBeNull()
   })
 

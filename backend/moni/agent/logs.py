@@ -54,7 +54,17 @@ def _demux(body: bytes) -> list[tuple[str, bytes]] | None:
 def container_logs(client, name: str, lines: int, timeout: float) -> list[dict]:
     if not _CONTAINER.fullmatch(name):
         raise LogError(404, "log_source_not_found", "Container not found")
-    status, body = client.raw(f"/containers/{name}/logs?stdout=1&stderr=1&timestamps=1&tail={lines}", timeout, MAX_BYTES)
+    # Docker sends the oldest of the requested lines first: a cut answer would lose the newest ones. If the answer
+    # is larger than MAX_BYTES, ask again for fewer lines, so what is shown is always the real end of the log.
+    tail = lines
+    while True:
+        status, body = client.raw(f"/containers/{name}/logs?stdout=1&stderr=1&timestamps=1&tail={tail}", timeout,
+                                  MAX_BYTES + 1)
+        if status != 200 or body is None or len(body) <= MAX_BYTES:
+            break
+        if tail == 1:
+            raise LogError(503, "logs_unavailable", "The last log line is too large to show")
+        tail = max(1, tail // 2)
     if status == 404:
         raise LogError(404, "log_source_not_found", "Container not found")
     if status == 403:
