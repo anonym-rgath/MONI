@@ -77,6 +77,11 @@ class ChannelPatch(_Body):
     username: StrictStr | None = None
     from_addr: StrictStr = None  # type: ignore[assignment]
     to: list[StrictStr] = None  # type: ignore[assignment]
+    token: StrictStr | None = None  # push services: bot, app or access token (secret)
+    topic: StrictStr | None = None  # ntfy (secret: on a public server the topic name is the only protection)
+    user_key: StrictStr | None = None  # Pushover (secret)
+    server_url: StrictStr | None = None  # ntfy, Gotify
+    chat_id: StrictStr | None = None  # Telegram
 
 
 class NewChannel(ChannelPatch):
@@ -106,14 +111,14 @@ def _channel_out(c: ch.Channel) -> dict:
 
 
 # Channel fields whose values may appear in the audit; URLs, secrets, user names and recipients only as "changed".
-_CHANNEL_SHOWN = ("name", "kind", "min_severity", "enabled", "host", "port", "security")
+_CHANNEL_SHOWN = ("name", "kind", "min_severity", "enabled", "host", "port", "security", "server_url", "chat_id")
 
 
 def _channel_shown(c: ch.Channel | None) -> dict:
     if c is None:
         return {}
     return {"name": c.name, "kind": c.kind, "min_severity": c.min_severity, "enabled": c.enabled,
-            **{k: c.config.get(k) for k in ("host", "port", "security")}}
+            **{k: c.config.get(k) for k in ("host", "port", "security", "server_url", "chat_id")}}
 
 
 def _fail(e: Exception):

@@ -228,6 +228,25 @@ describe('Channels', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'open' }).closest('li')).toHaveTextContent('no secret')
   })
 
+  test('push channels: card names the service and target, the form sends only its own fields', async () => {
+    data({ channels: [{ ...webhookChannel, id: 8, name: 'Phone', kind: 'telegram', config: { chat_id: '42' }, url_hint: 'chat 42', secret_set: false }] })
+    const user = userEvent.setup()
+    await show('/alerts/channels')
+    const card = (await screen.findByRole('heading', { level: 3, name: 'Phone' })).closest('li')!
+    expect(card).toHaveTextContent('Push via Telegram')
+    expect(card).toHaveTextContent('chat 42')
+    expect(card).not.toHaveTextContent('no secret')
+    await user.click(screen.getByRole('button', { name: 'Create channel' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText('Type'), 'ntfy')
+    await user.type(within(dialog).getByLabelText('Name'), 'ntfy home')
+    await user.type(within(dialog).getByLabelText('Topic'), 'moni-x7f3')
+    record('post', '/alert-channels', () => HttpResponse.json(webhookChannel, { status: 201 }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(last().body).toBeTruthy())
+    expect(last().body).toEqual({ name: 'ntfy home', min_severity: 'warning', enabled: true, server_url: null, topic: 'moni-x7f3', kind: 'ntfy' })
+  })
+
   test('edit channel: an empty password field is not sent', async () => {
     data()
     const user = userEvent.setup()

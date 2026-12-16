@@ -23,6 +23,17 @@
       "ChannelPatch": {
         "additionalProperties": false,
         "properties": {
+          "chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -77,12 +88,45 @@
             "title": "Security",
             "type": "string"
           },
+          "server_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Url"
+          },
           "to": {
             "items": {
               "type": "string"
             },
             "title": "To",
             "type": "array"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           },
           "url": {
             "anyOf": [
@@ -94,6 +138,17 @@
               }
             ],
             "title": "Url"
+          },
+          "user_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Key"
           },
           "username": {
             "anyOf": [
@@ -238,6 +293,17 @@
       "NewChannel": {
         "additionalProperties": false,
         "properties": {
+          "chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -292,12 +358,45 @@
             "title": "Security",
             "type": "string"
           },
+          "server_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Url"
+          },
           "to": {
             "items": {
               "type": "string"
             },
             "title": "To",
             "type": "array"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           },
           "url": {
             "anyOf": [
@@ -309,6 +408,17 @@
               }
             ],
             "title": "Url"
+          },
+          "user_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Key"
           },
           "username": {
             "anyOf": [

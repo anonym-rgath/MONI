@@ -1,6 +1,6 @@
 # Alerts
 
-The manager evaluates alert rules against the collected metrics and notifies through channels (webhook, email).
+The manager evaluates alert rules against the collected metrics and notifies through channels (webhook, email, push services).
 Admins manage rules, channels and settings in the interface (**Alerts**) or through the API (`/api/v1/alert-rules`,
 `/api/v1/alert-channels`, `/api/v1/alert-settings`). There are no environment variables for this.
 
@@ -87,15 +87,17 @@ marked as muted.
 
 ## Channels
 
-Every channel has a name, a minimum severity (`warning` or `critical`) and can be checked with **Send test message** (`POST
-/api/v1/alert-channels/{id}/test`). Secrets (webhook URL, HMAC secret, SMTP password) are stored encrypted with the
-master key and never shown again.
+Every channel has a name, a kind, a minimum severity (`warning` or `critical`) and can be checked with **Send test
+message** (`POST /api/v1/alert-channels/{id}/test`). Kinds: `webhook`, `email` and the [push services](#push-services)
+`ntfy`, `telegram`, `discord`, `slack`, `teams`, `pushover` and `gotify`. Secrets (webhook URL, HMAC secret, SMTP
+password, tokens, ntfy topic, Pushover user key) are stored encrypted with the master key and never shown again; the
+kind cannot be changed later.
 
 ### Webhook
 
 Moni sends `POST` with `Content-Type: application/json` to the URL (`http` or `https`, without credentials and
-fragment; no redirects, no proxy from the environment; total deadline 10 seconds). This works with n8n, ntfy, Slack,
-Teams and your own receivers. A tip: if a token is part of the URL, the URL is the secret.
+fragment; no redirects, no proxy from the environment; total deadline 10 seconds). Use it for n8n and your own
+receivers; for chat and push apps the [push services](#push-services) format the message for you. A tip: if a token is part of the URL, the URL is the secret.
 
 **Payload, schema v1:**
 
@@ -148,3 +150,25 @@ def verify(raw_body: bytes, timestamp: str, signature: str) -> bool:
 An email channel needs host, port, encryption (`starttls` or `tls`; there is no unencrypted SMTP), sender, 1 to 10
 recipients and optionally user name and password. The messages name the cause of an error (authentication,
 reachability, rejection, TLS verification) without credentials; use **Send test message** before you rely on it.
+
+### Push services
+
+Push channels send one formatted message per event: a title such as `[CRITICAL] Check failed on web1 (check=Website)`
+and a line with the event word, the manager and the time. Resolved and test messages count as good news (green, low
+priority). Delivery works like the webhook: `POST` with JSON, no redirects, no proxy from the environment, total
+deadline 10 seconds, every address checked by `MONI_ALLOW_PRIVATE_TARGETS`. Errors read "Service unreachable" or
+"Service responds with HTTP 403", never with the URL or the token.
+
+| Kind | Settings | Secrets | Notes |
+|---|---|---|---|
+| `ntfy` | `server_url` (default `https://ntfy.sh`) | `topic` (required), `token` (optional access token) | Priority 5 for critical, 4 for warning, 2 when resolved. On a public server the topic name is the only protection: pick a long, random one |
+| `telegram` | `chat_id` (number or `@channelname`) | `token` (bot token from @BotFather) | Sent to `api.telegram.org`; add the bot to the chat first |
+| `discord` | – | `url` (channel webhook) | An embed in red, orange or green |
+| `slack` | – | `url` (incoming webhook) | Title plus a colored attachment |
+| `teams` | – | `url` (Workflows webhook "When a Teams webhook request is received") | An Adaptive Card; the old Office 365 connectors are retired by Microsoft |
+| `pushover` | – | `token` (application), `user_key` | Priority 1 for critical, otherwise 0 |
+| `gotify` | `server_url` | `token` (application token) | Priority 8 for critical, 5 for warning, 2 when resolved |
+
+Through the API, settings and secrets are plain fields next to `name`, `kind`, `min_severity` and `enabled`, for
+example `{"name": "Phone", "kind": "telegram", "token": "<TOKEN>", "chat_id": "123456"}`. On `PATCH`, a missing secret
+keeps the stored one. The audit log shows `server_url` and `chat_id` with values and every secret only as hidden.

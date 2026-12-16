@@ -1,4 +1,4 @@
-"""Notification channels (webhook, email): storage and delivery. Secrets live only encrypted in the DB."""
+"""Notification channels (webhook, email, push services): storage and delivery. Secrets live only encrypted in the DB."""
 import hashlib
 import hmac
 import http.client
@@ -20,6 +20,7 @@ from email.utils import formatdate, make_msgid
 from urllib.parse import urlsplit
 
 from .. import netguard
+from . import push
 from ..auth.users import Conflict, normalize_email
 from ..secretbox import SecretBox
 from ..timeutil import iso
@@ -115,11 +116,15 @@ class SendError(Exception):
 
 # The only delivery error texts that go outside (API, last_error). The text comes from this table,
 # never from the exception itself; so even a future error without a fixed text cannot leak anything.
-_SEND_TEXTS = {t: t for t in ("Webhook unreachable", "SMTP sign-in failed", "SMTP server unreachable",
+_SEND_TEXTS = {t: t for t in ("Webhook unreachable", "Service unreachable", "SMTP sign-in failed", "SMTP server unreachable",
                               "SMTP server rejects the message", "TLS verification failed",
                               "SMTP server does not support SMTPUTF8",
                               "SMTP server offers no suitable authentication method",
-                              *(f"Webhook responds with HTTP {n}" for n in range(100, 600)))}
+                              *(f"{w} responds with HTTP {n}" for w in ("Webhook", "Service") for n in range(100, 600)))}
+KINDS = ("webhook", "email", *push.KINDS)
+# API field -> key in the encrypted secret
+_SECRET_FIELDS = (("url", "url"), ("hmac", "hmac_secret"), ("password", "password"), ("token", "token"),
+                  ("topic", "topic"), ("user_key", "user_key"))
 
 
 def error_text(e: SendError) -> str:
@@ -136,8 +141,8 @@ class Channel:
     min_severity: str
     enabled: bool
     created_at: int
-    secret_set: bool  # HMAC secret or SMTP password stored
-    url_hint: str | None  # webhook only: scheme and host
+    secret_set: bool  # HMAC secret or SMTP password stored (push services: always their own secrets)
+    url_hint: str | None  # webhook and push services: where messages go, without secrets
 
 
 # ---------- validation ----------
@@ -205,11 +210,13 @@ class ChannelStore:
 
     def _channel(self, r: sqlite3.Row) -> Channel:
         sec = json.loads(self._box.decrypt(r["secret_enc"])) if r["secret_enc"] else {}
-        hint = None
+        hint, config = None, json.loads(r["config"])
         if r["kind"] == "webhook" and sec.get("url"):
             u = urlsplit(sec["url"])
             hint = f"{u.scheme}://{u.netloc}" + ("/…" if u.path.strip("/") or u.query else "")
-        return Channel(r["id"], r["name"], r["kind"], json.loads(r["config"]), r["min_severity"], bool(r["enabled"]),
+        elif r["kind"] in push.KINDS:
+            hint = push.hint(r["kind"], config, sec)
+        return Channel(r["id"], r["name"], r["kind"], config, r["min_severity"], bool(r["enabled"]),
                        r["created_at"], "hmac" in sec or "password" in sec, hint)
 
     def list(self) -> list[Channel]:
@@ -222,7 +229,7 @@ class ChannelStore:
     def _build(self, v: dict, sec: dict) -> tuple:
         """Checks the merged values and returns (name, config, secret_enc, min_severity, enabled)."""
         _check_name(v.get("name"))
-        keep = ("url", "hmac") if v["kind"] == "webhook" else ("password",)
+        keep = {"webhook": ("url", "hmac"), "email": ("password",)}.get(v["kind"]) or push.SECRETS[v["kind"]]
         sec = {k: x for k, x in sec.items() if k in keep}  # never store secrets of the other channel kind
         if v.get("min_severity") not in _SEVERITIES:
             raise ValueError("Minimum severity must be warning or critical")
@@ -233,6 +240,9 @@ class ChannelStore:
             if "hmac" in sec:
                 _check_secret(sec["hmac"], "HMAC secret")
             config = {}
+        elif v["kind"] in push.KINDS:
+            config = push.settings(v["kind"], v)
+            push.check_secrets(v["kind"], sec, _check_webhook_url)
         else:
             config = _email_config(v)
             if "password" in sec:
@@ -242,15 +252,14 @@ class ChannelStore:
 
     def create(self, data: dict, now: int) -> Channel:
         kind = data.get("kind")
-        if kind not in ("webhook", "email"):
-            raise ValueError("Channel kind must be webhook or email")
+        if kind not in KINDS:
+            raise ValueError("Channel kind must be one of " + ", ".join(KINDS))
         v = {"min_severity": "warning", "enabled": True, "username": None, **data}
         if kind == "email" and "port" not in v:
             v["port"] = 465 if v.get("security") == "tls" else 587
         if kind == "email" and "security" not in v:
             v["security"] = "starttls"
-        sec = {k: data[s] for k, s in (("url", "url"), ("hmac", "hmac_secret"), ("password", "password"))
-               if data.get(s) is not None}
+        sec = {k: data[s] for k, s in _SECRET_FIELDS if data.get(s) is not None}
         row = self._build(v, sec)
         if sec.get("url", "").startswith("http://"):
             log.warning("Webhook channel %s uses unencrypted http", row[0])  # never log the URL
@@ -281,7 +290,7 @@ class ChannelStore:
                 v = {"name": r["name"], "kind": r["kind"], "min_severity": r["min_severity"],
                      "enabled": bool(r["enabled"]), **old_cfg, **data}
                 sec = json.loads(self._box.decrypt(r["secret_enc"])) if r["secret_enc"] else {}
-                for key, s in (("url", "url"), ("hmac", "hmac_secret"), ("password", "password")):
+                for key, s in _SECRET_FIELDS:
                     if s in data:  # None removes the secret, a missing key keeps it
                         sec.pop(key, None)
                         if data[s] is not None:
@@ -349,10 +358,16 @@ def sign(secret: str, ts: int, body: bytes) -> str:
 
 def send_webhook(url: str, body: dict, hmac_secret: str | None, timeout: float = 10) -> None:
     raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
-    headers = {"Content-Type": "application/json", "User-Agent": "moni"}
+    headers = {}
     if hmac_secret:
         ts = int(time.time())
         headers.update({"X-Moni-Timestamp": str(ts), "X-Moni-Signature": sign(hmac_secret, ts, raw)})
+    post_json(url, raw, headers, timeout, "Webhook")
+
+
+def post_json(url: str, raw: bytes, extra: dict, timeout: float = 10, who: str = "Service") -> None:
+    """POST with an overall deadline; errors as fixed texts naming `who` (Webhook or Service), never the URL."""
+    headers = {"Content-Type": "application/json", "User-Agent": "moni", **extra}
     err = None
     budget = _Budget()  # overall deadline for connection, headers and body; timeout alone applies per socket operation
     timer = threading.Timer(timeout, budget.expire)
@@ -371,10 +386,10 @@ def send_webhook(url: str, body: dict, hmac_secret: str | None, timeout: float =
             if budget.expired:  # an aborted body does not count as success
                 raise TimeoutError
     except urllib.error.HTTPError as e:
-        err = f"Webhook responds with HTTP {e.code}"
+        err = f"{who} responds with HTTP {e.code}"
         e.close()
     except Exception:  # URLError, timeout, connection abort, invalid response
-        err = "Webhook unreachable"
+        err = f"{who} unreachable"
     finally:
         timer.cancel()
     if err:
@@ -446,5 +461,8 @@ def deliver(channel: Channel, secrets: dict, event: dict, manager_name: str) -> 
     body = payload(event, manager_name)
     if channel.kind == "webhook":
         send_webhook(secrets["url"], body, secrets.get("hmac"))
+    elif channel.kind in push.KINDS:
+        url, data, headers = push.request(channel.kind, channel.config, secrets, body)
+        post_json(url, json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode(), headers)
     else:
         send_email(channel.config, secrets.get("password"), body["text"].rsplit(" – ", 1)[0], body["text"])

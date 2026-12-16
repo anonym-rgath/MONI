@@ -12,15 +12,17 @@ import { EmptyState } from '../../ui/EmptyState'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { useTitle } from '../../ui/useTitle'
 import { Reminder } from './Reminder'
-import { ChannelForm } from './ChannelForm'
+import { ChannelForm, CHANNEL_KINDS } from './ChannelForm'
 
 function target(k: Channel): string {
-  if (k.kind === 'webhook') return k.url_hint ?? ''
-  return t('alerts.targetEmail', { host: String(k.config.host ?? ''), n: Array.isArray(k.config.to) ? k.config.to.length : 0 })
+  if (k.kind === 'email') return t('alerts.targetEmail', { host: String(k.config.host ?? ''), n: Array.isArray(k.config.to) ? k.config.to.length : 0 })
+  return k.url_hint ?? ''
 }
 function kind(k: Channel): string {
   if (k.kind === 'webhook') return t(k.secret_set ? 'alerts.channelWebhookHmac' : 'alerts.channelWebhook')
-  return t('alerts.channelEmail', { security: k.config.security === 'tls' ? t('alerts.sTls') : t('alerts.sStarttls'), port: String(k.config.port ?? '') })
+  if (k.kind === 'email') return t('alerts.channelEmail', { security: k.config.security === 'tls' ? t('alerts.sTls') : t('alerts.sStarttls'), port: String(k.config.port ?? '') })
+  const label = CHANNEL_KINDS.find(([id]) => id === k.kind)?.[1]
+  return t('alerts.channelPush', { service: label ? t(label) : k.kind })
 }
 
 function Card({ channel, onEdit, onDelete }: { channel: Channel; onEdit: () => void; onDelete: () => void }) {
@@ -39,7 +41,7 @@ function Card({ channel, onEdit, onDelete }: { channel: Channel; onEdit: () => v
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         <dt className="text-muted">{t('alerts.target')}</dt><dd className="code m-0 break-all">{target(channel)}</dd>
         <dt className="text-muted">{t('alerts.reports')}</dt><dd className="m-0">{t(channel.min_severity === 'critical' ? 'alerts.reportsCritical' : 'alerts.reportsAll')}</dd>
-        <dt className="text-muted">{t('alerts.secret')}</dt><dd className="m-0">{t(channel.secret_set ? 'alerts.secretYes' : 'alerts.secretNo')}</dd>
+        {(channel.kind === 'webhook' || channel.kind === 'email') && <><dt className="text-muted">{t('alerts.secret')}</dt><dd className="m-0">{t(channel.secret_set ? 'alerts.secretYes' : 'alerts.secretNo')}</dd></>}
       </dl>
       <div className="flex flex-wrap gap-2">
         <Button disabled={test.isPending} onClick={() => test.mutate()}>{t('alerts.test')}</Button>

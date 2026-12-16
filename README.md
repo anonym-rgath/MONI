@@ -14,8 +14,8 @@
   Prometheus format (`/metrics`). On Linux it runs as a container, on Windows as a native service
   ([Windows agent](docs/windows.md)).
 - **Manager** (`moni-manager`): polls several agents, stores history in SQLite (configurable retention), evaluates
-  alert rules (webhook, email) and shows everything in a web interface with sign-in, mandatory 2FA, optional OIDC and
-  roles (admin, viewer).
+  alert rules and shows everything in a web interface with sign-in, mandatory 2FA, optional OIDC and
+  roles (admin, viewer). Alerts go to webhooks, email, ntfy, Telegram, Discord, Slack, Teams, Pushover or Gotify.
 - **Service checks** from the manager: HTTP(S) with status and keyword, TCP ports with optional TLS, ping and DNS,
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
 - Manager and agent talk to each other over **mTLS** (own CA, pairing with a pairing code). Behind a reverse proxy or
@@ -31,7 +31,7 @@
  (token)            │ alerts        │   mTLS                    ┌──────────────┐
                     │               │ ────────────────────────▶ │ Agent host B │
                     └──────┬────────┘                           └──────────────┘
-                           └─▶ Webhook / email
+                           └─▶ Webhook / email / push
 ```
 
 The manager measures its own host directly; no agent is needed there.

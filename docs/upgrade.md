@@ -10,6 +10,9 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 - New: [service checks](checks.md). Migration 0012 (database version 12) adds the table and the default rules **Check
   failed**, **Check slow** and **Check certificate expiring**; without checks they never fire. Ping checks need
   unprivileged ICMP sockets in the manager container, which Docker 20.10 and newer allows by default.
+- New: [push channels](alerts.md#push-services) for ntfy, Telegram, Discord, Slack, Teams, Pushover and Gotify.
+  Migration 0013 (database version 13) rebuilds the channel table; channels and pending deliveries stay. Webhook
+  channels you pointed at ntfy, Slack or Teams keep working; switch to the matching kind for formatted messages.
 
 ## From 2.2.x to 3.0.0
 

@@ -167,10 +167,11 @@ export interface Check {
   uptime_24h: number | null
   uptime_30d: number | null
 }
+export type ChannelKind = 'webhook' | 'email' | 'ntfy' | 'telegram' | 'discord' | 'slack' | 'teams' | 'pushover' | 'gotify'
 export interface Channel {
   id: number
   name: string
-  kind: 'webhook' | 'email' | string
+  kind: ChannelKind | string
   config: Record<string, unknown>
   min_severity: Severity
   enabled: boolean

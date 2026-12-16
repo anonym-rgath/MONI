@@ -19,6 +19,12 @@ Entries before 3.0.0 are in German.
   **Check certificate expiring**. Routes `GET`, `POST /api/v1/checks`, `GET`, `PATCH`, `DELETE /api/v1/checks/{id}`,
   `GET /api/v1/checks/{id}/history`, error code `check_not_found`, audit events `check.created`, `check.updated`,
   `check.deleted`. Migration 0012 (database version 12) ([Service checks](docs/checks.md)).
+- Alert channels for push services: ntfy (own server or ntfy.sh, optional access token), Telegram (bot token and chat
+  ID), Discord, Slack and Microsoft Teams (Workflows webhook with an Adaptive Card), Pushover and Gotify. Messages are
+  formatted per service with title, color or priority by severity. New channel fields `token`, `topic`, `user_key`,
+  `server_url` and `chat_id` on `POST` and `PATCH /api/v1/alert-channels`, new delivery errors "Service unreachable"
+  and "Service responds with HTTP …". Migration 0013 (database version 13)
+  ([Alerts](docs/alerts.md#push-services)).
 
 ## [3.0.0-rc.7] – 2026-12-16
 
