@@ -719,3 +719,22 @@ describe('disks, inodes, services and processes', () => {
     expect(screen.queryByRole('link', { name: /^Services/ })).not.toBeInTheDocument()
   })
 })
+
+describe('agent updates', () => {
+  test('an admin sees that the agent is outdated and the command for the host', async () => {
+    const cmd = 'cd /opt/moni-agent && sudo docker compose pull'
+    await show({ server: { ...serverSau, agent_version: '3.0.0', update_available: true, update_command: cmd } })
+    expect(screen.getByText('Agent 3.0.0 (update available)', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(cmd)).toBeInTheDocument()
+  })
+
+  test('a Windows agent gets the hint to install.ps1', async () => {
+    await show({ server: { ...serverSau, os_family: 'windows', update_available: true } })
+    expect(screen.getByText(/run install.ps1 again/)).toBeInTheDocument()
+  })
+
+  test('a viewer sees no update notice', async () => {
+    await show({ server: { ...serverSau, os_family: 'windows', update_available: true } }, sessionViewer)
+    expect(screen.queryByText(/run install.ps1 again/)).not.toBeInTheDocument()
+  })
+})

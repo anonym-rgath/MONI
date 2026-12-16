@@ -118,6 +118,20 @@ Adjust mail filters that match on the subject or the text:
 
 Procedure: install the new stack, pair the agent, check that it works (`./scripts/smoke.sh`), stop the old stack.
 
+## Updating agents
+
+The manager compares every agent's version with its own. **Admin, Servers** shows the version and **Update
+available** for older agents; the server detail of such an agent shows admins what to do:
+
+- **Linux agents installed from the manager** (`/opt/moni-agent`): a command to run on the host. It sets
+  `MONI_AGENT_IMAGE` in `.env` to the manager's version, pulls the image and restarts the agent. Verify the
+  signature first if you want to ([Installation](installation.md#verify-the-image-signature)).
+- **Other Linux agents**: raise `MONI_AGENT_IMAGE` and run `./scripts/redeploy.sh agent` as below.
+- **Windows agents**: download the matching zip and run `install.ps1` again ([Windows agent](windows.md#update)).
+
+An agent older than the manager keeps working within the same major version; new metrics only arrive after the
+update.
+
 ## Within 2.x
 
 1. Read the [CHANGELOG](../CHANGELOG.md), especially "Breaking Changes".

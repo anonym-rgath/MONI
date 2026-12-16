@@ -79,7 +79,7 @@ function Detail({ id }: { id: number }) {
     : s.security === 'mtls' ? (s.cert_not_after ? t('server.mtlsUntil', { date: local(Date.parse(s.cert_not_after), now) }) : t('server.mtls'))
     : s.security === 'token' ? t('server.token') : null
   const meta = [
-    s.agent_version ? t('server.agent', { version: s.agent_version }) : null,
+    s.agent_version ? t(s.update_available ? 'server.agentOutdated' : 'server.agent', { version: s.agent_version }) : null,
     security,
     s.url,
     s.last_seen ? t('card.lastSeen', { ago: ago(secondsSince(Date.parse(s.last_seen), now)) }) : t('card.neverSeen'),
@@ -129,6 +129,13 @@ function Detail({ id }: { id: number }) {
       <Message text={message} />
       {server.isError && <Notice kind="error">{t('overview.managerError')}</Notice>}{/* old data stays, as in the overview */}
       {s.last_error && !problem?.text.includes(s.last_error) && <Notice kind="error">{s.last_error}</Notice>}{/* if the error is already in the problem line, do not repeat it */}
+      {admin && s.update_available && (
+        <Notice>
+          {s.update_command
+            ? <>{t('server.updateLinux')}<code className="code mt-2 block break-all">{s.update_command}</code></>
+            : t(s.os_family === 'windows' ? 'server.updateWindows' : 'server.updateOther')}
+        </Notice>
+      )}
       {s.last_error && s.security === 'mtls' && (
         <Notice>{t('server.pairBefore')}<code className="num">{t('server.pairCommand')}</code>{t('server.pairAfter')}</Notice>
       )}

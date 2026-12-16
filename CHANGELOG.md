@@ -41,6 +41,10 @@ Entries before 3.0.0 are in German.
   `moni_process_count`, default rules **Inodes running out**, **Disk busy**, **Service stopped** and **Process not
   running**, a **Services** tab in the server detail. Migration 0015 (database version 15)
   ([Watching services and processes](docs/installation.md#watching-services-and-processes)).
+- Agent versions: **Admin, Servers** shows each agent's version and **Update available** when it is older than the
+  manager; the server detail shows admins the update command for Linux agents installed from the manager and the
+  way for Windows agents. Servers carry `os_family` and `update_available`, the single fetch `update_command`
+  ([Updating agents](docs/upgrade.md#updating-agents)).
 
 ### Security
 

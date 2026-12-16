@@ -281,6 +281,14 @@ expired or used up; 10 failures per IP in 15 minutes lead to `429`), `409 enroll
 Errors: `404 check_not_found`, `409 conflict` (name taken), `422 invalid_input` (`detail` names the field, for example
 "Interval must be between 30 and 3600 seconds").
 
+## Agent versions
+
+`GET /api/v1/servers` and `GET /api/v1/servers/{id}` return per server `agent_version`, `os_family` (`linux`,
+`windows` or `null` for older agents) and `update_available`: `true` if the agent is older than the manager, `null`
+for the manager itself or when a version cannot be read (development builds). `GET /api/v1/servers/{id}` adds
+`update_command` for Linux agents that are out of date: the shell command that updates an agent installed from the
+manager (`/opt/moni-agent`) to the manager's version. See [Upgrade](upgrade.md#updating-agents).
+
 ## Alert workflow
 
 See [Alerts](alerts.md#acknowledging) for the behavior.

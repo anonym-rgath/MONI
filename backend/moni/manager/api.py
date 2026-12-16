@@ -17,7 +17,7 @@ from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
 from moni.collect.host import read_hostname
 from moni.errors import ApiProblem, problem
-from moni.manager import db, insights, pairing, selfmetrics, tsdb
+from moni.manager import agent_update, db, insights, pairing, selfmetrics, tsdb
 from moni.metrics_model import flatten
 from moni.manager.pairing import PairingError
 from moni.manager.poller import AgentClient, AgentError
@@ -120,6 +120,8 @@ def _summary(snap) -> dict | None:
 def _out(conn, s: Server, detail: bool = False) -> dict:
     r = conn.execute("SELECT last_snapshot, agent_info FROM servers WHERE id=?", (s.id,)).fetchone()
     snap, info = _json(r["last_snapshot"]), _clean_info(_json(r["agent_info"]))
+    os_info = (snap.get("host") or {}).get("os") if isinstance(snap, dict) and isinstance(snap.get("host"), dict) else None
+    family = os_info.get("family") if isinstance(os_info, dict) and os_info.get("family") in ("linux", "windows") else None
     out = {"id": s.id, "name": s.name, "url": s.url, "is_local": s.is_local, "enabled": s.enabled, "status": s.status,
            "failures": s.failures, "last_error": s.last_error,
            "last_seen": iso(datetime.fromtimestamp(s.last_seen, timezone.utc)) if s.last_seen is not None else None,
@@ -128,9 +130,11 @@ def _out(conn, s: Server, detail: bool = False) -> dict:
            "cert_not_after": iso(datetime.fromtimestamp(s.cert_not_after, timezone.utc)) if s.cert_not_after is not None else None,
            "muted_until": iso(datetime.fromtimestamp(s.muted_until, timezone.utc)) if s.muted_until is not None else None,
            "tags": s.tags, "parent_id": s.parent_id,
+           "os_family": family, "update_available": None if s.is_local else agent_update.outdated((info or {}).get("version")),
            "summary": _summary(snap)}
     if detail:
         out["agent_info"] = info
+        out["update_command"] = agent_update.linux_command() if out["update_available"] and family == "linux" else None
     return out
 
 

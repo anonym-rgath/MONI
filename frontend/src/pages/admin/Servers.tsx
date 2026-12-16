@@ -24,7 +24,7 @@ const STATUS: Record<ServerEntry['status'], { text: StringKey; tone: Tone }> = {
   unreachable: { text: 'status.unreachable', tone: 'crit' }, error: { text: 'status.error', tone: 'crit' },
 }
 const kind = (s: ServerEntry): StringKey => (s.is_local ? 'card.managerLocal' : s.security === 'mtls' ? 'card.agentMtls' : 'card.agentToken')
-const COLUMNS: StringKey[] = ['admin.colName', 'admin.colKind', 'admin.colStatus', 'admin.colUrl', 'admin.colCertificate', 'admin.colActions']
+const COLUMNS: StringKey[] = ['admin.colName', 'admin.colKind', 'admin.colStatus', 'admin.colAgent', 'admin.colUrl', 'admin.colCertificate', 'admin.colActions']
 const WAITING: StringKey[] = ['admin.colName', 'admin.colOs', 'admin.colUrl', 'admin.colValidUntil', 'admin.colActions']
 
 type Action = { kind: 'remove' | 'disable'; server: ServerEntry }
@@ -83,6 +83,12 @@ export function Server() {
                 </RowHeader>
                 <Cell>{t(kind(s))}</Cell>
                 <Cell><StatusBadge tone={st.tone}>{t(st.text)}</StatusBadge></Cell>
+                <Cell>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="num">{s.agent_version ?? '–'}</span>
+                    {s.update_available && <StatusBadge tone="warn">{t('admin.updateAvailable')}</StatusBadge>}
+                  </span>
+                </Cell>
                 <Cell><span className="code break-all">{s.url ?? '–'}</span></Cell>
                 <Cell num>{day(s.cert_not_after)}</Cell>
                 <Cell>

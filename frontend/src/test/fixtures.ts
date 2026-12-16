@@ -14,7 +14,7 @@ export const sessionEnroll: Session = { ...sessionAdmin, stage: 'enroll' }
 export const serverOne: Server = {
   id: 1, name: 'alpha', url: 'https://alpha.example.test:8443', is_local: false, enabled: true, status: 'ok', failures: 0,
   last_error: null, last_seen: '2026-11-11T10:00:00Z', header_names: [], warnings: 0, agent_version: '2.0.0',
-  security: 'mtls', cert_not_after: null, muted_until: null, tags: [], parent_id: null, summary: null,
+  security: 'mtls', cert_not_after: null, muted_until: null, tags: [], parent_id: null, os_family: 'linux', update_available: false, summary: null,
 }
 
 // Overview: four servers as in the design (pi ok, sau-index warning, nas muted, vps-backup unreachable).

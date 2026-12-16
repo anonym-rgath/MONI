@@ -44,6 +44,9 @@ export interface Server {
   muted_until: string | null
   tags: string[]
   parent_id: number | null // depends on this server
+  os_family?: 'linux' | 'windows' | null
+  update_available?: boolean | null // agent older than the manager; null: unknown or the manager itself
+  update_command?: string | null // only in the single fetch, Linux agents installed from the manager
   summary?: ServerSummary | null
   agent_info?: Record<string, unknown> | null // only in the single fetch
 }
