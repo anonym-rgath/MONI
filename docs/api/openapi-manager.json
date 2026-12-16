@@ -3104,6 +3104,56 @@
         "summary": "Ready"
       }
     },
+    "/api/v1/reports/monthly": {
+      "get": {
+        "description": "Availability and alerts per server, success share per check, for one calendar month in a time zone.",
+        "operationId": "monthly_report_api_v1_reports_monthly_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maxLength": 7,
+              "title": "Month",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Monthly Report"
+      }
+    },
     "/api/v1/servers": {
       "get": {
         "operationId": "list_servers_api_v1_servers_get",

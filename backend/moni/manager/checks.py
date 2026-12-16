@@ -275,8 +275,9 @@ def series_labels(check_id: int) -> dict[str, str]:
     return {"check_id": str(check_id)}
 
 
-def uptime(conn: sqlite3.Connection, check_id: int, start: int, local: int | None) -> float | None:
-    """Share of successful runs since `start` in percent, from the stored moni_check_up series; None without data.
+def uptime(conn: sqlite3.Connection, check_id: int, start: int, local: int | None, end: int | None = None) -> float | None:
+    """Share of successful runs in [start, end) in percent (end None: until now), from the stored moni_check_up series;
+    None without data.
 
     Each tier counts where the next finer one is already rolled up, weighted by the number of runs."""
     if local is None:
@@ -287,13 +288,15 @@ def uptime(conn: sqlite3.Connection, check_id: int, start: int, local: int | Non
         return None
     until_1m, until_1h = (int((conn.execute("SELECT value FROM meta WHERE key=?", (k,)).fetchone() or [0])[0])
                           for k in ("rollup_1m_until", "rollup_1h_until"))
+    stop = end if end is not None else 2**62
     total = n = 0.0
     for sql, args in (
             ("SELECT SUM(avg * count), SUM(count) FROM samples_1h WHERE series_id=? AND ts>=? AND ts<?",
-             (r[0], start, until_1h)),
+             (r[0], start, min(until_1h, stop))),
             ("SELECT SUM(avg * count), SUM(count) FROM samples_1m WHERE series_id=? AND ts>=? AND ts<?",
-             (r[0], max(start, until_1h), until_1m)),
-            ("SELECT SUM(value), COUNT(*) FROM samples_raw WHERE series_id=? AND ts>=?", (r[0], max(start, until_1m)))):
+             (r[0], max(start, until_1h), min(until_1m, stop))),
+            ("SELECT SUM(value), COUNT(*) FROM samples_raw WHERE series_id=? AND ts>=? AND ts<?",
+             (r[0], max(start, until_1m), stop))):
         s, c = conn.execute(sql, args).fetchone()
         if c:
             total, n = total + s, n + c

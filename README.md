@@ -21,6 +21,8 @@
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
 - **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers and server tags
   ([Alerts](docs/alerts.md#acknowledging)).
+- **Monthly reports** of availability, alerts and check success per server, as a page, CSV or PDF
+  ([Operations](docs/operations.md#monthly-reports)).
 - **Configuration as a file:** rules, checks, maintenance windows, channels (without secrets) and server grouping as
   JSON to export and import, in the interface or with the CLI ([Operations](docs/operations.md#configuration-as-a-file)).
 - **Script checks:** scripts the operator puts into a fixed folder on a host run as checks with the usual exit codes

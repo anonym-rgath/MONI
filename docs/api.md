@@ -298,6 +298,15 @@ points are stored with the manager's next poll cycle; a restart before that lose
 `401 push_token_invalid` (10 failures per IP in 15 minutes lead to `429`), `403 server_disabled`,
 `422 schema_unsupported`, `422 too_many_points`, `422 invalid_input`.
 
+## Reports
+
+`GET /api/v1/reports/monthly?month=2026-11&tz=Europe/Berlin` (scope `read`, `tz` default `UTC`) answers `{"month",
+"timezone", "from", "to", "availability_from", "servers": [{"id", "name", "enabled", "availability_percent",
+"minutes_counted", "minutes_with_data", "alerts": {"critical", "warning"}}], "checks": [{"id", "name", "kind",
+"server", "enabled", "success_percent"}]}`. `to` is now for the current month; `availability_from` is the later of
+the month start and the oldest kept minute. Percentages are `null` without data. `422 invalid_input` for a month not
+in the form `YYYY-MM`, one that has not started, or an unknown time zone. See [Operations](operations.md#monthly-reports).
+
 ## Configuration as a file
 
 Admins only (see [Operations](operations.md#configuration-as-a-file)):

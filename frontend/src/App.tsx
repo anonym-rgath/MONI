@@ -15,6 +15,7 @@ import { Rules } from './pages/alerts/Rules'
 import { History } from './pages/alerts/History'
 import { Overview } from './pages/overview/Overview'
 import { Checks } from './pages/checks/Checks'
+import { Reports } from './pages/reports/Reports'
 import { SsoProviders } from './pages/admin/SsoProviders'
 import { Audit } from './pages/admin/Audit'
 import { Configuration } from './pages/admin/Configuration'
@@ -64,6 +65,7 @@ export function AppRoutes() {
             <Route path="alerts" element={<AlertsTab />} />
           </Route>
           <Route path="checks" element={<Checks />} />
+          <Route path="reports" element={<Reports />} />
           <Route path="alerts" element={<Alerts><Open /></Alerts>} />
           <Route path="alerts/history" element={<Alerts><History /></Alerts>} />
           <Route path="alerts/rules" element={<Alerts><Rules /></Alerts>} />

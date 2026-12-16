@@ -54,6 +54,19 @@ sets a password again. Accounts with 2FA set up are not affected.
 More CLI commands: `server add|list|remove`, `token create|list|revoke`, `secret generate|reencrypt`,
 `config export|import` (see below), `pair code|reset` (agent), `openapi`.
 
+## Monthly reports
+
+**Reports** shows for one calendar month, in the browser's time zone, per server the availability and how often
+alerts started (critical and warning), and per [service check](checks.md) the share of successful runs. Everyone who
+can sign in sees it; **Download CSV** saves the numbers, **Print or save as PDF** uses the browser's print dialog.
+
+- **Availability** is the share of minutes with stored measurements, counted from when the server was added. A server
+  that was switched off, unreachable or disabled has no measurements in that time. Maintenance windows count like
+  any other time.
+- Minutes are kept for `MONI_RETENTION_MINUTE_DAYS` (default 30). For a month that started earlier, availability is
+  counted only from the oldest kept minute, and the report says so. For complete monthly reports set at least `62`.
+- Alerts count `firing` events from the alert history, also those muted or in a maintenance window.
+
 ## Configuration as a file
 
 Alert rules, service checks, maintenance windows, alert channels, the reminder interval and the tags and dependencies

@@ -19,7 +19,7 @@ from moni.auth import audit
 from moni.auth.deps import Principal, client_ip, require_scope
 from moni.collect.host import read_hostname
 from moni.errors import ApiProblem, problem
-from moni.manager import agent_update, db, insights, pairing, selfmetrics, tsdb
+from moni.manager import agent_update, db, insights, pairing, reports, selfmetrics, tsdb
 from moni.metrics_model import flatten
 from moni.manager.pairing import PairingError
 from moni.manager.poller import AgentClient, AgentError
@@ -360,6 +360,18 @@ def availability(request: Request, server_id: ServerId, days: Annotated[int, Que
     since = max(start, s.created_at or start)
     return {"from": iso(datetime.fromtimestamp(start, timezone.utc)), "to": iso(datetime.fromtimestamp(end, timezone.utc)),
             "since": iso(datetime.fromtimestamp(since, timezone.utc)), "bucket_seconds": insights.BUCKET, "minutes_per_bucket": hours}
+
+
+@router.get("/reports/monthly", dependencies=[read])
+def monthly_report(request: Request, month: Annotated[str, Query(max_length=7)],
+                   tz: Annotated[str, Query(max_length=64)] = "UTC"):
+    """Availability and alerts per server, success share per check, for one calendar month in a time zone."""
+    with db.request_conn(request) as conn:
+        try:
+            return reports.monthly(conn, month, tz, int(utcnow().timestamp()),
+                                   request.app.state.settings.retention_minute_days)
+        except ValueError as e:
+            raise ApiProblem(422, "invalid_input", str(e)) from None
 
 
 @router.get("/servers/{server_id}/forecast", dependencies=[read])

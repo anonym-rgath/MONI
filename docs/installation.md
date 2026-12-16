@@ -235,7 +235,7 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `MONI_COLLECT_INTERVAL` | both | `15` | Measuring and polling interval in seconds |
 | `MONI_POLL_TIMEOUT` | manager | `10` | Timeout per agent poll in seconds |
 | `MONI_RETENTION_RAW_HOURS` | manager | `48` | Retention of raw data in hours |
-| `MONI_RETENTION_MINUTE_DAYS` | manager | `30` | Retention of minute values in days |
+| `MONI_RETENTION_MINUTE_DAYS` | manager | `30` | Retention of minute values in days; at least `62` for complete [monthly reports](operations.md#monthly-reports) |
 | `MONI_RETENTION_HOUR_DAYS` | manager | `365` | Retention of hour values in days |
 | `MONI_SESSION_IDLE_MINUTES` | manager | `60` | Sign-out after inactivity in minutes |
 | `MONI_SESSION_MAX_HOURS` | manager | `12` | Absolute session duration in hours |

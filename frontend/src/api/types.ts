@@ -295,3 +295,14 @@ export interface LogLines {
   name: string
   lines: { time: string | null; stream: 'stdout' | 'stderr' | null; priority: number | null; text: string }[]
 }
+
+// GET /reports/monthly
+export interface MonthlyReport {
+  month: string
+  timezone: string
+  from: string
+  to: string
+  availability_from: string
+  servers: { id: number; name: string; enabled: boolean; availability_percent: number | null; minutes_counted: number; minutes_with_data: number; alerts: { critical: number; warning: number } }[]
+  checks: { id: number; name: string; kind: string; server: string | null; enabled: boolean; success_percent: number | null }[]
+}

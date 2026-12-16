@@ -58,6 +58,10 @@ Entries before 3.0.0 are in German.
   to an older version. The manager sends its version as `X-Moni-Manager-Version` and `manager_version`; `agent_info`
   carries `auto_update`, and the server detail shows a failed update. Linux agents keep the update command
   ([Automatic update](docs/windows.md#automatic-update)).
+- Monthly reports: the new page **Reports** shows per calendar month (in the browser's time zone) the availability
+  of each server, the number of critical and warning alerts and the share of successful runs of each service check,
+  with CSV download and a print layout for PDF. Route `GET /api/v1/reports/monthly`
+  ([Monthly reports](docs/operations.md#monthly-reports)).
 - Documentation page [Grafana](docs/grafana.md) with an example dashboard (`docs/grafana/moni-hosts.json`) for
   Prometheus scraping the agents, and what Prometheus does not see (agents that connect to the manager, service
   checks).
