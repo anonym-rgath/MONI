@@ -137,6 +137,21 @@ def test_errors_change_nothing(conn, box):
     assert "New" not in {r.name for r in RuleStore(conn).list()}
 
 
+def test_a_reversed_dependency_is_checked_against_the_final_graph(conn, box):
+    servers = ServerStore(conn, box)
+    a, b = servers.add_push("a")[0], servers.add_push("b")[0]
+    servers.set_grouping(b.id, None, a.id, set_tags=False, set_parent=True)  # b depends on a
+    doc = {"format": "moni-config", "version": 1, "servers": [{"name": "a", "tags": [], "parent": "b"},
+                                                             {"name": "b", "tags": [], "parent": None}]}
+    out = config_io.import_config(conn, box, doc, NOW, apply=True)
+    assert out["applied"], out
+    parents = {s.name: s.parent_id for s in servers.list()}
+    assert parents["a"] == b.id and parents["b"] is None
+    loop = {"format": "moni-config", "version": 1, "servers": [{"name": "a", "tags": [], "parent": "b"},
+                                                              {"name": "b", "tags": [], "parent": "a"}]}
+    assert config_io.import_config(conn, box, loop, NOW, apply=True)["summary"]["error"] == 1
+
+
 def test_duplicate_names_in_the_file(conn, box):
     rule = {"name": "Twice", "metric": "moni_host_cpu_usage_percent", "op": ">", "warning": 1}
     out = config_io.import_config(conn, box, {"format": "moni-config", "version": 1, "rules": [rule, rule]}, NOW, True)
