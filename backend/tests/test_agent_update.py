@@ -20,7 +20,15 @@ def test_outdated(agent, manager, want):
 
 def test_linux_command_pins_the_manager_version():
     cmd = agent_update.linux_command("3.1.0")
-    assert "MONI_AGENT_IMAGE=ghcr.io/anonym-rgath/moni-agent:3.1.0|" in cmd and cmd.startswith("cd /opt/moni-agent")
+    assert "MONI_AGENT_IMAGE=ghcr.io/anonym-rgath/moni-agent:3.1.0|" in cmd
+    # No cd: /opt/moni-agent is 0700 root, every step runs with sudo and absolute paths.
+    assert "cd " not in cmd and cmd.startswith("sudo sed -i") and " /opt/moni-agent/.env " in cmd
+    assert cmd.count("sudo docker compose --project-directory /opt/moni-agent -f /opt/moni-agent/compose.yaml") == 2
+
+
+def test_absurd_versions_count_as_unknown():
+    assert agent_update.parse("1." + "9" * 5000 + ".0") is None
+    assert agent_update.outdated("1." + "9" * 5000 + ".0", "3.0.0") is None
 
 
 def test_api_reports_update_and_command(mgr_app, make_user, login_cookie, monkeypatch):

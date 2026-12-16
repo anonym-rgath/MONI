@@ -4,7 +4,10 @@ import re
 from .. import __version__
 from .enroll import IMAGE
 
-_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?")
+_DIR = "/opt/moni-agent"
+
+# Bounded components: the agent reports its version, and an absurd one must count as unknown, not raise.
+_VERSION = re.compile(r"(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-rc\.(\d{1,9}))?")
 
 
 def parse(version: str | None) -> tuple[int, int, int, float] | None:
@@ -24,7 +27,9 @@ def outdated(agent_version: str | None, manager_version: str | None = None) -> b
 
 
 def linux_command(version: str | None = None) -> str:
-    """For agents installed from the manager (/opt/moni-agent, image in .env); other setups follow docs/upgrade.md."""
+    """For agents installed from the manager (/opt/moni-agent, image in .env); other setups follow docs/upgrade.md.
+    Absolute paths only: the installer creates the directory as root with mode 0700, so a normal account cannot cd."""
     version = version or __version__
-    return (f"cd /opt/moni-agent && sudo sed -i 's|^MONI_AGENT_IMAGE=.*|MONI_AGENT_IMAGE={IMAGE}:{version}|' .env "
-            "&& sudo docker compose pull && sudo docker compose up -d")
+    compose = f"sudo docker compose --project-directory {_DIR} -f {_DIR}/compose.yaml"
+    return (f"sudo sed -i 's|^MONI_AGENT_IMAGE=.*|MONI_AGENT_IMAGE={IMAGE}:{version}|' {_DIR}/.env "
+            f"&& {compose} pull && {compose} up -d")
