@@ -1257,7 +1257,7 @@
   },
   "info": {
     "title": "Moni Manager",
-    "version": "3.0.0-rc.8"
+    "version": "3.0.0-rc.9"
   },
   "openapi": "3.1.0",
   "paths": {

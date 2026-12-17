@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.0.0-rc.9] – 2026-12-17
+
+Seventh release candidate of 3.0. New sign-in pages. No migration.
 
 ### Changed
 
