@@ -34,6 +34,13 @@ copy before the first migration (`moni.db.bak-v8-…`). There is no way back to 
 - Logs for troubleshooting (off by default), monthly reports, a status page (optionally public), configuration
   export and import, a Grafana page (rc.8).
 
+### Added
+
+- Backup command for the manager: `python -m moni.cli backup` writes the whole data directory as one archive
+  (`moni-backup-<UTC timestamp>.tgz`, mode 0600) while the manager runs, with the database as a consistent copy, and
+  prints its path. Default folder `/data/backups`, another with `--dir`; old archives are not deleted
+  ([Backup command](docs/backup.md#backup-command)).
+
 ### Fixed
 
 - The manager watches services and processes on its own host: `compose.manager.yaml` now passes

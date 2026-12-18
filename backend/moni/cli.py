@@ -3,6 +3,7 @@ import json
 import time
 import sqlite3
 import sys
+import tarfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from .auth.tokens import TokenStore
 from .auth.users import UserStore
 from .config import Settings
 from .fsutil import write_private
-from .manager import config_io, db, nginx, pairing
+from .manager import backup, config_io, db, nginx, pairing
 from .manager.alert_channels import ChannelStore
 from .manager.ca import ManagerPki
 from .manager.pairing import PairingError
@@ -57,6 +58,7 @@ def _parser() -> argparse.ArgumentParser:
     ci = cf.add_parser("import")
     ci.add_argument("file", help="JSON file from config export, - for standard input")
     ci.add_argument("--apply", action="store_true", help="apply the changes (default: only show them)")
+    g.add_parser("backup").add_argument("--dir", help="target folder (default: backups/ in the data directory)")
     g.add_parser("openapi").add_argument("--role", choices=["agent", "manager"], required=True)
     g.add_parser("tls").add_subparsers(dest="cmd", required=True).add_parser("init")
     pr = g.add_parser("pair").add_subparsers(dest="cmd", required=True)
@@ -243,6 +245,17 @@ def _manager(args) -> int:
     return 0
 
 
+def _backup(args) -> int:
+    """Prints only the archive's path, so scripts can pick it up; never migrates the database."""
+    try:
+        s = Settings.from_env()
+        print(backup.create(s, Path(args.dir) if args.dir else Path(s.data_dir) / "backups"))
+    except (OSError, RuntimeError, ValueError, sqlite3.Error, tarfile.TarError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def _pair(args) -> int:
     try:
         s = Settings.from_env()
@@ -296,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
         return _manager(args)
     if args.group == "pair":
         return _pair(args)
+    if args.group == "backup":
+        return _backup(args)
     try:
         settings = Settings.from_env()
         store = TokenStore(Path(settings.data_dir) / "tokens.json")
