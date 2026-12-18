@@ -1,6 +1,6 @@
-# Moni 2.2 – Neuer Aufbau der Oberfläche und Netzwerküberwachung
+# moni 2.2 – Neuer Aufbau der Oberfläche und Netzwerküberwachung
 
-Stand: 2026-12-08. Entwürfe: Design-Leinwand „Moni Manager Redesign“ (Übersicht, Serverdetail).
+Stand: 2026-12-08. Entwürfe: Design-Leinwand „moni Manager Redesign“ (Übersicht, Serverdetail).
 
 ## 1. Absicht und Warum
 
@@ -9,7 +9,7 @@ untereinander. Der Betreiber möchte einen moderneren, aufgeräumten Aufbau wie 
 (Vorbild: LangSmith-Dashboard): mehr Struktur, alles Wichtige auf einen Blick, mehr Möglichkeiten zum Klicken, die
 Navigation links.
 
-Gleichzeitig soll Moni mehr über den Netzwerkverkehr sagen: wie viel und wie sauber Daten fließen, welcher
+Gleichzeitig soll moni mehr über den Netzwerkverkehr sagen: wie viel und wie sauber Daten fließen, welcher
 Container wie viel überträgt, und wer von außen auf die Dienste zugreift.
 
 ## 2. Ziele
@@ -97,7 +97,7 @@ Container wie viel überträgt, und wer von außen auf die Dienste zugreift.
 - Quelle `/proc/1/net/dev` (schon gelesen) für Pakete, Fehler, Verwerfungen; `/proc/1/net/sockstat` und
   `sockstat6` für Verbindungszahlen. Beides funktioniert mit den heutigen Rechten (auf srv-rg geprüft).
 - `/proc/1/net/…` zeigt nur den Netzwerk-Namensraum des Hosts. Container-Verbindungen zählen dort nicht mit: je
-  Container liest Moni `/proc/<PID>/net/sockstat`, die PID steht in der Docker-Inspect-Antwort, die Moni schon holt.
+  Container liest moni `/proc/<PID>/net/sockstat`, die PID steht in der Docker-Inspect-Antwort, die moni schon holt.
   Ein Container im Host-Netzwerk wird nicht doppelt gezählt.
 - Neue Metriken (Namen dem Builder überlassen, im Stil von `metrics_model.py`), Container-`rx_bytes`/`tx_bytes`
   werden in `flatten()` aufgenommen.

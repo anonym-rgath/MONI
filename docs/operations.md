@@ -22,10 +22,10 @@ token, pairing codes or the master key. For error reports in issues use `diagnos
 
 ## Logs
 
-Moni writes structured **JSON logs** (`ts`, `level`, `logger`, `msg`) to stdout; Docker rotates them (10 MB, 3 files).
+moni writes structured **JSON logs** (`ts`, `level`, `logger`, `msg`) to stdout; Docker rotates them (10 MB, 3 files).
 The [Windows agent](windows.md#logs) writes the same lines to `C:\ProgramData\Moni\agent\logs\agent.log`
 (`MONI_LOG_FILE`).
-Moni writes no passwords, tokens, pairing codes or keys to the log. The only exception is the **setup token** on the
+moni writes no passwords, tokens, pairing codes or keys to the log. The only exception is the **setup token** on the
 manager's first start (see [Installation](installation.md#installing-the-manager)); it is valid only until the first
 admin exists. The manager's access logs contain no query strings.
 
@@ -48,7 +48,7 @@ shell history if you type `printf` as above: use a file with mode 600 instead an
 
 **Deadline for the 2FA setup:** if an admin creates a local account or resets the password or 2FA (interface or CLI),
 the password without a second factor is valid for only **72 hours**. In that time the user signs in and sets up TOTP;
-afterwards Moni rejects the sign-in like a wrong password (in the audit log as `login.enroll_expired`) until an admin
+afterwards moni rejects the sign-in like a wrong password (in the audit log as `login.enroll_expired`) until an admin
 sets a password again. Accounts with 2FA set up are not affected.
 
 More CLI commands: `server add|list|remove`, `token create|list|revoke`, `secret generate|reencrypt`,

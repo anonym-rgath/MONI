@@ -16,7 +16,7 @@ Please state the version, the role (agent or manager), steps to reproduce and th
 credentials or logs containing secrets (for logs use `scripts/diagnose.sh`, see [Operations](docs/operations.md)).
 
 **Response time:** We usually confirm receipt within 7 days and get back to you with an assessment and a schedule.
-Moni is maintained in spare time, so this is a best-effort commitment, not a contractual deadline. We publish the fix
+moni is maintained in spare time, so this is a best-effort commitment, not a contractual deadline. We publish the fix
 together with a security advisory and credit the reporter if they wish.
 
 ## Scope
@@ -28,32 +28,32 @@ in mTLS pairing, escaping the container hardening, injection.
 
 Out of scope: attacks that already require admin rights or access to the Docker host; missing hardening of a setup
 that deviates from the default (e.g. agent port 9810 open to the internet, `MONI_TLS=off` without a proxy);
-vulnerabilities in dependencies without impact on Moni; denial of service through load without amplification.
+vulnerabilities in dependencies without impact on moni; denial of service through load without amplification.
 
 ## Deliberate design decision: read access to the host
 
 The agent and the manager (for its own machine) measure the host from the inside. For that the Compose files mount:
 
-- `/:/host/root:ro,rslave`: the **entire host file system, read only**. Moni derives the usage of all file systems
+- `/:/host/root:ro,rslave`: the **entire host file system, read only**. moni derives the usage of all file systems
   from it (`statvfs` per mount point from `/proc/1/mounts`), including disks mounted later.
 - `/proc:/host/proc:ro` and `/sys:/host/sys:ro`: CPU, memory, load, network, temperatures. This also makes the
   **host's process list including command lines** visible.
 - Docker API through the socket proxy (only `GET` on list, `inspect`, `stats` and `logs`): `inspect` also returns the
   **environment variables of all containers**, `logs` their **output**, see
-  [Installation](docs/installation.md#docker-socket-and-socket-proxy). Moni reads logs only with `MONI_LOGS=1` and
+  [Installation](docs/installation.md#docker-socket-and-socket-proxy). moni reads logs only with `MONI_LOGS=1` and
   when an admin asks, but the proxy allows the path in any case.
 - With `MONI_JOURNAL_GID` the container joins the journal's group and can read the **systemd journal** of the host
   ([Logs for troubleshooting](docs/installation.md#logs-for-troubleshooting)). The default `65534` grants nothing.
 
-This is intended and part of the purpose. A compromised Moni can therefore read everything the container user `app`
+This is intended and part of the purpose. A compromised moni can therefore read everything the container user `app`
 (not root) may read on the host. That includes world-readable files, command lines of other processes and environment
 variables of other containers. Only files reserved for root (e.g. `/etc/shadow`, `/root`, volumes under
 `/var/lib/docker`) and `/proc/<pid>/environ` of other processes are not readable, because all capabilities are
-dropped. Moni cannot write anything: the mounts are `ro`, the container is `read_only`, has `cap_drop: ALL` and
+dropped. moni cannot write anything: the mounts are `ro`, the container is `read_only`, has `cap_drop: ALL` and
 `no-new-privileges`, and the socket proxy allows no write methods.
 
 **Consequence for operation:** Do not store secrets on the host world-readable, in command lines, in container
-environment variables or, with logs switched on, in container output or the journal if Moni should not see them. Docker
+environment variables or, with logs switched on, in container output or the journal if moni should not see them. Docker
 secrets or files with mode 600 are suitable for container secrets.
 
 **Alternative to `/` that was considered:** Individual mount points instead of `/` work technically but have
@@ -99,5 +99,5 @@ part of the function and only an admin sets it:
 same way. All outgoing connections of the manager go through the same guard: link-local addresses and cloud metadata
 are always blocked, private networks with `MONI_ALLOW_PRIVATE_TARGETS=0`.
 
-An admin can thereby make the manager query addresses in its network. In Moni this counts as an admin right; grant it
+An admin can thereby make the manager query addresses in its network. In moni this counts as an admin right; grant it
 sparingly. Reports about these two places are welcome if you show a way without admin rights.

@@ -1,4 +1,4 @@
-# Moni 2.2 – Netzwerk Stufe 1 (Kennzahlen) Implementation Plan
+# moni 2.2 – Netzwerk Stufe 1 (Kennzahlen) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -247,7 +247,7 @@ Release-PR und nicht Teil dieses Plans.
 ### Task 6: Version 2.2.0-rc.3
 
 **Files:**
-- Modify: `backend/moni/__init__.py`, `frontend/package.json`, `frontend/package-lock.json` (nur die Versionszeilen von Moni selbst), `compose.agent.yaml`, `compose.manager.yaml`, `docs/api/openapi-*.json` (neu erzeugen), `CHANGELOG.md`
+- Modify: `backend/moni/__init__.py`, `frontend/package.json`, `frontend/package-lock.json` (nur die Versionszeilen von moni selbst), `compose.agent.yaml`, `compose.manager.yaml`, `docs/api/openapi-*.json` (neu erzeugen), `CHANGELOG.md`
 - Modify: `frontend/e2e/smoke.spec.ts` nur, wenn der Netzwerk-Reiter neue Überschriften hat, auf die der Schritt `reiter('Netzwerk', …)` wartet
 
 - [ ] **Step 1:** Alle Vorkommen von `2.2.0-rc.2` bzw. `2.2.0rc2` in den genannten Dateien auf `2.2.0-rc.3` bzw. `2.2.0rc3` heben (`grep -rn "2\.2\.0-rc\.2\|2\.2\.0rc2" --exclude-dir=node_modules --exclude-dir=docs/superpowers`).

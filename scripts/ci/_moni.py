@@ -101,7 +101,7 @@ def login_with_recovery(c: Client, label: str, recovery_code: str) -> str:
 
 
 def verify(headers: dict, body: bytes, now: float | None = None) -> str | None:
-    """Checks HMAC and timestamp of a webhook (recomputed without Moni code). Returns an error text, None if valid."""
+    """Checks HMAC and timestamp of a webhook (recomputed without moni code). Returns an error text, None if valid."""
     h = {k.lower(): v for k, v in headers.items()}
     try:
         ts = int(h["x-moni-timestamp"])

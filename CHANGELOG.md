@@ -12,17 +12,24 @@ Entries before 3.0.0 are in German.
 
 - New logo: the owl word mark in the sidebar, the mobile header and on the sign-in pages, the owl as favicon. The
   brand colour follows it (teal `#008b78` light, mint `#2dd4bf` dark); the letters take the text colour of the theme.
+- The product name is written "moni" (lower case) everywhere, matching the logo: page titles (`Overview – moni`),
+  interface texts, notifications (Discord sender name), the API title in the OpenAPI files, the TOTP issuer for new
+  authenticator entries (`otpauth://totp/moni:…`), the Grafana dashboard title, scripts, installers and documentation.
+  Technical names keep their spelling so existing installations keep working: `MONI_*` variables, the `X-Moni-*`
+  headers, the CA name `Moni Manager CA`, and on Windows the service `MoniAgent`, the folders
+  `C:\Program Files\Moni Agent` and `C:\ProgramData\Moni`, the firewall rule `Moni Agent` and the task
+  `Moni Agent Update`. Authenticator entries created before keep their old name.
 - `.gitignore` keeps local Claude Code files (`.claude/settings.local.json`, worktrees) out of the repository; only
   `.claude/rules/` and `.claude/skills/` may be committed.
 
 ## [3.0.0] – 2026-12-18
 
-Moni in English, a new design and the roadmap from the gap analysis: service and script checks, push channels, an
+moni in English, a new design and the roadmap from the gap analysis: service and script checks, push channels, an
 alert workflow, Windows agents, agents that connect to the manager, logs, reports and a status page. Sums up
 `3.0.0-rc.3` to `3.0.0-rc.9`; the details are in their sections below. The update from 2.2 has been tried release
 candidate by release candidate: manager on the Pi, agent on srv-rg, rc.9 running on both.
 
-Migrations 0009 to 0017 (database version 9 to 17), applied on start. Back up before the update; Moni also creates a
+Migrations 0009 to 0017 (database version 9 to 17), applied on start. Back up before the update; moni also creates a
 copy before the first migration (`moni.db.bak-v8-…`). There is no way back to 2.x without that backup. Read
 [Upgrade](docs/upgrade.md#from-22x-to-300) first: API, notification texts, rule names and interface addresses changed.
 
@@ -30,7 +37,7 @@ copy before the first migration (`moni.db.bak-v8-…`). There is no way back to 
 
 - English throughout: interface, API error texts with a stable `code`, notifications, logs, scripts, documentation
   and interface addresses (rc.3, rc.4). **Breaking**, see the upgrade page.
-- New design system "Moni" (Geist, new colors, icons, column picker), availability and storage forecast, redesigned
+- New design system "moni" (Geist, new colors, icons, column picker), availability and storage forecast, redesigned
   sign-in pages (rc.6, rc.9).
 - Alerts: rules **Disk full soon**, **Certificate expiring**, **Alert delivery failed**, **Server restarted**,
   "report once when it disappears", a clearer audit log with CSV export (rc.7).
@@ -238,7 +245,7 @@ Fifth release candidate of 3.0. New alerts, clearer audit log, performance work 
 
 ### Removed
 
-- Unused code and leftovers: the German interface strings (`de.ts`, never loaded; Moni stays English only), the
+- Unused code and leftovers: the German interface strings (`de.ts`, never loaded; moni stays English only), the
   unused `Bar` component, nine unused interface strings, unused types and exports, `sign_agent` and `set_password`
   (only tests used them) and an unused parameter in the channel validation. German test data, CI step names, element
   ids and comments are English now.
@@ -269,7 +276,7 @@ Fourth release candidate of 3.0. New design and two new views. No migration.
 
 ### Changed
 
-- Interface: design system "Moni" for overview, server detail, alerts and administration. Font Geist Sans and Geist
+- Interface: design system "moni" for overview, server detail, alerts and administration. Font Geist Sans and Geist
   Mono instead of IBM Plex Sans and JetBrains Mono, new color tokens, icons, pills and badges.
 
 ## [3.0.0-rc.5] – 2026-12-15
@@ -301,8 +308,8 @@ Second release candidate of 3.0. The addresses of the interface are English now.
 The tags `v3.0.0-rc.1` and `v3.0.0-rc.2` were set too early on the 2.2.0 code; their release runs stopped at the
 version check and published nothing. `3.0.0-rc.3` is the first release candidate of 3.0.
 
-Moni is now English throughout: user interface, API error texts, notifications, logs, scripts and documentation.
-One migration (database version 9). Back up before the update; Moni also creates a copy before the migration
+moni is now English throughout: user interface, API error texts, notifications, logs, scripts and documentation.
+One migration (database version 9). Back up before the update; moni also creates a copy before the migration
 (`moni.db.bak-v8-…`). There is no way back to 2.x without that backup. Details and tables for mail filters:
 [Upgrade](docs/upgrade.md#from-22x-to-300).
 
@@ -335,7 +342,7 @@ Neue Oberfläche und Netzwerk-Kennzahlen. Fasst `2.2.0-rc.1` bis `2.2.0-rc.3` zu
 deren Abschnitten unten. Das Update von 2.1.2 ist vorab erprobt: Agent auf srv-rg, Manager auf dem Pi (Migration
 von Version 6 auf 8, TCP-Zustände ohne neue Rechte lesbar, keine Fehlalarme bei den neuen Netzwerk-Alarmen).
 
-Zwei Migrationen (Datenbank-Version 7 und 8). Vor dem Update ein Backup anlegen; Moni legt zusätzlich vor der
+Zwei Migrationen (Datenbank-Version 7 und 8). Vor dem Update ein Backup anlegen; moni legt zusätzlich vor der
 Migration eine Sicherung an (`moni.db.bak-v6-…`). Ein Rückweg auf 2.1 geht nur mit dieser Sicherung.
 
 ### Überblick
@@ -352,7 +359,7 @@ Migration eine Sicherung an (`moni.db.bak-v6-…`). Ein Rückweg auf 2.1 geht nu
 ## [2.2.0-rc.3] – 2026-12-08
 
 Netzwerk Stufe 1. Eine Migration (Datenbank-Version 8): vier neue Standardalarme für das Netzwerk.
-Moni legt vor der Migration eine Sicherung an (`moni.db.bak-v7-…`); ein Rückweg auf eine ältere Version geht
+moni legt vor der Migration eine Sicherung an (`moni.db.bak-v7-…`); ein Rückweg auf eine ältere Version geht
 nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öffnen.
 
 ### Hinzugefügt
@@ -378,7 +385,7 @@ nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öf
 ## [2.2.0-rc.2] – 2026-12-08
 
 Feinschliff der neuen Oberfläche. Eine Migration (Datenbank-Version 7): die Darstellung wird am Konto gespeichert.
-Moni legt vor der Migration eine Sicherung an (`moni.db.bak-v6-…`); ein Rückweg auf 2.1.2 oder 2.2.0-rc.1 geht
+moni legt vor der Migration eine Sicherung an (`moni.db.bak-v6-…`); ein Rückweg auf 2.1.2 oder 2.2.0-rc.1 geht
 nur mit dieser Sicherung, weil ältere Versionen eine neuere Datenbank nicht öffnen.
 
 ### Geändert
@@ -497,8 +504,8 @@ Wartungsrelease, funktional gleich mit 2.0.2. Der Release-Weg mit den neuen Acti
 
 ### Sicherheit
 
-- **Anmeldung im Proxy-Modus nicht mehr für alle sperrbar:** Mit `MONI_TLS=off` ohne `MONI_TRUSTED_PROXIES` sieht Moni
-  nur die Adresse des Proxys, alle Besucher teilen sich eine IP. Moni warnt jetzt beim Start; die Doku führt
+- **Anmeldung im Proxy-Modus nicht mehr für alle sperrbar:** Mit `MONI_TLS=off` ohne `MONI_TRUSTED_PROXIES` sieht moni
+  nur die Adresse des Proxys, alle Besucher teilen sich eine IP. moni warnt jetzt beim Start; die Doku führt
   `MONI_TRUSTED_PROXIES` im Proxy-Modus als Pflicht.
 - **Kontosperre nicht mehr von außen auslösbar:** Bei Konten mit Zwei-Faktor-Anmeldung zählen falsche Passwörter je
   Konto und IP. Wer nur die E-Mail-Adresse kennt, sperrt damit nur sich selbst aus, nicht den echten Benutzer. Fehlversuche
@@ -525,7 +532,7 @@ Wartungsrelease, funktional gleich mit 2.0.2. Der Release-Weg mit den neuen Acti
 
 ## [2.0.0] – 2026-11-12
 
-Moni wird in zwei Rollen geteilt: den **Agent** (Messdienst pro Host) und den **Manager**
+moni wird in zwei Rollen geteilt: den **Agent** (Messdienst pro Host) und den **Manager**
 (Weboberfläche, Verläufe, Alarme für mehrere Agents). Beide Images entstehen aus einem Dockerfile.
 
 ### Breaking Changes

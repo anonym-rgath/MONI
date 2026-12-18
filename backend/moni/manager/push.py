@@ -110,7 +110,7 @@ def request(kind: str, config: dict, sec: dict, body: dict) -> tuple[str, dict, 
         return (f"https://api.telegram.org/bot{quote(sec['token'], safe=':')}/sendMessage",
                 {"chat_id": config["chat_id"], "text": f"{title}\n{message}", "disable_web_page_preview": True}, {})
     if kind == "discord":
-        return sec["url"], {"username": "Moni", "embeds": [{"title": _short(title, 256), "description": _full(title, message, 256),
+        return sec["url"], {"username": "moni", "embeds": [{"title": _short(title, 256), "description": _full(title, message, 256),
                                                            "color": _COLOR[state]}]}, {}
     if kind == "slack":
         return sec["url"], {"text": title, "attachments": [{"color": f"#{_COLOR[state]:06x}", "text": message}]}, {}

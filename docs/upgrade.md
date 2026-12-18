@@ -4,7 +4,7 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 
 ## From 2.2.x to 3.0.0
 
-3.0 switches Moni to English: user interface, API error texts, notifications, logs and documentation. It is a major
+3.0 switches moni to English: user interface, API error texts, notifications, logs and documentation. It is a major
 version because clients and receivers that compare texts break. Coming from 2.1.x, also read the notes for 2.2 in the
 [CHANGELOG](../CHANGELOG.md) first.
 

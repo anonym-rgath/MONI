@@ -134,7 +134,7 @@ def test_mtls_server_uses_no_bearer_and_checks_hostname(agent_tls_server, manage
         AgentClient(f"https://localhost:{port}", "", {}, 5, ssl_context=ctx).get("/api/v1/info")
     assert (e.value.message, e.value.fatal) == ("Agent TLS verification failed", True)
     assert e.value.__context__ is None
-    with pytest.raises(AgentError) as e:  # token mode with https: the system trust store does not know the Moni CA
+    with pytest.raises(AgentError) as e:  # token mode with https: the system trust store does not know the moni CA
         AgentClient(agent_tls_server.url, "t", {}, 5).get("/api/v1/info")
     assert (e.value.message, e.value.fatal) == ("Agent TLS verification failed", True)
 

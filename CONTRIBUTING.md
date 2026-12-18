@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest in Moni. Report bugs and wishes as an issue, vulnerabilities confidentially as described
+Thank you for your interest in moni. Report bugs and wishes as an issue, vulnerabilities confidentially as described
 in [SECURITY.md](SECURITY.md). Please discuss larger changes in an issue first.
 
 ## Local development
@@ -65,7 +65,7 @@ checks links, variables and image versions; the content is up to the author and 
 - The language of the user interface, error messages, comments and documentation is **English**. Use the terms from
   the [glossary](#glossary).
 - **All user interface strings live in one place**: `frontend/src/strings/en.ts`, not scattered across components.
-  Moni is English only; there is no language choice.
+  moni is English only; there is no language choice.
 - New API errors need a stable `code` and an entry in the code table in [docs/api.md](docs/api.md#error-codes).
 - Small, targeted changes; no abstraction in advance. Comments explain the why.
 - Examples in documentation and tests use `example.org` and placeholders like `<TOKEN>`, never real host names or

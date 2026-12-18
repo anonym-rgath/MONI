@@ -1,4 +1,4 @@
-# Moni 2.2 Schritt 1 – Neuer Aufbau der Manager-Oberfläche – Implementation Plan
+# moni 2.2 Schritt 1 – Neuer Aufbau der Manager-Oberfläche – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** React 19, react-router 8, TanStack Query, Tailwind 4 (Tokens aus `frontend/src/stil/tokens.css`), Recharts, Vitest + Testing Library + msw, Playwright (E2E mit axe).
 
-**Spec:** `docs/superpowers/specs/2026-12-08-moni-2-2-redesign-netzwerk-design.md` (Abschnitte 2 „Oberfläche“, 5, 6 „Oberfläche“, 7 Schritt 1). Entwürfe: Design-Leinwand „Moni Manager Redesign“ (Übersicht, Serverdetail).
+**Spec:** `docs/superpowers/specs/2026-12-08-moni-2-2-redesign-netzwerk-design.md` (Abschnitte 2 „Oberfläche“, 5, 6 „Oberfläche“, 7 Schritt 1). Entwürfe: Design-Leinwand „moni Manager Redesign“ (Übersicht, Serverdetail).
 
 ## Global Constraints
 

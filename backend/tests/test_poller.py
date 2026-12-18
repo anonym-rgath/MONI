@@ -788,7 +788,7 @@ def test_mtls_server_polled_with_client_context_and_no_token(settings, box, serv
     p.poll_once(now=T)
     p.close()
     assert ("https://pi.example", "", {}, ctx) in made
-    assert ("https://tok.example.org", "tok-tok", {}, None) in made  # token server: no Moni context
+    assert ("https://tok.example.org", "tok-tok", {}, None) in made  # token server: no moni context
     assert servers.get(sid).status == "ok" and servers.get(tid).status == "ok"
 
 

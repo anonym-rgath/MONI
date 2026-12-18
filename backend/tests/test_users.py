@@ -99,7 +99,7 @@ def test_lockout_after_five(users):
 def test_totp_enrolment_and_second_factor(users):
     u = users.create("a@b.de", "", "admin", "local", password=PW)
     secret, uri = users.begin_totp(u.id)
-    assert uri.startswith("otpauth://totp/Moni:a%40b.de?secret=" + secret)
+    assert uri.startswith("otpauth://totp/moni:a%40b.de?secret=" + secret)
     t = 1_800_000_000
     assert users.confirm_totp(u.id, "000000" if code_at(secret, t) != "000000" else "111111", t) is None
     codes = users.confirm_totp(u.id, code_at(secret, t), t)

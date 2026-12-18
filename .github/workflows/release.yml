@@ -1,4 +1,4 @@
-# Release workflow for MONI (D2, D3, D11, D14)
+# Release workflow for moni (D2, D3, D11, D14)
 # ---------------------------------------------
 # A tag vX.Y.Z (also vX.Y.Z-rc.1) triggers the release; otherwise nothing happens. On pull requests that
 # change this file, the Dockerfile or requirements-docker.txt only the dry run runs
@@ -134,10 +134,10 @@ jobs:
           # Title and description fixed per image, not from the repository description
           labels: |
             org.opencontainers.image.title=moni-${{ matrix.target }}
-            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'Moni agent: measures a Linux host with Docker and provides the data through an encrypted API' || 'Moni manager: central part with a web interface for history and alerts of several Moni agents' }}
+            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'moni agent: measures a Linux host with Docker and provides the data through an encrypted API' || 'moni manager: central part with a web interface for history and alerts of several moni agents' }}
           annotations: |
             org.opencontainers.image.title=moni-${{ matrix.target }}
-            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'Moni agent: measures a Linux host with Docker and provides the data through an encrypted API' || 'Moni manager: central part with a web interface for history and alerts of several Moni agents' }}
+            org.opencontainers.image.description=${{ matrix.target == 'agent' && 'moni agent: measures a Linux host with Docker and provides the data through an encrypted API' || 'moni manager: central part with a web interface for history and alerts of several moni agents' }}
         env:
           # Index annotations: for multi-arch images GHCR shows the description from the index
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index

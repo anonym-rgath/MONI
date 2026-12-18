@@ -279,7 +279,7 @@ describe('Two-factor setup', () => {
   beforeEach(() => {
     latest = sessionEnroll
     server.use(
-      http.post(`${B}/auth/totp/setup`, () => HttpResponse.json({ secret: SECRET, otpauth_uri: `otpauth://totp/Moni:robin?secret=${SECRET}&issuer=Moni` })),
+      http.post(`${B}/auth/totp/setup`, () => HttpResponse.json({ secret: SECRET, otpauth_uri: `otpauth://totp/moni:robin?secret=${SECRET}&issuer=moni` })),
       http.post(`${B}/auth/totp/confirm`, async ({ request }) => {
         expect(await request.json()).toEqual({ code: '654321' })
         return HttpResponse.json({ recovery_codes: CODES })

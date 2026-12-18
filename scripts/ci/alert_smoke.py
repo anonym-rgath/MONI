@@ -2,7 +2,7 @@
 """Alert channel smoke test: alert_smoke.py MANAGER_URL STATE_FILE LISTEN_PORT.
 
 Creates a webhook channel, triggers the test send and checks that the manager container sends a real
-webhook with a valid HMAC signature (recomputed independently, without Moni code).
+webhook with a valid HMAC signature (recomputed independently, without moni code).
 
 Environment:
   HOOK_HOST  address of the runner from the manager container's point of view (required). In CI the gateway of

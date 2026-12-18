@@ -1,4 +1,4 @@
-# Moni 2.0 – Gesamtübersicht der Umsetzungspakete
+# moni 2.0 – Gesamtübersicht der Umsetzungspakete
 
 **Spec:** [`docs/superpowers/specs/2026-11-04-moni-agent-manager-design.md`](../specs/2026-11-04-moni-agent-manager-design.md)
 
@@ -30,7 +30,7 @@ Annahmen.
 | 4 | **mTLS & Kopplung** | Manager-CA, Agent-TLS (Standard `on`), Kopplungscode, CSR-Kopplung, Zertifikatserneuerung, Reset-Kopplung per CLI, Manager-HTTPS standardmäßig + Proxy-Modus mit vertrauenswürdigen Proxys (§6.3, 6.10 HTTPS) | 2, 3 |
 | 5 | **Alarmierung** | Regeln (Schwelle + Dauer), Standardregeln, Zustände, Erinnerungsintervall, Stummschalten, Webhook (HMAC), SMTP, Test-Versand, Alarmverlauf (§6.8) | 2, 3 |
 | 6 | **Oberfläche** | Umstieg CRA → Vite, Login/2FA/Ersteinrichtung, Übersicht, Serverdetail mit Zeiträumen, Alarme, Verwaltung (Server koppeln, Benutzer, Tokens, Audit, Konto) (§6.9) | 3, 4, 5 |
-| 7 | **Release & Open-Source-Rahmen** | Multi-Arch-Images auf GHCR, cosign, SBOM, SemVer/CHANGELOG, CodeQL, Trivy, E2E-Test (koppeln, Daten, Alarm), OpenAPI-Abgleich in der CI, `scripts/` für beide Rollen, Moni-Eigenkennzahlen, Doku (Installation, Kopplung, Proxy-Varianten, API, Alarme, Backup, Upgrade), `SECURITY.md`, `CONTRIBUTING.md`, Dependabot für Compose, Ausrollen beim Autor (Pi + SAU-INDEX) (§7, §8) | 1–6 |
+| 7 | **Release & Open-Source-Rahmen** | Multi-Arch-Images auf GHCR, cosign, SBOM, SemVer/CHANGELOG, CodeQL, Trivy, E2E-Test (koppeln, Daten, Alarm), OpenAPI-Abgleich in der CI, `scripts/` für beide Rollen, moni-Eigenkennzahlen, Doku (Installation, Kopplung, Proxy-Varianten, API, Alarme, Backup, Upgrade), `SECURITY.md`, `CONTRIBUTING.md`, Dependabot für Compose, Ausrollen beim Autor (Pi + SAU-INDEX) (§7, §8) | 1–6 |
 
 Die Pakete 4 und 5 sind voneinander unabhängig und können parallel laufen.
 

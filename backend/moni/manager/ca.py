@@ -125,7 +125,7 @@ class ManagerPki:
         return sign
 
     def client_context(self) -> ssl.SSLContext:
-        """Strict client context with the Moni CA and client certificate; rebuilt as soon as client.crt changes.
+        """Strict client context with the moni CA and client certificate; rebuilt as soon as client.crt changes.
 
         After building it is only read, so the poller threads may share it.
         """

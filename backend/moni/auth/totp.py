@@ -18,7 +18,7 @@ def new_secret() -> str:
 
 
 def provisioning_uri(secret: str, email: str) -> str:
-    return f"otpauth://totp/Moni:{quote(email, safe='')}?secret={secret}&issuer=Moni"
+    return f"otpauth://totp/moni:{quote(email, safe='')}?secret={secret}&issuer=moni"
 
 
 def match_step(secret: str, code: str, now: float, last_step: int | None) -> int | None:

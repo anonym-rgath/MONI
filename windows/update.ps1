@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Automatic update of the Moni agent. Run by the scheduled task "Moni Agent Update" as SYSTEM every 15 minutes.
+    Automatic update of the moni agent. Run by the scheduled task "Moni Agent Update" as SYSTEM every 15 minutes.
 
 .DESCRIPTION
     Does nothing unless MONI_AUTO_UPDATE=1 is in agent.env and the agent asked for a newer version in

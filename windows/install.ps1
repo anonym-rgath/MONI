@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Installs, updates or removes the Moni agent as the Windows service MoniAgent.
+    Installs, updates or removes the moni agent as the Windows service MoniAgent.
 
 .DESCRIPTION
     Run from the unpacked release zip in an administrator PowerShell. Copies the program to
@@ -84,7 +84,7 @@ if ($Uninstall) {
     Remove-FirewallRule
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
     if (Test-Path $InstallDir) { Remove-Item -LiteralPath $InstallDir -Recurse -Force }
-    Write-Host "Moni agent removed. The data in $DataDir (certificates, tokens, agent.env) was kept;"
+    Write-Host "moni agent removed. The data in $DataDir (certificates, tokens, agent.env) was kept;"
     Write-Host 'delete it by hand if you do not want to install the agent again.'
     return
 }
@@ -156,7 +156,7 @@ foreach ($f in 'VERSION', 'update.ps1') {
 $binPath = "`"$Exe`""
 if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
     New-Service -Name $ServiceName -BinaryPathName $binPath -DisplayName 'Moni Agent' -StartupType Automatic `
-        -Description 'Measures this Windows host and provides the data to the Moni manager through an encrypted API.' | Out-Null
+        -Description 'Measures this Windows host and provides the data to the moni manager through an encrypted API.' | Out-Null
 }
 Invoke-Native sc.exe @('config', $ServiceName, 'binPath=', $binPath, 'start=', 'auto', 'obj=', $Account)
 Invoke-Native sc.exe @('sidtype', $ServiceName, 'unrestricted')
@@ -182,7 +182,7 @@ $lines = New-Object System.Collections.Generic.List[string]
 if (Test-Path -LiteralPath $envPath) {
     foreach ($l in [IO.File]::ReadAllLines($envPath)) { $lines.Add($l.TrimStart([char]0xFEFF)) }
 } else {
-    $lines.Add('# Settings of the Moni agent (KEY=VALUE). After a change: Restart-Service MoniAgent')
+    $lines.Add('# Settings of the moni agent (KEY=VALUE). After a change: Restart-Service MoniAgent')
 }
 $set = [ordered]@{ 'MONI_PORT' = "$Port" }
 if ($PublicUrl) { $set['MONI_PUBLIC_URL'] = $PublicUrl.TrimEnd('/') }
@@ -209,7 +209,7 @@ if (Test-Path -LiteralPath $updater) {
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
         -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
-        -Description 'Installs a newer Moni agent when the manager runs one and MONI_AUTO_UPDATE=1 is set in agent.env.' `
+        -Description 'Installs a newer moni agent when the manager runs one and MONI_AUTO_UPDATE=1 is set in agent.env.' `
         -Force | Out-Null
 }
 
@@ -230,6 +230,6 @@ if (-not $up) {
     throw "The service does not answer on port $Port. Log: $logFile, Windows event log: Application"
 }
 
-Write-Host "Moni agent is running on port $Port (service $ServiceName)."
+Write-Host "moni agent is running on port $Port (service $ServiceName)."
 Write-Host 'Next step, the pairing code for the manager (contains a secret, pass it on only through a secure channel):'
 Write-Host "  & `"$Exe`" pair code"

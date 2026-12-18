@@ -1,11 +1,11 @@
-# Moni design system – round 4 implementation plan
+# moni design system – round 4 implementation plan
 
-**Goal:** Bring the interface onto the "Moni" design system agreed on 2026-12-15 (round 4): new type, colours and
+**Goal:** Bring the interface onto the "moni" design system agreed on 2026-12-15 (round 4): new type, colours and
 shapes everywhere, and a rebuilt Overview and Server detail. Charts get room, tables show at most five columns by
 default with a column picker.
 
-**Sources:** Design system "Moni" (claude.ai artifact, tokens, rules and component previews) and the design canvas
-"Moni Manager Redesign", boards "Übersicht – Vorschlag 4" and "Serverdetail – Vorschlag 4". The operator approved
+**Sources:** Design system "moni" (claude.ai artifact, tokens, rules and component previews) and the design canvas
+"moni Manager Redesign", boards "Übersicht – Vorschlag 4" and "Serverdetail – Vorschlag 4". The operator approved
 the direction on 2026-12-15; the account layout (three tabs) is deliberately out of scope and stays as it is.
 
 **Architecture:** Restyle in place. Colours stay in `frontend/src/styles/tokens.css` only, strings in

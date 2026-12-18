@@ -94,7 +94,7 @@ def _service_class():
     class AgentService(win32serviceutil.ServiceFramework):
         _svc_name_ = SERVICE_NAME
         _svc_display_name_ = "Moni Agent"
-        _svc_description_ = "Measures this Windows host and provides the data to the Moni manager through an encrypted API."
+        _svc_description_ = "Measures this Windows host and provides the data to the moni manager through an encrypted API."
 
         def __init__(self, args):
             super().__init__(args)
@@ -111,7 +111,7 @@ def _service_class():
                 self.server.run()  # returns after should_exit; uvicorn skips signal handlers outside the main thread
             except Exception as e:  # into the Windows event log as well: the log file may be the problem
                 logging.getLogger("moni.winagent").exception("Agent stopped with an error")
-                servicemanager.LogErrorMsg(f"Moni agent stopped with an error: {type(e).__name__}")
+                servicemanager.LogErrorMsg(f"moni agent stopped with an error: {type(e).__name__}")
                 raise
 
     return AgentService, servicemanager

@@ -126,7 +126,7 @@ openssl x509 -in moni-ca.crt -noout -fingerprint -sha256
 Both lines must match.
 
 Trust this CA **only specifically with `--cacert`** (or the corresponding parameter of your client), never in the
-system certificate store: it is meant only for Moni, and whoever trusts it system-wide trusts it for every domain.
+system certificate store: it is meant only for moni, and whoever trusts it system-wide trusts it for every domain.
 
 **No CA rotation.** There is no command to replace the CA. If the CA key is compromised or lost (e.g. a volume
 without a backup), set up again:

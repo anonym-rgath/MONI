@@ -131,7 +131,7 @@ kind cannot be changed later.
 
 ### Webhook
 
-Moni sends `POST` with `Content-Type: application/json` to the URL (`http` or `https`, without credentials and
+moni sends `POST` with `Content-Type: application/json` to the URL (`http` or `https`, without credentials and
 fragment; no redirects, no proxy from the environment; total deadline 10 seconds). Use it for n8n and your own
 receivers; for chat and push apps the [push services](#push-services) format the message for you. A tip: if a token is part of the URL, the URL is the secret.
 
@@ -157,7 +157,7 @@ receivers; for chat and push apps the [push services](#push-services) format the
 `event` is `firing`, `resolved`, `changed`, `reminder`, `missing` (no longer reported) or `test`. `severity` is `warning` or `critical`. `value`,
 `threshold` and `reason` can be `null`. `text` is a ready-made summary for chat receivers.
 
-**HMAC signature (optional).** If you set an HMAC secret on the channel, Moni signs the body and sends two headers:
+**HMAC signature (optional).** If you set an HMAC secret on the channel, moni signs the body and sends two headers:
 
 - `X-Moni-Timestamp`: Unix time in seconds
 - `X-Moni-Signature`: `sha256=` and the hex value of HMAC-SHA256 over `"<timestamp>."` plus the unchanged body

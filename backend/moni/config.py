@@ -275,7 +275,7 @@ class Settings:
         if s.tls == "on" and s.trusted_proxies:
             log.warning("MONI_TRUSTED_PROXIES is ignored with MONI_TLS=on")
         if s.role == "manager" and s.tls == "off" and not s.trusted_proxies:
-            log.warning("MONI_TLS=off without MONI_TRUSTED_PROXIES: Moni only sees the proxy's address, all clients share "
+            log.warning("MONI_TLS=off without MONI_TRUSTED_PROXIES: moni only sees the proxy's address, all clients share "
                         "one IP. An attacker can then lock sign-in for everyone. Enter the proxy's address")
         if s.collect_interval_seconds < 1:
             raise ValueError("MONI_COLLECT_INTERVAL must be >= 1")

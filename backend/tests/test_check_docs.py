@@ -7,7 +7,7 @@ check_docs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_docs)
 
 
-def _repo(tmp_path, readme="# Moni\n", install="MONI_A MONI_B\n"):
+def _repo(tmp_path, readme="# moni\n", install="MONI_A MONI_B\n"):
     (tmp_path / "docs").mkdir()
     (tmp_path / "backend/moni").mkdir(parents=True)
     (tmp_path / "README.md").write_text(readme, encoding="utf-8")
@@ -18,7 +18,7 @@ def _repo(tmp_path, readme="# Moni\n", install="MONI_A MONI_B\n"):
 
 
 def test_clean_repo_passes(tmp_path, capsys):
-    root = _repo(tmp_path, "# Moni\n[a](docs/installation.md) [b](https://example.org/x) [c](#moni)\n")
+    root = _repo(tmp_path, "# moni\n[a](docs/installation.md) [b](https://example.org/x) [c](#moni)\n")
     assert check_docs.main(root) == 0
 
 

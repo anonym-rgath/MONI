@@ -22,7 +22,7 @@ def test_rejects_non_six_ascii_digits(bad):
 
 def test_uri():
     u = totp.provisioning_uri("ABC", "a@b.de")
-    assert u.startswith("otpauth://totp/Moni:a%40b.de?") and "secret=ABC" in u and "issuer=Moni" in u
+    assert u.startswith("otpauth://totp/moni:a%40b.de?") and "secret=ABC" in u and "issuer=moni" in u
 
 
 def test_recovery_codes():

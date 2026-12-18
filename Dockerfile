@@ -1,4 +1,4 @@
-# Multi-stage build for Moni
+# Multi-stage build for moni
 # The frontend build runs on the build platform (the result is architecture-independent, faster for multi-arch).
 FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:7c6af15abe4e3de859690e7db171d0d711bf37d27528eddfe625b2fe89e097f8 AS frontend-builder
 
