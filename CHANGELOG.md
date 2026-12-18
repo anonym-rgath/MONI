@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Added
+
+- Backup command for the manager: `python -m moni.cli backup` writes the whole data directory as one archive
+  (`moni-backup-<UTC timestamp>.tgz`, mode 0600) while the manager runs, with the database as a consistent copy, and
+  prints its path. Default folder `/data/backups`, another with `--dir`; old archives are not deleted
+  ([Backup command](docs/backup.md#backup-command)).
+
 ## [3.0.0-rc.9] – 2026-12-17
 
 Seventh release candidate of 3.0. New sign-in pages. No migration.

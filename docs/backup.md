@@ -41,6 +41,27 @@ Before a new Moni version changes the database schema, the manager creates a cop
 These files are **not** a replacement for a backup: they live in the same volume and are not cleaned up. Delete old
 copies once the upgrade has succeeded.
 
+## Backup command
+
+While the manager runs, one command writes a complete backup as a single archive:
+
+```
+docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli backup
+```
+
+It prints only the path of the new archive, by default `/data/backups/moni-backup-<UTC timestamp>.tgz`. The archive
+holds the whole data directory, like the [whole-volume archive](#whole-volume-with-the-manager-stopped), and is
+restored the same way ([Restoring](#restoring)):
+
+- the database as a consistent copy (SQLite copies safely while the manager writes), without `moni.db-wal`,
+  `moni.db-shm` and the [copies from before migrations](#automatic-backup-before-migrations);
+- everything else in `/data`, such as `tls/` and `tokens.json`, but not the backup folder itself.
+
+`/data/backups` lives in the same volume as the data: copy the archives off the host. `--dir <folder>` writes
+elsewhere, for example to a host folder mounted into the container, from where your backup tool picks them up. Moni
+deletes no old archives; that is up to the tool that collects them. The archive has mode 0600 and holds the HTTPS key
+in plain text; the master key is not in it (see [What belongs to it](#what-belongs-to-it)).
+
 ## Manual backup
 
 ### Database while running
@@ -91,7 +112,8 @@ keep it like a secret.
    ```
 
 3. Set `MONI_SECRET_KEY` in `.env` to the key that belongs to the backup.
-4. Restore the volume content. From the archive:
+4. Restore the volume content. From the archive (`moni-data-<DATE>.tgz`, or `moni-backup-<TIMESTAMP>.tgz` from the
+   [backup command](#backup-command)):
 
    ```
    docker run --rm --user root -v moni-manager_moni-manager-data:/data -v "$PWD":/backup \

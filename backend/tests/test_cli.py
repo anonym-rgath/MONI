@@ -1,6 +1,9 @@
 import io
 import os
+import re
 import sqlite3
+import tarfile
+from pathlib import Path
 
 import pytest
 from moni import cli
@@ -398,3 +401,80 @@ def test_token_revoke_audit_failure(env, monkeypatch, capsys):
     cap = capsys.readouterr()
     assert "Traceback" not in cap.err and "audit entry is missing" in cap.err
     assert TokenStore(env / "tokens.json").list() == []
+
+
+def _archive(capsys) -> Path:
+    return Path(capsys.readouterr().out.strip())
+
+
+def _members(path: Path) -> set[str]:
+    with tarfile.open(path) as tar:
+        return {m.name for m in tar.getmembers()}
+
+
+def _restored_db(path: Path, into: Path) -> sqlite3.Connection:
+    with tarfile.open(path) as tar:
+        tar.extract("moni.db", into, filter="data")
+    return sqlite3.connect(into / "moni.db")
+
+
+def test_cli_backup_writes_one_private_archive(env, capsys):
+    db.migrate(env / "moni.db")
+    (env / "tls").mkdir()
+    (env / "tls" / "ca.crt").write_text("crt")
+    (env / "tokens.json").write_text("[]")
+    (env / "moni.db.bak-v1-20260101000000").write_bytes(b"copy from before a migration")
+    assert cli.main(["backup"]) == 0
+    path = _archive(capsys)
+    assert path.parent == env / "backups" and re.fullmatch(r"moni-backup-\d{14}\.tgz", path.name)
+    assert path.stat().st_mode & 0o777 == 0o600  # holds the HTTPS key in plain text
+    assert list((env / "backups").iterdir()) == [path]  # no temporary files left
+    assert _members(path) == {"moni.db", "tls", "tls/ca.crt", "tokens.json"}
+    src, copy = sqlite3.connect(env / "moni.db"), _restored_db(path, env / "restored")
+    try:
+        assert copy.execute("PRAGMA user_version").fetchone() == src.execute("PRAGMA user_version").fetchone()
+    finally:
+        src.close()
+        copy.close()
+
+
+def test_cli_backup_copies_what_is_still_in_the_wal(env, capsys):
+    db.migrate(env / "moni.db")
+    conn = db.connect(env / "moni.db")  # stays open, so nothing is checkpointed into moni.db itself
+    try:
+        conn.execute("CREATE TABLE probe (x TEXT)")
+        conn.execute("INSERT INTO probe VALUES ('fresh')")
+        conn.commit()
+        assert (env / "moni.db-wal").stat().st_size > 0
+        assert cli.main(["backup"]) == 0
+    finally:
+        conn.close()
+    copy = _restored_db(_archive(capsys), env / "restored")
+    try:
+        assert copy.execute("SELECT x FROM probe").fetchall() == [("fresh",)]
+    finally:
+        copy.close()
+
+
+def test_cli_backup_to_another_folder_leaves_older_backups_out(env, tmp_path_factory, capsys):
+    db.migrate(env / "moni.db")
+    (env / "backups").mkdir()
+    (env / "backups" / "moni-backup-20260101000000.tgz").write_bytes(b"older archive")
+    other = tmp_path_factory.mktemp("offsite") / "moni"
+    assert cli.main(["backup", "--dir", str(other)]) == 0
+    path = _archive(capsys)
+    assert path.is_absolute() and path.parent == other
+    names = _members(path)
+    assert "moni.db" in names and not any(n.startswith("backups") for n in names)
+
+
+def test_cli_backup_refusals(env, monkeypatch, capsys):
+    assert cli.main(["backup"]) == 2  # no database yet, and none is created
+    assert not (env / "moni.db").exists()
+    db.migrate(env / "moni.db")
+    assert cli.main(["backup", "--dir", str(env)]) == 2
+    monkeypatch.setenv("MONI_ROLE", "agent")
+    assert cli.main(["backup"]) == 2
+    err = capsys.readouterr().err
+    assert "No database" in err and "data directory itself" in err and "manager role" in err
+    assert not (env / "backups").exists()
