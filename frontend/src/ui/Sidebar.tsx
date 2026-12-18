@@ -7,6 +7,7 @@ import { kindShort, MARKER } from '../pages/overview/marker'
 import { t, type StringKey } from '../strings/en'
 import type { Tone } from './StatusBadge'
 import { Icon, type IconName } from './Icon'
+import { Logo } from './Logo'
 
 const POINT: Record<Tone, string> = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', neutral: 'bg-muted' }
 const ADMIN: [string, StringKey, IconName][] = [
@@ -74,10 +75,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
   return (
     <aside id="sidebar" ref={bar} aria-label={t('frame.sidebar')}
       className={`${isOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-5 overflow-y-auto bg-bg p-3 pt-18 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:pt-4`}>
-      <div className="flex items-center gap-2.5 px-2 pt-1 text-[1.0625rem] font-semibold tracking-tight">
-        <span aria-hidden="true" className="grid size-7.5 place-items-center rounded-[9px] bg-primary text-brand"><Icon name="activity" size={17} /></span>
-        <span>{t('app.name')}</span>
-      </div>
+      <div className="px-2 pt-1"><Logo className="h-7" /></div>
       <Search value={search} onChange={setSearch} />
       <nav aria-label={t('frame.mainNav')} className="flex flex-col gap-0.5">
         <NavLink to="/" end className={entry} onClick={onClose}><Icon name="grid" />{t('frame.overview')}</NavLink>
