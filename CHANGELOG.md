@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Fixed
+
+- The manager watches services and processes on its own host: `compose.manager.yaml` now passes
+  `MONI_WATCH_SERVICES` and `MONI_WATCH_PROCESSES` on, as `compose.agent.yaml` does. Before, the values in the
+  manager's `.env` never reached the container and were ignored without a warning.
+
 ## [3.0.0-rc.9] – 2026-12-17
 
 Seventh release candidate of 3.0. New sign-in pages. No migration.
