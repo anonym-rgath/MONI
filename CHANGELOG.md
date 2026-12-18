@@ -6,13 +6,55 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.0.0] – 2026-12-18
+
+Moni in English, a new design and the roadmap from the gap analysis: service and script checks, push channels, an
+alert workflow, Windows agents, agents that connect to the manager, logs, reports and a status page. Sums up
+`3.0.0-rc.3` to `3.0.0-rc.9`; the details are in their sections below. The update from 2.2 has been tried release
+candidate by release candidate: manager on the Pi, agent on srv-rg, rc.9 running on both.
+
+Migrations 0009 to 0017 (database version 9 to 17), applied on start. Back up before the update; Moni also creates a
+copy before the first migration (`moni.db.bak-v8-…`). There is no way back to 2.x without that backup. Read
+[Upgrade](docs/upgrade.md#from-22x-to-300) first: API, notification texts, rule names and interface addresses changed.
+
+### Overview
+
+- English throughout: interface, API error texts with a stable `code`, notifications, logs, scripts, documentation
+  and interface addresses (rc.3, rc.4). **Breaking**, see the upgrade page.
+- New design system "Moni" (Geist, new colors, icons, column picker), availability and storage forecast, redesigned
+  sign-in pages (rc.6, rc.9).
+- Alerts: rules **Disk full soon**, **Certificate expiring**, **Alert delivery failed**, **Server restarted**,
+  "report once when it disappears", a clearer audit log with CSV export (rc.7).
+- Service checks (HTTP(S), TCP/TLS, ping, DNS) and script checks from a fixed host folder (rc.8).
+- Push channels for ntfy, Telegram, Discord, Slack, Teams, Pushover and Gotify (rc.8).
+- Alert workflow: acknowledging, recurring maintenance windows, dependencies between servers, server tags (rc.8).
+- Inodes, disk load, watched services and processes (rc.8).
+- Agents: install script from the manager, native Windows agent with optional automatic update, agent versions with
+  **Update available**, agents that connect to the manager instead of being polled (rc.8).
+- Logs for troubleshooting (off by default), monthly reports, a status page (optionally public), configuration
+  export and import, a Grafana page (rc.8).
+
+### Added
+
+- Backup command for the manager: `python -m moni.cli backup` writes the whole data directory as one archive
+  (`moni-backup-<UTC timestamp>.tgz`, mode 0600) while the manager runs, with the database as a consistent copy, and
+  prints its path. Default folder `/data/backups`, another with `--dir`; old archives are not deleted
+  ([Backup command](docs/backup.md#backup-command)).
 
 ### Fixed
 
 - The manager watches services and processes on its own host: `compose.manager.yaml` now passes
   `MONI_WATCH_SERVICES` and `MONI_WATCH_PROCESSES` on, as `compose.agent.yaml` does. Before, the values in the
   manager's `.env` never reached the container and were ignored without a warning.
+
+### Notes
+
+- Agents on 2.2 keep working with a 3.0 manager; the new values stay empty until the agent is updated. Update the
+  agents after the manager ([Updating agents](docs/upgrade.md#updating-agents)).
+- If you use your own Compose files, take over the new mounts and variables
+  ([Upgrade](docs/upgrade.md#compose-files-and-new-features)).
+- Documentation: the upgrade page now covers the whole way from 2.2 to 3.0 (migrations 0009 to 0017, new mounts) and
+  no longer names migration 0011 as part of 3.1.
 
 ## [3.0.0-rc.9] – 2026-12-17
 
@@ -64,7 +106,7 @@ manager, Windows agent, push agents, logs, reports, configuration export and a s
 - Agent: `DOCKER_API_BASE=off` switches off the container measurement for hosts without Docker; the snapshot then has
   `docker: null`, no warning and no `moni_docker_up`, so **Docker API unreachable** does not fire.
 - Agent: `host.os` in the snapshot (`family`, `name`), shown under the uptime in the server detail. The Compose files
-  mount `/etc/os-release` read-only for it ([Upgrade](docs/upgrade.md#notes-for-300-rc8)).
+  mount `/etc/os-release` read-only for it ([Upgrade](docs/upgrade.md#compose-files-and-new-features)).
 - Service checks: the manager checks websites (HTTP(S) with expected status, keyword, redirects, TLS verification),
   TCP ports (optionally with TLS), hosts (ping over unprivileged ICMP sockets) and DNS names (A, AAAA, CNAME, MX, TXT,
   NS, optional server and expected value) every 30 to 3600 seconds. New page **Checks** with status, error, response
