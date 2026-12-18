@@ -34,6 +34,12 @@ copy before the first migration (`moni.db.bak-v8-…`). There is no way back to 
 - Logs for troubleshooting (off by default), monthly reports, a status page (optionally public), configuration
   export and import, a Grafana page (rc.8).
 
+### Fixed
+
+- The manager watches services and processes on its own host: `compose.manager.yaml` now passes
+  `MONI_WATCH_SERVICES` and `MONI_WATCH_PROCESSES` on, as `compose.agent.yaml` does. Before, the values in the
+  manager's `.env` never reached the container and were ignored without a warning.
+
 ### Notes
 
 - Agents on 2.2 keep working with a 3.0 manager; the new values stay empty until the agent is updated. Update the

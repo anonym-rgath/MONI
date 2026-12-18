@@ -246,8 +246,8 @@ version of your checkout (see [above](#verify-the-image-signature)).
 | `DOCKER_STATS_TIMEOUT` | both | `2.5` | Timeout per Docker stats query in seconds |
 | `DOCKER_INSPECT_TIMEOUT` | both | `1.0` | Timeout per container inspect in seconds |
 | `MAX_DOCKER_WORKERS` | both | `8` | Parallel workers for container metrics |
-| `MONI_WATCH_SERVICES` | agent | empty | Services to watch, comma-separated, up to 50: systemd units (`nginx` means `nginx.service`) or Windows service names. See [Watching services and processes](#watching-services-and-processes) |
-| `MONI_WATCH_PROCESSES` | agent | empty | Process names to count, comma-separated, up to 50 (Linux: the kernel name of up to 15 characters, as `ps -o comm` shows it) |
+| `MONI_WATCH_SERVICES` | agent, manager | empty | Services to watch, comma-separated, up to 50: systemd units (`nginx` means `nginx.service`) or Windows service names. See [Watching services and processes](#watching-services-and-processes) |
+| `MONI_WATCH_PROCESSES` | agent, manager | empty | Process names to count, comma-separated, up to 50 (Linux: the kernel name of up to 15 characters, as `ps -o comm` shows it) |
 | `DOCKER_API_BASE` | both | proxy from the Compose file (`off` on Windows) | Docker API of the socket proxy. `off`: measure no containers; the snapshot then has no Docker part and the rule **Docker API unreachable** does not fire (hosts without Docker) |
 
 The following variables are set by the image or the Compose file. Only change them if you know why.
@@ -278,6 +278,9 @@ MONI_WATCH_PROCESSES=java,node
 
 and in `compose.agent.yaml` under `environment` (the shipped file passes them on):
 `MONI_WATCH_SERVICES=${MONI_WATCH_SERVICES:-}` and `MONI_WATCH_PROCESSES=${MONI_WATCH_PROCESSES:-}`.
+
+The manager watches its own host the same way, with the variables in its `.env` (the shipped `compose.manager.yaml`
+passes them on as well) and a restart of the manager.
 
 - **Services on Linux** are read from the cgroup tree under `/sys/fs/cgroup` (already mounted read-only as
   `/host/sys`), without D-Bus or extra rights. A unit counts as running while at least one of its processes lives.

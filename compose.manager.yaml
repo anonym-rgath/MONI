@@ -50,6 +50,9 @@ services:
       - MONI_TLS=${MONI_TLS:-on}
       - MONI_API_DOCS=${MONI_API_DOCS:-0}
       - MONI_TRUSTED_PROXIES=${MONI_TRUSTED_PROXIES:-}
+      # Services (systemd units) and process names to watch on the manager's own host, comma-separated (docs/installation.md)
+      - MONI_WATCH_SERVICES=${MONI_WATCH_SERVICES:-}
+      - MONI_WATCH_PROCESSES=${MONI_WATCH_PROCESSES:-}
       - MONI_MANAGER_HOSTNAMES=${MONI_MANAGER_HOSTNAMES:-}
       - MONI_HTTPS_PORT=${MONI_HTTPS_PORT:-8443}
       - MONI_ALLOW_PRIVATE_TARGETS=${MONI_ALLOW_PRIVATE_TARGETS:-1}
