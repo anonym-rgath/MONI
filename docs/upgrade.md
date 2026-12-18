@@ -2,10 +2,42 @@
 
 The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
 
-## Notes for 3.0.0-rc.8
+## From 2.2.x to 3.0.0
+
+3.0 switches Moni to English: user interface, API error texts, notifications, logs and documentation. It is a major
+version because clients and receivers that compare texts break. Coming from 2.1.x, also read the notes for 2.2 in the
+[CHANGELOG](../CHANGELOG.md) first.
+
+1. **Back up first** ([Backup](backup.md)), including the master key.
+2. Raise the image version or check out the tag `v3.0.0` (see [within a major version](#within-a-major-version) for
+   the procedure) and run `./scripts/redeploy.sh manager`, then `./scripts/redeploy.sh agent` on every agent host.
+3. At startup the manager runs **migrations 0009 to 0017** (database version 17) and creates a backup copy before
+   them (`moni.db.bak-v8-…`). Migration 0009:
+   - replaces the account field `darstellung` (`auto`/`hell`/`dunkel`) with `appearance` (`auto`/`light`/`dark`); the
+     stored choice is kept,
+   - renames the default alert rules to English, but only where name and metric are unchanged and the English name is
+     still free. Rules you renamed or created yourself stay as they are. The alert history keeps the old names.
+
+   Migration 0010 adds the default rules **Disk full soon**, **Certificate expiring**, **Alert delivery failed** and
+   **Server restarted** (unless a rule with that name exists) and turns on "report once when it disappears" for the
+   seed rules **Container stopped** and **File system full** (see [Alerts](alerts.md#default-rules)).
+
+   Migrations 0011 to 0017 add the tables, columns and default rules of the new features; existing rules, channels,
+   mutes and servers stay as they are. See [Compose files and new features](#compose-files-and-new-features).
+
+Coming from a 3.0.0 release candidate, update the same way; the manager applies the migrations it has not run yet.
+
+**There is no way back to 2.x without the backup.** A 2.x manager refuses the migrated database.
+
+### Compose files and new features
+
+Migrations 0011 to 0017 come with the new features. The Compose files in the repository carry all new lines; if you
+use your own Compose file, take over what you need:
 
 - The Compose files mount `/etc/os-release` read-only (`/host/etc/os-release`), so the server detail shows the
   operating system. If you use your own Compose file, add the line, or leave it out: then the name stays empty.
+- New: [installing an agent from the manager](pairing.md#installing-an-agent-from-the-manager). Migration 0011
+  (database version 11) adds the table for waiting installations.
 - New: the [Windows agent](windows.md) as a native service. Nothing changes for existing Linux agents.
 - New: [service checks](checks.md). Migration 0012 (database version 12) adds the table and the default rules **Check
   failed**, **Check slow** and **Check certificate expiring**; without checks they never fire. Ping checks need
@@ -33,28 +65,6 @@ The changes of each version are listed in the [CHANGELOG](../CHANGELOG.md).
   files now pass `MONI_LOGS`, add the container to the group `MONI_JOURNAL_GID` (default `65534`, which grants
   nothing) and let the socket proxy read container `logs`. If you use your own Compose file or a central socket
   proxy, take over these lines only if you want logs.
-
-## From 2.2.x to 3.0.0
-
-3.0 switches Moni to English: user interface, API error texts, notifications, logs and documentation. It is a major
-version because clients and receivers that compare texts break. Coming from 2.1.x, also read the notes for 2.2 in the
-[CHANGELOG](../CHANGELOG.md) first.
-
-1. **Back up first** ([Backup](backup.md)), including the master key.
-2. Raise the image version or check out the tag `v3.0.0` (see [within 2.x](#within-2x) for the procedure) and run
-   `./scripts/redeploy.sh manager`, then `./scripts/redeploy.sh agent` on every agent host.
-3. At startup the manager runs **migrations 0009 and 0010** (database version 10) and creates a backup copy before
-   them (`moni.db.bak-v8-…`). Migration 0009:
-   - replaces the account field `darstellung` (`auto`/`hell`/`dunkel`) with `appearance` (`auto`/`light`/`dark`); the
-     stored choice is kept,
-   - renames the default alert rules to English, but only where name and metric are unchanged and the English name is
-     still free. Rules you renamed or created yourself stay as they are. The alert history keeps the old names.
-
-   Migration 0010 adds the default rules **Disk full soon**, **Certificate expiring**, **Alert delivery failed** and
-   **Server restarted** (unless a rule with that name exists) and turns on "report once when it disappears" for the
-   seed rules **Container stopped** and **File system full** (see [Alerts](alerts.md#default-rules)).
-
-**There is no way back to 2.x without the backup.** A 2.x manager refuses the migrated database.
 
 ### What changes for integrations
 
@@ -146,7 +156,7 @@ version and **Update available** for older agents; the server detail of such an 
 An agent older than the manager keeps working within the same major version; new metrics only arrive after the
 update.
 
-## Within 2.x
+## Within a major version
 
 1. Read the [CHANGELOG](../CHANGELOG.md), especially "Breaking Changes".
 2. Back up ([Backup](backup.md)).
@@ -158,8 +168,7 @@ update.
    (`moni.db.bak-v…`, see [Backup](backup.md)). If a migration fails, the database stays unchanged and the manager
    does not start; the message is in the log.
 
-Going back to an older version after a migration is not supported: restore the backup for that. Migration 0011 (3.1)
-only adds the table for waiting agent installations. The agent has no
+Going back to an older version after a migration is not supported: restore the backup for that. The agent has no
 database; agent and manager of one major version work together, even if the agent is older.
 
 ### Notes for 2.1
