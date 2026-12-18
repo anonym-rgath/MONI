@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.0.1] – 2026-12-18
+
+New owl logo and the product name "moni" in lower case. No migration; agents on 3.0.0 keep working.
 
 ### Changed
 
