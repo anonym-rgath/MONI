@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Changed
+
+- `.gitignore` keeps local Claude Code files (`.claude/settings.local.json`, worktrees) out of the repository; only
+  `.claude/rules/` and `.claude/skills/` may be committed.
+
 ## [3.0.0] – 2026-12-18
 
 Moni in English, a new design and the roadmap from the gap analysis: service and script checks, push channels, an

@@ -22,3 +22,9 @@ frontend/playwright-report/
 
 # Check scripts of the local host (compose: ./checks mounted at /checks)
 /checks/
+
+# Claude Code: only shared rules and skills belong in the repository; personal
+# settings (settings.local.json) and worktrees stay local.
+.claude/*
+!.claude/rules/
+!.claude/skills/
