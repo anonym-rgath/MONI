@@ -12,7 +12,7 @@ choose_role "$@"
 # Mask keywords and contents (tokens, pairing/recovery codes); "wiederherstellung" covers log lines from before 3.0
 mask() { sed -E '/token|secret|password|code=|pair-v1|bearer|recovery|wiederherstellung|moni_[A-Za-z0-9]{20,}/I s/.*/[masked]/'; }
 
-echo "Moni ${ROLE} - diagnosis"
+echo "moni ${ROLE} - diagnosis"
 echo "========================"
 echo ""
 echo "Version:"

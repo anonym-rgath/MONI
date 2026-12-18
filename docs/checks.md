@@ -67,7 +67,7 @@ successful runs over 24 hours and 30 days; `GET /api/v1/checks/{id}/history` ret
 
 ## Script checks
 
-For anything Moni does not measure itself (a backup that must have run, a RAID state, a queue length), put a small
+For anything moni does not measure itself (a backup that must have run, a RAID state, a queue length), put a small
 script into the **checks folder** of a host. The agent runs every script there every `MONI_CHECKS_INTERVAL` seconds
 (10 to 3600, default 60) and reports the result with its measurements. The manager cannot send, change or start
 scripts; it only sees the results. They appear in the server's **Services** tab and as the metric

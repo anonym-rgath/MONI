@@ -36,7 +36,7 @@ A lost push token is no problem: **Renew token** in the manager issues a new one
 
 ## Automatic backup before migrations
 
-Before a new Moni version changes the database schema, the manager creates a copy next to the database:
+Before a new moni version changes the database schema, the manager creates a copy next to the database:
 `/data/moni.db.bak-v<schema version>-<timestamp>`. It is only created when migrations are pending, not on every start.
 These files are **not** a replacement for a backup: they live in the same volume and are not cleaned up. Delete old
 copies once the upgrade has succeeded.
@@ -58,7 +58,7 @@ restored the same way ([Restoring](#restoring)):
 - everything else in `/data`, such as `tls/` and `tokens.json`, but not the backup folder itself.
 
 `/data/backups` lives in the same volume as the data: copy the archives off the host. `--dir <folder>` writes
-elsewhere, for example to a host folder mounted into the container, from where your backup tool picks them up. Moni
+elsewhere, for example to a host folder mounted into the container, from where your backup tool picks them up. moni
 deletes no old archives; that is up to the tool that collects them. The archive has mode 0600 and holds the HTTPS key
 in plain text; the master key is not in it (see [What belongs to it](#what-belongs-to-it)).
 
@@ -124,7 +124,7 @@ keep it like a secret.
    With only a database file, copy it in as `/data/moni.db` and remove `moni.db-wal` and `moni.db-shm` first, if
    present. `/data/tls/` must come from the same state.
 5. `./scripts/start.sh manager`, then `./scripts/smoke.sh manager`. Migrations run at startup if the backup comes from
-   an older Moni version.
+   an older moni version.
 
-The manager rejects a database that is newer than the Moni version ("Database version … is newer than this Moni
+The manager rejects a database that is newer than the moni version ("Database version … is newer than this moni
 version"): then start the matching or a newer version.

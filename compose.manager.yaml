@@ -74,7 +74,7 @@ services:
     restart: unless-stopped
     # Allowlist instead of section access (D4): only list, inspect, stats and logs of containers (logs are read only on
     # demand, with MONI_LOGS=1); no archive/exec, no other methods.
-    # Only the Moni service may connect. The group must be the Docker socket group: DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+    # Only the moni service may connect. The group must be the Docker socket group: DOCKER_GID=$(stat -c %g /var/run/docker.sock)
     user: "65534:${DOCKER_GID:?DOCKER_GID setzen: stat -c %g /var/run/docker.sock (Docker Desktop auf macOS: 0)}"
     read_only: true
     cap_drop:

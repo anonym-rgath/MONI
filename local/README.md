@@ -14,7 +14,7 @@ process: initial setup, pairing over mTLS, data, alerts. **For testing only**; f
 | `moni-agent-docker-socket-proxy-1` | the same for the agent | internal only |
 
 On Docker Desktop both measure Docker's Linux VM, not the Mac itself. That is why temperatures, for example, are
-missing there; Moni shows a notice instead of made-up values.
+missing there; moni shows a notice instead of made-up values.
 
 The differences from a real installation are in the two override files in this folder: the host file system is
 mounted without `rslave` (Docker Desktop does not support it), and both stacks are also attached to the network
@@ -67,7 +67,7 @@ manager logs moni-manager | grep -o 'setup token [A-Za-z0-9_-]*' | tail -n1
 A plain `grep -i setup` would also match every browser request to `/api/v1/setup` in the access log. The token is a
 one-time secret: do not pass it on; it is valid until the first admin has been created.
 
-Open <https://localhost:8443>. The browser warns because the certificate comes from Moni's own CA; confirm for the
+Open <https://localhost:8443>. The browser warns because the certificate comes from moni's own CA; confirm for the
 test. Enter the setup token, email, name and password, then set up 2FA with an authenticator app and keep the recovery
 codes safe.
 

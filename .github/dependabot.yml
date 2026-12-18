@@ -1,4 +1,4 @@
-# Dependabot configuration for MONI
+# Dependabot configuration for moni
 # ----------------------------------
 # Five update streams: Python backend, npm frontend, Docker base images, GitHub Actions
 # (pinned by commit SHA) and the images of the Compose files.

@@ -1,6 +1,6 @@
 # Installation
 
-Moni consists of two roles, each running as a Docker Compose stack: the **agent** (measures one host) and the
+moni consists of two roles, each running as a Docker Compose stack: the **agent** (measures one host) and the
 **manager** (web interface, history, alerts). This page describes the installation of both roles. Connecting the
 agent to the manager is described in [Pairing](pairing.md).
 
@@ -142,14 +142,14 @@ the right stack.
 
 ## Docker socket and socket proxy
 
-Moni reads container information through the Docker API but never gets the socket itself. Every Compose file brings
+moni reads container information through the Docker API but never gets the socket itself. Every Compose file brings
 its own `docker-socket-proxy` (`wollomatic/socket-proxy`, pinned by digest). Its allowlist permits only `GET` on the
 container list and `inspect`, `stats` and `logs` of individual containers. No `exec`, no write methods. Only the
-respective Moni service may connect; the `socket-proxy` network is `internal`. Moni reads `logs` only when an admin
+respective moni service may connect; the `socket-proxy` network is `internal`. moni reads `logs` only when an admin
 asks for them and `MONI_LOGS=1` is set (see [Logs for troubleshooting](#logs-for-troubleshooting)).
 
 To be honest: `inspect` also returns the environment variables of other containers, and `logs` whatever the
-containers write, so a compromised Moni could read them. That is why the proxy allows only `GET` on exactly these
+containers write, so a compromised moni could read them. That is why the proxy allows only `GET` on exactly these
 paths, and the agent works read-only.
 
 ### `DOCKER_GID`
@@ -160,7 +160,7 @@ The proxy runs as user `65534` with the group of the Docker socket. `DOCKER_GID`
 - Docker Desktop on macOS: `0`
 
 The scripts `scripts/*.sh` set the value themselves if it is neither in the environment nor in `.env`. If you call
-`docker compose` directly, add it to `.env`. A wrong value shows like this: Moni reports Docker as "unreachable"
+`docker compose` directly, add it to `.env`. A wrong value shows like this: moni reports Docker as "unreachable"
 (alert "Docker API unreachable") although containers are running.
 
 ### Using an existing central socket proxy
@@ -299,7 +299,7 @@ with an error message.
 ## Logs for troubleshooting
 
 When a container or service misbehaves, admins can read its last lines in the server detail (tab **Logs**) without
-signing in to the host. It is meant for a quick look, not as a log store: Moni reads the lines from the host when
+signing in to the host. It is meant for a quick look, not as a log store: moni reads the lines from the host when
 you ask, shows up to 500 of them and keeps nothing. Every view is recorded in the audit log as `server.logs_viewed`
 with source, name and number of lines.
 
@@ -313,7 +313,7 @@ MONI_JOURNAL_GID=101   # getent group systemd-journal | cut -d: -f3
 
 - **Containers** are read through the socket proxy (`GET /containers/{name}/logs`, standard output and errors with
   time stamps). The shipped Compose files allow this path; a [central socket proxy](#using-an-existing-central-socket-proxy)
-  must allow it too, otherwise Moni answers "The logs cannot be read on the host".
+  must allow it too, otherwise moni answers "The logs cannot be read on the host".
 - **Services** (systemd units) are read from the host's journal under `/var/log/journal` and `/run/log/journal`
   through the read-only root mount, with `libsystemd` in the image. The container needs the journal's group:
   `group_add` in the Compose files takes `MONI_JOURNAL_GID` (on some systems the group is `adm`). Without it the

@@ -128,7 +128,7 @@ def create_app(settings: Settings | None = None, collector: Collector | None = N
                 collector.stop()
 
     docs = settings.api_docs
-    app = FastAPI(title="Moni Manager" if manager else "Moni Agent", version=__version__,
+    app = FastAPI(title="moni manager" if manager else "moni agent", version=__version__,
                   docs_url="/api/v1/docs" if docs else None, openapi_url="/api/v1/openapi.json" if docs else None,
                   redoc_url=None, lifespan=lifespan)
     app.state.settings, app.state.collector = settings, collector

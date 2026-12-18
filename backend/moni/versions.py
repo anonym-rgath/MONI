@@ -1,4 +1,4 @@
-"""Moni version numbers (X.Y.Z or X.Y.Z-rc.N), shared by manager and agent."""
+"""moni version numbers (X.Y.Z or X.Y.Z-rc.N), shared by manager and agent."""
 import re
 
 # Bounded components: the other side reports its version, and an absurd one must count as unknown, not raise.

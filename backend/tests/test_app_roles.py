@@ -66,7 +66,7 @@ def test_self_owned_lifespan_starts_and_stops_threads(settings):
 
 def test_migrate_error_message_kept(settings, monkeypatch):
     def boom(_):
-        raise RuntimeError("Database version 9 is newer than this Moni version")
+        raise RuntimeError("Database version 9 is newer than this moni version")
     monkeypatch.setattr("moni.app.db.migrate", boom)
     with pytest.raises(RuntimeError, match="Database version 9 is newer"):
         create_app(_mgr(settings))

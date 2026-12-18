@@ -117,7 +117,7 @@ def migrate(path: Path) -> int:
         current = conn.execute("PRAGMA user_version").fetchone()[0]
         newest = max((int(f.name[:4]) for f in MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql")), default=0)
         if current > newest:
-            raise RuntimeError(f"Database version {current} is newer than this Moni version")
+            raise RuntimeError(f"Database version {current} is newer than this moni version")
         # table rebuilds (DROP + RENAME) must not trigger ON DELETE CASCADE;
         # the PRAGMA only takes effect outside a transaction.
         conn.execute("PRAGMA foreign_keys=OFF")

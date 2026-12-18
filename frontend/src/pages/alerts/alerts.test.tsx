@@ -59,7 +59,7 @@ describe('Section navigation', () => {
     await screen.findByRole('heading', { level: 2, name: 'Rules' })
     // the page is rebuilt (error boundary per path), so find the navigation again
     expect(within(screen.getByRole('navigation', { name: 'Alert sections' })).getByRole('link', { name: 'Rules' })).toHaveAttribute('aria-current', 'page')
-    expect(document.title).toBe('Alert rules – Moni')
+    expect(document.title).toBe('Alert rules – moni')
   })
 })
 

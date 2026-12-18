@@ -1,10 +1,10 @@
-# Moni 2.0 – Agent & Manager (Design)
+# moni 2.0 – Agent & Manager (Design)
 
 Stand: 2026-11-04 · Status: Entwurf zur Freigabe
 
 ## 1. Absicht und Warum
 
-Moni ist heute ein Live-Dashboard für **einen** Linux-Host (React + FastAPI, ein
+moni ist heute ein Live-Dashboard für **einen** Linux-Host (React + FastAPI, ein
 gehärteter Container, keine Datenbank, kein eigener Login – Auth liegt bei
 Cloudflare Access davor). Es zeigt nur „jetzt“, merkt sich nichts und meldet
 nichts.
@@ -13,11 +13,11 @@ Ziel ist ein **professionelles, quelloffenes Monitoring** auf Business-Niveau
 (professionelle Qualität, die ein Admin oder eine kleine Firma sicher einsetzen
 kann – kein Enterprise-Mandantensystem):
 
-- Auf jedem Server läuft ein schlanker **Moni-Agent** ohne Oberfläche, der seine
+- Auf jedem Server läuft ein schlanker **moni-Agent** ohne Oberfläche, der seine
   Daten über eine **verschlüsselte, authentisierte API** bereitstellt. Diese API
   ist ein eigenständiges Produkt: Sie muss ohne Weboberfläche nutzbar und in
   Fremdsysteme (Grafana, Prometheus, n8n, eigene Skripte) einbindbar sein.
-- Ein **Moni-Manager** (die „Zentrale“) holt die Daten mehrerer Agents ab,
+- Ein **moni-Manager** (die „Zentrale“) holt die Daten mehrerer Agents ab,
   speichert den Verlauf, wertet Alarmregeln aus und bietet eine saubere
   Weboberfläche mit eigenem Login. Auch der Manager hat eine vollständige API.
 - Das Repo bleibt öffentlich und generisch: **keine Abhängigkeit von Cloudflare**
@@ -80,7 +80,7 @@ dem SAU-INDEX-Server (Strato). Der Game-Server ist vorerst außen vor.
 ## 6. Architektur
 
 ```
-                       ┌──────────────────────── Moni-Manager (Pi) ────────────────────────┐
+                       ┌──────────────────────── moni-Manager (Pi) ────────────────────────┐
 Browser ─HTTPS─▶ nginx ─┤ /        → React-Build (Vite)                                       │
                        │ /api/v1  → FastAPI: Auth, Server, Verlauf, Alarme, Tokens, Audit   │
                        │            ├─ Sammler (Scheduler, 15 s)  ──mTLS──▶ Agents          │
@@ -89,7 +89,7 @@ Browser ─HTTPS─▶ nginx ─┤ /        → React-Build (Vite)             
                        │            └─ SQLite (Volume)                                      │
                        └────────────────────────────────────────────────────────────────────┘
 
-Moni-Agent (je Server): uvicorn mit TLS, FastAPI
+moni-Agent (je Server): uvicorn mit TLS, FastAPI
    /api/v1/health · /api/v1/info · /api/v1/snapshot · /api/v1/history · /metrics
    liest /proc, /sys, Docker-API über docker-socket-proxy (read-only)
    Ringpuffer im Speicher (ca. 2 h)
@@ -167,7 +167,7 @@ Autor in PI-SETUP), kann ihn per Override nutzen.
 **Setup des Autors** (entschieden, sicherere Option): Der Agent auf dem
 SAU-INDEX-Server wird **über den bestehenden Cloudflare Tunnel** erreicht, es
 wird kein Port geöffnet. Modus `MONI_TLS=off`, Schutz durch Cloudflare-Access-
-Service-Token (als Zusatz-Header) **plus** Moni-Token. Das mTLS-Verfahren wird
+Service-Token (als Zusatz-Header) **plus** moni-Token. Das mTLS-Verfahren wird
 trotzdem vollständig gebaut und im E2E-Test der CI geprüft.
 
 ### 6.4 Agent-API
@@ -240,7 +240,7 @@ Neue Metriken nur, wenn sie ohne Root und ohne weitere Host-Mounts lesbar sind.
   10 Einmal-Wiederherstellungscodes (gehasht gespeichert).
 - **OIDC** (generisch, beliebiger Anbieter): Konten werden nicht automatisch
   angelegt; ein Admin legt den Benutzer (E-Mail) vorher an und weist die Rolle
-  zu. Bei OIDC-Konten verlässt sich Moni auf die MFA des Anbieters.
+  zu. Bei OIDC-Konten verlässt sich moni auf die MFA des Anbieters.
 - Erster Start: Ersteinrichtung legt den ersten Admin an (nur solange kein
   Benutzer existiert; per einmaligem Setup-Token aus dem Log abgesichert).
 - Sessions: serverseitig, Cookie `HttpOnly`, `Secure`, `SameSite=Strict`,
@@ -324,7 +324,7 @@ Router und Hintergrunddienste aktiv sind.
   fließen, Alarm löst aus und wird behoben), OpenAPI-Abgleich, **CodeQL**,
   **Trivy**-Image-Scan, Dependabot bleibt.
 - **Betrieb**: strukturierte JSON-Logs (ohne Geheimnisse), Health-/Readiness-
-  Endpunkte, Moni-Eigenkennzahlen (Abrufdauer, Fehler je Agent, DB-Größe).
+  Endpunkte, moni-Eigenkennzahlen (Abrufdauer, Fehler je Agent, DB-Größe).
 
 ## 8. Übergang vom heutigen Stand
 
@@ -364,7 +364,7 @@ Vom Designer gesetzt (zur Prüfung):
 - SQLite statt Prometheus/TSDB; Aufbewahrung 48 h / 30 d / 365 d.
 - Zwei Rollen Admin/Betrachter; OIDC ohne automatische Kontoanlage.
 - Webhook + E-Mail als Alarmkanäle; Stummschalten pro Server.
-- Vite statt CRA; Produktname „Moni“, Images `moni-agent` / `moni-manager`.
+- Vite statt CRA; Produktname „moni“, Images `moni-agent` / `moni-manager`.
 - Master-Schlüssel als Env/Docker-Secret außerhalb des Daten-Volumes.
 - Manager standardmäßig HTTPS mit eigenem Zertifikat, Proxy-Modus per Schalter.
 - Kopplung per CSR (privater Agent-Schlüssel verlässt den Agent nie);

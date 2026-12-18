@@ -1,4 +1,4 @@
-# Moni 2.0 – Paket 2: Manager-Kern – Implementation Plan
+# moni 2.0 – Paket 2: Manager-Kern – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -547,7 +547,7 @@ def test_local_not_deletable(client, admin_auth, local_id):
 **Interfaces:**
 - `create_app(settings=None, collector=None, poller=None)`:
   - `role == "agent"`: unverändert
-  - `role == "manager"`: `db.migrate(settings.db_path)` (Fehler → Start bricht ab), `SecretBox(settings.secret_key)` (ungültig → Start bricht ab), `ServerStore.ensure_local(<hostname>)`, eigener `Collector`, `Poller`. Beide starten und stoppen im `lifespan`, sofern sie nicht als Argument übergeben wurden. Router: `moni.manager.api.router`. Kein `/metrics` und keine Agent-Router. `FastAPI(title="Moni Manager")`.
+  - `role == "manager"`: `db.migrate(settings.db_path)` (Fehler → Start bricht ab), `SecretBox(settings.secret_key)` (ungültig → Start bricht ab), `ServerStore.ensure_local(<hostname>)`, eigener `Collector`, `Poller`. Beide starten und stoppen im `lifespan`, sofern sie nicht als Argument übergeben wurden. Router: `moni.manager.api.router`. Kein `/metrics` und keine Agent-Router. `FastAPI(title="moni Manager")`.
 - Dockerfile `manager`: supervisor setzt `MONI_ROLE=manager`, `MONI_PORT=8001`, `MONI_DATA_DIR=/data`. `/data` gehört `app`, und `MONI_SECRET_KEY` kommt aus der Container-Umgebung (supervisord gibt ihn weiter). Der Shortcut-Kommentar aus Paket 1 entfällt. Der Healthcheck bleibt `/api/v1/health`.
 - `compose.manager.yaml`:
   - Dienste `moni-manager` und `docker-socket-proxy`, aufgebaut wie `compose.agent.yaml` (Host-Mounts inkl. `/:/host/root:ro,rslave`, `HOST_*`, Härtung, Log-Rotation, eigenes internes Netz)

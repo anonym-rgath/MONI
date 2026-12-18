@@ -159,8 +159,8 @@ def test_duplicate_names_in_the_file(conn, box):
 
 
 @pytest.mark.parametrize("doc,msg", [
-    ([], "Not a Moni configuration"),
-    ({"format": "other", "version": 1}, "Not a Moni configuration"),
+    ([], "Not a moni configuration"),
+    ({"format": "other", "version": 1}, "Not a moni configuration"),
     ({"format": "moni-config", "version": 2}, "not supported"),
     ({"format": "moni-config", "version": 1, "rules": {}}, "rules must be a list"),
     ({"format": "moni-config", "version": 1, "checks": [{}] * 501}, "at most 500"),

@@ -1,4 +1,4 @@
-# Moni 2.0 – Paket 6: Oberfläche – Implementation Plan
+# moni 2.0 – Paket 6: Oberfläche – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -139,7 +139,7 @@ Im Ledger werden sie als Rulings P6-D1 bis P6-D12 geführt.
     - `/verwaltung/server`, `/verwaltung/benutzer`, `/verwaltung/tokens`, `/verwaltung/audit` und `/verwaltung/anmeldung`.
     - `/konto`.
   - Betrachter sehen keine Admin-Bereiche und keine Admin-Aktionen. Ein direkter Aufruf zeigt „Keine Berechtigung“.
-  - Der Seitentitel folgt dem Schema „Bereich – Moni“.
+  - Der Seitentitel folgt dem Schema „Bereich – moni“.
   - Nach einem Routenwechsel geht der Fokus auf die H1 (`tabIndex=-1`).
 - **D10 Kennzahlen in der Serverliste:** `GET /servers` bekommt je Server ein Feld `summary`, berechnet aus `last_snapshot`, sonst `null`:
   - `{cpu_percent, memory_percent, temperature_max_c, filesystem_max: {mountpoint, percent} | null, containers_running, containers_total}`.

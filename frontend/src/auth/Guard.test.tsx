@@ -83,7 +83,7 @@ describe('Route guard', () => {
     await waitFor(() => expect(h1Alerts).toHaveFocus())
     expect(screen.getByRole('link', { name: /^Alerts/ })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
-    expect(document.title).toBe('Alerts – Moni')
+    expect(document.title).toBe('Alerts – moni')
   })
 
   test('focus also moves to the H1 of a page without the app frame', async () => {

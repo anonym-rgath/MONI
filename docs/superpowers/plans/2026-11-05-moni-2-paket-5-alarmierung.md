@@ -1,4 +1,4 @@
-# Moni 2.0 – Paket 5: Alarmierung – Implementation Plan
+# moni 2.0 – Paket 5: Alarmierung – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -85,7 +85,7 @@ Im Ledger werden sie als Rulings P5-D1 bis P5-D12 geführt.
   - Erfolgreich versandte Einträge werden nie erneut gesendet, auch nicht nach einem Neustart.
   - Einträge älter als 30 Tage löscht die Poller-Wartung.
 - **D7 Webhook.**
-  - `POST` an die konfigurierte URL, `http` oder `https`. Bei `http` loggt Moni beim Anlegen eine Warnung.
+  - `POST` an die konfigurierte URL, `http` oder `https`. Bei `http` loggt moni beim Anlegen eine Warnung.
   - Body: JSON-Schema v1 (siehe Task 4) mit Feld `text` (lesbare Zusammenfassung, passt für Slack, Mattermost und Teams-Workflows).
   - Mit Secret zusätzlich die Header `X-Moni-Timestamp: <unix>` und `X-Moni-Signature: sha256=<hex(HMAC_SHA256(secret, f"{ts}.{body}"))>`.
   - Keine Weiterleitungen, kein Proxy aus der Umgebung (P2-R6), Timeout 10 s, Antwortkörper höchstens 64 KB gelesen und ignoriert. Erfolg heißt 2xx.
@@ -129,7 +129,7 @@ Im Ledger werden sie als Rulings P5-D1 bis P5-D12 geführt.
 
 1. **Flattern und Dauer:** Ein Wert genau auf der Schwelle; ein Wechsel kurz vor dem Ablauf von `for_seconds` setzt das Pending zurück. Ein nicht erreichbarer Server friert seine Metrikregeln ein, statt sie aufzulösen. Ein Zähler-Reset bei `increase` löst keinen Fehlalarm aus. Tests in Task 2 und Task 3.
 2. **Keine Flut:** Erinnerungen kommen nicht öfter als `remind_minutes`. Während einer Stummschaltung wird nichts versandt, danach genau einmal `firing`. Ein Neustart des Managers versendet nichts doppelt. Viele Dateisysteme ergeben getrennte Instanzen, aber kein Ereignis je Zyklus. Tests in Task 3 und Task 5.
-3. **Kaputte Kanäle:** Bei SMTP-Timeout, falschem Zertifikat, Anmeldefehler, Webhook-500, Weiterleitung oder langsamem Webhook wiederholt Moni den Versand nach Plan. Der Poller läuft weiter, und kein Geheimnis und kein Antwortinhalt landet in Log, API oder Audit. Tests in Task 4 und Task 5.
+3. **Kaputte Kanäle:** Bei SMTP-Timeout, falschem Zertifikat, Anmeldefehler, Webhook-500, Weiterleitung oder langsamem Webhook wiederholt moni den Versand nach Plan. Der Poller läuft weiter, und kein Geheimnis und kein Antwortinhalt landet in Log, API oder Audit. Tests in Task 4 und Task 5.
 4. **Rollen und Geheimnisse:** Ein Betrachter sieht keine Kanäle und keine Einstellungen. Ein Empfänger kann die HMAC-Signatur mit einer unabhängigen Implementierung prüfen. `secret reencrypt` dreht die Kanal-Geheimnisse mit. Tests in Task 4 und Task 6.
 5. **Regeländerungen im Betrieb:** Ändert jemand die Schwelle, deaktiviert oder löscht eine Regel, während sie ausgelöst ist, werden die Instanzen ohne Benachrichtigung aufgelöst. Server löschen oder deaktivieren hält Instanzen und Verlauf konsistent. Tests in Task 3 und Task 6.
 

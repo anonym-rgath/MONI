@@ -1,4 +1,4 @@
-# Moni 2.0 – Paket 3: Benutzer & Anmeldung – Implementation Plan
+# moni 2.0 – Paket 3: Benutzer & Anmeldung – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -30,7 +30,7 @@ Diese Entscheidungen trifft der Plan. Im Ledger werden sie als Rulings P3-D1 bis
 
 - **D1 Argon2id aus `cryptography`** (`Argon2id.derive_phc_encoded`/`verify_phc_encoded`), keine eigene Argon2-Bibliothek. Parameter nach OWASP: `memory_cost=19456` KiB, `iterations=2`, `lanes=1`, Salt 16 Byte, Länge 32. Das reicht auch für den Pi.
 - **D2 TOTP aus `cryptography`** (`twofactor.totp.TOTP`) mit SHA-1, 6 Stellen und 30 s, damit es zu allen gängigen Authenticator-Apps passt. Toleranz ±1 Zeitschritt, Schutz gegen Wiederverwendung über `totp_last_step`. Der QR-Code entsteht erst in der Oberfläche (Paket 6) aus der `otpauth://`-URI; serverseitig gibt es keine QR-Bibliothek.
-- **D3 OIDC mit `PyJWT==2.15.1`** für die Signaturprüfung. JWKS und Discovery holt Moni selbst über eine einzige HTTP-Hilfsfunktion (`oidc._http`): nur HTTPS, keine Weiterleitungen, kein Proxy aus der Umgebung (wie P2-R6), Timeout 10 s, höchstens 1 MB.
+- **D3 OIDC mit `PyJWT==2.15.1`** für die Signaturprüfung. JWKS und Discovery holt moni selbst über eine einzige HTTP-Hilfsfunktion (`oidc._http`): nur HTTPS, keine Weiterleitungen, kein Proxy aus der Umgebung (wie P2-R6), Timeout 10 s, höchstens 1 MB.
 - **D4 Sessions in SQLite** (Tabelle `sessions`, nur der SHA-256-Hash der Session-ID wird gespeichert). Das Cookie `moni_session` hat immer `HttpOnly; Secure; SameSite=Strict; Path=/`, auch bei `MONI_TLS=off`. Bis Paket 4 HTTPS bringt, funktioniert die Anmeldung im Browser deshalb nur über HTTPS (Proxy) oder über `localhost`. API-Clients sind nicht betroffen. Leerlauf **60 min** (`MONI_SESSION_IDLE_MINUTES`), absolute Laufzeit **12 h** (`MONI_SESSION_MAX_HOURS`). Die Zwischenstufen `mfa` und `enroll` gelten höchstens **600 s**. `last_seen` wird höchstens alle 60 s geschrieben, um die SD-Karte zu schonen.
 - **D5 CSRF per Synchronizer-Token.** Cookie-authentisierte Anfragen mit `POST/PUT/PATCH/DELETE` brauchen den Header `X-CSRF-Token`, der zum CSRF-Wert der Session passt. Bearer-Anfragen sind ausgenommen, weil der Browser keinen Bearer-Header automatisch mitsendet. Login und Setup haben noch keine Session und werden über `SameSite=Strict`, das Setup-Token bzw. das Passwort und die IP-Drosselung geschützt.
 - **D6 API-Tokens bleiben in `tokens.json`** (`TokenStore`, keine DB-Migration). Neu ist nur die Verwaltung über die API. Das erfüllt §6.7 „wie beim Agent“ ohne zweiten Speicherort.
@@ -87,7 +87,7 @@ Diese Entscheidungen trifft der Plan. Im Ledger werden sie als Rulings P3-D1 bis
   - `check_policy(password: str, email: str) -> None`: wirft `ValueError` mit den Texten `"Passwort muss mindestens 12 Zeichen lang sein"`, `"Passwort darf höchstens 256 Zeichen lang sein"` und `"Passwort darf nicht der E-Mail-Adresse entsprechen"` (Vergleich ohne Groß- und Kleinschreibung).
 - Produces (`totp.py`):
   - `new_secret() -> str`: 20 Zufallsbytes, Base32 ohne `=`.
-  - `provisioning_uri(secret: str, email: str) -> str`: `otpauth://totp/Moni:<email>?secret=…&issuer=Moni`.
+  - `provisioning_uri(secret: str, email: str) -> str`: `otpauth://totp/moni:<email>?secret=…&issuer=moni`.
   - `match_step(secret: str, code: str, now: float, last_step: int | None) -> int | None`: Liefert den passenden Zeitschritt (`now // 30` ±1) oder `None`. Akzeptiert nur genau 6 Ziffern (Leerzeichen werden entfernt). Schritte `<= last_step` werden abgelehnt. Der Vergleich läuft mit `hmac.compare_digest`.
   - `new_recovery_codes() -> list[str]`: 10 Codes im Format `xxxxx-xxxxx` (Kleinbuchstaben a–z und Ziffern 2–7, je ≥ 50 Bit).
   - `normalize_recovery(code: str) -> str`: Kleinschreibung, ohne `-` und Leerzeichen.
@@ -142,7 +142,7 @@ def test_rejects_non_six_ascii_digits(bad):
 
 def test_uri():
     u = totp.provisioning_uri("ABC", "a@b.de")
-    assert u.startswith("otpauth://totp/Moni:a%40b.de?") and "secret=ABC" in u and "issuer=Moni" in u
+    assert u.startswith("otpauth://totp/moni:a%40b.de?") and "secret=ABC" in u and "issuer=moni" in u
 
 def test_recovery_codes():
     codes = totp.new_recovery_codes()
@@ -627,7 +627,7 @@ Die Fixtures `admin_client`, `viewer_client`, `csrf` und `admin_user` baut die T
 | `PUT /config` | admin | `{issuer, client_id, client_secret?, public_url, label?}`. `issuer` und `public_url` müssen `https://` ohne Query und Fragment sein. Die Discovery wird sofort abgerufen, und ihr `issuer` muss exakt passen, sonst `422 "OIDC-Anbieter nicht erreichbar oder Konfiguration passt nicht"`. Beim ersten Speichern ist das Secret Pflicht. Audit `oidc.config_changed` (ohne Secret). |
 | `DELETE /config` | admin | 204, Audit `oidc.config_changed` (details `{"deleted": true}`) |
 | `GET /start` | offen | Ohne Konfiguration 404. Sonst `302` zum `authorization_endpoint` mit `response_type=code`, `client_id`, `redirect_uri=<public_url>/api/v1/auth/oidc/callback`, `scope=openid email profile`, `state`, `nonce`, `code_challenge` (S256) und `code_challenge_method=S256`. Dazu das Cookie `moni_oidc=<state>` (`HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/oidc; Max-Age=600`), damit der Rücksprung vom Anbieter es mitschickt. |
-| `GET /callback` | offen | `?code&state` oder `?error`. Zuerst wird `state == Cookie` geprüft (`compare_digest`) und `Flows.pop` aufgerufen. Danach folgt der Token-Austausch (POST `token_endpoint`, `client_secret_basic`, `code_verifier`) und `validate_id_token`. Die Konto-Zuordnung: zuerst `by_oidc(iss, sub)`. Sonst sucht Moni bei `email_verified is True` ein Konto mit `kind="oidc"` und dieser E-Mail, das noch nicht verknüpft ist, und verknüpft es (`bind_oidc`). Das Konto darf nicht deaktiviert sein. Erfolg: Session in der Stufe `full`, `register_success`, Audit `oidc.login`, `303` nach `/`, Cookie `moni_oidc` gelöscht. Jeder Fehler: `303` nach `/login?fehler=oidc`, Audit `oidc.failure` mit `details={"grund": "<kurzer fester Code>"}` (z. B. `state`, `token`, `id_token`, `email_unverified`, `unknown_user`, `disabled`). Nie ein 500, nie Token-Inhalte im Log oder Audit. Die Fehlversuche zählen für die IP-Drosselung. |
+| `GET /callback` | offen | `?code&state` oder `?error`. Zuerst wird `state == Cookie` geprüft (`compare_digest`) und `Flows.pop` aufgerufen. Danach folgt der Token-Austausch (POST `token_endpoint`, `client_secret_basic`, `code_verifier`) und `validate_id_token`. Die Konto-Zuordnung: zuerst `by_oidc(iss, sub)`. Sonst sucht moni bei `email_verified is True` ein Konto mit `kind="oidc"` und dieser E-Mail, das noch nicht verknüpft ist, und verknüpft es (`bind_oidc`). Das Konto darf nicht deaktiviert sein. Erfolg: Session in der Stufe `full`, `register_success`, Audit `oidc.login`, `303` nach `/`, Cookie `moni_oidc` gelöscht. Jeder Fehler: `303` nach `/login?fehler=oidc`, Audit `oidc.failure` mit `details={"grund": "<kurzer fester Code>"}` (z. B. `state`, `token`, `id_token`, `email_unverified`, `unknown_user`, `disabled`). Nie ein 500, nie Token-Inhalte im Log oder Audit. Die Fehlversuche zählen für die IP-Drosselung. |
 
 - [ ] **Step 1: Failing tests** mit einem Test-Anbieter: RSA-Schlüssel aus `cryptography`, JWKS mit `kid="k1"`. `_http` wird per `monkeypatch` durch eine Funktion ersetzt, die Discovery, JWKS und Token-Antwort aus einem Dict liefert. Die ID-Tokens erzeugt `jwt.encode`.
 
@@ -691,7 +691,7 @@ Wunsch des Auftraggebers: Wenn die Anmeldung über Google möglich ist, muss sie
   - **Mix-up-Schutz (Ruling P3-R10, RFC 9700 §4.4):**
     - Jeder Anbieter hat eine eigene Rücksprung-URI `GET /callback/{id}`; `/start` verwendet sie.
     - `Flows` merkt sich zum `state` die Werte `(id, issuer, client_id)`.
-    - Weicht die `id` im Pfad ab, bricht Moni vor jedem Token-Aufruf mit dem Fehler `state` ab.
+    - Weicht die `id` im Pfad ab, bricht moni vor jedem Token-Aufruf mit dem Fehler `state` ab.
     - Ist der Anbieter gelöscht oder sind Issuer bzw. Client-ID geändert, lautet der Fehler `config`.
     - Kündigt die Discovery `authorization_response_iss_parameter_supported` an, muss der Rücksprung den Parameter `iss` mit dem Issuer des Anbieters enthalten (RFC 9207).
   - Audit `oidc.config_changed` mit `details={"provider": id}` bzw. `{"public_url": true}`.
@@ -809,7 +809,7 @@ Paket 3 ist umgesetzt (Commits `88aabc1..a58a141`, 615 Tests grün). Die folgend
     - Erstpasswörter sicher übergeben.
     - `/:/host/root:ro,rslave` funktioniert nicht mit Docker Desktop auf macOS.
   - CLI: `token create` gibt den Token erst nach dem Audit aus. Ein `sqlite3.Error` beim Audit endet mit Traceback und einem verwaisten Token. Die Gruppe `user` legt in der Agent-Rolle eine `moni.db` an.
-  - Fällt der Anmeldeanbieter aus, könnte Moni die fehlgeschlagene Discovery kurz zwischenspeichern, statt sie bei jedem Versuch erneut abzufragen.
+  - Fällt der Anmeldeanbieter aus, könnte moni die fehlgeschlagene Discovery kurz zwischenspeichern, statt sie bei jedem Versuch erneut abzufragen.
   - Die CI-Prüfung auf `recovery` gezielter machen: auf die echten Codes prüfen.
   - Argon2 vor dem Schreib-Lock berechnen.
   - Kleinere Testlücken und Aufräumpunkte (doppelte Imports, toter `except`-Zweig, Grenzwert-Tests).

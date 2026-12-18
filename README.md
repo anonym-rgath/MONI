@@ -1,6 +1,6 @@
-<p><img src="frontend/public/moni.svg" alt="Moni" height="56"></p>
+<p><img src="frontend/public/moni.svg" alt="moni" height="56"></p>
 
-# Moni
+# moni
 
 > Open-source monitoring for Linux and Windows hosts, their Docker containers, services and websites: a lean
 > **agent** measures each host, a **manager** collects, checks services, stores history, raises alerts and offers a
@@ -10,7 +10,7 @@
 [![CI](https://github.com/anonym-rgath/MONI/actions/workflows/ci.yml/badge.svg)](https://github.com/anonym-rgath/MONI/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-## What Moni is
+## What moni is
 
 - **Agent** (`moni-agent`): a measuring service without a user interface on every host. It reports CPU, memory, file
   systems with inodes, disk load, network, temperature, [watched services and

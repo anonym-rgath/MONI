@@ -79,7 +79,7 @@ describe('Section navigation', () => {
     expect(within(nav).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: 'Audit log' }))
     await screen.findByRole('heading', { level: 1, name: 'Audit log' })
-    await waitFor(() => expect(document.title).toBe('Audit log – Moni'))
+    await waitFor(() => expect(document.title).toBe('Audit log – moni'))
     // the page is rebuilt (error boundary per path), so find the navigation again
     expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getByRole('link', { name: 'Audit log' })).toHaveAttribute('aria-current', 'page')
   })
@@ -747,7 +747,7 @@ describe('Audit', () => {
     expect(rule).toHaveTextContent('Enabled yes → no')
     expect(screen.getByRole('row', { name: /Alert channel changed/ })).toHaveTextContent('URL changed (value hidden)')
     const start = screen.getByRole('row', { name: /Manager started/ })
-    expect(start).toHaveTextContent('Moni (automatic)')
+    expect(start).toHaveTextContent('moni (automatic)')
     expect(start).toHaveTextContent('Previous 3.0.0-rc.6')
     expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/v1/audit/export')
     await user.click(within(screen.getByRole('group', { name: 'Filter by area' })).getByRole('button', { name: 'System' }))

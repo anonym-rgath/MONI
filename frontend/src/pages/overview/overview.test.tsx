@@ -427,7 +427,7 @@ describe('Overview', () => {
   test('page title and H1 are focusable', async () => {
     data()
     await show()
-    expect(document.title).toBe('Overview – Moni')
+    expect(document.title).toBe('Overview – moni')
     expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('tabindex', '-1')
   })
 })

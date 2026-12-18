@@ -1,4 +1,4 @@
-# Moni 2.0 – Paket 4: mTLS & Kopplung – Implementation Plan
+# moni 2.0 – Paket 4: mTLS & Kopplung – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -82,7 +82,7 @@ Diese Entscheidungen trifft der Plan. Im Ledger werden sie als Rulings P4-D1 bis
 - **D5 Token-Modus bleibt:**
   - Gemeint sind Agents mit `MONI_TLS=off` hinter einem Proxy, z. B. SAU-INDEX über den Cloudflare Tunnel.
   - Die API zeigt je Server `"security": "mtls" | "token"`.
-  - Beim Anlegen eines Token-Servers loggt Moni die Warnung `Server <name> ohne mTLS angelegt (schwächere Variante, nur hinter vertrauenswürdigem Proxy)`.
+  - Beim Anlegen eines Token-Servers loggt moni die Warnung `Server <name> ohne mTLS angelegt (schwächere Variante, nur hinter vertrauenswürdigem Proxy)`.
   - Token-Server mit `https://` prüfen das Zertifikat gegen den System-Vertrauensspeicher.
 - **D6 Port des Agents:**
   - `compose.agent.yaml` bindet weiter standardmäßig nur an `127.0.0.1` (sicherere Voreinstellung).
@@ -120,7 +120,7 @@ Diese Entscheidungen trifft der Plan. Im Ledger werden sie als Rulings P4-D1 bis
 - **Keine neue Abhängigkeit.** Erlaubt sind `cryptography` (x509, ec, hashes, serialization), `ssl`, `secrets`, `hashlib` und das vorhandene uvicorn 0.48.0.
 - Private Schlüssel, Kopplungs-Token (außer im Kopplungscode, D2), API-Tokens, `MONI_SECRET_KEY` und entschlüsselte Schlüssel stehen nie in API-Antworten, Audit-Details, `repr()` oder Fehlermeldungen.
 - Dateien in `/data/tls` werden mit 0600 angelegt, schreibend immer atomar (temporäre Datei, `fsync`, `os.replace`).
-- TLS mindestens **1.2** (`ssl.TLSVersion.TLSv1_2`), sonst die Standard-Ciphers von `ssl.create_default_context`. `check_hostname` ist überall an, wo gegen eine CA geprüft wird. Die einzige Ausnahme ist das Fingerabdruck-Pinning bei der Kopplung: Dort ist `CERT_NONE` gesetzt, und Moni vergleicht den Fingerabdruck **vor** dem ersten Byte Nutzdaten.
+- TLS mindestens **1.2** (`ssl.TLSVersion.TLSv1_2`), sonst die Standard-Ciphers von `ssl.create_default_context`. `check_hostname` ist überall an, wo gegen eine CA geprüft wird. Die einzige Ausnahme ist das Fingerabdruck-Pinning bei der Kopplung: Dort ist `CERT_NONE` gesetzt, und moni vergleicht den Fingerabdruck **vor** dem ersten Byte Nutzdaten.
 - Der Agent bleibt strikt lesend (§4). Die neuen Agent-Endpunkte ändern nur den eigenen TLS-Zustand und die eigenen Tokens, nie den Host.
 - Feste deutsche Fehlertexte:
   - `401 "Kopplungs-Token ungültig"`
@@ -136,7 +136,7 @@ Diese Entscheidungen trifft der Plan. Im Ledger werden sie als Rulings P4-D1 bis
 ## Review Focus
 
 1. **Angriffe auf die Kopplung:**
-   - Jemand sitzt zwischen Manager und Agent (falscher Fingerabdruck): Moni bricht ab, bevor das Token gesendet wird.
+   - Jemand sitzt zwischen Manager und Agent (falscher Fingerabdruck): moni bricht ab, bevor das Token gesendet wird.
    - Ein falsches oder schon benutztes Token ergibt 401.
    - Ein zweites `finish` nach erfolgreicher Kopplung ergibt 409.
    - Der Manager übernimmt SANs und Extensions **nicht** aus dem CSR; SAN und EKU legt er selbst fest.
@@ -150,7 +150,7 @@ Diese Entscheidungen trifft der Plan. Im Ledger werden sie als Rulings P4-D1 bis
    - Tests in Task 2 (Integration mit echtem TLS) und Task 3.
 3. **Ablauf und Erneuerung:**
    - Ein Agent-Zertifikat unter 30 Tagen Restlaufzeit wird automatisch erneuert, ohne Neustart.
-   - Scheitert die Erneuerung, bleibt das alte Zertifikat; Moni versucht es höchstens stündlich erneut und loggt den Fehler.
+   - Scheitert die Erneuerung, bleibt das alte Zertifikat; moni versucht es höchstens stündlich erneut und loggt den Fehler.
    - Das Client-Zertifikat des Managers wird ohne Neustart erneuert.
    - Ein abgelaufenes Agent-Zertifikat setzt den Server-Status auf `error` mit klarem Text.
    - Tests in Task 5.

@@ -190,7 +190,7 @@ def test_days_left_and_create_ca_constraints():
 
 
 def test_issued_cert_passes_strict_default_context(world):
-    # D11: third-party systems check with ssl.create_default_context (VERIFY_X509_STRICT) against the Moni CA
+    # D11: third-party systems check with ssl.create_default_context (VERIFY_X509_STRICT) against the moni CA
     w = world
     ca_pem = pki.cert_pem(w["ca"])
     srv = pki.server_context(pki.cert_pem(w["agent"]), pki.key_pem(w["akey"]), None)

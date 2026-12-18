@@ -71,7 +71,7 @@ def _ssl_error(e: ssl.SSLError) -> AgentError:
 
 @functools.cache
 def _system_context() -> ssl.SSLContext:
-    return pki.client_context(None)  # token server with https: system trust store, never the Moni CA (D5)
+    return pki.client_context(None)  # token server with https: system trust store, never the moni CA (D5)
 
 
 class AgentClient:

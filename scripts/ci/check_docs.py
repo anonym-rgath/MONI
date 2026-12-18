@@ -6,7 +6,7 @@ Exit 0 if
       file and an anchor (#heading) to a heading of the target page, and
   (b) every variable MONI_* that occurs in compose.*.yaml or backend/moni/config.py is listed in
       docs/installation.md, and
-  (c) none of these pages names a fixed Moni image version (ghcr.io/anonym-rgath/moni-…:1.2.3); they use
+  (c) none of these pages names a fixed moni image version (ghcr.io/anonym-rgath/moni-…:1.2.3); they use
       <VERSION>, so the pages do not go stale with every release, and
   (d) every variable MONI_* these pages name exists in the code (compose.*.yaml, .env.example, backend/moni,
       windows/*.ps1), so a renamed or invented variable does not linger in the documentation. A name followed by

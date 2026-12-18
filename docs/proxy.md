@@ -1,6 +1,6 @@
 # Running behind a reverse proxy
 
-By default Moni speaks TLS itself and needs no proxy. A proxy (Traefik, Caddy, nginx, Cloudflare Tunnel) is optional,
+By default moni speaks TLS itself and needs no proxy. A proxy (Traefik, Caddy, nginx, Cloudflare Tunnel) is optional,
 for example for a real domain with a certificate from Let's Encrypt or when no port should be opened on the agent
 host.
 
@@ -13,16 +13,16 @@ MONI_TLS=off
 MONI_TRUSTED_PROXIES=203.0.113.10,198.51.100.0/24
 ```
 
-`MONI_TRUSTED_PROXIES` are the addresses (IPs or CIDRs, comma-separated) from which Moni evaluates
+`MONI_TRUSTED_PROXIES` are the addresses (IPs or CIDRs, comma-separated) from which moni evaluates
 `X-Forwarded-For`. They make the lockout after failed attempts and the rate limit apply per real client. Only enter
-proxies you control. Which address the proxy has from Moni's point of view is shown in the access log
+proxies you control. Which address the proxy has from moni's point of view is shown in the access log
 (`./scripts/logs.sh manager`).
 
-**Required in proxy mode:** without `MONI_TRUSTED_PROXIES` Moni only sees the proxy's address, and all visitors then
-share one IP. An attacker can lock the sign-in for everyone, you included, with a few wrong sign-ins. Moni therefore
+**Required in proxy mode:** without `MONI_TRUSTED_PROXIES` moni only sees the proxy's address, and all visitors then
+share one IP. An attacker can lock the sign-in for everyone, you included, with a few wrong sign-ins. moni therefore
 warns at startup if `MONI_TLS=off` is set without `MONI_TRUSTED_PROXIES`.
 
-**Warning:** with `MONI_TLS=on`, `MONI_TRUSTED_PROXIES` is ignored; Moni writes a warning to the log. If you put a proxy
+**Warning:** with `MONI_TLS=on`, `MONI_TRUSTED_PROXIES` is ignored; moni writes a warning to the log. If you put a proxy
 in front, you must set `MONI_TLS=off`.
 
 Consequences of `MONI_TLS=off`:
@@ -119,7 +119,7 @@ ingress:
 The proxy address the agent sees depends on how `cloudflared` runs (on the host, in a container). Check it in the log
 and adjust `MONI_TRUSTED_PROXIES`. Also protect the host name with Cloudflare Access (service token). The manager
 sends its credentials as additional headers, see [token mode](pairing.md#token-mode-agent-without-mtls). That way two
-hurdles are active: Access plus the Moni token.
+hurdles are active: Access plus the moni token.
 
 The manager polls with the User-Agent `moni/<version>`, which Cloudflare's Browser Integrity Check lets through (a
 generic `Python-urllib` was blocked with error 1010). If a rule of yours still blocks it, set your own `User-Agent` as
@@ -135,9 +135,9 @@ address beforehand; accounts are not created automatically.
 
 When creating an OIDC account the admin chooses the **SSO provider**. Only through this provider can the account sign
 in for the first time, and it is then bound to that identity. Another configured provider that confirms the same email
-address does not get in (in the audit log `oidc.failure` with `wrong_provider`). Accounts created before Moni 2.1 that
+address does not get in (in the audit log `oidc.failure` with `wrong_provider`). Accounts created before moni 2.1 that
 have never signed in have no fixed provider: with several providers, create them again.
 
-**Two-factor authentication:** OIDC accounts sign in without Moni TOTP. The provider requires the second factor, not
-Moni. Enforce MFA at the provider (e.g. with a policy in Microsoft Entra, Google Workspace or Keycloak), otherwise only
+**Two-factor authentication:** OIDC accounts sign in without moni TOTP. The provider requires the second factor, not
+moni. Enforce MFA at the provider (e.g. with a policy in Microsoft Entra, Google Workspace or Keycloak), otherwise only
 its password protects access.

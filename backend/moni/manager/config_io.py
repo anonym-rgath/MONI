@@ -99,7 +99,7 @@ def _section(doc: dict, key: str) -> list:
 def import_config(conn: sqlite3.Connection, box: SecretBox, doc, now: int, apply: bool) -> dict:
     """Plans (apply False) or applies the import. Returns {"applied", "summary", "entries"}."""
     if not isinstance(doc, dict) or doc.get("format") != FORMAT:
-        raise ConfigFileError("Not a Moni configuration file (format must be moni-config)")
+        raise ConfigFileError("Not a moni configuration file (format must be moni-config)")
     if doc.get("version") != VERSION:
         raise ConfigFileError(f"Configuration version {doc.get('version')!r} is not supported (expected {VERSION})")
     sections = {k: _section(doc, k) for k in SECTIONS}

@@ -8,7 +8,7 @@ choose_role "$@"
 # Only so Compose can resolve the file: these scripts must never run `up`
 [ "$ROLE" = manager ] && export MONI_SECRET_KEY="${MONI_SECRET_KEY:-unused}"
 
-echo "Moni ${ROLE} - smoke/security check"
+echo "moni ${ROLE} - smoke/security check"
 echo "===================================="
 
 cid="$(compose ps -q "$SERVICE")"

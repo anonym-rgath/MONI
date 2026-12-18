@@ -18,7 +18,7 @@ def family(name: str, help_: str, kind: str, samples: list[str]) -> list[str]:
 
 
 def build_info(role: str, version: str) -> list[str]:
-    return family("moni_build_info", "Moni build information, value always 1", "gauge",
+    return family("moni_build_info", "moni build information, value always 1", "gauge",
                   [sample("moni_build_info", [("role", role), ("version", version)], 1)])
 
 

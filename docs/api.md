@@ -70,7 +70,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `channel_not_found` | 404 | Alert channel unknown |
 | `check_not_found` | 404 | Service check unknown |
 | `credentials_unreadable` | 500 | Stored agent credentials cannot be decrypted (master key changed?) |
-| `config_invalid` | 422 | Not a Moni configuration file, or a version or section that cannot be read |
+| `config_invalid` | 422 | Not a moni configuration file, or a version or section that cannot be read |
 | `conflict` | 409 | Conflict, e.g. name or email already taken (`detail` names it) |
 | `csrf_invalid` | 403 | CSRF token missing or invalid |
 | `database_busy` | 503 | Database busy, try again |

@@ -1,8 +1,8 @@
-# Moni 2.0 – Paket 7: Release und Open-Source-Rahmen – Implementation Plan
+# moni 2.0 – Paket 7: Release und Open-Source-Rahmen – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Moni 2.0.0 wird veröffentlichungsreif. Dazu gehören signierte Multi-Arch-Images auf GHCR mit SBOM, ein Release-Workflow, Trivy und ein End-to-End-Test in der CI, OpenAPI-Abgleich, Eigenkennzahlen und Readiness, Betriebsskripte für beide Rollen, vollständige Doku sowie die geparkten Härtungen aus den Paketen 3–6. Am Ende steht das Ausrollen beim Autor (Pi und SAU-INDEX).
+**Goal:** moni 2.0.0 wird veröffentlichungsreif. Dazu gehören signierte Multi-Arch-Images auf GHCR mit SBOM, ein Release-Workflow, Trivy und ein End-to-End-Test in der CI, OpenAPI-Abgleich, Eigenkennzahlen und Readiness, Betriebsskripte für beide Rollen, vollständige Doku sowie die geparkten Härtungen aus den Paketen 3–6. Am Ende steht das Ausrollen beim Autor (Pi und SAU-INDEX).
 
 **Architecture:**
 - **Erst härten, dann einfrieren.** Die Tasks 1–6 ändern Code und API. Erst danach friert Task 5 die OpenAPI ein, und die Tasks 7–11 bauen den Release-Rahmen darum.
@@ -20,7 +20,7 @@
 - **OpenAPI:** `create_app` setzt `openapi_url="/api/v1/openapi.json"` und `docs_url="/api/v1/docs"` für beide Rollen. Ein Abgleich fehlt.
 - **Metriken:** Der Agent hat `GET /metrics` (`agent/api.py`, `metrics_router`, Scope read, Format aus `agent/prometheus.py`, `CONTENT_TYPE`). Der Manager hat keine Eigenkennzahlen. `servers` speichert `status`, `failures`, `last_error`, `last_seen`. Der Poller (`manager/poller.py`, `Poller.poll_once`, `_fetch_all`, `_fail`) misst keine Dauer.
 - **Health:** `GET /api/v1/health` → `{"status":"ok"}` in beiden Rollen. Readiness fehlt.
-- **Compose:** `compose.agent.yaml` und `compose.manager.yaml` bauen lokal (`build: target`). Beide bringen `tecnativa/docker-socket-proxy` (Digest-gepinnt) mit `CONTAINERS=1`, `POST=0` mit; der Kommentar dort verspricht eine engere Allowlist in Paket 7. Moni nutzt nur `GET /containers/json?all=true`, `GET /containers/{id}/json` und `GET /containers/{id}/stats?stream=false` (`collect/docker.py`).
+- **Compose:** `compose.agent.yaml` und `compose.manager.yaml` bauen lokal (`build: target`). Beide bringen `tecnativa/docker-socket-proxy` (Digest-gepinnt) mit `CONTAINERS=1`, `POST=0` mit; der Kommentar dort verspricht eine engere Allowlist in Paket 7. moni nutzt nur `GET /containers/json?all=true`, `GET /containers/{id}/json` und `GET /containers/{id}/stats?stream=false` (`collect/docker.py`).
 - **Dockerfile:** Stage `frontend-builder` (`node:26-alpine`), `agent`, `manager`; Kopfkommentar sagt noch „Linux Monitor“.
 - **CI** (`.github/workflows/ci.yml`): Jobs `backend-tests`, `frontend` (Node 24), `build` (Images bauen, Agent-, Manager-, Kopplungs-, Alarmkanal- und Browser-Smoke). Actions per Tag (`@v4`) eingebunden. CodeQL läuft als GitHub-Default-Setup (kein Workflow im Repo); offen sind nur die bewusst belassenen SSRF-Hinweise #1 (`auth/oidc.py:95`) und #3 (`manager/poller.py:102`).
 - **CI-Helfer:** `scripts/ci/_moni.py` (`Client`, `login_with_recovery`, `take_recovery`, `expect`, `fail`), `pair_smoke.py`, `alert_smoke.py` (Webhook-Empfänger mit HMAC-Prüfung `verify`, nur Test-Versand), `manager_auth_smoke.py`.
@@ -37,7 +37,7 @@
 - **D3 Signatur und SBOM.** cosign keyless über GitHub-OIDC, signiert wird der Digest. SBOM (SPDX) und Provenance (`mode=max`) erzeugt `docker/build-push-action` als Attestierung. Die Prüfanleitung für Nutzer steht in `docs/installation.md`:
   `cosign verify ghcr.io/anonym-rgath/moni-agent:2.0.0 --certificate-identity-regexp '^https://github.com/anonym-rgath/MONI/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com`
 - **D4 Socket-Proxy mit echter Allowlist.** `tecnativa/docker-socket-proxy` kann nur ganze Bereiche freigeben (`CONTAINERS=1` öffnet auch `logs`, `archive`, `export`). Beide Compose-Dateien wechseln deshalb auf `wollomatic/socket-proxy` (Digest-gepinnt) mit
-  `-allowGET=^/(v[0-9.]+/)?containers/(json|[a-zA-Z0-9_.-]+/(json|stats))$`, ohne andere Methoden, `-allowfrom=<Dienstname von Moni>`, nur im internen Netz. Die Flags werden gegen die README der gepinnten Version geprüft. Wer einen zentralen Proxy hat (beim Autor PI-SETUP), nutzt ihn per Override; `docs/installation.md` zeigt das.
+  `-allowGET=^/(v[0-9.]+/)?containers/(json|[a-zA-Z0-9_.-]+/(json|stats))$`, ohne andere Methoden, `-allowfrom=<Dienstname von moni>`, nur im internen Netz. Die Flags werden gegen die README der gepinnten Version geprüft. Wer einen zentralen Proxy hat (beim Autor PI-SETUP), nutzt ihn per Override; `docs/installation.md` zeigt das.
 - **D5 Compose-Images.** `image: ${MONI_AGENT_IMAGE:-ghcr.io/anonym-rgath/moni-agent:2.0.0}` bzw. `${MONI_MANAGER_IMAGE:-ghcr.io/anonym-rgath/moni-manager:2.0.0}`; `build:` entfällt. Lokal bauen: `docker build --target agent -t moni-agent:local .` und `MONI_AGENT_IMAGE=moni-agent:local`. Die CI setzt die Variablen auf die `:ci`-Images.
 - **D6 Eigenkennzahlen.** Der Manager bekommt `GET /api/v1/metrics` (Scope read, Prometheus-Textformat, `prometheus.CONTENT_TYPE`). Er liegt unter `/api/v1`, damit nginx nichts Neues braucht. Labels tragen nur den Servernamen, nie URL, Header oder Token:
   - `moni_build_info{role,version} 1` (auch im Agent-`/metrics`),
@@ -74,7 +74,7 @@
 1. **Update hält Daten und Kopplung.** Ein Agent-Neustart (und ein Image-Wechsel mit demselben Volume) darf weder die Kopplung noch den Verlauf verlieren. Abgedeckt durch D9 im E2E-Test (Task 9, Step 1: nach dem Start wieder `status ok` ohne neue Kopplung, Verlauf ohne Verlust).
 2. **arm64-Image startet wirklich.** QEMU-gebaute Images können an nativen Rädern scheitern (`cryptography`, `argon2-cffi`). Release-Workflow (Task 10) startet das arm64-Image vor dem Push mit `python -c "import moni.app, cryptography, argon2"`, sonst Abbruch.
 3. **Falscher Tag veröffentlicht nichts.** Ein Tag, dessen Version nicht zu `__version__`, `package.json`, CHANGELOG und den Compose-Tags passt, bricht vor jedem Push ab (Task 10, `test_release_meta.py` und Schritt `check_version.py`).
-4. **Socket-Proxy sperrt, Moni sieht trotzdem Container.** Nach dem Wechsel liefert `logs`/`archive`/`exec` 403, `POST` 403, aber Container-Kennzahlen bleiben `available: true` (Task 7, CI-Schritt prüft beides).
+4. **Socket-Proxy sperrt, moni sieht trotzdem Container.** Nach dem Wechsel liefert `logs`/`archive`/`exec` 403, `POST` 403, aber Container-Kennzahlen bleiben `available: true` (Task 7, CI-Schritt prüft beides).
 5. **Eigenkennzahlen verraten nichts.** `/api/v1/metrics` verlangt Anmeldung und enthält keine URLs, Header-Namen oder Fehlertexte (Task 4, `test_metrics_no_secrets`).
 
 ---
@@ -234,7 +234,7 @@ Die Punkte stammen aus dem Plan zu Paket 5, „Geparkte Punkte → Paket 7“.
   - `POST /containers/<id>/stop` → 403 (bzw. 405);
   - `GET /images/json` → 403.
   Außerdem enthält `snap.json` Container mit `available: true`. Lokal gegen den alten Proxy: Die `logs`-Prüfung schlägt fehl.
-- [ ] **Step 2: Umsetzen.** Proxy nach D4 in beiden Compose-Dateien: Digest pinnen, Flags gegen die README der Version prüfen, `read_only`, `cap_drop: ALL`, kein Port nach außen. `image:` nach D5, `build:` entfernen. Dockerfile: `FROM --platform=$BUILDPLATFORM` für `frontend-builder`, Kopfkommentar „Moni“. CI: `MONI_AGENT_IMAGE=moni-agent:ci` und `MONI_MANAGER_IMAGE=moni-manager:ci` als Job-`env`.
+- [ ] **Step 2: Umsetzen.** Proxy nach D4 in beiden Compose-Dateien: Digest pinnen, Flags gegen die README der Version prüfen, `read_only`, `cap_drop: ALL`, kein Port nach außen. `image:` nach D5, `build:` entfernen. Dockerfile: `FROM --platform=$BUILDPLATFORM` für `frontend-builder`, Kopfkommentar „moni“. CI: `MONI_AGENT_IMAGE=moni-agent:ci` und `MONI_MANAGER_IMAGE=moni-manager:ci` als Job-`env`.
 - [ ] **Step 3: Lokal prüfen.** Beide Images bauen und beide Stacks mit den Variablen starten. `docker compose -f compose.agent.yaml config` ohne Warnung; die Prüfung aus Step 1 grün.
 - [ ] **Step 4: Commit** `feat(compose): Socket-Proxy mit Allowlist, Images aus GHCR`
 
@@ -323,7 +323,7 @@ Die Punkte stammen aus dem Plan zu Paket 5, „Geparkte Punkte → Paket 7“.
 
 - [ ] **Step 1: Prüfskript mit Test schreiben** (`backend/tests/test_check_docs.py`): Sie schlagen fehl bei einem kaputten Link und bei einer fehlenden Variable und laufen auf dem echten Repo nach Step 3 grün.
 - [ ] **Step 2: Inhalte** (Deutsch, Beispiele mit `example.org`, Platzhaltern):
-  - `README.md`: Was Moni ist, Rollen-Bild, Schnellstart (Manager in 5 Befehlen, Agent koppeln), Links in die Doku, Badges (CI, Lizenz). Den alten „Linux Monitor“-Inhalt ersetzen.
+  - `README.md`: Was moni ist, Rollen-Bild, Schnellstart (Manager in 5 Befehlen, Agent koppeln), Links in die Doku, Badges (CI, Lizenz). Den alten „Linux Monitor“-Inhalt ersetzen.
   - `installation.md`: Voraussetzungen (Docker, amd64/arm64), Master-Schlüssel erzeugen und außerhalb des Volumes halten, Variablen-Tabelle aller `MONI_*`, Signatur prüfen (D3), Socket-Proxy und Override für einen zentralen Proxy (D4), lokal bauen (D5). Hinweise: `/:/host/root:ro,rslave` geht nicht mit Docker Desktop auf macOS; Erstpasswörter sicher übergeben.
   - `kopplung.md`: Kopplungscode, CSR-Ablauf, `pair reset`, Zertifikatserneuerung, abgelaufenes Zertifikat heißt neu koppeln, CA nur gezielt per `--cacert` nutzen, keine CA-Rotation in 2.0 und wie man notfalls neu aufsetzt. Token-Modus für Agents ohne mTLS.
   - `proxy.md`: `MONI_TLS=off` mit `MONI_TRUSTED_PROXIES`, Warnung bei `MONI_TLS=on`, feste nginx-Zertifikatspfade `/data/tls`. Beispiele Traefik und Cloudflare Tunnel (Agent ohne offenen Port). OIDC braucht eine echte Domain.

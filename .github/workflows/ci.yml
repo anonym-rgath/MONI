@@ -1,4 +1,4 @@
-# CI pipeline for MONI
+# CI pipeline for moni
 # --------------------
 # Validates every push to main and every pull request (including Dependabot):
 #   1. Backend unit tests and frontend (npm ci, lint, types, tests, build).

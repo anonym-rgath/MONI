@@ -12,7 +12,7 @@ PROBLEM = "application/problem+json"
 
 
 class ApiProblem(HTTPException):
-    """Moni's own error: `code` is stable for clients, `detail` is the English text."""
+    """moni's own error: `code` is stable for clients, `detail` is the English text."""
 
     def __init__(self, status: int, code: str, detail: str, headers: dict | None = None):
         super().__init__(status, detail, headers)

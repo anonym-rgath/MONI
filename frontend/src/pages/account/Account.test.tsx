@@ -11,7 +11,7 @@ import { showApp } from '../../test/render'
 import { BASE, problem, server, sessionResponse } from '../../test/server'
 
 const SECRET = 'JBSWY3DPEHPK3PXP'
-const URI = `otpauth://totp/Moni:robin@example.test?secret=${SECRET}&issuer=Moni`
+const URI = `otpauth://totp/moni:robin@example.test?secret=${SECRET}&issuer=moni`
 const CODES = ['aaaa-1111', 'bbbb-2222', 'cccc-3333']
 const NEW = ['new1-1111', 'new2-2222']
 
@@ -49,7 +49,7 @@ async function enterCode(user: ReturnType<typeof userEvent.setup>, label: RegExp
 describe('Account', () => {
   test('tabs, profile, title; the sidebar user block leads here', async () => {
     await show(sessionAdmin, '/account')
-    expect(document.title).toBe('Account – Moni')
+    expect(document.title).toBe('Account – moni')
     expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('tabindex', '-1')
     const tab = screen.getByRole('navigation', { name: 'Account sections' })
     expect(within(tab).getByRole('link', { name: 'Personal details' })).toHaveAttribute('aria-current', 'page')

@@ -1,8 +1,8 @@
-# Moni 2.0 – Paket 1: Fundament + Agent – Implementation Plan
+# moni 2.0 – Paket 1: Fundament + Agent – Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Den heutigen Ein-Datei-Monitor zum eigenständigen, tokengeschützten **Moni-Agent** umbauen: zentraler Sammler mit Ringpuffer, korrigierte und erweiterte Messung, versionierte API v1 und `/metrics`, startbar per `compose.agent.yaml`.
+**Goal:** Den heutigen Ein-Datei-Monitor zum eigenständigen, tokengeschützten **moni-Agent** umbauen: zentraler Sammler mit Ringpuffer, korrigierte und erweiterte Messung, versionierte API v1 und `/metrics`, startbar per `compose.agent.yaml`.
 
 **Architecture:** `backend/server.py` wird durch das Paket `backend/moni/` ersetzt. Ein Hintergrund-Thread (`Collector`) misst alle 15 s Host und Container. Er berechnet CPU-Last und Raten aus der Differenz zweier Messungen und legt jeden Snapshot in einen Ringpuffer. Die FastAPI-App (`create_app`) liest nur noch aus dem Puffer, misst also nie pro Anfrage. Tokens liegen gehasht in `/data/tokens.json`.
 

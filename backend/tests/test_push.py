@@ -91,11 +91,11 @@ def test_update_keeps_secrets_and_drops_foreign_ones(st):
 
 
 def test_messages_per_kind():
-    body = payload(EVENT, "Moni")
+    body = payload(EVENT, "moni")
     url, data, headers = push.request("ntfy", {"server_url": "https://ntfy.sh"}, {"topic": "t", "token": "k"}, body)
     assert url == "https://ntfy.sh/" and data["topic"] == "t" and data["priority"] == 5
     assert data["title"] == "[CRITICAL] Check failed on pi (check=Website): 0 (threshold 1)"
-    assert data["message"] == "Fired. Manager Moni, 2023-11-14T22:13:20Z." and headers == {"Authorization": "Bearer k"}
+    assert data["message"] == "Fired. Manager moni, 2023-11-14T22:13:20Z." and headers == {"Authorization": "Bearer k"}
     url, data, _ = push.request("telegram", {"chat_id": "1"}, {"token": TG}, body)
     assert url == f"https://api.telegram.org/bot{TG}/sendMessage" and data["text"].startswith("[CRITICAL]")
     _, data, _ = push.request("discord", {}, {"url": "https://discord.com/x"}, payload({**EVENT, "event": "resolved"}, "M"))
@@ -124,12 +124,12 @@ def test_long_titles_keep_details_in_the_message():
 def test_deliver_posts_json_and_maps_errors(st, receiver):
     base, got = receiver
     c = st.create({"name": "n", "kind": "ntfy", "server_url": base, "topic": "alerts"}, 1)
-    deliver(c, st.secrets(c.id), EVENT, "Moni")
+    deliver(c, st.secrets(c.id), EVENT, "moni")
     path, headers, data = got[0]
     assert path == "/" and data["topic"] == "alerts" and "Authorization" not in headers
     g = st.create({"name": "g", "kind": "gotify", "server_url": base + "/fail", "token": "x"}, 1)
     with pytest.raises(SendError) as e:
-        deliver(g, st.secrets(g.id), EVENT, "Moni")
+        deliver(g, st.secrets(g.id), EVENT, "moni")
     assert ac.error_text(e.value) == "Service responds with HTTP 403"
 
 

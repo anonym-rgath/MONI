@@ -350,12 +350,12 @@ EVENT = {"event": "firing", "severity": "critical", "rule_name": "CPU usage", "s
 
 
 def test_payload_text_english():
-    p = payload(EVENT, "Moni")
+    p = payload(EVENT, "moni")
     assert p == {"version": 1, "event": "firing", "severity": "critical", "rule": "CPU usage", "server": "pi",
                  "labels": {}, "value": 92.5, "threshold": 85.0, "reason": None, "at": "2023-11-14T22:13:20Z",
-                 "manager": "Moni", "text": "[CRITICAL] CPU usage on pi: 92.5 (threshold 85) – fired"}
+                 "manager": "moni", "text": "[CRITICAL] CPU usage on pi: 92.5 (threshold 85) – fired"}
     e = {**EVENT, "event": "resolved", "severity": "warning", "key": '{"mountpoint":"/"}', "value": None, "threshold": None}
-    p = payload(e, "Moni")
+    p = payload(e, "moni")
     assert p["labels"] == {"mountpoint": "/"}
     assert p["text"] == "[WARNING] CPU usage on pi (mountpoint=/) – resolved"
     words = {"changed": "severity changed", "reminder": "still active", "missing": "no longer reported", "test": "test message"}
@@ -366,11 +366,11 @@ def test_payload_text_english():
 def test_deliver_dispatches(conn, box, webhook_server, fake_smtp):
     st = ChannelStore(conn, box)
     w = st.create(_wh(url=webhook_server.url, hmac_secret="k"), 1)
-    deliver(w, st.secrets(w.id), EVENT, "Moni")
+    deliver(w, st.secrets(w.id), EVENT, "moni")
     sent = json.loads(webhook_server.requests[0].body)
     assert sent["text"].startswith("[CRITICAL]") and "X-Moni-Signature" in webhook_server.requests[0].headers
     m = st.create(_em(), 1)
-    deliver(m, st.secrets(m.id), EVENT, "Moni")
+    deliver(m, st.secrets(m.id), EVENT, "moni")
     msg = next(c for c in FakeSMTP.calls if c[0] == "send")[1][0]
     assert msg["Subject"] == "[CRITICAL] CPU usage on pi: 92.5 (threshold 85)"
     assert "fired" in msg.get_content()
