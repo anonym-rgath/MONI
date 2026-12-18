@@ -10,6 +10,8 @@ Entries before 3.0.0 are in German.
 
 ### Changed
 
+- New logo: the owl word mark in the sidebar, the mobile header and on the sign-in pages, the owl as favicon. The
+  brand colour follows it (teal `#008b78` light, mint `#2dd4bf` dark); the letters take the text colour of the theme.
 - `.gitignore` keeps local Claude Code files (`.claude/settings.local.json`, worktrees) out of the repository; only
   `.claude/rules/` and `.claude/skills/` may be committed.
 

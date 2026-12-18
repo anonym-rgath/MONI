@@ -4,7 +4,7 @@ import { t } from '../strings/en'
 import { ErrorBoundary } from './ErrorBoundary'
 import { page } from './FocusOnNavigate'
 import { Sidebar } from './Sidebar'
-import { Icon } from './Icon'
+import { Logo } from './Logo'
 
 export function Frame({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
@@ -39,10 +39,7 @@ export function Frame({ children }: { children: ReactNode }) {
         {/* the content sits on a rounded sheet inset from the window; the sidebar stays on the grey ground */}
         <div className="min-w-0 flex-1 bg-surface md:m-2 md:min-h-[calc(100dvh-1rem)] md:rounded-3xl md:shadow-[0_0_0_1px_var(--card-border),0_1px_2px_var(--card-shadow)]" inert={isOpen}>
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-5 py-2 md:hidden">
-            <div className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-              <span aria-hidden="true" className="grid size-7 place-items-center rounded-lg bg-primary text-brand"><Icon name="activity" size={16} /></span>
-              <span>{t('app.name')}</span>
-            </div>
+            <Logo className="h-6.5" />
             <button ref={button} type="button" aria-expanded={isOpen} aria-controls="sidebar" onClick={() => setIsOpen(!isOpen)}
               className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control px-3 font-medium">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>

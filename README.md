@@ -1,3 +1,5 @@
+<p><img src="frontend/public/moni.svg" alt="Moni" height="56"></p>
+
 # Moni
 
 > Open-source monitoring for Linux and Windows hosts, their Docker containers, services and websites: a lean

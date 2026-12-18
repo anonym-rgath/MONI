@@ -1,6 +1,6 @@
 // All user interface strings. Words for people live only here (Global Constraint).
 export const en = {
-  app: { name: 'moni', title: 'Moni' },
+  app: { title: 'Moni' },
   frame: {
     skipToContent: 'Skip to content',
     breadcrumbs: 'Breadcrumbs',

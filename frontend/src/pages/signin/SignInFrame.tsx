@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { t } from '../../strings/en'
+import { Logo } from '../../ui/Logo'
 
 // Page frame of the sign-in pages: without the app frame, form on the left, a dark showcase panel on the right (from lg).
 // No appearance choice here: the pages follow the last choice on this device or the system; the account page sets it.
@@ -7,7 +8,7 @@ export function SignInFrame({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col px-6 py-8 sm:px-10">
-        <Logo />
+        <Logo className="h-8 self-start" />
         <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">{children}</main>
         <p className="text-meta text-muted">{t('signIn.footer')}</p>
       </div>
@@ -21,15 +22,6 @@ export function Heading({ children, lead }: { children: ReactNode; lead?: string
     <div className="mb-8">
       <h1 tabIndex={-1} className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">{children}</h1>
       {lead && <p className="mt-2 text-muted">{lead}</p>}
-    </div>
-  )
-}
-
-function Logo() {
-  return (
-    <div className="num flex items-center gap-2.5 text-[1.375rem] font-medium">
-      <span aria-hidden="true" className="size-3 rounded-full border-2 border-text" />
-      <span>{t('app.name')}</span>
     </div>
   )
 }
