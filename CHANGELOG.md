@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Dependencies
+
+- Frontend, only versions at least 14 days old: @tanstack/react-query 5.108.5, react-router 8.5.3, recharts 3.11.3,
+  vite 8.4.1, @vitejs/plugin-react 6.3.1, vitest 5.1.2, typescript-eslint 8.74.0, msw 3.0.9, jsdom 31.0.1,
+  @playwright/test 1.65.2, @axe-core/playwright 4.14.1, @testing-library/user-event 14.6.14, @types/node 26.6.11,
+  @types/react 19.3.3, globals 17.15.0. Replaces Dependabot PRs #149 and #150. TypeScript stays side by side
+  (7.0.2 for `tsc`, 6.0.2 for ESLint and msw): typescript-eslint still needs the TypeScript 6 API.
+- Backend: fastapi 0.165.2, cryptography 51.0.1, httpx2 2.18.0 (tests only), and with them pydantic 2.14.4,
+  pydantic-core 2.50.5, click 8.5.1, idna 3.21, opentelemetry-api 1.46.1, annotated-doc 0.0.7, typing-inspection
+  0.4.5, packaging 26.4 (tests only). Replaces Dependabot PR #151.
+
 ## [3.0.1] – 2026-12-18
 
 New owl logo and the product name "moni" in lower case. No migration; agents on 3.0.0 keep working.
