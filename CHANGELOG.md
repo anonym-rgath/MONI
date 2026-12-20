@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Dependencies
+
+- `frontend/.npmrc` sets `min-release-age=14`: npm now applies the 14-day rule to indirect packages too, not only to
+  the ones listed in `package.json`.
+- Five indirect frontend packages in 3.0.2 were younger than 14 days, contrary to what its section says. They go back
+  to versions that meet the rule: victory-vendor 38.1.1 (part of the interface, through recharts), and for build and
+  tests only @mswjs/interceptors 0.45.15, @rolldown/pluginutils 1.1.1, ignore 7.0.17 and postcss 8.5.34.
+
 ## [3.0.2] – 2026-12-20
 
 Dependency updates only. No migration; agents on 3.0.x keep working.
