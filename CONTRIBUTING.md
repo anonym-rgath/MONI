@@ -28,7 +28,8 @@ npm run build
 `npm run typecheck` and the build use TypeScript 7 (`tsc`, package `@typescript/native`). ESLint and msw need the
 TypeScript 6 API that 7.0 does not have, so the `typescript` entry in `package.json` is an alias for
 `@typescript/typescript6` (its compiler is `npx tsc6`). Keep both until typescript-eslint supports TypeScript 7, then
-drop the alias.
+drop the alias. Its experimental native backend (`TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND`, since 8.73) is no way out
+yet: it still needs TypeScript 6.0 next to it and accepts only 7.1 previews, not the 7.1 releases.
 
 The end-to-end tests in the browser (`npm run test:e2e`) run in CI against the real stack. Image build, Trivy and the
 test with manager and agent in a Compose setup run there as well.

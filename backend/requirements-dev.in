@@ -1,4 +1,4 @@
 # Dev/test dependencies (not in the runtime image). requirements-dev.txt with hashes is generated from it.
 -r requirements-docker.in
 pytest==9.2.0
-httpx2==2.16.2
+httpx2==2.18.0
