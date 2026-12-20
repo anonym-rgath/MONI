@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.0.2] – 2026-12-20
+
+Dependency updates only. No migration; agents on 3.0.x keep working.
 
 ### Dependencies
 
