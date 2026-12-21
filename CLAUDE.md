@@ -2,6 +2,23 @@
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first: style, glossary, commits, tests and security rules apply to you too.
 
+## Commands
+
+```bash
+# Backend, all tests (about a minute); a single file: put its path in place of tests/
+(cd backend && uv run --python 3.14 --with-requirements requirements-dev.txt python -m pytest tests/ -W error::DeprecationWarning)
+
+# Frontend
+(cd frontend && npm ci --ignore-scripts && npm run lint && npm run typecheck && npm test && npm run build)
+
+# Documentation and version
+python3 scripts/ci/check_docs.py && python3 scripts/ci/check_version.py
+```
+
+On macOS two backend tests fail without any change of yours; CI on Linux passes them:
+`test_docker_raw_over_unix_socket` (temporary path too long, passes with `TMPDIR=/tmp`) and
+`test_ping_localhost_when_allowed`.
+
 ## Architecture
 
 One Python package, `backend/moni`, runs in two roles, chosen by `MONI_ROLE` (`agent` is the default, or `manager`).
@@ -32,6 +49,10 @@ Things to keep in mind:
 
 - Schema changes are a new numbered file in `backend/moni/manager/migrations/`. Never change a released file: a
   database that has already applied it does not run it again.
+- After a change to routes or models, regenerate `docs/api/*.json`
+  ([commands](docs/api.md#regenerating-openapi)), otherwise `test_openapi_snapshot.py` fails.
+- `test_route_inventory.py` checks every new writing route for sign-in, role and CSRF. If the route validates its
+  body, add an example to `BODIES`. `PRE_AUTH` is only for routes that must work before sign-in.
 - `frontend/src/api/types.ts` is written by hand. Change it together with the manager's responses.
 
 ## Documentation is part of every change
