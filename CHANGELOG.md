@@ -10,7 +10,8 @@ Entries before 3.0.0 are in German.
 
 ### Added
 
-- `CLAUDE.md`: overview of the architecture (roles, folders, path of a measurement through the manager).
+- `CLAUDE.md`: overview of the architecture (roles, folders, path of a measurement through the manager), test
+  commands and pitfalls (OpenAPI files, route inventory, tests that fail on macOS).
 
 ## [3.0.2] – 2026-12-20
 
