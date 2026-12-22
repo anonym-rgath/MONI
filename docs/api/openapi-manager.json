@@ -1039,6 +1039,17 @@
             "title": "Checks",
             "type": "array"
           },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
           "groups": {
             "anyOf": [
               {
@@ -4096,7 +4107,7 @@
     },
     "/api/v1/status": {
       "get": {
-        "description": "Every enabled server and check and every group with state and 30-day availability; `public` marks what the\npublic page shows.",
+        "description": "Every enabled server and check and every group with state and 30-day availability; `public` marks what the\npublic page shows. 404 while the status page is switched off.",
         "operationId": "internal_status_api_v1_status_get",
         "responses": {
           "200": {
@@ -4127,7 +4138,7 @@
         "summary": "Get Settings"
       },
       "put": {
-        "description": "Public on or off, title, the IDs of the servers and checks the public page shows, and the groups.",
+        "description": "The whole status page on or off, public on or off, title, the IDs of the servers and checks the public\npage shows, and the groups.",
         "operationId": "put_settings_api_v1_status_page_put",
         "requestBody": {
           "content": {
@@ -4164,7 +4175,7 @@
     },
     "/api/v1/status/public": {
       "get": {
-        "description": "The public page without sign-in: only the picked entries, by name. 404 while the page is not public.\n\nThe answer is kept for 30 seconds, so frequent calls do not load the database.",
+        "description": "The public page without sign-in: only the picked entries, by name. 404 while the page is not public or\nswitched off.\n\nThe answer is kept for 30 seconds, so frequent calls do not load the database.",
         "operationId": "public_status_api_v1_status_public_get",
         "responses": {
           "200": {

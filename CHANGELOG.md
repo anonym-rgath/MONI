@@ -28,6 +28,11 @@ updated.
   "all must be up" or "one is enough" (redundant servers), with days and 30-day share; optionally on the public page
   without showing the members. Field `groups` in `GET /api/v1/status` and `PUT /api/v1/status-page`
   ([Groups](docs/operations.md#groups)).
+- The status page can be switched off, on the page itself or under **Administration › Configuration**: it disappears
+  from the menu for everyone and the public page is not reachable. Groups, picks and title are kept. On by default,
+  also after the update. API: field `enabled` in `GET`/`PUT /api/v1/status-page`, `status_page` in
+  `GET /api/v1/auth/session`, `404 status_page_off` from `GET /api/v1/status` while it is off
+  ([Switching the status page off](docs/operations.md#switching-the-status-page-off)).
 
 ### Changed
 

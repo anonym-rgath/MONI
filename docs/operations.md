@@ -112,6 +112,15 @@ show, set a title and switch on **Publish the status page without sign-in**.
   to keep the rest of the manager private, pass only these.
 - Changes appear in the audit log as `status_page.changed` (area `system`).
 
+### Switching the status page off
+
+Admins who do not need the status page clear **Status page switched on** at the bottom of the page. It takes effect at
+once: the menu entry disappears for everyone and `/public/status` says that the page is not public. An interface that is
+already open drops the menu entry when it loads the session again, at the latest on a reload.
+
+To switch it on again, use the same switch under **Administration › Configuration**. Groups, picks and title are kept,
+and a page that was published before is public again at once. Monitoring, service checks and alerts are not affected.
+
 ## Configuration as a file
 
 Alert rules, service checks, maintenance windows, alert channels, the reminder interval, the flapping limit and the tags and dependencies

@@ -3,8 +3,8 @@
 Signed-in users see every enabled server and check. An admin can also publish a public page without sign-in; it shows
 only the servers, checks and groups picked for it, by name, with no addresses, errors or IDs. A group sums up
 servers and checks to one state: "all" needs every member up (a website = proxy + app + database), "any" needs one
-(redundant servers). Read-only on the data; the
-settings live in meta under the key status_page.
+(redundant servers). An admin can switch the whole feature off; the other settings stay stored. Read-only on the data;
+the settings live in meta under the key status_page.
 """
 import json
 import re
@@ -19,7 +19,7 @@ TITLE_MAX = 80
 MAX_ENTRIES = 500
 MAX_GROUPS = 50
 MODES = ("all", "any")
-_DEFAULT = {"public": False, "title": "Status", "servers": [], "checks": [], "groups": []}
+_DEFAULT = {"enabled": True, "public": False, "title": "Status", "servers": [], "checks": [], "groups": []}
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -41,6 +41,10 @@ def settings(conn: sqlite3.Connection) -> dict:
             g[table] = [i for i in g[table] if i in known]
     value["groups"] = [g for g in value["groups"] if g["servers"] or g["checks"]]  # all members gone
     return value
+
+
+def enabled(conn: sqlite3.Connection) -> bool:
+    return _stored(conn)["enabled"]
 
 
 def forget(conn: sqlite3.Connection, table: str, entry_id: int) -> None:
@@ -95,20 +99,22 @@ def _groups(v) -> list[dict]:
 def _validate(v: dict) -> dict:
     if not isinstance(v, dict):
         raise ValueError("Settings must be an object")
-    public, title = v.get("public", False), v.get("title", _DEFAULT["title"])
+    on, public, title = v.get("enabled", True), v.get("public", False), v.get("title", _DEFAULT["title"])
+    if not isinstance(on, bool):
+        raise ValueError("enabled must be true or false")
     if not isinstance(public, bool):
         raise ValueError("public must be true or false")
     if not isinstance(title, str) or not title.strip() or len(title) > TITLE_MAX or _CONTROL.search(title):
         raise ValueError(f"Title must be 1 to {TITLE_MAX} characters without control characters")
-    return {"public": public, "title": title.strip(), "servers": _ids(v.get("servers", []), "Servers"),
+    return {"enabled": on, "public": public, "title": title.strip(), "servers": _ids(v.get("servers", []), "Servers"),
             "checks": _ids(v.get("checks", []), "Checks"), "groups": _groups(v.get("groups", []))}
 
 
 def save_settings(conn: sqlite3.Connection, data: dict) -> dict:
     """Validates and stores; IDs must name existing servers and checks. Raises ValueError with a fixed text.
-    Without "groups" the stored groups stay (older clients)."""
-    if data.get("groups") is None:
-        data = {**data, "groups": _stored(conn)["groups"]}
+    Without "groups" or "enabled" the stored value stays (older clients)."""
+    stored = _stored(conn)
+    data = {**data, **{k: stored[k] for k in ("enabled", "groups") if data.get(k) is None}}
     value = _validate(data)
     for table, key, what in (("servers", "servers", "Server"), ("checks", "checks", "Check")):
         known = {r[0] for r in conn.execute(f"SELECT id FROM {table}")}  # noqa: S608 (fixed table names)

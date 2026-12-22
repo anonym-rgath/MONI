@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints
 
 from ..errors import ApiProblem
-from ..manager import db
+from ..manager import db, status_page
 from . import audit, passwords
 from .deps import Principal, client_ip, require_scope, require_stage
 from .sessions import COOKIE, Session, SessionStore
@@ -268,9 +268,11 @@ def totp_confirm(request: Request, response: Response, body: CodeBody, auth=Depe
 
 
 @router.get("/auth/session")
-def session_info(auth=Depends(require_stage("mfa", "enroll", "full"))):
+def session_info(request: Request, auth=Depends(require_stage("mfa", "enroll", "full"))):
     session, user = auth
-    return {"stage": session.stage, "csrf_token": session.csrf,
+    with db.request_conn(request) as conn:
+        status_page_on = status_page.enabled(conn)  # the interface hides the menu entry while it is off
+    return {"stage": session.stage, "csrf_token": session.csrf, "status_page": status_page_on,
             "user": {"id": user.id, "email": user.email, "name": user.name, "role": user.role, "kind": user.kind,
                      "totp_enabled": user.totp_enabled, "appearance": user.appearance}}
 

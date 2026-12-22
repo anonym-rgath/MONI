@@ -7,6 +7,7 @@ import { Icon } from '../../ui/Icon'
 import { Notice } from '../../ui/Notice'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { StatusSwitch } from '../status/StatusSwitch'
 
 type Action = 'create' | 'update' | 'unchanged' | 'skip' | 'error'
 interface Plan {
@@ -92,6 +93,7 @@ export function Configuration() {
           )}
         </>
       )}
+      <StatusSwitch />
     </>
   )
 }

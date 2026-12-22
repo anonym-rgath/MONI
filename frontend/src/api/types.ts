@@ -14,6 +14,7 @@ export interface SessionUser {
 export interface Session {
   stage: Exclude<Stage, 'none'>
   csrf_token: string
+  status_page?: boolean // false: switched off by an admin
   user: SessionUser
 }
 
@@ -329,4 +330,4 @@ export interface StatusPage {
 }
 // GET/PUT /status-page (admin)
 export interface StatusGroup { name: string; mode: 'all' | 'any'; servers: number[]; checks: number[]; public: boolean }
-export interface StatusPageSettings { public: boolean; title: string; servers: number[]; checks: number[]; groups?: StatusGroup[] }
+export interface StatusPageSettings { enabled?: boolean; public: boolean; title: string; servers: number[]; checks: number[]; groups?: StatusGroup[] }

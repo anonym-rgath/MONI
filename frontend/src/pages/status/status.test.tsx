@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest'
 import type { StatusPage, StatusPageSettings } from '../../api/types'
 import { allServers, sessionAdmin, sessionViewer } from '../../test/fixtures'
 import { showApp } from '../../test/render'
-import { BASE, server, sessionResponse } from '../../test/server'
+import { BASE, problem, server, sessionResponse } from '../../test/server'
 import { dayTone } from './StatusView'
 
 const days = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 10, 2 + i)).toISOString())
@@ -65,6 +65,45 @@ describe('Status page', () => {
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(sent).toEqual([{ public: true, title: 'Home lab', servers: [1], checks: [4], groups: [] }])
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test('admins switch the page off and on again under Configuration', async () => {
+    let stored: StatusPageSettings = { enabled: true, public: true, title: 'Home lab', servers: [1], checks: [], groups: [] }
+    server.use(
+      ...frame,
+      http.get(`${BASE}/auth/session`, () => HttpResponse.json({ ...sessionAdmin, status_page: stored.enabled })),
+      http.get(`${BASE}/status`, () => stored.enabled ? HttpResponse.json(page()) : problem(404, 'x', 'status_page_off')),
+      http.get(`${BASE}/status-page`, () => HttpResponse.json(stored)),
+      http.put(`${BASE}/status-page`, async ({ request }) => { stored = await request.json() as StatusPageSettings; return HttpResponse.json(stored) }),
+    )
+    const user = userEvent.setup()
+    const { container } = showApp('/status')
+    await screen.findByRole('region', { name: 'Servers' })
+    expect(screen.getByRole('link', { name: 'Status page' })).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Status page switched on' }))
+    expect(await screen.findByText('The status page is switched off.')).toBeInTheDocument()
+    expect(stored).toEqual({ enabled: false, public: true, title: 'Home lab', servers: [1], checks: [], groups: [] })
+    expect(screen.queryByRole('link', { name: 'Status page' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Servers' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Public page' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Status page switched on' })).toHaveFocus()
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.click(screen.getByRole('button', { name: 'Administration' }))
+    await user.click(screen.getByRole('link', { name: 'Configuration' }))
+    const box = await screen.findByRole('checkbox', { name: 'Status page switched on' })
+    expect(box).not.toBeChecked()
+    await user.click(box)
+    expect(await screen.findByRole('link', { name: 'Status page' })).toBeInTheDocument()
+    expect(stored).toMatchObject({ enabled: true, public: true, title: 'Home lab' })
+  })
+
+  test('viewers see that the page is off, without a switch', async () => {
+    server.use(sessionResponse(sessionViewer), ...frame, http.get(`${BASE}/status`, () => problem(404, 'x', 'status_page_off')))
+    showApp('/status') // the session still says on: the page was switched off a moment ago
+    expect(await screen.findByText('The status page is switched off.')).toBeInTheDocument()
+    expect(screen.queryByText('The status could not be loaded.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
   test('groups show their members and how they combine', async () => {

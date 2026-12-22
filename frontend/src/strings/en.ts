@@ -951,6 +951,12 @@ export const en = {
     saved: 'Saved.',
     link: 'Public address: {url}',
     notPublic: 'This status page is not public.',
+    off: 'The status page is switched off.',
+    switchTitle: 'Use the status page',
+    switchText: 'When off, the status page disappears from the menu for everyone and the public page is not reachable. Groups and the public page settings are kept: when you switch it on again, a published page is public again. Monitoring and alerts are not affected.',
+    switchLabel: 'Status page switched on',
+    switchedOn: 'The status page is on.',
+    switchedOff: 'The status page is off. You can switch it on again under Administration, Configuration.',
     publicError: 'The status page could not be loaded. Please try again later.',
   },
   config: {

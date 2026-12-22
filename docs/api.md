@@ -116,7 +116,8 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `setup_complete` | 409 | Initial setup already completed |
 | `setup_token_invalid` | 403 | Setup token invalid |
 | `sign_in_failed` | 401 | Sign-in failed |
-| `status_page_not_public` | 404 | The status page is not public (`GET /api/v1/status/public`) |
+| `status_page_not_public` | 404 | The status page is not public or switched off (`GET /api/v1/status/public`) |
+| `status_page_off` | 404 | The status page is switched off (`GET /api/v1/status`) |
 | `token_invalid` | 401 | Token missing or invalid |
 | `token_not_found` | 404 | Token unknown |
 | `token_or_pairing_code` | 422 | Give either `token` or `pairing_code` |
@@ -324,12 +325,16 @@ See [Operations](operations.md#status-page).
   "id", "name", "state"}], "public"}]}`. `overall` is `operational`, `degraded`, `outage`, `maintenance` or `unknown`;
   `state` is `up`, `down`, `maintenance` or `unknown`; `public` on an entry says whether the public page shows it.
   `mode` of a [group](operations.md#groups) is `all` or `any`.
+  `404 status_page_off` while the status page is switched off.
 - `GET /api/v1/status/public` (no sign-in) answers the same without `public`, without IDs and without group members,
-  only for the picked entries, with `Cache-Control: public, max-age=30`. `404 status_page_not_public` while the page is not public.
-- `GET /api/v1/status-page` and `PUT /api/v1/status-page` (admins) read and set `{"public": bool, "title": 1–80
-  characters, "servers": [IDs], "checks": [IDs], "groups": [{"name": 1–80 characters, unique, "mode": "all" or "any",
+  only for the picked entries, with `Cache-Control: public, max-age=30`. `404 status_page_not_public` while the page is
+  not public or switched off.
+- `GET /api/v1/status-page` and `PUT /api/v1/status-page` (admins) read and set `{"enabled": bool, "public": bool,
+  "title": 1–80 characters, "servers": [IDs], "checks": [IDs], "groups": [{"name": 1–80 characters, unique, "mode": "all" or "any",
   "servers": [IDs], "checks": [IDs], "public": bool}]}`; at most 50 groups, each with at least one member. Unknown IDs
-  give `422 invalid_input`. A `PUT` without `groups` keeps the stored groups. Recorded as `status_page.changed`.
+  give `422 invalid_input`. A `PUT` without `groups` or `enabled` keeps the stored value. Recorded as
+  `status_page.changed`. `enabled` switches the whole status page; every signed-in user reads it as `status_page` in
+  `GET /api/v1/auth/session`.
 
 ## Configuration as a file
 
