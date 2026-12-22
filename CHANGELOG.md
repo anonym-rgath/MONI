@@ -6,8 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.1.0] – 2026-12-22
 
+Package updates per host, flapping detection, status page groups, optional two-factor authentication and a tidier menu.
 Migrations 0018 and 0019 (database version 19). Agents on 3.0.x keep working; they report package updates once
 updated.
 
