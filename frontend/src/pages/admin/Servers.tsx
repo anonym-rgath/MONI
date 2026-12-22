@@ -14,6 +14,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { PageActions } from '../../ui/PageHeader'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { Count } from '../../ui/Toolbar'
 import { useLeaving } from '../../ui/useLeaving'
 import { AgentTokens } from './AgentTokens'
 import { day, instant } from './helpers'
@@ -71,7 +72,7 @@ export function Server() {
       {list.isPending && <Loading text={t('admin.loading')} />}
       {list.data?.length === 0 && <EmptyState text={t('admin.serversEmpty')} />}
       {list.data && list.data.length > 0 && (
-        <Table single id="server-h" title={t('admin.serverList')} header={COLUMNS.map((k) => t(k))}>
+        <Table single left={<Count n={list.data.length} />} id="server-h" title={t('admin.serverList')} header={COLUMNS.map((k) => t(k))}>
           {list.data.map((s) => {
             const st = s.enabled ? STATUS[s.status] : { text: 'status.disabled' as const, tone: 'neutral' as const }
             const name = <>{' '}<span className="sr-only">{s.name}</span></>

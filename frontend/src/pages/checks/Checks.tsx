@@ -16,6 +16,7 @@ import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Cell, RowHeader, Table } from '../../ui/Table'
 import { ago, duration, secondsSince, useNow } from '../../ui/Time'
 import { useTitle } from '../../ui/useTitle'
+import { Count } from '../../ui/Toolbar'
 import { useLeaving } from '../../ui/useLeaving'
 import { CheckForm } from './CheckForm'
 
@@ -70,7 +71,7 @@ export function Checks() {
       <div className="flex flex-col gap-3">
         <Message sticky text={message} />
         {checks.isError && <Notice kind="error">{errorText(checks.error)}</Notice>}
-        <Table single id="checks-h" title={t('checks.title')}
+        <Table single left={<Count n={checks.data?.length} />} id="checks-h" title={t('checks.title')}
           header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('checks.colActions')] : [])]}
           action={<ColumnPicker all={COLUMNS} columns={columns} />}>
           {(checks.isPending || checks.data?.length === 0) && (

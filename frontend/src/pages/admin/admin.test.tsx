@@ -600,7 +600,7 @@ describe('Users', () => {
     data()
     const user = userEvent.setup()
     await show('/admin/users', 'Users & access')
-    const box = await screen.findByRole('checkbox', { name: 'Required for all local accounts' })
+    const box = await screen.findByRole('switch', { name: 'Required for all local accounts' })
     expect(box).not.toBeChecked()
     record('put', '/two-factor-policy', () => problem(503, 'Database busy, try again'))
     await user.click(box)

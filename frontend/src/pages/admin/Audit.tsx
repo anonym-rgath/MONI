@@ -8,6 +8,7 @@ import { errorText } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { Icon } from '../../ui/Icon'
+import { Toolbar } from '../../ui/Toolbar'
 import type { Tone } from '../../ui/StatusBadge'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, Cell } from '../../ui/Table'
@@ -60,12 +61,21 @@ export function Audit() {
   const filtered = cat !== null || q !== ''
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative lg:w-80">
-          <Icon name="search" size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <input type="search" aria-label={t('audit.search')} placeholder={t('audit.searchHint')} value={input} onChange={(e) => setInput(e.target.value)}
-            maxLength={100} className="min-h-11 w-full rounded-xl border border-control bg-surface pr-3 pl-9 md:min-h-9.5" />
-        </div>
+      <div className="flex flex-col gap-3">
+        <Toolbar left={(
+          <div className="relative w-80 max-w-full">
+            <Icon name="search" size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+            <input type="search" aria-label={t('audit.search')} placeholder={t('audit.searchHint')} value={input} onChange={(e) => setInput(e.target.value)}
+              maxLength={100} className="min-h-11 w-full rounded-xl border border-control bg-surface pr-3 pl-9 md:min-h-9.5" />
+          </div>
+        )}>
+          <ColumnPicker all={COLUMNS} columns={columns} />
+          {/* a plain GET with the session cookie: the browser downloads the file itself */}
+          <a href={exportUrl(cat, q)} download title={t('audit.exportHint')}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-surface px-3 text-meta font-medium hover:bg-surface-2 sm:min-h-9">
+            <Icon name="arrowd" size={16} />{t('audit.export')}
+          </a>
+        </Toolbar>
         <div role="group" aria-label={t('audit.filter')} className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((c) => (
             <button key={c.label} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}
@@ -79,17 +89,7 @@ export function Audit() {
       {audit.isPending && <Loading text={t('admin.loading')} />}
       {audit.data && entries.length === 0 && <EmptyState text={filtered ? t('audit.noMatch') : t('admin.auditEmpty')} />}
       {entries.length > 0 && (
-        <Table single id="audit-h" title={t('admin.auditList')} grouped header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)}
-          action={(
-            <div className="flex flex-wrap items-center gap-2">
-              <ColumnPicker all={COLUMNS} columns={columns} />
-              {/* a plain GET with the session cookie: the browser downloads the file itself */}
-              <a href={exportUrl(cat, q)} download title={t('audit.exportHint')}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-surface px-3 text-meta font-medium hover:bg-surface-2 sm:min-h-9">
-                <Icon name="arrowd" size={16} />{t('audit.export')}
-              </a>
-            </div>
-          )}>
+        <Table single id="audit-h" title={t('admin.auditList')} grouped header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)}>
           {byDay(entries, now).map((g) => (
             <tbody key={g.day}>
               <tr>

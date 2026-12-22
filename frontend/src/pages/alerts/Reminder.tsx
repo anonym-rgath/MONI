@@ -6,6 +6,7 @@ import { t } from '../../strings/en'
 import { Field } from '../../ui/Field'
 import { Form } from '../../ui/Form'
 import { Notice } from '../../ui/Notice'
+import { Setting } from '../../ui/Setting'
 import { errorText, Message } from '../../ui/Messages'
 
 // Only on the channels page (admins): GET and PUT /alert-settings are admin endpoints.
@@ -28,7 +29,7 @@ export function Reminder() {
   }
 
   return (
-    <section className="flex max-w-lg flex-col gap-3">
+    <Setting title={t('alerts.reminderTitle')} text={t('alerts.reminderText')}>
       {setting.isError && <Notice kind="error">{errorText(setting.error)}</Notice>}
       <Form onSubmit={send} submit={t('alerts.saveReminder')}>
         <Field label={t('alerts.reminder')} notice={t('alerts.reminderHint')} type="number" inputMode="numeric" min={0} max={10080} step={1}
@@ -37,6 +38,6 @@ export function Reminder() {
           value={flap} onChange={(e) => { setFlapInput(e.target.value); setMessage('') }} disabled={setting.isPending} required />
       </Form>
       <Message text={message} />
-    </section>
+    </Setting>
   )
 }

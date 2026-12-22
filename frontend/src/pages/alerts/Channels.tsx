@@ -78,7 +78,7 @@ export function Channels() {
         {channels.isError && <Notice kind="error">{errorText(channels.error)}</Notice>}
         {channels.isPending && <Loading text={t('alerts.loading')} />}
         {channels.data?.length === 0 && <EmptyState text={t('alerts.channelsEmpty')} />}
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-4 p-0">
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-4 p-0">
           {channels.data?.map((k) => (
             <Card key={k.id} channel={k} entry={entry(k.id)} onEdit={() => { setMessage(''); setEditing(k) }} onDelete={() => { setMessage(''); setDeleting(k) }} />
           ))}

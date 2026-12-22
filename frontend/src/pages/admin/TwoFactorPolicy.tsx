@@ -5,7 +5,8 @@ import { api } from '../../api/client'
 import { t } from '../../strings/en'
 import { errorText, Message } from '../../ui/Messages'
 import { Notice } from '../../ui/Notice'
-import { Checkbox } from '../alerts/fields'
+import { Setting } from '../../ui/Setting'
+import { Switch } from '../../ui/Switch'
 
 // Saves at once: turning it on only affects later sign-ins and can be undone the same way.
 export function TwoFactorPolicy() {
@@ -22,15 +23,13 @@ export function TwoFactorPolicy() {
   })
   const error = policy.error ?? save.error
   return (
-    <section aria-labelledby="two-factor-policy-h" className="card flex max-w-3xl flex-col gap-2 p-5">
-      <h2 id="two-factor-policy-h" className="m-0 text-title font-semibold tracking-tight">{t('admin.policyTitle')}</h2>
-      <p className="m-0 text-sm text-muted">{t('admin.policyText')}</p>
+    <Setting title={t('admin.policyTitle')} text={t('admin.policyText')}>
       {error && <Notice kind="error">{errorText(error)}</Notice>}
       {policy.data && (
-        <Checkbox label={t('admin.policyLabel')} checked={save.isPending ? save.variables : policy.data.required}
+        <Switch label={t('admin.policyLabel')} checked={save.isPending ? save.variables : policy.data.required}
           onChange={(v) => { if (!save.isPending) save.mutate(v) }} />
       )}
       <Message text={message} />
-    </section>
+    </Setting>
   )
 }

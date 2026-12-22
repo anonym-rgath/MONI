@@ -5,6 +5,7 @@ import { t, type StringKey } from '../../strings/en'
 import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/Icon'
 import { Notice } from '../../ui/Notice'
+import { Setting } from '../../ui/Setting'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 
@@ -55,19 +56,20 @@ export function ImportExport() {
   const error = run.error instanceof ApiError ? run.error.detail : run.error ? String(run.error) : null
   return (
     <>
-      <p className="m-0 max-w-3xl text-sm text-muted">{t('config.text')}</p>
-      <div className="flex flex-wrap gap-3">
+      <Setting title={t('config.exportTitle')} text={t('config.exportText')}>
         {/* a plain GET with the session cookie: the browser downloads the file itself */}
         <a href="/api/v1/config/export" download
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-surface px-3 text-meta font-medium hover:bg-surface-2">
+          className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-control bg-surface px-3 text-meta font-medium hover:bg-surface-2">
           <Icon name="arrowd" size={16} />{t('config.export')}
         </a>
-        <Button onClick={() => input.current?.click()}>{t('config.choose')}</Button>
+      </Setting>
+      <Setting title={t('config.importTitle')} text={t('config.importText')}>
+        <Button className="self-start" onClick={() => input.current?.click()}>{t('config.choose')}</Button>
         <input ref={input} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1}
           aria-label={t('config.choose')} onChange={(e) => void choose(e)} />
-      </div>
-      {fileError && <Notice kind="error">{fileError}</Notice>}
-      {error && <Notice kind="error">{t('config.failed', { text: error })}</Notice>}
+        {fileError && <Notice kind="error">{fileError}</Notice>}
+        {error && <Notice kind="error">{t('config.failed', { text: error })}</Notice>}
+      </Setting>
       {plan && (
         <>
           <p role="status" className="m-0">
