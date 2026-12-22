@@ -262,6 +262,49 @@ describe('Initial setup', () => {
   })
 })
 
+describe('Optional two-factor setup', () => {
+  beforeEach(() => { latest = sessionEnroll })
+
+  test('reminder first, without creating a secret; skipping leads to the return target', async () => {
+    const user = userEvent.setup()
+    const setup = vi.fn()
+    server.use(
+      http.post(`${B}/auth/totp/setup`, () => { setup(); return HttpResponse.json({ secret: 'X', otpauth_uri: 'otpauth://totp/x' }) }),
+      http.post(`${B}/auth/totp/skip`, () => { latest = sessionAdmin; return HttpResponse.json({ stage: 'full' }) }),
+    )
+    const { container } = showApp('/setup/two-factor?next=%2Faccount')
+    expect(await screen.findByText('Two-factor authentication is not set up for your account.')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+    await user.click(screen.getByRole('button', { name: 'Skip for now' }))
+    await waitFor(() => expect(location()).toBe('/account'))
+    expect(setup).not.toHaveBeenCalled()
+  })
+
+  test('"Set up now" shows the QR code, skipping stays possible', async () => {
+    const user = userEvent.setup()
+    server.use(http.post(`${B}/auth/totp/setup`, () => HttpResponse.json({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x?secret=JBSWY3DP' })))
+    showApp('/setup/two-factor')
+    await user.click(await screen.findByRole('button', { name: 'Set up now' }))
+    expect(await screen.findByText('JBSWY3DP')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeInTheDocument()
+  })
+
+  test('made mandatory in the meantime: skipping fails and the setup starts', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(`${B}/auth/totp/setup`, () => HttpResponse.json({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x?secret=JBSWY3DP' })),
+      http.post(`${B}/auth/totp/skip`, () => {
+        latest = { ...sessionEnroll, two_factor_required: true }
+        return problem(403, 'Two-factor authentication is required', 'two_factor_mandatory')
+      }),
+    )
+    showApp('/setup/two-factor')
+    await user.click(await screen.findByRole('button', { name: 'Skip for now' }))
+    expect(await screen.findByText('JBSWY3DP')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Skip for now' })).not.toBeInTheDocument()
+  })
+})
+
 describe('Two-factor setup', () => {
   const SECRET = 'JBSWY3DPEHPK3PXQ'
   const CODES = ['aaaa-1111-zzzz', 'bbbb-2222-yyyy']
@@ -277,7 +320,7 @@ describe('Two-factor setup', () => {
   }
 
   beforeEach(() => {
-    latest = sessionEnroll
+    latest = { ...sessionEnroll, two_factor_required: true }
     server.use(
       http.post(`${B}/auth/totp/setup`, () => HttpResponse.json({ secret: SECRET, otpauth_uri: `otpauth://totp/moni:robin?secret=${SECRET}&issuer=moni` })),
       http.post(`${B}/auth/totp/confirm`, async ({ request }) => {

@@ -17,6 +17,7 @@ PRE_AUTH = {
     ("POST", "/api/v1/auth/login/mfa"),
     ("POST", "/api/v1/auth/totp/setup"),
     ("POST", "/api/v1/auth/totp/confirm"),
+    ("POST", "/api/v1/auth/totp/skip"),
     ("POST", "/api/v1/auth/logout"),
     ("GET", "/api/v1/auth/oidc/start"),
     ("GET", "/api/v1/auth/oidc/callback/{pid}"),
@@ -24,6 +25,7 @@ PRE_AUTH = {
     ("POST", "/api/v1/ingest"),  # agents that connect to the manager, with their push token (ingest.py)
 }
 BODIES = {
+    ("PUT", "/api/v1/two-factor-policy"): {"required": True},
     ("POST", "/api/v1/servers"): {"name": "a", "url": "https://a", "token": "t"},
     ("PATCH", "/api/v1/servers/{server_id}"): {"enabled": False},
     ("POST", "/api/v1/account/password"): {"current_password": "wrong-wrong-1", "new_password": "Brand-new-password-42"},

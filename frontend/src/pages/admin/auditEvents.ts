@@ -18,7 +18,7 @@ export const CATEGORIES: { id: Category | null; label: StringKey }[] = [
 
 const SIGNIN = new Set(['logout', 'oidc.login', 'oidc.failure', 'recovery_code.used'])
 const PROBLEM = new Set(['login.failure', 'login.locked', 'oidc.failure', 'mfa.failure', 'password.failure', 'access.denied', 'access.token_rejected', 'agent_cert.renewal_failed'])
-const NOTICE = new Set(['check.deleted', 'maintenance.deleted', 'login.enroll_expired', 'recovery_code.used', 'totp.reset', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked', 'agent_enrollment.revoked'])
+const NOTICE = new Set(['check.deleted', 'maintenance.deleted', 'login.enroll_expired', 'recovery_code.used', 'totp.reset', 'totp.policy_changed', 'password.reset', 'user.deleted', 'server.removed', 'token.revoked', 'agent_token.revoked', 'agent_enrollment.revoked'])
 
 function category(action: string): Category | null {
   if (action.startsWith('login.') || action.startsWith('access.') || action.startsWith('mfa.') || SIGNIN.has(action)) return 'signin'
@@ -79,7 +79,7 @@ export function targetKind(action: string): string | null {
 export const isSelf = (e: AuditEntry) => !!e.target && e.actor === `user:${e.target}`
 
 const KEYS: Record<string, StringKey> = {
-  method: 'audit.dMethod', until: 'audit.dUntil', role: 'audit.dRole', kind: 'audit.dKind', token_id: 'audit.dTokenId', url: 'audit.dUrl',
+  method: 'audit.dMethod', required: 'audit.dRequired', until: 'audit.dUntil', role: 'audit.dRole', kind: 'audit.dKind', token_id: 'audit.dTokenId', url: 'audit.dUrl',
   security: 'audit.dSecurity', os: 'audit.dOs', manager_url: 'audit.dManagerUrl', enrolled_by: 'audit.dEnrolledBy', header_names: 'audit.dHeaderNames', enabled: 'audit.dEnabled', ok: 'audit.dOk', provider: 'audit.dProvider',
   deleted: 'audit.dDeleted', scope: 'audit.dScope', reason: 'audit.dReason', disabled: 'audit.dDisabled', name: 'audit.dName',
   public_url: 'audit.dPublicUrl', remind_minutes: 'audit.dRemindMinutes', device: 'audit.dDevice', version: 'audit.dVersion',

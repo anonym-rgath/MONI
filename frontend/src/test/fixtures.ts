@@ -2,14 +2,15 @@ import type { Alert, Channel, Rule, Server, Session, Snapshot } from '../api/typ
 
 const users = { id: 1, email: 'robin@example.test', name: 'Robin', kind: 'local', totp_enabled: true } as const
 
-export const sessionAdmin: Session = { stage: 'full', csrf_token: 'csrf-admin', user: { ...users, role: 'admin' } }
+export const sessionAdmin: Session = { stage: 'full', csrf_token: 'csrf-admin', two_factor_required: false, user: { ...users, role: 'admin' } }
 export const sessionViewer: Session = {
   stage: 'full',
   csrf_token: 'csrf-bea',
+  two_factor_required: false,
   user: { ...users, id: 2, email: 'bea@example.test', name: 'Bea', role: 'viewer' },
 }
 export const sessionMfa: Session = { ...sessionAdmin, stage: 'mfa' }
-export const sessionEnroll: Session = { ...sessionAdmin, stage: 'enroll' }
+export const sessionEnroll: Session = { ...sessionAdmin, stage: 'enroll', user: { ...sessionAdmin.user, totp_enabled: false } }
 
 export const serverOne: Server = {
   id: 1, name: 'alpha', url: 'https://alpha.example.test:8443', is_local: false, enabled: true, status: 'ok', failures: 0,

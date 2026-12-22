@@ -33,6 +33,7 @@ function data(d: Data = {}) {
   server.use(
     http.get(`${BASE}/servers`, () => HttpResponse.json(d.server ?? allServers)),
     http.get(`${BASE}/users`, () => HttpResponse.json(d.users ?? [users(1, { role: 'admin', name: 'Robin' }), users(2), users(3, { locked: true }), users(4, { kind: 'oidc', totp_enabled: false, disabled: true })])),
+    http.get(`${BASE}/two-factor-policy`, () => HttpResponse.json({ required: false })),
     http.get(`${BASE}/tokens`, () => HttpResponse.json(d.tokens ?? [token('t1'), token('t2', { scope: 'admin', expires_at: '2027-01-01T00:00:00Z' })])),
     http.get(`${BASE}/agent-enrollments`, () => HttpResponse.json(d.enrollments ?? [])),
     http.get(`${BASE}/servers/:id/agent-tokens`, () => HttpResponse.json(d.agentTokens ?? [{ id: 'a1', name: 'Prometheus', scope: 'read', created_at: '2026-11-01T08:00:00Z', expires_at: null }])),
@@ -559,6 +560,23 @@ describe('API tokens', () => {
 })
 
 describe('Users', () => {
+  test('two-factor authentication can be made mandatory; an error keeps the old state', async () => {
+    data()
+    const user = userEvent.setup()
+    await show('/admin/users', 'Users')
+    const box = await screen.findByRole('checkbox', { name: 'Required for all local accounts' })
+    expect(box).not.toBeChecked()
+    record('put', '/two-factor-policy', () => problem(503, 'Database busy, try again'))
+    await user.click(box)
+    expect(await screen.findByText('Database busy, try again')).toBeInTheDocument()
+    expect(box).not.toBeChecked()
+    record('put', '/two-factor-policy', () => HttpResponse.json({ required: true }))
+    await user.click(box)
+    expect(await screen.findByText('Two-factor authentication is now required.')).toBeInTheDocument()
+    expect(box).toBeChecked()
+    expect(latest()).toMatchObject({ path: '/two-factor-policy', body: { required: true } })
+  })
+
   test('shows running and expired deadlines for the 2FA setup (N8)', async () => {
     data({ users: [users(1, { role: 'admin' }), users(2, { totp_enabled: false, enroll_until: '2999-01-01T00:00:00Z' }),
       users(3, { totp_enabled: false, enroll_until: '2020-01-01T00:00:00Z', enroll_expired: true }), users(4, { totp_enabled: false })] })

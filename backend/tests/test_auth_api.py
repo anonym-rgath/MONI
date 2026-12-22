@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import TEST_PASSWORD, Dummy, code_at
-from moni.auth import api as auth_api, audit, passwords
+from moni.auth import api as auth_api, audit, passwords, policy
 from moni.auth.sessions import COOKIE
 from moni.auth.users import UserStore
 from moni.manager import db
@@ -494,11 +494,11 @@ def test_enroll_session_cannot_replace_active_totp(mgr_client, mgr_app, make_use
     assert mgr_client.get("/api/v1/auth/session").json()["stage"] == "enroll"
 
 
-def test_confirm_from_enroll_ends_other_pre_auth_sessions(mgr_app, make_user, login_cookie):
+def test_confirm_from_enroll_ends_all_other_sessions(mgr_app, make_user, login_cookie):
     u = make_user("admin")
     a, b = (TestClient(mgr_app, base_url="https://testserver") for _ in range(2))
     assert login(a, u.email).json() == login(b, u.email).json() == {"stage": "enroll"}
-    full_cookie, _ = login_cookie(u, "full")  # cannot really exist yet, but is kept
+    full_cookie, _ = login_cookie(u, "full")  # signed in earlier and skipped 2FA
     h = {"X-CSRF-Token": csrf(a)}
     secret = a.post("/api/v1/auth/totp/setup", json={}, headers=h).json()["secret"]
     assert a.post("/api/v1/auth/totp/confirm", json={"code": code_at(secret, time.time())}, headers=h).status_code == 200
@@ -506,7 +506,7 @@ def test_confirm_from_enroll_ends_other_pre_auth_sessions(mgr_app, make_user, lo
     assert b.get("/api/v1/auth/session").status_code == 401
     assert b.post("/api/v1/auth/totp/setup", json={}).status_code == 401
     use(b, full_cookie)
-    assert b.get("/api/v1/auth/session").json()["stage"] == "full"
+    assert b.get("/api/v1/auth/session").status_code == 401
 
 
 def test_invalid_login_email_not_in_audit(mgr_client, mgr_app):
@@ -590,6 +590,107 @@ def test_appearance_on_account(mgr_client, mgr_app, make_user, login_cookie):
     assert old.status_code in (404, 405)  # no alias for the 2.x path
     use(mgr_client, b)  # applies to the account, so also in the other session
     assert mgr_client.get("/api/v1/auth/session").json()["user"]["appearance"] == "dark"
+
+
+# --- optional 2FA ---------------------------------------------------------------
+
+def _require(app, required):
+    _store(app, lambda s, c: (policy.set_two_factor_required(c, required), c.commit()))
+
+
+def skip(c):
+    return c.post("/api/v1/auth/totp/skip", headers={"X-CSRF-Token": csrf(c)})
+
+
+@pytest.mark.parametrize("role", ["admin", "viewer"])
+def test_skip_completes_sign_in_and_next_sign_in_asks_again(mgr_client, mgr_app, make_user, role):
+    u = make_user(role)
+    old = login(mgr_client, u.email).cookies[COOKIE]
+    assert mgr_client.get("/api/v1/auth/session").json()["two_factor_required"] is False
+    assert mgr_client.get("/api/v1/servers").status_code == 401  # not before skipping
+    assert mgr_client.post("/api/v1/auth/totp/skip").status_code == 403  # without CSRF
+    r = skip(mgr_client)
+    assert r.status_code == 200 and r.json() == {"stage": "full"} and r.cookies[COOKIE] != old
+    assert mgr_client.get("/api/v1/servers").status_code == 200
+    success = next(e for e in _audit(mgr_app) if e["action"] == "login.success")
+    assert success["details"]["method"] == "password"
+    use(mgr_client, old)
+    assert mgr_client.get("/api/v1/auth/session").status_code == 401
+    assert login(mgr_client, u.email).json() == {"stage": "enroll"}
+
+
+def test_active_totp_cannot_be_skipped(mgr_client, mgr_app, make_user, login_cookie):
+    u, secret, _ = totp_user(mgr_app, make_user)
+    assert login(mgr_client, u.email).json() == {"stage": "mfa"}
+    assert skip(mgr_client).status_code == 401  # the stage mfa has no way around the code
+    assert mgr_client.get("/api/v1/servers").status_code == 401
+    cookie, token = login_cookie(u, "enroll")  # a password sign-in from before 2FA became active
+    use(mgr_client, cookie)
+    r = mgr_client.post("/api/v1/auth/totp/skip", headers={"X-CSRF-Token": token})
+    assert (r.status_code, r.json()) == (401, FAIL)
+    assert mgr_client.get("/api/v1/servers").status_code == 401
+
+
+def test_skip_refused_when_required(mgr_client, mgr_app, make_user):
+    u = make_user("admin")
+    _require(mgr_app, True)
+    login(mgr_client, u.email)
+    assert mgr_client.get("/api/v1/auth/session").json()["two_factor_required"] is True
+    r = skip(mgr_client)
+    assert r.status_code == 403 and r.json()["code"] == "two_factor_mandatory"
+    assert mgr_client.get("/api/v1/auth/session").json()["stage"] == "enroll"
+
+
+def test_locked_account_cannot_skip(mgr_client, mgr_app, make_user):
+    u = make_user("admin")
+    login(mgr_client, u.email)
+    _store(mgr_app, lambda s, c: [s.register_failure(u.id, int(time.time())) for _ in range(5)])
+    r = skip(mgr_client)
+    assert (r.status_code, r.json()) == (401, FAIL)
+    assert mgr_client.get("/api/v1/servers").status_code == 401
+    assert _store(mgr_app, lambda s, c: s.is_locked(s.get(u.id), int(time.time())))  # the lock stays
+
+
+def test_skip_ends_enroll_deadline(mgr_client, mgr_app, make_user):
+    u = make_user("viewer")
+    _store(mgr_app, lambda s, c: s.start_enrollment(u.id, int(time.time())))
+    login(mgr_client, u.email)
+    assert skip(mgr_client).status_code == 200
+    assert _store(mgr_app, lambda s, c: s.get(u.id).enroll_until) is None  # otherwise the account would lock after 72 hours
+
+
+def test_later_setup_needs_password_and_ends_other_sessions(mgr_client, mgr_app, make_user, login_cookie):
+    u = make_user("admin")
+    other, _ = login_cookie(u)
+    login(mgr_client, u.email)
+    skip(mgr_client)
+    h = {"X-CSRF-Token": csrf(mgr_client)}
+    for body in ({}, {"current_password": "wrong-wrong-1"}, {"current_code": "123456"}):
+        r = mgr_client.post("/api/v1/auth/totp/setup", json=body, headers=h)
+        assert (r.status_code, r.json()) == (401, FAIL), body
+    assert _actions(mgr_app).count("password.failure") == 3
+    secret = mgr_client.post("/api/v1/auth/totp/setup", json={"current_password": TEST_PASSWORD}, headers=h).json()["secret"]
+    r = mgr_client.post("/api/v1/auth/totp/confirm", json={"code": code_at(secret, time.time())}, headers=h)
+    assert r.status_code == 200 and len(r.json()["recovery_codes"]) == 10
+    assert mgr_client.get("/api/v1/auth/session").json()["user"]["totp_enabled"] is True
+    use(mgr_client, other)
+    assert mgr_client.get("/api/v1/auth/session").status_code == 401
+    assert login(mgr_client, u.email).json() == {"stage": "mfa"}
+
+
+def test_two_factor_policy(mgr_client, mgr_app, make_user, login_cookie):
+    cookie, token = login_cookie(make_user("admin"))
+    use(mgr_client, cookie)
+    url, h = "/api/v1/two-factor-policy", {"X-CSRF-Token": token}
+    assert mgr_client.get(url).json() == {"required": False}
+    for _ in range(2):
+        assert mgr_client.put(url, json={"required": True}, headers=h).json() == {"required": True}
+    assert mgr_client.get(url).json() == {"required": True}
+    entries = [e for e in _audit(mgr_app) if e["action"] == "totp.policy_changed"]
+    assert [e["details"] for e in entries] == [{"changes": {"required": {"from": False, "to": True}}}]
+    assert mgr_client.put(url, json={"required": "yes"}, headers=h).status_code == 422
+    use(mgr_client, login_cookie(make_user("viewer"))[0])
+    assert mgr_client.get(url).status_code == 403
 
 
 def test_problem_has_code(mgr_client, make_user):

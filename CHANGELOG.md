@@ -28,9 +28,20 @@ updated.
   "all must be up" or "one is enough" (redundant servers), with days and 30-day share; optionally on the public page
   without showing the members. Field `groups` in `GET /api/v1/status` and `PUT /api/v1/status-page`
   ([Groups](docs/operations.md#groups)).
+- **Users › Require two-factor authentication**: makes the setup mandatory again for all local accounts, from the next
+  sign-in. Off by default, also after the update. The change is recorded as `totp.policy_changed`.
+- Account, Security: accounts without two-factor authentication can set it up there, after confirming the password.
 
 ### Changed
 
+- Two-factor authentication is optional: local accounts, admins included, can skip the setup. Until it is set up, moni
+  asks again at every sign-in. Accounts that have it still need the code; it cannot be skipped.
+- The 72-hour deadline after an admin sets a password or resets 2FA now ends with the first complete sign-in, with or
+  without a second factor.
+- Setting up two-factor authentication ends all other sessions of the account.
+- API: `GET /api/v1/auth/session` carries `two_factor_required`; new `POST /api/v1/auth/totp/skip` and
+  `GET`/`PUT /api/v1/two-factor-policy`. `POST /api/v1/auth/totp/setup` needs `current_password` when a signed-in
+  account has no 2FA yet.
 - Lists with deletable entries (alert rules, channels, maintenance windows, checks, users, API tokens, servers, waiting
   installations, SSO providers): after deleting, the message names the entry and stays in view while scrolling. The entry
   fades out once the dialog closes; with "reduce motion" set in the system, it disappears at once.

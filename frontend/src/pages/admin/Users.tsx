@@ -15,6 +15,7 @@ import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { useLeaving } from '../../ui/useLeaving'
 import { CreateUser, SetPassword, ChangeRole } from './UserForms'
+import { TwoFactorPolicy } from './TwoFactorPolicy'
 import { instant } from './helpers'
 
 type Kind = 'new' | 'role' | 'password' | 'disable' | 'twoFactor' | 'delete'
@@ -98,6 +99,7 @@ export function Users() {
           })}
         </Table>
       )}
+      <TwoFactorPolicy />
 
       <Dialog title={t('admin.createUser')} isOpen={dialog?.kind === 'new'} onClose={close}>
         <CreateUser onCancel={close} onDone={done(t('admin.userCreated'))} />

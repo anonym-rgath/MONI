@@ -69,7 +69,7 @@ one-time secret: do not pass it on; it is valid until the first admin has been c
 
 Open <https://localhost:8443>. The browser warns because the certificate comes from moni's own CA; confirm for the
 test. Enter the setup token, email, name and password, then set up 2FA with an authenticator app and keep the recovery
-codes safe.
+codes safe, or choose **Skip for now**.
 
 ## 2. Pair the agent
 
