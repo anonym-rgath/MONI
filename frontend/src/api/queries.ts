@@ -13,6 +13,7 @@ export const queryKeys = {
   audit: ['audit'] as const,
   agentTokens: (id: number) => ['agent-tokens', id] as const,
   enrollments: ['agent-enrollments'] as const,
+  info: ['info'] as const,
   server: ['server'] as const,
   singleServer: (id: number) => ['server', id] as const,
   snapshot: (id: number) => ['server', id, 'snapshot'] as const,
@@ -49,6 +50,8 @@ export const useSingleServer = (id: number) =>
 export const useSnapshot = (id: number) =>
   useQuery({ queryKey: queryKeys.snapshot(id), queryFn: () => api.get<Snapshot>(`/servers/${id}/snapshot`), refetchInterval: LIVE_MS })
 export const useAlerts = () => useQuery({ queryKey: queryKeys.alerts, queryFn: () => api.get<Alert[]>('/alerts'), refetchInterval: LIVE_MS })
+// The running version; it changes only with an update of the manager.
+export const useInfo = () => useQuery({ queryKey: queryKeys.info, queryFn: () => api.get<{ version: string }>('/info'), staleTime: 5 * 60_000 })
 // Thresholds for the overview alert rows; they rarely change, so no polling.
 export const useRules = () => useQuery({ queryKey: queryKeys.rules, queryFn: () => api.get<Rule[]>('/alert-rules'), staleTime: 60_000 })
 

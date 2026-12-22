@@ -6,6 +6,9 @@
 @import './tokens.css';
 
 /* The theme only maps the tokens; Tailwind's default colors are dropped. */
+/* room for a fixed sidebar footer next to a usable part of the menu */
+@custom-variant tall (@media (min-height: 32rem));
+
 @theme inline {
   --color-*: initial;
   --color-bg: var(--bg);

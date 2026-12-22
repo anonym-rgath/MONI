@@ -79,7 +79,7 @@ The unpaired agent writes its pairing code to the log:
 agent logs moni-agent | grep -o 'moni-pair-v1:[A-Za-z0-9_:-]*' | tail -n1
 ```
 
-In the interface go to **Servers, Pair server** in the sidebar: choose any name, URL `https://moni-agent:9810`,
+In the interface go to **Administration, Servers, Pair server**: choose any name, URL `https://moni-agent:9810`,
 paste the code `moni-pair-v1:…`. What happens: the manager checks the fingerprint in the code against the agent's
 temporary certificate, the agent creates a private key (which never leaves the agent) and a certificate signing
 request, and the manager's CA signs it. From then on the manager talks to the agent only over mTLS. More in

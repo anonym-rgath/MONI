@@ -98,7 +98,7 @@ describe('Tags and dependencies', () => {
   test('an admin sets tags and a dependency', async () => {
     data()
     const user = userEvent.setup()
-    await show('/admin/servers', 'Manage servers')
+    await show('/admin/servers', 'Servers')
     await user.click(await screen.findByRole('button', { name: 'Edit sau-index' }))
     const dialog = await screen.findByRole('dialog')
     const field = within(dialog).getByLabelText('Tags')

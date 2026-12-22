@@ -31,7 +31,7 @@ function data(checks: Check[] = [website, dbPort]) {
 const show = async (s = sessionAdmin) => {
   server.use(sessionResponse(s))
   const r = showApp('/checks')
-  await screen.findByRole('heading', { level: 1, name: 'Checks' })
+  await screen.findByRole('heading', { level: 1, name: 'Service checks' })
   return r
 }
 
@@ -50,7 +50,7 @@ describe('Checks', () => {
     expect(down).toHaveTextContent('TCP port')
     // the sidebar counts failing checks
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
-    expect(within(nav).getByRole('link', { name: /Checks/ })).toHaveTextContent('1 failing')
+    expect(within(nav).getByRole('link', { name: /Service checks/ })).toHaveTextContent('1 failing')
   })
 
   test('empty list explains what checks are for', async () => {

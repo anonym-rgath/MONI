@@ -135,6 +135,35 @@ describe('Sidebar', () => {
     expect(within(group).getByRole('link', { name: /srv-rg/ })).toBeInTheDocument()
   })
 
+  test('shows at most eight servers, problems first, and all on request', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 12 }, (_, i): Server => ({ ...serverOne, id: i + 1, name: `web-${String(i + 1).padStart(2, '0')}`, status: i === 11 ? 'unreachable' : 'ok' }))
+    const { unmount } = await showFrame(sessionAdmin, many)
+    const names = () => within(screen.getByRole('list', { name: 'Servers' })).getAllByRole('link').map((l) => /web-\d\d/.exec(l.textContent)![0])
+    await user.click(await screen.findByRole('button', { name: 'Show all 12' }))
+    expect(names()).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }))
+    expect(names()).toHaveLength(8)
+    expect(names()[0]).toBe('web-12') // unreachable
+    // the search looks through all of them
+    await user.type(screen.getByRole('searchbox', { name: 'Search servers' }), 'web-11')
+    expect(names()).toEqual(['web-11'])
+    unmount()
+    // the open server stays visible
+    await showFrame(sessionAdmin, many, '/server/11/network')
+    await screen.findByRole('button', { name: 'Show all 12' })
+    expect(names()).toHaveLength(9)
+    expect(within(screen.getByRole('list', { name: 'Servers' })).getByRole('link', { name: /web-11/ })).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('shows the running version with a link to its documentation, for viewers too', async () => {
+    server.use(http.get(`${BASE}/info`, () => HttpResponse.json({ version: '9.8.7' })))
+    await showFrame(sessionViewer)
+    const bar = screen.getByRole('complementary')
+    expect(await within(bar).findByText('moni 9.8.7')).toBeInTheDocument()
+    expect(within(bar).getByRole('link', { name: 'Documentation' })).toHaveAttribute('href', 'https://github.com/anonym-rgath/MONI/tree/v9.8.7/docs')
+  })
+
   test('administration expands and is open on /admin/...', async () => {
     const user = userEvent.setup()
     const { unmount } = await showFrame(sessionAdmin)
@@ -142,7 +171,7 @@ describe('Sidebar', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false')
     await user.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
-    expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getAllByRole('link')).toHaveLength(7)
+    expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getAllByRole('link')).toHaveLength(6)
     unmount()
     await showFrame(sessionAdmin, [pi, srv], '/admin/tokens')
     expect(screen.getByRole('button', { name: 'Administration' })).toHaveAttribute('aria-expanded', 'true')
@@ -220,11 +249,11 @@ describe('Sidebar', () => {
     expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     const search = screen.getByRole('searchbox', { name: 'Search servers' })
-    const signOut = screen.getByRole('button', { name: 'Sign out' })
+    const last = await screen.findByRole('link', { name: 'Documentation' })
     await user.tab({ shift: true })
     expect(search).toHaveFocus()
     await user.tab({ shift: true })
-    expect(signOut).toHaveFocus()
+    expect(last).toHaveFocus()
     await user.tab()
     expect(search).toHaveFocus()
   })

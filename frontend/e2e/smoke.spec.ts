@@ -55,6 +55,9 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
   await expect(page.getByRole('main').getByText('Manager · local')).toBeVisible()
 
+  // the running version is always in the sidebar
+  await expect(page.locator('#sidebar').getByText(/^moni \d+\.\d+/)).toBeInViewport()
+
   // Motion is feedback only: with prefers-reduced-motion nothing fades, slides or turns. The rest of the test runs that way,
   // so axe never measures the contrast of a half-faded color.
   const moving = () => page.evaluate(() => ['#sidebar', '#sidebar a', '#sidebar .turn', 'main button']
@@ -79,6 +82,12 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
     if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
     await page.getByRole('navigation', { name: 'Administration sections' }).getByRole('link', { name: link, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible()
+  } })
+
+  // tabs of Users & access
+  const accessTab = (link: string, path: RegExp) => ({ where: `Administration: ${link}`, open: async () => {
+    await page.getByRole('navigation', { name: 'Users & access sections' }).getByRole('link', { name: link }).click()
+    await expect(page).toHaveURL(path)
   } })
 
   // server detail tabs (routes under /server/:id)
@@ -140,7 +149,7 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
       where: 'Administration: pair server',
       open: async () => {
         await page.locator('aside').getByRole('link', { name: 'Pair server', exact: true }).click()
-        await expect(page.getByRole('heading', { level: 1, name: 'Manage servers' })).toBeVisible()
+        await expect(page.getByRole('heading', { level: 1, name: 'Servers' })).toBeVisible()
         // the link opens the modal pairing dialog; while open it blocks all further clicks
         const dialog = page.getByRole('dialog', { name: 'Pair server' })
         await expect(dialog).toBeVisible()
@@ -148,11 +157,11 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
         await expect(dialog).toBeHidden()
       },
     },
-    admin('Users', 'Users'),
-    admin('User roles', 'User roles'),
+    admin('Servers', 'Servers'),
+    admin('Users & access', 'Users & access'),
+    accessTab('Single sign-on', /\/admin\/sso$/),
     admin('API tokens', 'API tokens'),
     admin('Audit log', 'Audit log'),
-    admin('Single sign-on', 'Single sign-on'),
   ]
   for (const theme of ['Light', 'Dark']) {
     // The appearance choice now exists only in the account

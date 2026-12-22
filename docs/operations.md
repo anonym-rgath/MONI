@@ -36,8 +36,8 @@ reminder at every sign-in and can set it up or skip it; later it is under **Acco
 password is enough to sign in, so it is recommended for admins, above all if the manager is reachable from the internet
 without another sign-in in front of it.
 
-- **Making it mandatory:** **Administration, Users, Require two-factor authentication**. It applies from the next
-  sign-in to all local accounts; running sessions stay. SSO accounts are not affected
+- **Making it mandatory:** **Administration, Users & access, Require two-factor authentication**. It applies from the
+  next sign-in to all local accounts; running sessions stay. SSO accounts are not affected
   ([Proxy](proxy.md)). The user list shows who has no 2FA.
 - Accounts that have set it up always need the code. Only an admin can remove it (**Reset 2FA** or the CLI below).
 - **Lockout:** five wrong passwords lock an account without 2FA for 15 minutes, for everyone. With 2FA only the address

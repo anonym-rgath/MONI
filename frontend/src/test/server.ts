@@ -14,6 +14,7 @@ export const sessionResponse = (s: Session | null) =>
 export const server = setupServer(
   sessionResponse(null),
   http.get(`${BASE}/setup`, () => HttpResponse.json({ required: false })),
+  http.get(`${BASE}/info`, () => HttpResponse.json({ version: '3.0.3' })),
   http.get(`${BASE}/servers`, () => HttpResponse.json([])),
   http.get(`${BASE}/alerts`, () => HttpResponse.json([])),
   http.get(`${BASE}/alert-rules`, () => HttpResponse.json([])),
