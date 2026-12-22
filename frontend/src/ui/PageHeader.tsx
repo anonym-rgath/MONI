@@ -6,7 +6,7 @@ export interface Breadcrumb { text: string; to?: string }
 export interface Tabs { to: string; text: string; end?: boolean; addition?: string }
 
 // Page sections as pills; the current one is inverse (design system "Navigation").
-const TABS = 'flex min-h-11 items-center gap-1.5 rounded-full px-4 font-medium whitespace-nowrap text-text-2 hover:bg-surface aria-[current=page]:bg-surface-inverse aria-[current=page]:text-on-inverse md:min-h-9'
+const TABS = 'feedback flex min-h-11 items-center gap-1.5 rounded-full px-4 font-medium whitespace-nowrap text-text-2 hover:bg-track hover:text-text aria-[current=page]:bg-surface-inverse aria-[current=page]:text-on-inverse md:min-h-9'
 
 // Uniform header of all pages: breadcrumbs, title, actions, meta row and tabs in one block with a bottom border.
 export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }: {

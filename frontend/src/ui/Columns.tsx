@@ -76,7 +76,7 @@ export function ColumnPicker({ all, columns }: { all: Column[]; columns: ReturnT
           if (r) setSide(r.left + PANEL <= window.innerWidth - 8 ? 'left' : 'right')
           setOpen(!open)
         }}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control bg-surface px-3 text-meta font-medium sm:min-h-9">
+        className="feedback inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control bg-surface px-3 text-meta font-medium hover:bg-track sm:min-h-9">
         <Icon name="list" size={16} />
         {t('columns.button')}
         <span className="num text-muted">{t('columns.count', { n: columns.shown.length, m: all.length })}</span>
@@ -87,14 +87,14 @@ export function ColumnPicker({ all, columns }: { all: Column[]; columns: ReturnT
             <legend className="eyebrow mb-2 px-1 text-muted">{t('columns.legend')}</legend>
             <div className="grid grid-cols-2 gap-1">
               {all.map((c) => (
-                <label key={c.id} className={`flex min-h-9 items-center gap-2 rounded-lg px-1.5 text-meta ${c.required ? 'text-muted' : 'cursor-pointer hover:bg-surface-2'}`}>
+                <label key={c.id} className={`flex min-h-9 items-center gap-2 rounded-lg px-1.5 text-meta ${c.required ? 'text-muted' : 'feedback cursor-pointer hover:bg-track'}`}>
                   <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={columns.has(c.id)} disabled={c.required} onChange={() => columns.toggle(c.id)} />
                   {c.label}
                 </label>
               ))}
             </div>
           </fieldset>
-          <button type="button" onClick={columns.reset} className="mt-2 min-h-9 w-full cursor-pointer rounded-lg text-meta font-medium text-text-2 hover:bg-surface-2">
+          <button type="button" onClick={columns.reset} className="feedback mt-2 min-h-9 w-full cursor-pointer rounded-lg text-meta font-medium text-text-2 hover:bg-track">
             {t('columns.reset')}
           </button>
         </div>

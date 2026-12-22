@@ -33,7 +33,7 @@ export function Frame({ children }: { children: ReactNode }) {
     <>
       <a className="skip" href="#content">{t('frame.skipToContent')}</a>
       <div className="md:flex">
-        {isOpen && <button type="button" aria-label={t('frame.closeMenu')} onClick={cancel} className="fixed inset-0 z-10 cursor-pointer bg-text/30 md:hidden" />}
+        {isOpen && <button type="button" aria-label={t('frame.closeMenu')} onClick={cancel} className="fade fixed inset-0 z-10 cursor-pointer bg-text/30 md:hidden" />}
         <Sidebar isOpen={isOpen} onClose={close} onCancel={cancel} />
         {/* while the menu is open, the content behind it is out of reach for Tab and screen readers */}
         {/* the content sits on a rounded sheet inset from the window; the sidebar stays on the grey ground */}
@@ -41,7 +41,7 @@ export function Frame({ children }: { children: ReactNode }) {
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-5 py-2 md:hidden">
             <Logo className="h-6.5" />
             <button ref={button} type="button" aria-expanded={isOpen} aria-controls="sidebar" onClick={() => setIsOpen(!isOpen)}
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control px-3 font-medium">
+              className="feedback flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-control px-3 font-medium hover:bg-track">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
               {t('frame.menu')}
             </button>

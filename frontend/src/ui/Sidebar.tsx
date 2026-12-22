@@ -19,7 +19,7 @@ const ADMIN: [string, StringKey, IconName][] = [
   ['/admin/sso', 'admin.navSso', 'link'],
 ]
 // Current item: a raised white pill on the grey sidebar (design system "Navigation").
-const entry = 'flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 font-medium text-text-2 hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:text-text aria-[current=page]:shadow-[0_0_0_1px_var(--card-border),0_2px_6px_var(--raised-shadow)] md:min-h-9.5'
+const entry = 'feedback flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 font-medium text-text-2 hover:bg-surface hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-text aria-[current=page]:shadow-[0_0_0_1px_var(--card-border),0_2px_6px_var(--raised-shadow)] md:min-h-9.5'
 const group = 'eyebrow px-2.5 pb-1 text-muted'
 
 // Two letters for the avatar circle: first letters of the first two words, else the first two letters.
@@ -74,7 +74,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
 
   return (
     <aside id="sidebar" ref={bar} aria-label={t('frame.sidebar')}
-      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-5 overflow-y-auto bg-bg p-3 pt-18 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:pt-4`}>
+      className={`${isOpen ? 'flex' : 'hidden'} drawer fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-5 overflow-y-auto bg-bg p-3 pt-18 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:pt-4`}>
       <div className="px-2 pt-1"><Logo className="h-7" /></div>
       <Search value={search} onChange={setSearch} />
       <nav aria-label={t('frame.mainNav')} className="flex flex-col gap-0.5">
@@ -130,7 +130,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
           <button type="button" aria-expanded={adminOpen} aria-controls="sidebar-admin" onClick={() => setManual(!adminOpen)}
             className={`${entry} w-full cursor-pointer`}>
             <Icon name="shield" />{t('frame.admin')}
-            <Icon name="chev" size={16} className={`ml-auto ${adminOpen ? 'rotate-90' : ''}`} />
+            <Icon name="chev" size={16} className={`turn ml-auto ${adminOpen ? 'rotate-90' : ''}`} />
           </button>
           <nav id="sidebar-admin" hidden={!adminOpen} aria-label={t('admin.navLabel')} className="flex flex-col gap-0.5 pl-3">
             {ADMIN.map(([to, text, icon]) => <NavLink key={to} to={to} className={entry} onClick={onClose}><Icon name={icon} size={16} />{t(text)}</NavLink>)}
@@ -144,7 +144,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
             <span className="truncate">{t('frame.user', { name: user.name, role: t(user.role === 'admin' ? 'role.admin' : 'role.viewer') })}</span>
           </NavLink>
         )}
-        <button type="button" onClick={() => void signOut()} className="min-h-11 cursor-pointer rounded-xl border border-control bg-surface px-3 font-medium md:min-h-10">{t('frame.signOut')}</button>
+        <button type="button" onClick={() => void signOut()} className="feedback min-h-11 cursor-pointer rounded-xl border border-control bg-surface px-3 font-medium hover:bg-track md:min-h-10">{t('frame.signOut')}</button>
       </div>
     </aside>
   )

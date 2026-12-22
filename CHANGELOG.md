@@ -17,6 +17,9 @@ Entries before 3.0.0 are in German.
 
 - Server detail: the container table shows state and health check as a colored status badge and lists problems first
   (stopped, then unhealthy, restarting or paused). The summary, which shows five containers, no longer hides stopped ones.
+- Buttons, tabs, sidebar entries, the time range and the column picker react visibly to hover and press; some did not
+  react at all. On phones the menu slides in. With "reduce motion" set in the system, nothing fades, slides or turns,
+  including the arrow in the container table.
 
 ### Fixed
 
