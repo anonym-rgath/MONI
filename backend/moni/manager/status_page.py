@@ -39,6 +39,7 @@ def settings(conn: sqlite3.Connection) -> dict:
         value[table] = [i for i in value[table] if i in known]
         for g in value["groups"]:
             g[table] = [i for i in g[table] if i in known]
+    value["groups"] = [g for g in value["groups"] if g["servers"] or g["checks"]]  # all members gone
     return value
 
 
@@ -49,6 +50,8 @@ def forget(conn: sqlite3.Connection, table: str, entry_id: int) -> None:
         value[table] = [i for i in value[table] if i != entry_id]
         for g in value["groups"]:
             g[table] = [i for i in g[table] if i != entry_id]
+        # a group without members would make the stored settings invalid (and the page private): drop it
+        value["groups"] = [g for g in value["groups"] if g["servers"] or g["checks"]]
         conn.execute("UPDATE meta SET value=? WHERE key='status_page'", (json.dumps(value),))
 
 

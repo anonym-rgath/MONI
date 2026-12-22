@@ -99,7 +99,8 @@ if the alert is open then, moni sends it once as fired; if it is resolved, the m
 Reminders pause while an alert flaps.
 
 Set the limit next to the reminder (field "Flapping: firings per hour that pause messages", API `PUT
-/api/v1/alert-settings` with `flap_firings`): 0 turns the detection off, otherwise 2 to 20; default 3. A rule with a
+/api/v1/alert-settings` with `flap_firings`): 0 turns the detection off and releases alerts held back as flapping
+(an open one is sent once), otherwise 2 to 20; default 3. A rule with a
 duration ("for 5 min") already damps short spikes; flapping catches what the duration lets through.
 
 ## Acknowledging

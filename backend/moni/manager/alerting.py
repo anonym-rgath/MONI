@@ -319,6 +319,8 @@ def run(conn: sqlite3.Connection, now: int, certs: dict[str, int] | None = None)
     tags = {s["id"]: workflow.server_tags(s["tags"]) for s in srvs}
     quiet = workflow.suppression(conn, now)
     channels = conn.execute("SELECT id, min_severity FROM alert_channels WHERE enabled=1 ORDER BY id").fetchall()
+    if conf["flap_firings"] == 0:  # switched off: nothing stays held back; an open alert is caught up (D5)
+        conn.execute("DELETE FROM alert_flapping")
     flapping = {(r[0], r[1], r[2]): r[3] for r in
                 conn.execute("SELECT rule_id, server_id, key, severity FROM alert_flapping")}
     n, snaps = 0, {}

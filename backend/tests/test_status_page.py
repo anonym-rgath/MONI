@@ -125,6 +125,14 @@ def test_deleting_a_member_leaves_the_group(conn):
     assert status_page.settings(conn)["groups"][0]["servers"] == [a]
 
 
+def test_deleting_the_last_member_drops_the_group_not_the_page(conn):
+    a, b = _server(conn, "alpha", 0), _server(conn, "beta", 0)
+    _page(conn, [{"name": "Solo", "servers": [b]}, {"name": "Website", "servers": [a]}], title="Home lab", servers=[a])
+    assert ServerStore(conn, SecretBox(generate_key())).delete(b)
+    cfg = status_page.settings(conn)
+    assert cfg["public"] is True and cfg["title"] == "Home lab" and [g["name"] for g in cfg["groups"]] == ["Website"]
+
+
 def test_broken_settings_in_db_keep_the_page_private(conn):
     conn.execute("INSERT INTO meta (key, value) VALUES ('status_page', '{\"public\": \"yes\"}')")
     assert status_page.settings(conn)["public"] is False

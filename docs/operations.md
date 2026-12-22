@@ -93,7 +93,8 @@ group**): a name, the members and how they combine:
 
 The days and the 30-day share of a group are those of its weakest member (all) or its strongest member (any). Outages
 of different members at different times are not added up, so an "all" group can look slightly better than it was.
-Disabled members do not count; a deleted server or check leaves its groups. Groups count towards the overall state.
+Disabled members do not count; a deleted server or check leaves its groups, and a group whose last member is deleted
+is removed. Groups count towards the overall state.
 
 ### Public status page
 

@@ -634,3 +634,14 @@ def test_flapping_setting_validation(db_, bad):
 def test_save_settings_without_flapping_keeps_it(db_):
     alerting.save_settings(db_, 240, 5)
     assert alerting.save_settings(db_, 60) == {"remind_minutes": 60, "flap_firings": 5}
+
+
+def test_switching_flapping_off_releases_held_alerts(db_, servers, server, channel):
+    t = _flap(db_, servers, server, T, 3)
+    set_snapshot(db_, servers, server, cpu=90, ts=t)
+    alerting.run(db_, t)
+    alerting.run(db_, t + 300)  # fires while flapping: held back
+    alerting.save_settings(db_, 240, 0)
+    alerting.run(db_, t + 310)
+    assert db_.execute("SELECT COUNT(*) FROM alert_flapping").fetchone()[0] == 0
+    assert _sent(db_)[-1] == ("firing", None)
