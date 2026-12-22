@@ -11,6 +11,7 @@ import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { useLeaving } from '../../ui/useLeaving'
 import { instant } from './helpers'
 import { CreateToken } from './CreateToken'
 
@@ -22,10 +23,11 @@ export function Tokens() {
   const [revoke, setRevoke] = useState<Token | null>(null)
   const [message, setMessage] = useState('')
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.tokens })
+  const { leave, entry } = useLeaving(reload)
 
   return (
     <div className="flex flex-col gap-4">
-      <Message text={message} />
+      <Message sticky text={message} />
       {tokens.isError && <Notice kind="error">{errorText(tokens.error)}</Notice>}
       {tokens.isPending && <Loading text={t('admin.loading')} />}
       {tokens.data?.length === 0 && (
@@ -35,7 +37,7 @@ export function Tokens() {
         <Table id="tokens-h" title={t('admin.tokenList')} header={[t('admin.colName'), t('admin.colScope'), t('admin.created'), t('admin.colCreatedBy'), t('admin.colExpires'), t('admin.colLastUsed'), t('admin.colActions')]}
           action={<Button kind="primary" onClick={() => { setMessage(''); setFresh(true) }}>{t('admin.createToken')}</Button>}>
           {tokens.data.map((k) => (
-            <tr key={k.id} className="border-t border-border">
+            <tr key={k.id} {...entry(k.id)} className="border-t border-border">
               <RowHeader>{k.name}</RowHeader>
               <Cell>{t(k.scope === 'admin' ? 'admin.scopeAdmin' : 'admin.scopeRead')}</Cell>
               <Cell num>{instant(k.created_at)}</Cell>
@@ -54,7 +56,7 @@ export function Tokens() {
       </Dialog>
       <Confirm title={t('admin.revokeTitle')} text={revoke ? t('admin.revokeText', { name: revoke.name }) : ''} action={t('admin.revoke')}
         isOpen={revoke !== null} onClose={() => setRevoke(null)}
-        onConfirm={async () => { await api.delete(`/tokens/${revoke!.id}`); await reload(); setMessage(t('admin.revoked')) }} />
+        onConfirm={async () => { await api.delete(`/tokens/${revoke!.id}`); leave(revoke!.id); setMessage(t('admin.revoked', { name: revoke!.name })) }} />
     </div>
   )
 }
