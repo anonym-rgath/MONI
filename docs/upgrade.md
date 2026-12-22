@@ -171,7 +171,7 @@ update.
 Going back to an older version after a migration is not supported: restore the backup for that. The agent has no
 database; agent and manager of one major version work together, even if the agent is older.
 
-### Notes after 3.0.3
+### Notes for 3.1
 
 - Migration 0018 (database version 18) adds the default rules **Security updates pending** and **Restart required**.
   They only fire for hosts whose agent reports [package updates](installation.md#package-updates-and-restart-required),
