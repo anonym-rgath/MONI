@@ -86,7 +86,8 @@ Below the header:
 - A block has a heading only if the page has several blocks, and it does not repeat the title or tab (`single` on
   `Table` for the only one).
 - Lists: `Toolbar` above the table (part of `Table`), with filters or the number of entries on the left, columns and
-  export on the right.
+  export on the right. An entry with several actions uses `RowActions`: the most used one as a button, all others behind
+  **…**, the deleting one last. Cards keep their buttons.
 - Settings and reference: one `Setting` row per topic, title and text on the left, the card on the right. A setting that
   applies at once is a `Switch`, a form with a save button uses checkboxes.
 - Longer explanations belong to the block they explain, or into `Explanation`, closed by default.

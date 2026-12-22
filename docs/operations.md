@@ -39,7 +39,8 @@ without another sign-in in front of it.
 - **Making it mandatory:** **Administration, Users & access, Require two-factor authentication**. It applies from the
   next sign-in to all local accounts; running sessions stay. SSO accounts are not affected
   ([Proxy](proxy.md)). The user list shows who has no 2FA.
-- Accounts that have set it up always need the code. Only an admin can remove it (**Reset 2FA** or the CLI below).
+- Accounts that have set it up always need the code. Only an admin can remove it (**Reset 2FA** in the user's
+  menu **…**, or the CLI below).
 - **Lockout:** five wrong passwords lock an account without 2FA for 15 minutes, for everyone. With 2FA only the address
   the attempts came from is blocked for this account.
 
@@ -100,8 +101,8 @@ readable for every account and read token.
 ### Groups
 
 A group sums up servers and checks to one entry under **Services**, for example "Website" from the proxy server, the
-app's HTTP check and the database check. Admins add groups at the bottom of the status page (**Groups**, **Add
-group**): a name, the members and how they combine:
+app's HTTP check and the database check. Admins add groups on the tab **Public page** (**Groups**, **Add group**); they
+also appear under **Current state**. A group has a name, the members and how they combine:
 
 - **All must be up** (`all`): the group is *down* as soon as one member is down, otherwise the worst remaining state
   counts (*unknown* before *maintenance* before *up*).
@@ -115,8 +116,8 @@ is removed. Groups count towards the overall state.
 ### Public status page
 
 Admins can publish the page without sign-in at `https://<manager>/public/status`, for example for family or the
-users of a service. It is off by default. Under **Public page** on the status page, tick the servers and checks to
-show, set a title and switch on **Publish the status page without sign-in**.
+users of a service. It is off by default. On the tab **Public page** of the status page, tick the servers and
+checks to show, set a title, tick **Publish the status page without sign-in** and save.
 
 - The public page shows only the ticked entries, by name, with state, days and 30-day share. A group ticked with
   **Show this group on the public page** shows its state and how it combines, but not its members. Addresses, errors,

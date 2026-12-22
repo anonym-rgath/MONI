@@ -17,6 +17,7 @@ import { Overview } from './pages/overview/Overview'
 import { Checks } from './pages/checks/Checks'
 import { Reports } from './pages/reports/Reports'
 import { Status } from './pages/status/Status'
+import { PublicPage } from './pages/status/PublicPage'
 import { PublicStatus } from './pages/status/PublicStatus'
 import { SsoProviders } from './pages/admin/SsoProviders'
 import { Audit } from './pages/admin/Audit'
@@ -83,6 +84,7 @@ export function AppRoutes() {
             <Route path="tokens" element={<Admin title="pages.tokens" intro="admin.introTokens"><Tokens /></Admin>} />
             <Route path="audit" element={<Admin title="pages.audit" intro="admin.introAudit"><Audit /></Admin>} />
             <Route path="status-page" element={<Admin title="statusPage.title" intro="statusPage.intro"><Status /></Admin>} />
+            <Route path="status-page/public" element={<Admin title="pages.statusPublic" intro="statusPage.introPublic"><PublicPage /></Admin>} />
             <Route path="import-export" element={<Admin title="pages.importExport" intro="config.intro"><ImportExport /></Admin>} />
             <Route path="configuration" element={<Navigate to="/admin/import-export" replace />} />{/* address until 3.0.x */}
             <Route path="help" element={<Admin title="pages.help" intro="help.intro"><Help /></Admin>} />

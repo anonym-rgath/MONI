@@ -8,7 +8,7 @@ import { t, type StringKey } from '../strings/en'
 import type { Tone } from './StatusBadge'
 import { Icon, type IconName } from './Icon'
 import { Logo } from './Logo'
-import { isAccess } from '../pages/admin/access'
+import { sectionOf } from '../pages/admin/sections'
 
 const POINT: Record<Tone, string> = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', neutral: 'bg-muted' }
 const ADMIN: [string, StringKey, IconName][] = [
@@ -158,8 +158,8 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
             </button>
             <nav id="sidebar-admin" ref={sections} hidden={!adminOpen} aria-label={t('admin.navLabel')} className="flex flex-col gap-0.5 pl-3">
               {ADMIN.map(([to, text, icon]) => (
-                // not NavLink: Users & access stays current on both of its tabs
-                <Link key={to} to={to} className={entry} onClick={onClose} aria-current={pathname === to || (to === '/admin/users' && isAccess(pathname)) ? 'page' : undefined}>
+                // not NavLink: an entry with tabs stays current on all of them
+                <Link key={to} to={to} className={entry} onClick={onClose} aria-current={(sectionOf(pathname)?.tabs[0]?.to ?? pathname) === to ? 'page' : undefined}>
                   <Icon name={icon} size={16} />{t(text)}
                 </Link>
               ))}
