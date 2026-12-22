@@ -19,7 +19,7 @@
   Prometheus format (`/metrics`). On Linux it runs as a container, on Windows as a native service
   ([Windows agent](docs/windows.md)).
 - **Manager** (`moni-manager`): polls several agents, stores history in SQLite (configurable retention), evaluates
-  alert rules and shows everything in a web interface with sign-in, mandatory 2FA, optional OIDC and
+  alert rules and shows everything in a web interface with sign-in, 2FA (optional or mandatory), optional OIDC and
   roles (admin, viewer). Alerts go to webhooks, email, ntfy, Telegram, Discord, Slack, Teams, Pushover or Gotify.
 - **Service checks** from the manager: HTTP(S) with status and keyword, TCP ports with optional TLS, ping and DNS,
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
@@ -78,7 +78,7 @@ docker compose -f compose.manager.yaml logs moni-manager | grep "setup token"
 ```
 
 Then open `https://localhost:8443` (browser warning because of the own CA), create the first admin with the setup token
-and set up 2FA. Back up the master key separately from the data ([Backup](docs/backup.md)).
+and set up 2FA (recommended, can be skipped). Back up the master key separately from the data ([Backup](docs/backup.md)).
 
 **Add a server:** in the manager under **Servers, Install agent**, download the install script for Linux or Windows
 and run it on the new server. The agent installs itself and registers with the manager.

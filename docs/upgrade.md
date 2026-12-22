@@ -135,7 +135,7 @@ Adjust mail filters that match on the subject or the text:
   ([Pairing](pairing.md)). Behind a proxy set `MONI_TLS=off` ([Proxy](proxy.md)).
 - **`/api/metrics/*` is gone.** Metrics come through `/api/v1/…` and in Prometheus format through `/metrics`
   ([API](api.md)). Scripts that use the old paths must be adapted.
-- Cloudflare Access is optional. The manager has its own user accounts with mandatory 2FA.
+- Cloudflare Access is optional. The manager has its own user accounts with 2FA.
 
 Procedure: install the new stack, pair the agent, check that it works (`./scripts/smoke.sh`), stop the old stack.
 
@@ -180,6 +180,9 @@ database; agent and manager of one major version work together, even if the agen
   detection](alerts.md#flapping) with the default 3 firings per hour. An alert that fires and resolves that often now
   sends one "flapping" message instead of every change; set the limit to 0 under **Alerts, Channels** for the old
   behavior. Receivers that compare `event` see the new value `flapping`.
+- Two-factor authentication is optional now. Existing accounts keep theirs, but accounts without it can skip the setup.
+  To keep it mandatory, turn on **Administration, Users, Require two-factor authentication** after the update
+  ([Operations](operations.md#two-factor-authentication)). No migration.
 
 ### Notes for 2.1
 

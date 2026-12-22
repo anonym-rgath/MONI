@@ -122,6 +122,7 @@ FastAPI itself produces (e.g. 404 for unknown paths, 405) have no `code` field.
 | `token_not_found` | 404 | Token unknown |
 | `token_or_pairing_code` | 422 | Give either `token` or `pairing_code` |
 | `too_many_points` | 422 | More than 500 points in one request (`POST /api/v1/ingest`) |
+| `two_factor_mandatory` | 403 | Skipping the 2FA setup is not allowed (`POST /api/v1/auth/totp/skip`) |
 | `user_not_found` | 404 | User unknown |
 
 ## Metrics and readiness
@@ -418,6 +419,20 @@ See [Alerts](alerts.md#acknowledging) for the behavior.
   maintenance_window_not_found`, `409 conflict` (name taken), `422 invalid_input`.
 - `PATCH /api/v1/servers/{id}` takes `enabled`, `tags` and `parent_id` (each optional, at least one); servers carry
   `tags` and `parent_id`. Alert rules take `server_tag` (not together with `server_id`).
+
+## Two-factor authentication
+
+After the password, `POST /api/v1/auth/login` answers with the next stage: `mfa` (2FA is set up, the code is needed) or
+`enroll` (not set up).
+
+- `POST /api/v1/auth/totp/skip` completes the sign-in in stage `enroll` without a second factor and answers
+  `{"stage": "full"}`. The next sign-in returns `enroll` again. Errors: `403 two_factor_mandatory` if an admin has made 2FA
+  mandatory, `401 sign_in_failed` if the account has 2FA or is locked by now, `401 not_signed_in` in any other stage.
+- `POST /api/v1/auth/totp/setup` starts the setup. In stage `enroll` the body is empty; signed in, it needs
+  `current_password` (no 2FA yet) or `current_code` (change of the authenticator).
+- `GET /api/v1/auth/session` carries `two_factor_required`.
+- `GET /api/v1/two-factor-policy` returns `{"required": false}`, `PUT` with the same body changes it (both scope
+  `admin`).
 
 ## Audit log
 

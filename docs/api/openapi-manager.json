@@ -1103,9 +1103,35 @@
               }
             ],
             "title": "Current Code"
+          },
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
           }
         },
         "title": "TotpSetupBody",
+        "type": "object"
+      },
+      "TwoFactorPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "required"
+        ],
+        "title": "TwoFactorPolicy",
         "type": "object"
       },
       "UserPatch": {
@@ -2649,6 +2675,23 @@
           }
         },
         "summary": "Totp Setup"
+      }
+    },
+    "/api/v1/auth/totp/skip": {
+      "post": {
+        "description": "Completes the sign-in without a second factor; the next sign-in offers the setup again.",
+        "operationId": "totp_skip_api_v1_auth_totp_skip_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Totp Skip"
       }
     },
     "/api/v1/ca.crt": {
@@ -4271,6 +4314,57 @@
           }
         },
         "summary": "Revoke Token"
+      }
+    },
+    "/api/v1/two-factor-policy": {
+      "get": {
+        "operationId": "get_two_factor_policy_api_v1_two_factor_policy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Two Factor Policy"
+      },
+      "put": {
+        "description": "Applies from the next sign-in; running sessions stay.",
+        "operationId": "put_two_factor_policy_api_v1_two_factor_policy_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Two Factor Policy"
       }
     },
     "/api/v1/users": {

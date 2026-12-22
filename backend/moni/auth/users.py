@@ -10,7 +10,7 @@ from . import passwords, totp
 
 LOCK_AFTER = 5
 LOCK_SECONDS = 900
-ENROLL_SECONDS = 72 * 3600  # N8: how long a password set by an admin works for sign-in without 2FA
+ENROLL_SECONDS = 72 * 3600  # N8: how long a password set by an admin works before the first complete sign-in
 _LAST_ADMIN = "The last active admin cannot be removed, demoted or disabled"
 _EMAIL_TAKEN = "Email address is already taken"
 _TOTP_CODE = re.compile(r"[0-9]{6}")
@@ -192,6 +192,11 @@ class UserStore:
         """After creation or reset by an admin: without 2FA sign-in only possible until now + ENROLL_SECONDS."""
         with self._tx():
             self._conn.execute("UPDATE users SET enroll_until=? WHERE id=?", (now + ENROLL_SECONDS, user_id))
+
+    def end_enrollment(self, user_id: int) -> None:
+        """The user signed in and skipped 2FA: the password is in use, so the deadline no longer applies."""
+        with self._tx():
+            self._conn.execute("UPDATE users SET enroll_until=NULL WHERE id=?", (user_id,))
 
     @staticmethod
     def enroll_expired(user: User, now: int) -> bool:
