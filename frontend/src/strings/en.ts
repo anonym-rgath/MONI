@@ -28,6 +28,7 @@ export const en = {
     menu: 'Menu',
     closeMenu: 'Close menu',
   },
+  list: { countOne: '1 entry', countMany: '{n} entries' },
   error: {
     pageLoad: 'This page could not be loaded.',
     reload: 'Reload',
@@ -658,6 +659,8 @@ export const en = {
     fReportsFrom: 'Reports from',
     fSecretKeep: 'Leave empty to keep the stored one',
     fChannelActive: 'Active',
+    reminderTitle: 'Reminders and flapping',
+    reminderText: 'Applies to all channels.',
     reminder: 'Remind every … minutes while an alert is open',
     reminderHint: '0 turns reminders off, at most 10080 (7 days).',
     flapping: 'Flapping: firings per hour that pause messages',
@@ -975,7 +978,10 @@ export const en = {
   },
   config: {
     intro: 'Save the configuration as a file, or load it from one.',
-    text: 'Rules, checks, maintenance windows, alert channels, server tags and dependencies as a JSON file, to keep in version control or to move to another manager. Channel secrets (webhook URLs, tokens, passwords) are never part of the file. An import only adds and changes, it never deletes, and it is checked before anything changes.',
+    exportTitle: 'Export',
+    exportText: 'Rules, checks, maintenance windows, alert channels, server tags and dependencies as a JSON file, to keep in version control or to move to another manager. Channel secrets (webhook URLs, tokens, passwords) are never part of the file.',
+    importTitle: 'Import',
+    importText: 'An import only adds and changes, it never deletes. The file is checked first; you see the changes before you apply them.',
     export: 'Download configuration',
     choose: 'Check a file for import',
     tooLarge: 'The file is larger than 1 MiB.',
@@ -1009,6 +1015,8 @@ export const en = {
     version: 'Version',
     running: 'moni {version}',
     changes: 'What is new',
+    versionText: 'What this manager runs.',
+    problemText: 'Bugs and wishes are collected on GitHub.',
     docs: 'Documentation',
     docsText: 'The pages for exactly this version, on GitHub.',
     installation: 'Installation and settings',
@@ -1180,6 +1188,7 @@ export const en = {
     roleViewer: 'Viewer',
     // User roles
     rolesTitle: 'Roles',
+    rolesText: 'Every account has one of two fixed roles.',
     roleAdminText: 'Full rights: sees everything and administers moni.',
     roleViewerText: 'Read only: sees everything, changes nothing except their own account.',
     roleCan: 'Can',
@@ -1221,6 +1230,7 @@ export const en = {
     loadOlder: 'Load older',
     // SSO providers
     publicUrlTitle: 'Public URL of the manager',
+    publicUrlText: 'The address under which people open moni in the browser.',
     fPublicUrl: 'Public URL',
     fPublicUrlHint: 'With https://, without a path, for example https://moni.example.org. Each provider’s redirect URI is built from it.',
     savePublicUrl: 'Save URL',

@@ -54,7 +54,7 @@ export function Logs({ serverId, snapshot }: { serverId: number; snapshot: Snaps
       {error && <Notice kind="error">{t('server.logsError', { text: error })}</Notice>}
       {read.data && (read.data.lines.length === 0 ? <EmptyState text={t('server.logsEmpty')} /> : (
         <section aria-labelledby="logs-h" className="flex flex-col gap-2">
-          <h2 id="logs-h" className="m-0 text-base font-semibold">{t('server.logsTitle', { n: read.data.lines.length, name: read.data.name })}</h2>
+          <h2 id="logs-h" className="m-0 text-title font-semibold tracking-tight">{t('server.logsTitle', { n: read.data.lines.length, name: read.data.name })}</h2>
           <ol aria-label={t('server.logsListLabel')} className="m-0 max-h-[70vh] list-none overflow-auto rounded-lg border border-border bg-surface-2 p-3 font-mono text-xs leading-5">
             {read.data.lines.map((l, i) => (
               <li key={i} className={`whitespace-pre-wrap break-all ${l.stream === 'stderr' || (l.priority !== null && l.priority <= 3) ? 'text-crit-text' : ''}`}>

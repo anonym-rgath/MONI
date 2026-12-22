@@ -14,6 +14,7 @@ import { PageActions } from '../../ui/PageHeader'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { Count } from '../../ui/Toolbar'
 import { useLeaving } from '../../ui/useLeaving'
 import { CreateUser, SetPassword, ChangeRole } from './UserForms'
 import { TwoFactorPolicy } from './TwoFactorPolicy'
@@ -57,7 +58,7 @@ export function Users() {
   const confirm = (call: () => Promise<unknown>, text: string) => async () => { await call(); await reload(); setMessage(text) }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageActions><Button kind="primary" onClick={() => open('new')}>{t('admin.createUser')}</Button></PageActions>
       <Message sticky text={message} />
       {list.isError && <Notice kind="error">{errorText(list.error)}</Notice>}
@@ -65,7 +66,7 @@ export function Users() {
       {list.isPending && <Loading text={t('admin.loading')} />}
       {list.data?.length === 0 && <EmptyState text={t('admin.usersEmpty')} />}
       {list.data && list.data.length > 0 && (
-        <Table single id="users-h" title={t('admin.userList')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), t('admin.colActions')]}
+        <Table single left={<Count n={list.data.length} />} id="users-h" title={t('admin.userList')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), t('admin.colActions')]}
           action={<ColumnPicker all={COLUMNS} columns={columns} />}>
           {list.data.map((b) => {
             const who = <>{' '}<span className="sr-only">{b.name || b.email}</span></>

@@ -13,6 +13,7 @@ import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { PageActions } from '../../ui/PageHeader'
+import { Setting } from '../../ui/Setting'
 import { useLeaving } from '../../ui/useLeaving'
 import { ProviderForm } from './ProviderForm'
 
@@ -27,12 +28,11 @@ function PublicUrl({ value, onSaved }: { value: string; onSaved: () => void }) {
     onSaved()
   }
   return (
-    <section aria-labelledby="public-url-h" className="flex max-w-xl flex-col gap-3">
-      <h2 id="public-url-h" className="m-0 text-title font-semibold tracking-tight">{t('admin.publicUrlTitle')}</h2>
+    <Setting title={t('admin.publicUrlTitle')} text={t('admin.publicUrlText')}>
       <Form onSubmit={send} submit={t('admin.savePublicUrl')}>
         <Field label={t('admin.fPublicUrl')} notice={t('admin.fPublicUrlHint')} value={url} onChange={(e) => setUrl(e.target.value)} required inputMode="url" autoComplete="off" spellCheck={false} />
       </Form>
-    </section>
+    </Setting>
   )
 }
 

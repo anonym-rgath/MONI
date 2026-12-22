@@ -12,6 +12,7 @@ import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { PageActions } from '../../ui/PageHeader'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { Count } from '../../ui/Toolbar'
 import { useLeaving } from '../../ui/useLeaving'
 import { instant } from './helpers'
 import { CreateToken } from './CreateToken'
@@ -34,7 +35,7 @@ export function Tokens() {
       {tokens.isPending && <Loading text={t('admin.loading')} />}
       {tokens.data?.length === 0 && <EmptyState text={t('admin.tokensEmpty')} />}
       {tokens.data && tokens.data.length > 0 && (
-        <Table single id="tokens-h" title={t('admin.tokenList')} header={[t('admin.colName'), t('admin.colScope'), t('admin.created'), t('admin.colCreatedBy'), t('admin.colExpires'), t('admin.colLastUsed'), t('admin.colActions')]}>
+        <Table single left={<Count n={tokens.data.length} />} id="tokens-h" title={t('admin.tokenList')} header={[t('admin.colName'), t('admin.colScope'), t('admin.created'), t('admin.colCreatedBy'), t('admin.colExpires'), t('admin.colLastUsed'), t('admin.colActions')]}>
           {tokens.data.map((k) => (
             <tr key={k.id} {...entry(k.id)} className="border-t border-border">
               <RowHeader>{k.name}</RowHeader>

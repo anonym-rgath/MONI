@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { queryKeys } from '../../api/queries'
 import { api } from '../../api/client'
@@ -13,6 +13,7 @@ import { Form } from '../../ui/Form'
 import { Notice } from '../../ui/Notice'
 import { errorText } from '../../ui/Messages'
 import { PageHeader } from '../../ui/PageHeader'
+import { Setting } from '../../ui/Setting'
 import { useTitle } from '../../ui/useTitle'
 import { AccountTwoFactor } from './AccountTwoFactor'
 
@@ -45,20 +46,6 @@ export function Account() {
   )
 }
 
-// Title and sentence on the left, the card on the right; stacked on narrow screens.
-function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-8">
-      <div className="flex flex-col gap-1">
-        <h2 id={id} className="m-0 text-title font-semibold tracking-tight">{title}</h2>
-        <p className="m-0 text-sm text-muted">{text}</p>
-      </div>
-      <div className="flex flex-col gap-4 card p-5">{children}</div>
-    </section>
-  )
-}
-
 const Rows = ({ rows }: { rows: [string, string][] }) => (
   <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
     {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0">{v}</dd></div>)}
@@ -70,15 +57,15 @@ export function AccountDetails() {
   if (!user) return null
   return (
     <>
-      <Section title={t('account.profile')} text={t('account.profileText')}>
+      <Setting title={t('account.profile')} text={t('account.profileText')}>
         <Rows rows={[[t('account.name'), user.name], [t('account.email'), user.email]]} />
-      </Section>
-      <Section title={t('account.access')} text={t('account.accessText')}>
+      </Setting>
+      <Setting title={t('account.access')} text={t('account.accessText')}>
         <Rows rows={[
           [t('account.role'), t(user.role === 'admin' ? 'role.admin' : 'role.viewer')],
           [t('account.kind'), t(user.kind === 'oidc' ? 'account.kindOidc' : 'account.kindLocal')],
         ]} />
-      </Section>
+      </Setting>
     </>
   )
 }
@@ -89,14 +76,14 @@ export function AccountSecurity() {
   if (user.kind === 'oidc') return <Notice>{t('account.oidcHint', { provider: t('account.providerGeneric') })}</Notice>
   return (
     <>
-      <Section title={t('account.passwordTitle')} text={t('account.passwordText')}><Password /></Section>
-      <Section title={t('account.twoFactorTitle')} text={t('account.twoFactorText')}><AccountTwoFactor active={user.totp_enabled} /></Section>
+      <Setting title={t('account.passwordTitle')} text={t('account.passwordText')}><Password /></Setting>
+      <Setting title={t('account.twoFactorTitle')} text={t('account.twoFactorText')}><AccountTwoFactor active={user.totp_enabled} /></Setting>
     </>
   )
 }
 
 export function AccountSettings() {
-  return <Section title={t('account.appearanceTitle')} text={t('account.appearanceText')}><Appearance /></Section>
+  return <Setting title={t('account.appearanceTitle')} text={t('account.appearanceText')}><Appearance /></Setting>
 }
 
 function Password() {

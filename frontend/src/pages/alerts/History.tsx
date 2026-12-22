@@ -10,9 +10,9 @@ import { EmptyState } from '../../ui/EmptyState'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { Toolbar } from '../../ui/Toolbar'
 import { useTitle } from '../../ui/useTitle'
 import { local, useNow } from '../../ui/Time'
-import { Selection } from './fields'
 
 export const EVENT: Record<string, StringKey> = {
   firing: 'alerts.eventFiring', resolved: 'alerts.eventResolved', changed: 'alerts.eventChanged', reminder: 'alerts.eventReminder',
@@ -42,17 +42,20 @@ export function History() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="max-w-72">
-        <Selection label={t('alerts.serverFilter')} value={filter ?? ''} onChange={(e) => setFilter(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">{t('alerts.allServers')}</option>
-          {server.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </Selection>
-      </div>
+      <Toolbar left={(
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted">{t('alerts.serverFilter')}</span>
+          <select value={filter ?? ''} onChange={(e) => setFilter(e.target.value ? Number(e.target.value) : null)} className="field min-h-11 md:min-h-10">
+            <option value="">{t('alerts.allServers')}</option>
+            {server.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+      )}><ColumnPicker all={COLUMNS} columns={columns} /></Toolbar>
       {history.isError && <Notice kind="error">{t('alerts.error')}</Notice>}
       {history.isPending && <Loading text={t('alerts.historyLoading')} />}
       {history.data && entries.length === 0 && <EmptyState text={t('alerts.historyEmpty')} />}
       {entries.length > 0 && (
-        <Table single id="history-h" title={t('alerts.history')} header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)} action={<ColumnPicker all={COLUMNS} columns={columns} />}>
+        <Table single id="history-h" title={t('alerts.history')} header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)}>
           {entries.map((e) => {
             const metric = rules.find((r) => r.id === e.rule_id)?.metric ?? ''
             const reason = [labelText(e.labels), e.reason].filter(Boolean).join(' · ')

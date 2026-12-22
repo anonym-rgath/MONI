@@ -18,9 +18,7 @@ export function GroupsEditor({ groups, servers, checks, onChange }: {
 }) {
   const set = (i: number, g: Partial<GroupForm>) => onChange(groups.map((x, j) => (j === i ? { ...x, ...g } : x)))
   return (
-    <section aria-labelledby="status-groups-edit-h" className="flex flex-col gap-3">
-      <h2 id="status-groups-edit-h" className="m-0 text-title font-semibold tracking-tight">{t('statusPage.groupsTitle')}</h2>
-      <p className="m-0 text-sm text-muted">{t('statusPage.groupsIntro')}</p>
+    <>
       {groups.map((g, i) => (
         // groups have no ID; the position keeps the fields mounted while the name changes
         <fieldset key={i} className="flex flex-col gap-3 rounded-xl border border-border p-3">
@@ -49,6 +47,6 @@ export function GroupsEditor({ groups, servers, checks, onChange }: {
           {t('statusPage.addGroup')}
         </Button>
       </div>
-    </section>
+    </>
   )
 }

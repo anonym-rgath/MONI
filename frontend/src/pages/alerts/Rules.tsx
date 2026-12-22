@@ -13,6 +13,7 @@ import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { PageActions } from '../../ui/PageHeader'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { Count } from '../../ui/Toolbar'
 import { useLeaving } from '../../ui/useLeaving'
 import { useTitle } from '../../ui/useTitle'
 import { duration } from '../../ui/Time'
@@ -57,7 +58,7 @@ export function Rules() {
       {admin && <PageActions><Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createRule')}</Button></PageActions>}
       <Message sticky text={message} />
       {rules.isError && <Notice kind="error">{errorText(rules.error)}</Notice>}
-      <Table single id="rules-h" title={t('alerts.rules')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('alerts.colActions')] : [])]}
+      <Table single left={<Count n={rules.data?.length} />} id="rules-h" title={t('alerts.rules')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('alerts.colActions')] : [])]}
         action={<ColumnPicker all={COLUMNS} columns={columns} />}>
         {(rules.isPending || rules.data?.length === 0) && (
           <tr className="border-t border-border"><Cell colSpan={span}>{t(rules.isPending ? 'alerts.loading' : 'alerts.rulesEmpty')}</Cell></tr>

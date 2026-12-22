@@ -9,6 +9,7 @@ import { Explanation } from '../../ui/Explanation'
 import { Field } from '../../ui/Field'
 import { Loading } from '../../ui/Loading'
 import { Notice } from '../../ui/Notice'
+import { Setting } from '../../ui/Setting'
 import { Checkbox } from '../alerts/fields'
 import { Entries, Overall } from './StatusView'
 import { GroupsEditor, type GroupForm } from './Groups'
@@ -71,14 +72,19 @@ export function Status() {
         </>
       )}
       {editing && (
-        <form onSubmit={submit} className="card flex max-w-3xl flex-col gap-3 p-4">
-          <h2 className="m-0 text-title font-semibold tracking-tight">{t('statusPage.publicTitle')}</h2>
-          <p className="m-0 text-sm text-muted">{t('statusPage.publicIntro')}</p>
-          <Checkbox label={t('statusPage.publicOn')} checked={form.public} onChange={(v) => setForm({ ...form, public: v })} />
-          <Field label={t('statusPage.pageTitle')} value={form.title} maxLength={80} required
-            onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          {settings.data?.public && <p className="m-0 text-sm">{t('statusPage.link', { url: publicUrl })}</p>}
-          {p && <GroupsEditor groups={form.groups} servers={p.servers} checks={p.checks} onChange={(g) => setForm({ ...form, groups: g })} />}
+        <form onSubmit={submit} className="flex flex-col gap-6">
+          <Setting title={t('statusPage.publicTitle')} text={t('statusPage.publicIntro')}>
+            <Checkbox label={t('statusPage.publicOn')} checked={form.public} onChange={(v) => setForm({ ...form, public: v })} />
+            <Field label={t('statusPage.pageTitle')} value={form.title} maxLength={80} required
+              onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            {settings.data?.public && <p className="m-0 text-sm">{t('statusPage.link', { url: publicUrl })}</p>}
+          </Setting>
+          {p && (
+            <Setting title={t('statusPage.groupsTitle')} text={t('statusPage.groupsIntro')}>
+              <GroupsEditor groups={form.groups} servers={p.servers} checks={p.checks} onChange={(g) => setForm({ ...form, groups: g })} />
+            </Setting>
+          )}
+          {/* saves both blocks and the choice in the tables above */}
           {save.isError && <Notice kind="error">{save.error instanceof ApiError ? save.error.detail : String(save.error)}</Notice>}
           {save.isSuccess && <p role="status" className="m-0 text-sm text-ok-text">{t('statusPage.saved')}</p>}
           <div><Button kind="primary" type="submit" disabled={save.isPending}>{t('statusPage.save')}</Button></div>

@@ -14,6 +14,9 @@ Entries before 3.0.0 are in German.
   one primary button (**Create token**, **Add check** …) on the right, tabs below. Headings that only repeated the
   title or the tab are gone, as are the breadcrumbs in the administration. Longer explanations in **Reports** and on
   the **Status page** open on request and stay part of a printed report.
+- Lists and settings are built the same way everywhere: above a list, filters or the number of entries on the left,
+  columns and export on the right; every setting is one row with title and text on the left and the card on the right,
+  as in the account. The two-factor requirement, which applies at once, is a switch.
 
 ## [3.1.0] – 2026-12-22
 
