@@ -148,6 +148,8 @@ Prometheus.
 | `moni_host_swap_used_bytes` | – | Used swap |
 | `moni_host_uptime_seconds`, `moni_host_processes` | – | Uptime, number of processes |
 | `moni_host_temperature_celsius` | `zone`, `id` | Temperature per zone |
+| `moni_host_updates_pending`, `moni_host_updates_security` | – | Package updates not installed yet, and those from a security source ([details](installation.md#package-updates-and-restart-required)); only hosts with `apt` |
+| `moni_host_reboot_required` | – | 1 if the host asks for a restart after an update |
 | `moni_filesystem_size_bytes`, `moni_filesystem_used_bytes`, `moni_filesystem_usage_percent` | `mountpoint`, `device`, `fstype` | Size, use and usage per file system |
 | `moni_filesystem_inodes_usage_percent` | `mountpoint`, `device`, `fstype` | Share of used inodes; missing where the file system has no inode limit (btrfs, NTFS) |
 | `moni_disk_read_bytes`, `moni_disk_write_bytes` | `device` | Bytes read and written per whole disk (cumulative) |
@@ -180,7 +182,9 @@ mounted). Older agents send no `host.os`. `host.disks` lists per disk `device`, 
 `write_bytes`, `busy_ms` and the rates `read_bytes_per_second`, `write_bytes_per_second` and `busy_percent`;
 `host.services` (`name`, `running`) and `host.watched_processes` (`name`, `count`) are empty lists without watched
 names. `host.script_checks` lists the results of [check scripts](checks.md#script-checks) (`name`, `status` `ok`,
-`warning`, `critical` or `unknown`, `text`, `duration_seconds`, `ran_at`), `null` without a checks folder. File systems
+`warning`, `critical` or `unknown`, `text`, `duration_seconds`, `ran_at`), `null` without a checks folder.
+`host.updates` has `pending`, `security` (numbers) and `reboot_required` (boolean), each `null` where the host does
+not provide it; older agents send no `host.updates`. File systems
 carry `inodes_total`, `inodes_used` and `inodes_usage_percent` (`null` without a limit). The warnings "Disk counters not
 readable", "Services not readable (cgroup tree missing)" and "Watched processes not readable" name a part the agent
 could not read.
@@ -317,13 +321,16 @@ See [Operations](operations.md#status-page).
 
 - `GET /api/v1/status` (scope `read`) answers `{"title", "updated_at", "overall", "public", "days": [UTC day start,
   …30], "servers": [{"id", "name", "state", "uptime_percent", "days": [percent or null, …30], "public"}], "checks":
-  [same]}`. `overall` is `operational`, `degraded`, `outage`, `maintenance` or `unknown`; `state` is `up`, `down`,
-  `maintenance` or `unknown`; `public` on an entry says whether the public page shows it.
-- `GET /api/v1/status/public` (no sign-in) answers the same without `public` and without IDs, only for the picked
-  entries, with `Cache-Control: public, max-age=30`. `404 status_page_not_public` while the page is not public.
+  [same], "groups": [{"name", "mode", "state", "uptime_percent", "days", "members": [{"kind": "server" or "check",
+  "id", "name", "state"}], "public"}]}`. `overall` is `operational`, `degraded`, `outage`, `maintenance` or `unknown`;
+  `state` is `up`, `down`, `maintenance` or `unknown`; `public` on an entry says whether the public page shows it.
+  `mode` of a [group](operations.md#groups) is `all` or `any`.
+- `GET /api/v1/status/public` (no sign-in) answers the same without `public`, without IDs and without group members,
+  only for the picked entries, with `Cache-Control: public, max-age=30`. `404 status_page_not_public` while the page is not public.
 - `GET /api/v1/status-page` and `PUT /api/v1/status-page` (admins) read and set `{"public": bool, "title": 1–80
-  characters, "servers": [IDs], "checks": [IDs]}`; unknown IDs give `422 invalid_input`. Recorded as
-  `status_page.changed`.
+  characters, "servers": [IDs], "checks": [IDs], "groups": [{"name": 1–80 characters, unique, "mode": "all" or "any",
+  "servers": [IDs], "checks": [IDs], "public": bool}]}`; at most 50 groups, each with at least one member. Unknown IDs
+  give `422 invalid_input`. A `PUT` without `groups` keeps the stored groups. Recorded as `status_page.changed`.
 
 ## Configuration as a file
 
@@ -392,8 +399,11 @@ every poll and as `manager_version` in the answer to `POST /api/v1/ingest`.
 See [Alerts](alerts.md#acknowledging) for the behavior.
 
 - `GET /api/v1/alerts` (scope `read`) returns per open alert also `key` (the label set as canonical JSON),
-  `suppressed_by` (`muted`, `maintenance`, `dependency` or `null`) and `acknowledged` (`{"by", "at", "comment"}` or
-  `null`).
+  `suppressed_by` (`muted`, `maintenance`, `dependency` or `null`), `acknowledged` (`{"by", "at", "comment"}` or
+  `null`) and `flapping_since` (time, `null` unless the alert [flaps](alerts.md#flapping)).
+- `GET /api/v1/alert-settings` and `PUT /api/v1/alert-settings` (scope `admin`) carry `remind_minutes` and
+  `flap_firings` (0 off, 2 to 20, default 3). A `PUT` without `flap_firings` keeps the stored value. Alert events
+  have the value `flapping` besides the others, with `reason` `started` or `stopped`.
 - `POST /api/v1/alerts/ack` with `{"rule_id", "server_id", "key", "comment"?}` and `POST /api/v1/alerts/unack` with
   `{"rule_id", "server_id", "key"}` (scope `admin`, `204`). Only firing alerts; otherwise `404 alert_not_found`.
 - `GET /api/v1/maintenance-windows` (scope `read`) lists the windows with `active` (true right now).

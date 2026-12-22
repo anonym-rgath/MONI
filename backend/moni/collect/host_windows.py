@@ -207,6 +207,29 @@ def read_os() -> dict:
     return {"family": "windows", "name": name}
 
 
+_REBOOT_KEYS = (r"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired",
+                r"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending")
+
+
+def read_updates(reg=None) -> dict:
+    """Windows Update and servicing leave these keys while a restart is outstanding. Pending updates are not
+    counted: asking Windows Update takes minutes and needs the network."""
+    try:
+        if reg is None:
+            import winreg as reg
+        found = False
+        for path in _REBOOT_KEYS:
+            try:
+                reg.CloseKey(reg.OpenKey(reg.HKEY_LOCAL_MACHINE, path))
+                found = True
+            except FileNotFoundError:
+                continue
+        return {"pending": None, "security": None, "reboot_required": found}
+    except Exception as e:
+        log.debug("Restart flag not readable: %s", e)
+        return {"pending": None, "security": None, "reboot_required": None}
+
+
 def read_host(ps=None, services: tuple[str, ...] = (), processes: tuple[str, ...] = ()) -> dict:
     """Raw measurement in the shape that collector.derive expects."""
     if ps is None:
@@ -229,6 +252,7 @@ def read_host(ps=None, services: tuple[str, ...] = (), processes: tuple[str, ...
             "tcp": read_tcp_states(ps),
             "services": read_services(ps, services),
             "watched_processes": read_watched_processes(ps, processes),
+            "updates": read_updates(),
         },
         "unsupported": UNSUPPORTED,
     }

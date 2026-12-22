@@ -269,10 +269,10 @@ def _channels(conn, box, items, now, plan) -> None:
 
 def _settings(conn, settings: dict, plan) -> None:
     def one():
-        if "remind_minutes" not in settings:
+        cur = alerting.settings(conn)
+        want = {k: settings[k] for k in ("remind_minutes", "flap_firings") if k in settings}
+        if all(cur[k] == v for k, v in want.items()):
             return "unchanged"
-        if alerting.settings(conn)["remind_minutes"] == settings["remind_minutes"]:
-            return "unchanged"
-        alerting.save_settings(conn, settings["remind_minutes"])
+        alerting.save_settings(conn, want.get("remind_minutes", cur["remind_minutes"]), want.get("flap_firings"))
         return "update"
-    _guard(plan, "settings", "remind_minutes", one)
+    _guard(plan, "settings", "alerting", one)

@@ -15,6 +15,9 @@ HELP = {
     "moni_host_swap_used_bytes": "Used swap in bytes",
     "moni_host_uptime_seconds": "Host uptime in seconds",
     "moni_host_processes": "Number of processes on the host",
+    "moni_host_updates_pending": "Package updates the host has not installed yet",
+    "moni_host_updates_security": "Pending package updates from a security source",
+    "moni_host_reboot_required": "1 if the host asks for a restart after an update",
     "moni_host_temperature_celsius": "Temperature per zone in degrees Celsius",
     "moni_filesystem_size_bytes": "File system size in bytes",
     "moni_filesystem_used_bytes": "Used file system space in bytes",
@@ -74,6 +77,10 @@ def flatten(snapshot: dict) -> list[Sample]:
         add(f"moni_host_{n}", mem.get(k))
     add("moni_host_uptime_seconds", h.get("uptime_seconds"))
     add("moni_host_processes", h.get("process_count"))
+    upd = h.get("updates") or {}
+    add("moni_host_updates_pending", upd.get("pending"))
+    add("moni_host_updates_security", upd.get("security"))
+    add("moni_host_reboot_required", upd.get("reboot_required"))
     for z in (h.get("temperature") or {}).get("zones") or []:
         add("moni_host_temperature_celsius", z.get("celsius"), zone=z.get("name"), id=z.get("id"))
     for f in h.get("filesystems") or []:

@@ -296,6 +296,30 @@ New metrics `moni_service_up{service}`, `moni_process_count{process}`, `moni_dis
 [Alerts](alerts.md#default-rules)). Names may contain letters, digits and `@._:+-`; anything else stops the start
 with an error message.
 
+## Package updates and restart required
+
+The agent (and the manager for its own host) reports how many package updates are waiting and whether the host asks
+for a restart. Nothing needs to be set up; it reads files under the host root that the shipped Compose files already
+mount read-only (`/:/host/root`). moni never runs `apt` or `dpkg` and never installs anything.
+
+- **Pending updates** (Debian, Ubuntu, Raspberry Pi OS and other hosts with `apt`): the installed versions from
+  `/var/lib/dpkg/status` are compared with the package lists in `/var/lib/apt/lists`, the way `apt list
+  --upgradable` does without a `/etc/apt/preferences` file: backports count only for packages installed from them,
+  held packages (`apt-mark hold`) not at all. An update counts as a security update when the newest version comes
+  from a security source (`…-security`). The number is as fresh as the lists: `apt-daily.timer` refreshes them once a
+  day on Debian and Ubuntu, otherwise after your own `apt update`. moni counts again only after the lists or the
+  installed packages changed; on a Raspberry Pi that takes a few seconds once.
+- **Restart required**: the file `/run/reboot-required`, which Debian-based systems create when an update (kernel,
+  C library …) needs a restart. Ubuntu always creates it, Debian and Raspberry Pi OS only with the package
+  `update-notifier-common` installed. On Windows the agent reads the restart flags of Windows Update and servicing
+  from the registry; it does not count pending Windows updates.
+
+Not reported: hosts without `apt` (Alpine, Fedora, Arch …), and lists that apt stores compressed with lz4, xz or zstd
+(`Acquire::GzipIndexes`, usual only in container images; gzip is read). The server detail shows the numbers next to
+the agent version; the metrics are `moni_host_updates_pending`, `moni_host_updates_security` and
+`moni_host_reboot_required`, the default rules **Security updates pending** and **Restart required** (see
+[Alerts](alerts.md#default-rules)).
+
 ## Logs for troubleshooting
 
 When a container or service misbehaves, admins can read its last lines in the server detail (tab **Logs**) without

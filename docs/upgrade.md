@@ -171,11 +171,18 @@ update.
 Going back to an older version after a migration is not supported: restore the backup for that. The agent has no
 database; agent and manager of one major version work together, even if the agent is older.
 
-### Two-factor authentication after 3.0.3
+### Notes after 3.0.3
 
-From the version after 3.0.3 on, two-factor authentication is optional. Existing accounts keep theirs, but accounts
-without it can skip the setup. To keep it mandatory, turn on **Administration, Users, Require two-factor
-authentication** after the update ([Operations](operations.md#two-factor-authentication)).
+- Migration 0018 (database version 18) adds the default rules **Security updates pending** and **Restart required**.
+  They only fire for hosts whose agent reports [package updates](installation.md#package-updates-and-restart-required),
+  so update the agents as well; an older agent simply sends no numbers. Nothing needs to change in the Compose files.
+- Migration 0019 (database version 19) adds the alert event `flapping` and turns on [flapping
+  detection](alerts.md#flapping) with the default 3 firings per hour. An alert that fires and resolves that often now
+  sends one "flapping" message instead of every change; set the limit to 0 under **Alerts, Channels** for the old
+  behavior. Receivers that compare `event` see the new value `flapping`.
+- Two-factor authentication is optional now. Existing accounts keep theirs, but accounts without it can skip the setup.
+  To keep it mandatory, turn on **Administration, Users, Require two-factor authentication** after the update
+  ([Operations](operations.md#two-factor-authentication)). No migration.
 
 ### Notes for 2.1
 

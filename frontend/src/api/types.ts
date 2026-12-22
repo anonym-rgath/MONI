@@ -68,6 +68,8 @@ export interface Snapshot {
     disks?: { device?: string; read_bytes_per_second?: number | null; write_bytes_per_second?: number | null; busy_percent?: number | null }[] | null
     services?: { name?: string; running?: boolean }[] | null // watched services (MONI_WATCH_SERVICES)
     watched_processes?: { name?: string; count?: number | null }[] | null
+    // pending package updates (apt hosts) and the restart flag; null where the host does not provide it, missing from older agents
+    updates?: { pending?: number | null; security?: number | null; reboot_required?: boolean | null } | null
     script_checks?: { name?: string; status?: 'ok' | 'warning' | 'critical' | 'unknown'; text?: string; duration_seconds?: number; ran_at?: string }[] | null // MONI_CHECKS_DIR
     // packets, errors, drops: cumulative, only from agent 2.2
     network?: { interface?: string; rx_bytes?: number | null; tx_bytes?: number | null; rx_packets?: number | null; tx_packets?: number | null; rx_errors?: number | null; tx_errors?: number | null; rx_dropped?: number | null; tx_dropped?: number | null }[]
@@ -111,6 +113,7 @@ export interface Alert {
   key: string
   suppressed_by: 'muted' | 'maintenance' | 'dependency' | null
   acknowledged: { by: string; at: string | null; comment: string | null } | null
+  flapping_since?: string | null // keeps firing and resolving: changes go to the history only (not from older managers)
 }
 export interface MaintenanceWindow {
   id: number
@@ -310,15 +313,21 @@ export interface MonthlyReport {
 
 // GET /status (signed in) and GET /status/public (without sign-in: no id and no public flag)
 export type ComponentState = 'up' | 'down' | 'maintenance' | 'unknown'
-export interface StatusEntry { id?: number; name: string; state: ComponentState; uptime_percent: number | null; days: (number | null)[]; public?: boolean }
+export interface StatusEntry {
+  id?: number; name: string; state: ComponentState; uptime_percent: number | null; days: (number | null)[]; public?: boolean
+  mode?: 'all' | 'any' // groups only
+  members?: { kind: 'server' | 'check'; id: number; name: string; state: ComponentState }[] // groups, signed in only
+}
 export interface StatusPage {
   title: string
   updated_at: string
   overall: 'operational' | 'degraded' | 'outage' | 'maintenance' | 'unknown'
   days: string[]
+  groups?: StatusEntry[] // not from older managers
   servers: StatusEntry[]
   checks: StatusEntry[]
   public?: boolean
 }
 // GET/PUT /status-page (admin)
-export interface StatusPageSettings { public: boolean; title: string; servers: number[]; checks: number[] }
+export interface StatusGroup { name: string; mode: 'all' | 'any'; servers: number[]; checks: number[]; public: boolean }
+export interface StatusPageSettings { public: boolean; title: string; servers: number[]; checks: number[]; groups?: StatusGroup[] }

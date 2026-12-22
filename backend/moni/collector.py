@@ -8,11 +8,22 @@ from datetime import datetime
 from moni.collect import host as hostmod
 from moni.collect.docker import DockerClient, collect_containers
 from moni.collect.scripts import ScriptRunner
+from moni.collect.updates import UpdateReader
 from moni.config import Settings
 from moni.timeutil import iso, utcnow
 
 SCHEMA_VERSION = 1
 log = logging.getLogger("moni.collector")
+
+
+_updates: dict[str, UpdateReader] = {}
+
+
+def read_updates(root: str) -> dict:
+    reader = _updates.get(root)
+    if reader is None:
+        reader = _updates[root] = UpdateReader(root)
+    return reader.read()
 
 
 def read_host(settings: Settings) -> dict:
@@ -38,6 +49,7 @@ def read_host(settings: Settings) -> dict:
             "tcp": hostmod.read_tcp_states(proc, 1),
             "services": hostmod.read_services(settings.host_sys, settings.watch_services),
             "watched_processes": hostmod.read_watched_processes(proc, settings.watch_processes),
+            "updates": read_updates(settings.host_root),
         },
         "unsupported": frozenset(),
     }
@@ -129,7 +141,7 @@ def derive(prev: dict | None, cur: dict) -> dict:
             "load": h["load"], "memory": h["memory"], "filesystems": h["filesystems"],
             "network": network, "tcp": h["tcp"], "temperature": h["temperature"], "disks": disks,
             "services": h.get("services"), "watched_processes": h.get("watched_processes"),
-            "script_checks": cur.get("script_checks"),
+            "script_checks": cur.get("script_checks"), "updates": h.get("updates"),
         },
         "containers": containers, "docker": cur["docker"], "warnings": warnings,
     }

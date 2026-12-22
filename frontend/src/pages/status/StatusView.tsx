@@ -44,6 +44,14 @@ function Days({ entry, days }: { entry: StatusEntry; days: string[] }) {
   )
 }
 
+// Groups name their members (signed in) or only how they combine (public page).
+function groupText(e: StatusEntry): string | null {
+  if (!e.mode) return null
+  const names = (e.members ?? []).map((m) => m.name).join(', ')
+  if (e.members === undefined) return t(e.mode === 'any' ? 'statusPage.modeAnyShort' : 'statusPage.modeAllShort')
+  return t(e.mode === 'any' ? 'statusPage.anyOf' : 'statusPage.allOf', { names: names || t('statusPage.noMembers') })
+}
+
 export function Entries({ id, title, entries, days, pick }: {
   id: string; title: string; entries: StatusEntry[]; days: string[]
   pick?: { selected: Set<number>; toggle: (id: number) => void }
@@ -56,7 +64,10 @@ export function Entries({ id, title, entries, days, pick }: {
         const [tone, key] = STATE[e.state]
         return (
           <tr key={e.id ?? e.name} className="border-b border-border last:border-0">
-            <RowHeader>{e.name}</RowHeader>
+            <RowHeader>
+              {e.name}
+              {groupText(e) && <span className="block text-meta font-normal wrap-anywhere text-muted">{groupText(e)}</span>}
+            </RowHeader>
             <Cell><StatusBadge tone={tone}>{t(key)}</StatusBadge></Cell>
             <Cell><Days entry={e} days={days} /></Cell>
             <Cell num>{percent(e.uptime_percent)}</Cell>

@@ -65,7 +65,7 @@ def test_export_names_servers_and_leaves_out_secrets(conn, box):
     assert {"name": "web", "tags": ["dmz", "prod"], "parent": "router"} in doc["servers"]
     phone = next(c for c in doc["channels"] if c["name"] == "Phone")
     assert phone["kind"] == "ntfy" and phone["min_severity"] == "critical"
-    assert doc["settings"] == {"remind_minutes": 30}
+    assert doc["settings"] == {"remind_minutes": 30, "flap_firings": 3}
 
 
 def test_reimport_of_own_export_changes_nothing(conn, box):
@@ -101,7 +101,7 @@ def test_import_into_another_manager(conn, box, tmp_path):
         rule = next(r for r in RuleStore(other).list() if r.name == "Web CPU")
         assert rule.server_id == web.id
         assert CheckStore(other).list()[0].server_id == web.id
-        assert alerting.settings(other) == {"remind_minutes": 30}
+        assert alerting.settings(other) == {"remind_minutes": 30, "flap_firings": 3}
     finally:
         other.close()
 
