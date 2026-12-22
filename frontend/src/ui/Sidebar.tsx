@@ -67,7 +67,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
   const bar = useRef<HTMLElement>(null)
   const sections = useRef<HTMLElement>(null)
   const loaded = servers.length > 0
-  // The fixed footer can cover the lower entries: bring the current one, or the section just expanded, into view.
+  // Lower entries can be scrolled out of view: bring the current one, or the section just expanded, into view.
   useEffect(() => {
     if (adminOpen) (sections.current?.querySelector('[aria-current=page]') ?? sections.current)?.scrollIntoView?.({ block: 'nearest' })
   }, [adminOpen, pathname, loaded])
@@ -88,84 +88,87 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
 
   return (
     <aside id="sidebar" ref={bar} aria-label={t('frame.sidebar')}
-      className={`${isOpen ? 'flex' : 'hidden'} drawer fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-5 overflow-y-auto bg-bg p-3 pt-18 pb-0 tall:scroll-pb-20 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:pt-4`}>
-      <div className="px-2 pt-1"><Logo className="h-7" /></div>
-      <Search value={search} onChange={setSearch} />
-      <nav aria-label={t('frame.mainNav')} className="flex flex-col gap-0.5">
-        <NavLink to="/" end className={entry} onClick={onClose}><Icon name="grid" />{t('frame.overview')}</NavLink>
-        <NavLink to="/alerts" className={entry} onClick={onClose}>
-          <Icon name="bell" />{t('frame.alerts')}{' '}
-          {openAlerts > 0 && (
-            <span className="num ml-auto rounded-full bg-crit-bg px-2 text-meta font-medium text-crit-text">
-              {openAlerts} <span className="sr-only">{t('frame.alertsOpen')}</span>
-            </span>
+      className={`${isOpen ? 'flex' : 'hidden'} drawer fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col overflow-y-auto bg-bg tall:overflow-hidden md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0`}>
+      {/* the menu scrolls above the footer, not behind it: a covered entry would be too small a target */}
+      <div className="flex shrink-0 flex-col gap-5 p-3 pt-18 tall:min-h-0 tall:flex-1 tall:shrink tall:overflow-y-auto md:pt-4">
+        <div className="px-2 pt-1"><Logo className="h-7" /></div>
+        <Search value={search} onChange={setSearch} />
+        <nav aria-label={t('frame.mainNav')} className="flex flex-col gap-0.5">
+          <NavLink to="/" end className={entry} onClick={onClose}><Icon name="grid" />{t('frame.overview')}</NavLink>
+          <NavLink to="/alerts" className={entry} onClick={onClose}>
+            <Icon name="bell" />{t('frame.alerts')}{' '}
+            {openAlerts > 0 && (
+              <span className="num ml-auto rounded-full bg-crit-bg px-2 text-meta font-medium text-crit-text">
+                {openAlerts} <span className="sr-only">{t('frame.alertsOpen')}</span>
+              </span>
+            )}
+          </NavLink>
+          <NavLink to="/checks" className={entry} onClick={onClose}>
+            <Icon name="checkc" />{t('frame.checks')}{' '}
+            {checksDown > 0 && (
+              <span className="num ml-auto rounded-full bg-crit-bg px-2 text-meta font-medium text-crit-text">
+                {checksDown} <span className="sr-only">{t('frame.checksDown')}</span>
+              </span>
+            )}
+          </NavLink>
+          <NavLink to="/reports" className={entry} onClick={onClose}>
+            <Icon name="activity" />{t('frame.reports')}
+          </NavLink>
+        </nav>
+        <section className="flex flex-col gap-1">
+          <div className="flex items-center justify-between">
+            <div id="sidebar-server" className={group}>{t('frame.serverGroup')}</div>
+            {admin && (
+              <Link to="/admin/servers?pair=1" aria-label={t('admin.pair')} title={t('admin.pair')} onClick={onClose}
+                className="feedback grid size-11 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text md:size-8"><Icon name="plus" size={16} /></Link>
+            )}
+          </div>
+          {servers.length === 0 ? (
+            <p className="m-0 px-2.5 text-sm text-muted">{t('frame.noServers')}</p>
+          ) : (
+            <ul aria-labelledby="sidebar-server" className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {shown.map((s) => {
+                const m = MARKER[state(s, alerts)]
+                return (
+                  <li key={s.id}>
+                    <NavLink to={`/server/${s.id}`} className={entry} onClick={onClose}>
+                      <span aria-hidden="true" className={`mx-1.25 size-2 shrink-0 rounded-full ${POINT[m.tone]}`} />
+                      <span className="truncate">{s.name}</span>
+                      <span className="sr-only">{t(m.text)}</span>
+                      <span className="ml-auto shrink-0 text-meta font-normal text-muted">{t(kindShort(s))}</span>
+                    </NavLink>
+                  </li>
+                )
+              })}
+            </ul>
           )}
-        </NavLink>
-        <NavLink to="/checks" className={entry} onClick={onClose}>
-          <Icon name="checkc" />{t('frame.checks')}{' '}
-          {checksDown > 0 && (
-            <span className="num ml-auto rounded-full bg-crit-bg px-2 text-meta font-medium text-crit-text">
-              {checksDown} <span className="sr-only">{t('frame.checksDown')}</span>
-            </span>
+          {limited && (
+            <button type="button" onClick={() => setAll(!all)} className={`${entry} cursor-pointer`}>
+              <Icon name="chev" size={16} className={`turn mx-0.5 ${all ? '-rotate-90' : 'rotate-90'}`} />
+              {all ? t('frame.fewerServers') : t('frame.allServers', { n: list.length })}
+            </button>
           )}
-        </NavLink>
-        <NavLink to="/reports" className={entry} onClick={onClose}>
-          <Icon name="activity" />{t('frame.reports')}
-        </NavLink>
-      </nav>
-      <section className="flex flex-col gap-1">
-        <div className="flex items-center justify-between">
-          <div id="sidebar-server" className={group}>{t('frame.serverGroup')}</div>
-          {admin && (
-            <Link to="/admin/servers?pair=1" aria-label={t('admin.pair')} title={t('admin.pair')} onClick={onClose}
-              className="feedback grid size-11 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text md:size-8"><Icon name="plus" size={16} /></Link>
-          )}
-        </div>
-        {servers.length === 0 ? (
-          <p className="m-0 px-2.5 text-sm text-muted">{t('frame.noServers')}</p>
-        ) : (
-          <ul aria-labelledby="sidebar-server" className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {shown.map((s) => {
-              const m = MARKER[state(s, alerts)]
-              return (
-                <li key={s.id}>
-                  <NavLink to={`/server/${s.id}`} className={entry} onClick={onClose}>
-                    <span aria-hidden="true" className={`mx-1.25 size-2 shrink-0 rounded-full ${POINT[m.tone]}`} />
-                    <span className="truncate">{s.name}</span>
-                    <span className="sr-only">{t(m.text)}</span>
-                    <span className="ml-auto shrink-0 text-meta font-normal text-muted">{t(kindShort(s))}</span>
-                  </NavLink>
-                </li>
-              )
-            })}
-          </ul>
+        </section>
+        {admin && (
+          <div className="flex flex-col gap-0.5">
+            <button type="button" aria-expanded={adminOpen} aria-controls="sidebar-admin" onClick={() => setManual(!adminOpen)}
+              className={`${entry} w-full cursor-pointer`}>
+              <Icon name="shield" />{t('frame.admin')}
+              <Icon name="chev" size={16} className={`turn ml-auto ${adminOpen ? 'rotate-90' : ''}`} />
+            </button>
+            <nav id="sidebar-admin" ref={sections} hidden={!adminOpen} aria-label={t('admin.navLabel')} className="flex flex-col gap-0.5 pl-3">
+              {ADMIN.map(([to, text, icon]) => (
+                // not NavLink: Users & access stays current on both of its tabs
+                <Link key={to} to={to} className={entry} onClick={onClose} aria-current={pathname === to || (to === '/admin/users' && isAccess(pathname)) ? 'page' : undefined}>
+                  <Icon name={icon} size={16} />{t(text)}
+                </Link>
+              ))}
+            </nav>
+          </div>
         )}
-        {limited && (
-          <button type="button" onClick={() => setAll(!all)} className={`${entry} cursor-pointer`}>
-            <Icon name="chev" size={16} className={`turn mx-0.5 ${all ? '-rotate-90' : 'rotate-90'}`} />
-            {all ? t('frame.fewerServers') : t('frame.allServers', { n: list.length })}
-          </button>
-        )}
-      </section>
-      {admin && (
-        <div className="flex flex-col gap-0.5">
-          <button type="button" aria-expanded={adminOpen} aria-controls="sidebar-admin" onClick={() => setManual(!adminOpen)}
-            className={`${entry} w-full cursor-pointer`}>
-            <Icon name="shield" />{t('frame.admin')}
-            <Icon name="chev" size={16} className={`turn ml-auto ${adminOpen ? 'rotate-90' : ''}`} />
-          </button>
-          <nav id="sidebar-admin" ref={sections} hidden={!adminOpen} aria-label={t('admin.navLabel')} className="flex flex-col gap-0.5 pl-3">
-            {ADMIN.map(([to, text, icon]) => (
-              // not NavLink: Users & access stays current on both of its tabs
-              <Link key={to} to={to} className={entry} onClick={onClose} aria-current={pathname === to || (to === '/admin/users' && isAccess(pathname)) ? 'page' : undefined}>
-                <Icon name={icon} size={16} />{t(text)}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      )}
+      </div>
       {/* always in view: account and sign-out; on very low screens it scrolls along, or it would cover the menu */}
-      <div className="bottom-0 -mx-3 mt-auto border-t border-border bg-bg px-3 pt-2 pb-3 tall:sticky">
+      <div className="mt-auto shrink-0 border-t border-border px-3 pt-2 pb-3">
         <div className="flex items-center gap-1">
           {user && (
             <NavLink to="/account" className={`${entry} min-w-0 flex-1`} onClick={onClose}>
