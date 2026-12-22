@@ -89,6 +89,19 @@ minutes while an alert is open", API `PUT /api/v1/alert-settings` with `remind_m
 10080; 0 turns reminders off). The interface and `GET /api/v1/alerts` or `/api/v1/alerts/history` show open alerts
 and the history.
 
+## Flapping
+
+An alert that keeps firing and resolving (a service that crashes and restarts, a value right at the threshold) is
+**flapping**. From the third firing of the same alert (rule, server and label set) within an hour, moni sends one
+message "flapping (started)" instead of every change. The changes still go to the history, marked `flapping`, and
+**Alerts, Open** shows "Flapping for …". Once the alert has neither fired nor resolved for an hour, the flapping ends:
+if the alert is open then, moni sends it once as fired; if it is resolved, the message is "flapping (stopped)".
+Reminders pause while an alert flaps.
+
+Set the limit next to the reminder (field "Flapping: firings per hour that pause messages", API `PUT
+/api/v1/alert-settings` with `flap_firings`): 0 turns the detection off, otherwise 2 to 20; default 3. A rule with a
+duration ("for 5 min") already damps short spikes; flapping catches what the duration lets through.
+
 ## Acknowledging
 
 An admin can **acknowledge** a firing alert under **Alerts, Open**, optionally with a comment of up to 200 characters
@@ -156,7 +169,8 @@ receivers; for chat and push apps the [push services](#push-services) format the
 }
 ```
 
-`event` is `firing`, `resolved`, `changed`, `reminder`, `missing` (no longer reported) or `test`. `severity` is `warning` or `critical`. `value`,
+`event` is `firing`, `resolved`, `changed`, `reminder`, `missing` (no longer reported), `flapping` (with `reason`
+`started` or `stopped`, see [Flapping](#flapping)) or `test`. `severity` is `warning` or `critical`. `value`,
 `threshold` and `reason` can be `null`. `text` is a ready-made summary for chat receivers.
 
 **HMAC signature (optional).** If you set an HMAC secret on the channel, moni signs the body and sends two headers:

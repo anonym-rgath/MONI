@@ -117,6 +117,7 @@ class WindowPatch(_Body):
 
 class SettingsBody(_Body):
     remind_minutes: StrictInt
+    flap_firings: StrictInt | None = None  # 0 off, 2 to 20 firings per hour; missing keeps the stored value
 
 
 def _given(body: BaseModel) -> dict:
@@ -156,14 +157,16 @@ def list_alerts(request: Request):
     now = int(time.time())
     with db.request_conn(request) as conn:
         rows = conn.execute(
-            "SELECT i.*, r.name AS rule_name, s.name AS server_name FROM alert_instances i "
+            "SELECT i.*, r.name AS rule_name, s.name AS server_name, f.since AS flapping_since FROM alert_instances i "
             "JOIN alert_rules r ON r.id=i.rule_id JOIN servers s ON s.id=i.server_id "
+            "LEFT JOIN alert_flapping f ON f.rule_id=i.rule_id AND f.server_id=i.server_id AND f.key=i.key "
             "WHERE i.state IN ('pending','firing') ORDER BY i.fired_at DESC, i.pending_since DESC, i.rule_id").fetchall()
         quiet = workflow.suppression(conn, now)
     return [{"rule": {"id": r["rule_id"], "name": r["rule_name"]}, "server": {"id": r["server_id"], "name": r["server_name"]},
              "key": r["key"], "labels": json.loads(r["key"]), "state": r["state"], "severity": r["severity"],
              "value": r["value"], "since": _ts(r["fired_at"] if r["state"] == "firing" else r["pending_since"]),
              "muted": r["server_id"] in quiet, "suppressed_by": quiet.get(r["server_id"]),
+             "flapping_since": _ts(r["flapping_since"]),
              "acknowledged": None if r["acked_at"] is None else
              {"by": r["acked_by"], "at": _ts(r["acked_at"]), "comment": r["ack_comment"]}} for r in rows]
 
@@ -499,7 +502,7 @@ def put_settings(request: Request, body: SettingsBody, p: Principal = admin):
     with db.request_conn(request) as conn:
         before = alerting.settings(conn)
         try:
-            out = alerting.save_settings(conn, body.remind_minutes)
+            out = alerting.save_settings(conn, body.remind_minutes, body.flap_firings)
         except ValueError as e:
             _fail(e)
         audit.record(conn, p.actor, "alerting.settings_changed", target="alerting", ip=client_ip(request),

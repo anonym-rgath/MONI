@@ -98,7 +98,7 @@ show, set a title and switch on **Publish the status page without sign-in**.
 
 ## Configuration as a file
 
-Alert rules, service checks, maintenance windows, alert channels, the reminder interval and the tags and dependencies
+Alert rules, service checks, maintenance windows, alert channels, the reminder interval, the flapping limit and the tags and dependencies
 of servers can be kept as one JSON file, for version control or to move them to another manager. Admins use
 **Administration, Configuration** or the CLI in the manager container:
 

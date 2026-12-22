@@ -89,7 +89,7 @@ export const useAlertHistory = (serverId: number | null) =>
   })
 // Admins only; the channels page is protected, GET never returns secrets (only secret_set and url_hint).
 export const useChannels = () => useQuery({ queryKey: queryKeys.channels, queryFn: () => api.get<Channel[]>('/alert-channels') })
-export const useReminder = () => useQuery({ queryKey: queryKeys.reminder, queryFn: () => api.get<{ remind_minutes: number }>('/alert-settings') })
+export const useReminder = () => useQuery({ queryKey: queryKeys.reminder, queryFn: () => api.get<{ remind_minutes: number; flap_firings?: number }>('/alert-settings') })
 
 // Administration (admins only; the routes are protected). None of the lists contains secrets.
 export const useUsers = () => useQuery({ queryKey: queryKeys.users, queryFn: () => api.get<Users[]>('/users') })

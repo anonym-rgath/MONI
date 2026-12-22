@@ -112,6 +112,7 @@ export interface Alert {
   key: string
   suppressed_by: 'muted' | 'maintenance' | 'dependency' | null
   acknowledged: { by: string; at: string | null; comment: string | null } | null
+  flapping_since?: string | null // keeps firing and resolving: changes go to the history only (not from older managers)
 }
 export interface MaintenanceWindow {
   id: number

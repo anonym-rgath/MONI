@@ -16,7 +16,7 @@ import { Selection } from './fields'
 
 export const EVENT: Record<string, StringKey> = {
   firing: 'alerts.eventFiring', resolved: 'alerts.eventResolved', changed: 'alerts.eventChanged', reminder: 'alerts.eventReminder',
-  missing: 'alerts.eventMissing',
+  missing: 'alerts.eventMissing', flapping: 'alerts.eventFlapping',
 }
 // Design system "DataTable": the event names the row; five columns by default, value and reason on request.
 const COLUMNS: Column[] = [

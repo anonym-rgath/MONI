@@ -8,7 +8,8 @@ Entries before 3.0.0 are in German.
 
 ## [Unreleased]
 
-Migration 0018 (database version 18). Agents on 3.0.x keep working; they report package updates once updated.
+Migrations 0018 and 0019 (database version 19). Agents on 3.0.x keep working; they report package updates once
+updated.
 
 ### Added
 
@@ -18,6 +19,11 @@ Migration 0018 (database version 18). Agents on 3.0.x keep working; they report 
   `moni_host_updates_security` and `moni_host_reboot_required`, snapshot field `host.updates`, default rules
   **Security updates pending** and **Restart required** (warning after one day, migration 0018)
   ([Package updates and restart required](docs/installation.md#package-updates-and-restart-required)).
+- Flapping detection: from the third firing of one alert within an hour, moni sends one message "flapping (started)"
+  instead of every change, records the changes in the history and shows "Flapping for …" under open alerts; after an
+  hour without a change it ends with the open alert or "flapping (stopped)". Limit `flap_firings` next to the reminder
+  (0 off, default 3), new event `flapping`, field `flapping_since` in `GET /api/v1/alerts`, also in the configuration
+  file (migration 0019, [Flapping](docs/alerts.md#flapping)).
 
 ## [3.0.3] – 2026-12-22
 

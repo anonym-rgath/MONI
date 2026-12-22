@@ -395,8 +395,11 @@ every poll and as `manager_version` in the answer to `POST /api/v1/ingest`.
 See [Alerts](alerts.md#acknowledging) for the behavior.
 
 - `GET /api/v1/alerts` (scope `read`) returns per open alert also `key` (the label set as canonical JSON),
-  `suppressed_by` (`muted`, `maintenance`, `dependency` or `null`) and `acknowledged` (`{"by", "at", "comment"}` or
-  `null`).
+  `suppressed_by` (`muted`, `maintenance`, `dependency` or `null`), `acknowledged` (`{"by", "at", "comment"}` or
+  `null`) and `flapping_since` (time, `null` unless the alert [flaps](alerts.md#flapping)).
+- `GET /api/v1/alert-settings` and `PUT /api/v1/alert-settings` (scope `admin`) carry `remind_minutes` and
+  `flap_firings` (0 off, 2 to 20, default 3). A `PUT` without `flap_firings` keeps the stored value. Alert events
+  have the value `flapping` besides the others, with `reason` `started` or `stopped`.
 - `POST /api/v1/alerts/ack` with `{"rule_id", "server_id", "key", "comment"?}` and `POST /api/v1/alerts/unack` with
   `{"rule_id", "server_id", "key"}` (scope `admin`, `204`). Only firing alerts; otherwise `404 alert_not_found`.
 - `GET /api/v1/maintenance-windows` (scope `read`) lists the windows with `active` (true right now).

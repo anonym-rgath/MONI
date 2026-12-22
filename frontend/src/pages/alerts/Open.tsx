@@ -90,6 +90,9 @@ export function Open() {
                       <Link to={`/server/${a.server.id}`} className="underline underline-offset-3">{a.server.name}</Link>
                     </span>
                     {Object.keys(a.labels).length > 0 && <span className="text-sm wrap-anywhere text-muted">{labelText(a.labels)}</span>}
+                    {a.flapping_since && <span className="text-sm text-muted">
+                      {t('alerts.flappingSince', { duration: duration(secondsSince(Date.parse(a.flapping_since), now)) })}
+                    </span>}
                     {a.acknowledged && <span className="text-sm text-muted">
                       {t('alerts.ackedBy', { user: a.acknowledged.by, duration: a.acknowledged.at ? duration(secondsSince(Date.parse(a.acknowledged.at), now)) : '' })}
                       {a.acknowledged.comment && <>{t('alerts.separator')}{a.acknowledged.comment}</>}

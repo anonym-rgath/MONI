@@ -176,6 +176,10 @@ database; agent and manager of one major version work together, even if the agen
 - Migration 0018 (database version 18) adds the default rules **Security updates pending** and **Restart required**.
   They only fire for hosts whose agent reports [package updates](installation.md#package-updates-and-restart-required),
   so update the agents as well; an older agent simply sends no numbers. Nothing needs to change in the Compose files.
+- Migration 0019 (database version 19) adds the alert event `flapping` and turns on [flapping
+  detection](alerts.md#flapping) with the default 3 firings per hour. An alert that fires and resolves that often now
+  sends one "flapping" message instead of every change; set the limit to 0 under **Alerts, Channels** for the old
+  behavior. Receivers that compare `event` see the new value `flapping`.
 
 ### Notes for 2.1
 

@@ -930,6 +930,17 @@
       "SettingsBody": {
         "additionalProperties": false,
         "properties": {
+          "flap_firings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flap Firings"
+          },
           "remind_minutes": {
             "title": "Remind Minutes",
             "type": "integer"

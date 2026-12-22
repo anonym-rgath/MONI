@@ -237,8 +237,9 @@ def test_changed_right_after_mute_sends_one_firing(db_, servers, server, channel
 
 
 def test_reminder_after_remind_minutes_only(db_, servers, server, channel):
-    assert alerting.settings(db_) == {"remind_minutes": 240}
-    assert alerting.save_settings(db_, 10) == {"remind_minutes": 10} and alerting.settings(db_) == {"remind_minutes": 10}
+    assert alerting.settings(db_) == {"remind_minutes": 240, "flap_firings": 3}
+    want = {"remind_minutes": 10, "flap_firings": 3}
+    assert alerting.save_settings(db_, 10) == want and alerting.settings(db_) == want
     set_snapshot(db_, servers, server, cpu=90)
     alerting.run(db_, T)
     alerting.run(db_, T + 300)
@@ -265,7 +266,7 @@ def test_save_settings_commits_only_own_transaction(db_):
     alerting.save_settings(db_, 7)
     assert db_.in_transaction
     db_.rollback()
-    assert alerting.settings(db_) == {"remind_minutes": 5}
+    assert alerting.settings(db_) == {"remind_minutes": 5, "flap_firings": 3}
 
 
 def test_min_severity_routing(db_, servers, server, channel):
@@ -430,10 +431,10 @@ def test_snapshot_parsed_once_per_server(db_, servers, server, channel, monkeypa
 
 
 def test_broken_meta_alerting_skips_not_stops(db_, servers, server, channel, caplog):
-    for bad in ("no json", "[1]", '{"remind_minutes": "x"}'):
+    for bad in ("no json", "[1]", '{"remind_minutes": "x"}', '{"flap_firings": 1}'):
         db_.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('alerting', ?)", (bad,))
         caplog.clear()
-        assert alerting.settings(db_) == {"remind_minutes": 240}
+        assert alerting.settings(db_) == {"remind_minutes": 240, "flap_firings": 3}
         assert "meta.alerting" in caplog.text
     set_snapshot(db_, servers, server, cpu=90)
     alerting.run(db_, T)
@@ -548,3 +549,88 @@ def test_last_container_removed_is_reported(db_, servers, server, channel):
         _containers(servers, server, ts, [])  # Docker answers with an empty list
         alerting.run(db_, ts)
     assert [(e["event"], e["key"]) for e in events(db_) if e["event"] == "missing"] == [("missing", '{"name":"web"}')]
+
+
+# --- flapping ----------------------------------------------------------------------------------------------------------
+
+def _flap(db_, servers, server, start, times):
+    """CPU fires (critical after the 5-minute duration) and resolves `times` times, 10 minutes per round."""
+    t = start
+    for _ in range(times):
+        set_snapshot(db_, servers, server, cpu=90, ts=t)
+        alerting.run(db_, t)
+        alerting.run(db_, t + 300)
+        set_snapshot(db_, servers, server, cpu=10, ts=t + 360)
+        alerting.run(db_, t + 360)
+        t += 600
+    return t
+
+
+def _sent(conn):
+    return [(e["event"], e["reason"]) for e in conn.execute(
+        "SELECT e.* FROM alert_outbox o JOIN alert_events e ON e.id=o.event_id ORDER BY o.id")]
+
+
+def test_third_firing_within_an_hour_reports_flapping_once(db_, servers, server, channel):
+    t = _flap(db_, servers, server, T, 5)
+    assert _sent(db_) == [("firing", None), ("resolved", None), ("firing", None), ("resolved", None),
+                          ("flapping", "started")]
+    hist = [(e["event"], e["reason"]) for e in events(db_)]
+    assert hist.count(("firing", "flapping")) == 3 and hist.count(("resolved", "flapping")) == 3
+    assert [tuple(r) for r in db_.execute("SELECT severity, since FROM alert_flapping")] == [("critical", T + 1500)]
+    alerts = [dict(r) for r in db_.execute("SELECT * FROM alert_flapping")]
+    assert len(alerts) == 1
+    # calm for an hour while OK: one message that the flapping stopped
+    alerting.run(db_, t - 240 + alerting.FLAP_WINDOW - 1)
+    assert db_.execute("SELECT COUNT(*) FROM alert_flapping").fetchone()[0] == 1
+    alerting.run(db_, t - 240 + alerting.FLAP_WINDOW)
+    assert _sent(db_)[-1] == ("flapping", "stopped")
+    assert db_.execute("SELECT COUNT(*) FROM alert_flapping").fetchone()[0] == 0
+
+
+def test_flapping_that_ends_while_firing_reports_the_alert_once(db_, servers, server, channel):
+    t = _flap(db_, servers, server, T, 3)
+    set_snapshot(db_, servers, server, cpu=90, ts=t)
+    alerting.run(db_, t)
+    alerting.run(db_, t + 300)  # fires again, still flapping: history only
+    assert _sent(db_)[-1] == ("flapping", "started")
+    alerting.run(db_, t + 300 + alerting.FLAP_WINDOW)  # flapping ends, the alert is open
+    assert db_.execute("SELECT COUNT(*) FROM alert_flapping").fetchone()[0] == 0
+    alerting.run(db_, t + 360 + alerting.FLAP_WINDOW)
+    assert _sent(db_)[-1] == ("firing", None)  # caught up like after a mute (D5), no "stopped"
+    assert ("flapping", "stopped") not in _sent(db_)
+
+
+def test_flapping_off_sends_every_change(db_, servers, server, channel):
+    alerting.save_settings(db_, 240, 0)
+    _flap(db_, servers, server, T, 4)
+    assert [e for e, _ in _sent(db_)] == ["firing", "resolved"] * 4
+    assert db_.execute("SELECT COUNT(*) FROM alert_flapping").fetchone()[0] == 0
+
+
+def test_firings_further_apart_than_the_window_are_no_flapping(db_, servers, server, channel):
+    t = T
+    for _ in range(4):
+        _flap(db_, servers, server, t, 1)
+        t += alerting.FLAP_WINDOW
+    assert ("flapping", "started") not in _sent(db_)
+
+
+def test_open_alert_shows_flapping_since(db_, servers, server, channel):
+    t = _flap(db_, servers, server, T, 2)
+    set_snapshot(db_, servers, server, cpu=90, ts=t)
+    alerting.run(db_, t)
+    alerting.run(db_, t + 300)
+    row = db_.execute("SELECT f.since FROM alert_instances i JOIN alert_flapping f USING (rule_id, server_id, key)").fetchone()
+    assert row[0] == t + 300
+
+
+@pytest.mark.parametrize("bad", [1, 21, -1, True, "3", 2.5])
+def test_flapping_setting_validation(db_, bad):
+    with pytest.raises(ValueError, match="Flapping must be 0"):
+        alerting.save_settings(db_, 240, bad)
+
+
+def test_save_settings_without_flapping_keeps_it(db_):
+    alerting.save_settings(db_, 240, 5)
+    assert alerting.save_settings(db_, 60) == {"remind_minutes": 60, "flap_firings": 5}
