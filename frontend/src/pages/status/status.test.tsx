@@ -21,6 +21,7 @@ const frame = [
   http.get(`${BASE}/alerts`, () => HttpResponse.json([])),
   http.get(`${BASE}/checks`, () => HttpResponse.json([])),
 ]
+const settings = http.get(`${BASE}/status-page`, () => HttpResponse.json({ public: false, title: 'Status', servers: [], checks: [], groups: [] }))
 
 describe('Status page', () => {
   test('day colors', () => {
@@ -30,15 +31,24 @@ describe('Status page', () => {
     expect(dayTone(50)).toBe('bg-crit')
   })
 
-  test('viewers see the state without the public settings', async () => {
-    server.use(sessionResponse(sessionViewer), ...frame, http.get(`${BASE}/status`, () => HttpResponse.json(page())))
+  test('the page is an administration page; the old address leads there', async () => {
+    server.use(sessionResponse(sessionAdmin), ...frame, settings, http.get(`${BASE}/status`, () => HttpResponse.json(page())))
     const { container } = showApp('/status')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Status page' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getByRole('link', { name: 'Status page' })).toHaveAttribute('aria-current', 'page')
     const servers = await screen.findByRole('region', { name: 'Servers' })
     expect(within(servers).getByRole('rowheader', { name: 'pi' }).closest('tr')).toHaveTextContent('piUp99.90 %')
     expect(within(screen.getByRole('region', { name: 'Service checks' })).getByRole('rowheader', { name: 'Website' }).closest('tr')).toHaveTextContent('WebsiteDown–')
     expect(screen.getByText('Some systems have problems')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Public page' })).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test('viewers have neither the menu entry nor the page', async () => {
+    server.use(sessionResponse(sessionViewer), ...frame)
+    showApp('/admin/status-page')
+    expect(await screen.findByRole('link', { name: 'Reports' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Status page' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Status page' })).not.toBeInTheDocument()
   })
 
   test('admins pick entries and publish the page', async () => {
@@ -54,7 +64,7 @@ describe('Status page', () => {
       }),
     )
     const user = userEvent.setup()
-    const { container } = showApp('/status')
+    const { container } = showApp('/admin/status-page')
     const pick = await screen.findByRole('checkbox', { name: 'Show Website on the public page' })
     expect(screen.getByRole('checkbox', { name: 'Show pi on the public page' })).toBeChecked()
     await user.click(pick)
@@ -70,8 +80,8 @@ describe('Status page', () => {
   test('groups show their members and how they combine', async () => {
     const group = { name: 'Home lab', mode: 'all' as const, state: 'down' as const, uptime_percent: 50, days: Array(30).fill(50),
       members: [{ kind: 'server' as const, id: 1, name: 'pi', state: 'up' as const }, { kind: 'check' as const, id: 4, name: 'Website', state: 'down' as const }] }
-    server.use(sessionResponse(sessionViewer), ...frame, http.get(`${BASE}/status`, () => HttpResponse.json(page({ groups: [group] }))))
-    showApp('/status')
+    server.use(sessionResponse(sessionAdmin), ...frame, settings, http.get(`${BASE}/status`, () => HttpResponse.json(page({ groups: [group] }))))
+    showApp('/admin/status-page')
     const groups = await screen.findByRole('region', { name: 'Services' })
     expect(within(groups).getByRole('rowheader', { name: /Home lab/ }).closest('tr')).toHaveTextContent('Home labAll of: pi, WebsiteDown50.00 %')
   })
@@ -89,7 +99,7 @@ describe('Status page', () => {
       }),
     )
     const user = userEvent.setup()
-    const { container } = showApp('/status')
+    const { container } = showApp('/admin/status-page')
     await user.click(await screen.findByRole('button', { name: 'Add group' }))
     await user.type(screen.getByRole('textbox', { name: 'Name of the group' }), ' Home lab ')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Combine' }), 'any')

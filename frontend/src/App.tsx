@@ -20,7 +20,7 @@ import { Status } from './pages/status/Status'
 import { PublicStatus } from './pages/status/PublicStatus'
 import { SsoProviders } from './pages/admin/SsoProviders'
 import { Audit } from './pages/admin/Audit'
-import { Configuration } from './pages/admin/Configuration'
+import { ImportExport } from './pages/admin/ImportExport'
 import { Users } from './pages/admin/Users'
 import { Roles } from './pages/admin/Roles'
 import { Server } from './pages/admin/Servers'
@@ -69,7 +69,7 @@ export function AppRoutes() {
           </Route>
           <Route path="checks" element={<Checks />} />
           <Route path="reports" element={<Reports />} />
-          <Route path="status" element={<Status />} />
+          <Route path="status" element={<Navigate to="/admin/status-page" replace />} />{/* address until 3.0.x */}
           <Route path="alerts" element={<Alerts><Open /></Alerts>} />
           <Route path="alerts/history" element={<Alerts><History /></Alerts>} />
           <Route path="alerts/rules" element={<Alerts><Rules /></Alerts>} />
@@ -82,7 +82,9 @@ export function AppRoutes() {
             <Route path="roles" element={<Admin title="pages.roles"><Roles /></Admin>} />
             <Route path="tokens" element={<Admin title="pages.tokens"><Tokens /></Admin>} />
             <Route path="audit" element={<Admin title="pages.audit"><Audit /></Admin>} />
-            <Route path="configuration" element={<Admin title="pages.configuration"><Configuration /></Admin>} />
+            <Route path="status-page" element={<Admin title="statusPage.title"><Status /></Admin>} />
+            <Route path="import-export" element={<Admin title="pages.importExport"><ImportExport /></Admin>} />
+            <Route path="configuration" element={<Navigate to="/admin/import-export" replace />} />{/* address until 3.0.x */}
             <Route path="sso" element={<Admin title="pages.sso"><SsoProviders /></Admin>} />
           </Route>
           <Route path="account" element={<Account />}>
