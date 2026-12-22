@@ -13,6 +13,7 @@ import { Form } from '../../ui/Form'
 import { Loading } from '../../ui/Loading'
 import { Confirm, Message, errorText } from '../../ui/Messages'
 import { Notice } from '../../ui/Notice'
+import { PageActions } from '../../ui/PageHeader'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { allTags } from '../../ui/tags'
 import { useTitle } from '../../ui/useTitle'
@@ -107,12 +108,8 @@ export function Maintenance() {
   }
 
   return (
-    <section aria-labelledby="mw-h" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="mw-h" className="m-0 text-title font-semibold tracking-tight">{t('alerts.mwTitle')}</h2>
-        {isAdmin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.mwCreate')}</Button>}
-      </div>
-      <p className="m-0 text-muted">{t('alerts.mwIntro')}</p>
+    <section aria-label={t('alerts.mwTitle')} className="flex flex-col gap-3">
+      {isAdmin && <PageActions><Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.mwCreate')}</Button></PageActions>}
       <Message sticky text={message} />
       {windows.isError && <Notice kind="error">{errorText(windows.error)}</Notice>}
       {windows.isPending && <Loading text={t('alerts.loading')} />}

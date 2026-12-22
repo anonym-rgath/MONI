@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
+import { PageActions } from '../../ui/PageHeader'
 import { useLeaving } from '../../ui/useLeaving'
 import { ProviderForm } from './ProviderForm'
 
@@ -82,10 +83,8 @@ export function SsoProviders() {
         <>
           <PublicUrl value={config.data.public_url ?? ''} onSaved={() => setMessage(t('admin.publicUrlSaved'))} />
           <section aria-labelledby="anbieter-h" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="anbieter-h" className="m-0 text-title font-semibold tracking-tight">{t('admin.providersTitle')}</h2>
-              <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('admin.createProvider')}</Button>
-            </div>
+            <PageActions><Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('admin.createProvider')}</Button></PageActions>
+            <h2 id="anbieter-h" className="m-0 text-title font-semibold tracking-tight">{t('admin.providersTitle')}</h2>
             {config.data.providers.length === 0 && <EmptyState text={t('admin.providersEmpty')} />}
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-4 p-0">
               {config.data.providers.map((a) => (

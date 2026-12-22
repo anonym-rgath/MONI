@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { useAlerts } from '../../api/queries'
 import { useSession } from '../../auth/Session'
-import { t } from '../../strings/en'
-import { PageHeader, type Tabs } from '../../ui/PageHeader'
+import { t, type StringKey } from '../../strings/en'
+import { Page, type Tabs } from '../../ui/PageHeader'
 
 // Frame of all alert pages: header with section tabs (real routes, aria-current via NavLink).
-export function Alerts({ children }: { children: ReactNode }) {
+export function Alerts({ intro, children }: { intro: StringKey; children: ReactNode }) {
   const { user } = useSession()
   const alerts = useAlerts().data
   const isOpen = alerts?.filter((a) => a.state === 'firing').length
@@ -17,9 +17,8 @@ export function Alerts({ children }: { children: ReactNode }) {
     ...(user?.role === 'admin' ? [{ to: '/alerts/channels', text: t('alerts.navChannels') }] : []),
   ]
   return (
-    <>
-      <PageHeader title={t('frame.alerts')} tabLabel={t('alerts.navLabel')} tab={tab} />
+    <Page title={t('frame.alerts')} intro={t(intro)} tabLabel={t('alerts.navLabel')} tab={tab}>
       {children}
-    </>
+    </Page>
   )
 }

@@ -176,14 +176,18 @@ describe('Help', () => {
   })
 })
 
-describe('Breadcrumbs', () => {
-  test('only the page title is the current page, Administration is not a link', async () => {
+describe('Page header', () => {
+  test.each([
+    ['/admin/servers', 'Servers', 'Pair server'], ['/admin/users', 'Users & access', 'Create user'],
+    ['/admin/sso', 'Users & access', 'Create provider'], ['/admin/tokens', 'API tokens', 'Create token'],
+  ])('%s: a sentence and the primary button are in the header, without breadcrumbs', async (path, h1, button) => {
     data()
-    await show('/admin/users', 'Users & access')
-    const nav = screen.getByRole('navigation', { name: 'Breadcrumbs' })
-    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
-    expect(within(nav).getByText('Users & access', { selector: 'nav span' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).queryByRole('link', { name: 'Administration' })).toBeNull()
+    await show(path, h1)
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!
+    expect(await within(header).findByRole('button', { name: button })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: button })).toHaveLength(1) // not once more in the content
+    expect(header.querySelector('p')).not.toBeEmptyDOMElement()
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).toBeNull()
   })
 })
 

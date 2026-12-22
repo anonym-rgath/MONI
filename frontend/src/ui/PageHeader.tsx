@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useState, type ComponentProps, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink } from 'react-router'
 import { t } from '../strings/en'
 
@@ -8,14 +9,17 @@ export interface Tabs { to: string; text: string; end?: boolean; addition?: stri
 // Page sections as pills; the current one is inverse (design system "Navigation").
 const TABS = 'feedback flex min-h-11 items-center gap-1.5 rounded-full px-4 font-medium whitespace-nowrap text-text-2 hover:bg-track hover:text-text aria-[current=page]:bg-surface-inverse aria-[current=page]:text-on-inverse md:min-h-9'
 
-// Uniform header of all pages: breadcrumbs, title, actions, meta row and tabs in one block with a bottom border.
-export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }: {
+// Uniform header of all pages (CONTRIBUTING, "Page layout"): title and one sentence on the left, page-wide controls and
+// the one primary button on the right, tabs below. breadcrumbs only where there is a level to go back to.
+export function PageHeader({ title, intro, breadcrumbs, tab, tabLabel, actions, below, slot }: {
   title: ReactNode
+  intro: ReactNode // required, so that no page forgets it; its line stays reserved while a value still loads
   breadcrumbs?: Breadcrumb[]
   tab?: Tabs[]
   tabLabel?: string
   actions?: ReactNode
   below?: ReactNode
+  slot?: (el: HTMLElement | null) => void // see Page
 }) {
   return (
     <header className="flex flex-col gap-3">
@@ -30,9 +34,12 @@ export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }
           ))}
         </nav>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 tabIndex={-1} className="m-0 text-[1.75rem] leading-tight font-semibold tracking-tight">{title}</h1>
-        {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+          <h1 tabIndex={-1} className="m-0 text-[1.75rem] leading-tight font-semibold tracking-tight">{title}</h1>
+          <p className="m-0 min-h-5 wrap-anywhere text-muted">{intro}</p>
+        </div>
+        {(actions || slot) && <div ref={slot} className="flex flex-wrap items-center gap-2 empty:hidden sm:justify-end">{actions}</div>}
       </div>
       {below}
       {tab && (
@@ -47,4 +54,22 @@ export function PageHeader({ title, breadcrumbs, tab, tabLabel, actions, below }
       )}
     </header>
   )
+}
+
+const Slot = createContext<HTMLElement | null>(null)
+
+// Header plus content for pages whose tabs or sections share one header: the content puts its button there with PageActions.
+export function Page({ children, ...header }: Omit<ComponentProps<typeof PageHeader>, 'slot'> & { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <Slot value={slot}>
+      <PageHeader {...header} slot={setSlot} />
+      {children}
+    </Slot>
+  )
+}
+
+export function PageActions({ children }: { children: ReactNode }) {
+  const slot = useContext(Slot)
+  return slot && createPortal(children, slot)
 }

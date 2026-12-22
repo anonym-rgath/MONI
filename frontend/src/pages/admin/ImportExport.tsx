@@ -55,7 +55,7 @@ export function ImportExport() {
   const error = run.error instanceof ApiError ? run.error.detail : run.error ? String(run.error) : null
   return (
     <>
-      <p className="m-0 max-w-3xl text-sm text-muted">{t('config.intro')}</p>
+      <p className="m-0 max-w-3xl text-sm text-muted">{t('config.text')}</p>
       <div className="flex flex-wrap gap-3">
         {/* a plain GET with the session cookie: the browser downloads the file itself */}
         <a href="/api/v1/config/export" download

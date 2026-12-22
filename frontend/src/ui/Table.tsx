@@ -1,19 +1,22 @@
 import type { ReactNode } from 'react'
 
 // Heading plus a scrollable, keyboard-reachable region (role="region", named by the heading).
+// single: the only block of its page; the page title or tab already names it, so the title is for screen readers only.
 // grouped: children are several <tbody> (one per group, e.g. per day) instead of rows.
-export function Table({ id, title, below, header, action, grouped = false, children }: { id: string; title: string; below?: string; header: string[]; action?: ReactNode; grouped?: boolean; children: ReactNode }) {
+export function Table({ id, title, below, header, action, grouped = false, single = false, children }: { id: string; title: string; below?: string; header: string[]; action?: ReactNode; grouped?: boolean; single?: boolean; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id={id} className="m-0 text-title font-semibold tracking-tight">{title}</h2>
-          {below && <p className="m-0 text-sm text-muted">{below}</p>}
+      {(!single || below || action) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            {!single && <h2 id={id} className="m-0 text-title font-semibold tracking-tight">{title}</h2>}
+            {below && <p className="m-0 text-sm text-muted">{below}</p>}
+          </div>
+          {action}
         </div>
-        {action}
-      </div>
+      )}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-reachable (WCAG 2.1.1) */}
-      <div role="region" aria-labelledby={id} tabIndex={0} className="relative overflow-x-auto card p-2">
+      <div role="region" {...(single ? { 'aria-label': title } : { 'aria-labelledby': id })} tabIndex={0} className="relative overflow-x-auto card p-2">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="text-muted">

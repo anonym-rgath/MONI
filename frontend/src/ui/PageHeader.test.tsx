@@ -1,13 +1,14 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, test } from 'vitest'
-import { PageHeader } from './PageHeader'
+import { Page, PageActions, PageHeader } from './PageHeader'
 
 const show = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <PageHeader
         title="Users"
+        intro="Who can sign in"
         breadcrumbs={[{ text: 'Administration', to: '/admin/servers' }, { text: 'Users' }]}
         tab={[{ to: '/a', text: 'Open', end: true, addition: '3' }, { to: '/a/history', text: 'History' }]}
         tabLabel="Bereiche"
@@ -28,7 +29,7 @@ describe('Page header', () => {
   test('only the last breadcrumb is the current page', () => {
     render(
       <MemoryRouter>
-        <PageHeader title="Users" breadcrumbs={[{ text: 'Administration' }, { text: 'Users' }]} />
+        <PageHeader title="Users" intro="Who can sign in" breadcrumbs={[{ text: 'Administration' }, { text: 'Users' }]} />
       </MemoryRouter>,
     )
     const nav = screen.getByRole('navigation', { name: 'Breadcrumbs' })
@@ -52,5 +53,11 @@ describe('Page header', () => {
     expect(within(nav).getByText('3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New' })).toBeInTheDocument()
     expect(screen.getByText('Meta')).toBeInTheDocument()
+    expect(screen.getByText('Who can sign in')).toBeInTheDocument()
+  })
+
+  test('the content places its button in the header', () => {
+    render(<MemoryRouter><Page title="Users" intro="Who can sign in"><main><PageActions><button type="button">Create</button></PageActions></main></Page></MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'Create' }).closest('header')).toContainElement(screen.getByRole('heading', { level: 1 }))
   })
 })

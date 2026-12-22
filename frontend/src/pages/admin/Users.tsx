@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
+import { PageActions } from '../../ui/PageHeader'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
@@ -57,19 +58,15 @@ export function Users() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageActions><Button kind="primary" onClick={() => open('new')}>{t('admin.createUser')}</Button></PageActions>
       <Message sticky text={message} />
       {list.isError && <Notice kind="error">{errorText(list.error)}</Notice>}
       {direct.error && <Notice kind="error">{errorText(direct.error)}</Notice>}
       {list.isPending && <Loading text={t('admin.loading')} />}
       {list.data?.length === 0 && <EmptyState text={t('admin.usersEmpty')} />}
       {list.data && list.data.length > 0 && (
-        <Table id="users-h" title={t('admin.userList')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), t('admin.colActions')]}
-          action={(
-            <div className="flex flex-wrap items-center gap-2">
-              <ColumnPicker all={COLUMNS} columns={columns} />
-              <Button kind="primary" onClick={() => open('new')}>{t('admin.createUser')}</Button>
-            </div>
-          )}>
+        <Table single id="users-h" title={t('admin.userList')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), t('admin.colActions')]}
+          action={<ColumnPicker all={COLUMNS} columns={columns} />}>
           {list.data.map((b) => {
             const who = <>{' '}<span className="sr-only">{b.name || b.email}</span></>
             const status = b.disabled ? 'admin.stDisabled' : b.locked ? 'admin.stLocked' : 'admin.stActive'

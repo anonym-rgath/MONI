@@ -56,7 +56,8 @@ describe('Section navigation', () => {
     expect(within(nav).getAllByRole('link')).toHaveLength(5)
     expect(within(nav).queryByRole('tab')).not.toBeInTheDocument()
     await user.click(within(nav).getByRole('link', { name: 'Rules' }))
-    await screen.findByRole('heading', { level: 2, name: 'Rules' })
+    await screen.findByRole('region', { name: 'Rules' })
+    expect(screen.queryByRole('heading', { level: 2, name: 'Rules' })).toBeNull() // the tab already says it
     // the page is rebuilt (error boundary per path), so find the navigation again
     expect(within(screen.getByRole('navigation', { name: 'Alert sections' })).getByRole('link', { name: 'Rules' })).toHaveAttribute('aria-current', 'page')
     expect(document.title).toBe('Alert rules – moni')
@@ -259,21 +260,21 @@ describe('Channels', () => {
   test('cards show target, reports and secret', async () => {
     data({ channels: [webhookChannel, emailChannel, { ...webhookChannel, id: 7, name: 'open', secret_set: false, min_severity: 'critical' }] })
     await show('/alerts/channels')
-    const web = (await screen.findByRole('heading', { level: 3, name: 'ntfy' })).closest('li')!
+    const web = (await screen.findByRole('heading', { level: 2, name: 'ntfy' })).closest('li')!
     expect(web).toHaveTextContent('https://ntfy.sh/…')
     expect(web).toHaveTextContent('Warnings and critical')
     expect(web).toHaveTextContent('Secret set')
-    const mail = screen.getByRole('heading', { level: 3, name: 'E-Mail Bereitschaft' }).closest('li')!
+    const mail = screen.getByRole('heading', { level: 2, name: 'E-Mail Bereitschaft' }).closest('li')!
     expect(mail).toHaveTextContent('smtp.example.org, 2 recipients')
     expect(mail).toHaveTextContent('Critical only')
-    expect(screen.getByRole('heading', { level: 3, name: 'open' }).closest('li')).toHaveTextContent('no secret')
+    expect(screen.getByRole('heading', { level: 2, name: 'open' }).closest('li')).toHaveTextContent('no secret')
   })
 
   test('push channels: card names the service and target, the form sends only its own fields', async () => {
     data({ channels: [{ ...webhookChannel, id: 8, name: 'Phone', kind: 'telegram', config: { chat_id: '42' }, url_hint: 'chat 42', secret_set: false }] })
     const user = userEvent.setup()
     await show('/alerts/channels')
-    const card = (await screen.findByRole('heading', { level: 3, name: 'Phone' })).closest('li')!
+    const card = (await screen.findByRole('heading', { level: 2, name: 'Phone' })).closest('li')!
     expect(card).toHaveTextContent('Push via Telegram')
     expect(card).toHaveTextContent('chat 42')
     expect(card).not.toHaveTextContent('no secret')
@@ -292,7 +293,7 @@ describe('Channels', () => {
     data()
     const user = userEvent.setup()
     await show('/alerts/channels')
-    const card = (await screen.findByRole('heading', { level: 3, name: 'E-Mail Bereitschaft' })).closest('li')!
+    const card = (await screen.findByRole('heading', { level: 2, name: 'E-Mail Bereitschaft' })).closest('li')!
     await user.click(within(card).getByRole('button', { name: /edit/i }))
     const dialog = await screen.findByRole('dialog')
     const password = within(dialog).getByLabelText('Password')
@@ -318,7 +319,7 @@ describe('Channels', () => {
     data()
     const user = userEvent.setup()
     await show('/alerts/channels')
-    const card = (await screen.findByRole('heading', { level: 3, name: 'E-Mail Bereitschaft' })).closest('li')!
+    const card = (await screen.findByRole('heading', { level: 2, name: 'E-Mail Bereitschaft' })).closest('li')!
     record('patch', '/alert-channels/6', () => HttpResponse.json(emailChannel))
     await user.click(within(card).getByRole('button', { name: /edit/i }))
     let dialog = await screen.findByRole('dialog')
@@ -370,7 +371,7 @@ describe('Channels', () => {
     data()
     const user = userEvent.setup()
     await show('/alerts/channels')
-    const card = (await screen.findByRole('heading', { level: 3, name: 'ntfy' })).closest('li')!
+    const card = (await screen.findByRole('heading', { level: 2, name: 'ntfy' })).closest('li')!
     const status = within(card).getByRole('status')
     expect(status).toBeEmptyDOMElement()
     const button = within(card).getByRole('button', { name: 'Send test message' })
@@ -445,7 +446,7 @@ describe('Accessibility', () => {
     await waitFor(() => expect(document.querySelectorAll('[aria-busy="true"]').length).toBe(0))
     await screen.findAllByText(/./, { selector: 'main *' })
     if (path.endsWith('rules')) await screen.findByRole('row', { name: /CPU high/ })
-    if (path.endsWith('channels')) await screen.findByRole('heading', { level: 3, name: 'ntfy' })
+    if (path.endsWith('channels')) await screen.findByRole('heading', { level: 2, name: 'ntfy' })
     if (path.endsWith('history')) await screen.findAllByRole('row', { name: /sau-index/ })
     expect(await axe(container)).toHaveNoViolations()
   })

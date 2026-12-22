@@ -12,10 +12,11 @@ import { PageHeader, type Tabs } from '../../ui/PageHeader'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { TimeRange } from '../../ui/TimeRange'
 import { useTitle } from '../../ui/useTitle'
-import { local, secondsSince, useNow, ago } from '../../ui/Time'
+import { secondsSince, useNow, ago } from '../../ui/Time'
 import { Suspense, useMemo, useState } from 'react'
 import { mutedUntil, row } from '../overview/Attention'
 import { brauchtAufmerksamkeit, state } from '../overview/urgency'
+import { day } from '../admin/helpers'
 import { MARKER } from '../overview/marker'
 import { Actions } from './Actions'
 import type { ServerContext } from './Tabs'
@@ -23,11 +24,14 @@ import { SECTIONS, type SectionId } from './historyData'
 
 const COLOR = { critical: 'text-crit-text', warning: 'text-warn-text' } as const
 
+// As long as the name is unknown: same height as the real header, so that the title does not jump.
+const Placeholder = () => <PageHeader title={t('pages.servers')} intro={null} breadcrumbs={[{ text: t('frame.overview'), to: '/' }, { text: t('pages.servers') }]} />
+
 function Unknown() {
   useTitle(t('server.notFound'))
   return (
     <>
-      <h1 tabIndex={-1} className="m-0 text-[1.75rem] leading-tight font-semibold tracking-tight">{t('pages.servers')}</h1>
+      <Placeholder />
       <EmptyState text={t('server.notFound')}><Link to="/" className="text-accent underline underline-offset-3">{t('server.backToOverview')}</Link></EmptyState>
     </>
   )
@@ -60,12 +64,11 @@ function Detail({ id }: { id: number }) {
   const context = useMemo<ServerContext>(() => ({ id, snapshot: snap, ready, range, rangeMs: ms }), [id, snap, ready, range, ms])
   useTitle(s?.name ?? t('pages.servers'))
 
-  const h1 = <h1 tabIndex={-1} className="m-0 text-[1.75rem] leading-tight font-semibold tracking-tight">{s?.name ?? t('pages.servers')}</h1>
   if (!s) {
     const missing = server.error instanceof ApiError && server.error.status === 404
     return (
       <>
-        {h1}
+        <Placeholder />
         {server.isPending && <Loading text={t('server.loading')} />}
         {server.isError && (
           <EmptyState text={missing ? t('server.notFound') : errorText(server.error)}>
@@ -83,7 +86,7 @@ function Detail({ id }: { id: number }) {
   const autoUpdate = s.agent_info?.auto_update as AutoUpdate | null | undefined
   const security = s.is_local ? t('card.managerLocal')
     : s.connection === 'push' ? t('card.agentPush')
-    : s.security === 'mtls' ? (s.cert_not_after ? t('server.mtlsUntil', { date: local(Date.parse(s.cert_not_after), now) }) : t('server.mtls'))
+    : s.security === 'mtls' ? (s.cert_not_after ? t('server.mtlsUntil', { date: day(s.cert_not_after) }) : t('server.mtls'))
     : s.security === 'token' ? t('server.token') : null
   const meta = [
     s.agent_version ? t(s.update_available ? 'server.agentOutdated' : 'server.agent', { version: s.agent_version }) : null,
@@ -125,15 +128,13 @@ function Detail({ id }: { id: number }) {
             {admin && <Actions server={s} muted={Boolean(mutedUntil(s, now))} onMessage={setMessage} />}
           </>
         )}
-        below={(
-          <>
-            <p className="wrap-anywhere m-0">
-              {problem ? <><span className={`font-medium ${COLOR[problem.severity]}`}>{t(problem.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}:</span> {problem.text}</>
-                : s.enabled ? t('server.noProblems') : t('server.disabledNotPolled')}
-            </p>
-            <p className="m-0 text-sm text-muted">{meta}</p>
-          </>
+        intro={(
+          <span className="text-text">
+            {problem ? <><span className={`font-medium ${COLOR[problem.severity]}`}>{t(problem.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}:</span> {problem.text}</>
+              : s.enabled ? t('server.noProblems') : t('server.disabledNotPolled')}
+          </span>
         )}
+        below={<p className="m-0 text-meta wrap-anywhere text-muted">{meta}</p>}
         tab={tab}
         tabLabel={t('server.tabsLabel')}
       />

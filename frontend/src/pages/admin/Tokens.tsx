@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
+import { PageActions } from '../../ui/PageHeader'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { useLeaving } from '../../ui/useLeaving'
 import { instant } from './helpers'
@@ -27,15 +28,13 @@ export function Tokens() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageActions><Button kind="primary" onClick={() => { setMessage(''); setFresh(true) }}>{t('admin.createToken')}</Button></PageActions>
       <Message sticky text={message} />
       {tokens.isError && <Notice kind="error">{errorText(tokens.error)}</Notice>}
       {tokens.isPending && <Loading text={t('admin.loading')} />}
-      {tokens.data?.length === 0 && (
-        <EmptyState text={t('admin.tokensEmpty')}><Button kind="primary" onClick={() => setFresh(true)}>{t('admin.createToken')}</Button></EmptyState>
-      )}
+      {tokens.data?.length === 0 && <EmptyState text={t('admin.tokensEmpty')} />}
       {tokens.data && tokens.data.length > 0 && (
-        <Table id="tokens-h" title={t('admin.tokenList')} header={[t('admin.colName'), t('admin.colScope'), t('admin.created'), t('admin.colCreatedBy'), t('admin.colExpires'), t('admin.colLastUsed'), t('admin.colActions')]}
-          action={<Button kind="primary" onClick={() => { setMessage(''); setFresh(true) }}>{t('admin.createToken')}</Button>}>
+        <Table single id="tokens-h" title={t('admin.tokenList')} header={[t('admin.colName'), t('admin.colScope'), t('admin.created'), t('admin.colCreatedBy'), t('admin.colExpires'), t('admin.colLastUsed'), t('admin.colActions')]}>
           {tokens.data.map((k) => (
             <tr key={k.id} {...entry(k.id)} className="border-t border-border">
               <RowHeader>{k.name}</RowHeader>

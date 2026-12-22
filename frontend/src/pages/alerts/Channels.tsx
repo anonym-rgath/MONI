@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { errorText, Message, Confirm } from '../../ui/Messages'
+import { PageActions } from '../../ui/PageHeader'
 import { useTitle } from '../../ui/useTitle'
 import { useLeaving } from '../../ui/useLeaving'
 import { Reminder } from './Reminder'
@@ -36,7 +37,7 @@ function Card({ channel, entry, onEdit, onDelete }: { channel: Channel; entry: C
   return (
     <li {...entry} className="flex flex-col gap-3 card px-5 py-4.5">
       <div>
-        <h3 className="m-0 text-base font-medium">{channel.name}{!channel.enabled && <span className="ml-2 text-sm font-normal text-muted">({t('alerts.channelDisabled')})</span>}</h3>
+        <h2 className="m-0 text-base font-medium">{channel.name}{!channel.enabled && <span className="ml-2 text-sm font-normal text-muted">({t('alerts.channelDisabled')})</span>}</h2>
         <div className="text-sm text-muted">{kind(channel)}</div>
       </div>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
@@ -71,11 +72,8 @@ export function Channels() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby="channels-h" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="channels-h" className="m-0 text-title font-semibold tracking-tight">{t('alerts.channels')}</h2>
-          <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createChannel')}</Button>
-        </div>
+      <section aria-label={t('alerts.channels')} className="flex flex-col gap-3">
+        <PageActions><Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createChannel')}</Button></PageActions>
         <Message sticky text={message} />
         {channels.isError && <Notice kind="error">{errorText(channels.error)}</Notice>}
         {channels.isPending && <Loading text={t('alerts.loading')} />}

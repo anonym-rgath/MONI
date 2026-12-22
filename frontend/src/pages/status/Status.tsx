@@ -5,6 +5,7 @@ import type { StatusPage, StatusPageSettings } from '../../api/types'
 import { t } from '../../strings/en'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
+import { Explanation } from '../../ui/Explanation'
 import { Field } from '../../ui/Field'
 import { Loading } from '../../ui/Loading'
 import { Notice } from '../../ui/Notice'
@@ -49,7 +50,7 @@ export function Status() {
   const publicUrl = `${location.origin}/public/status`
   return (
     <>
-      <p className="m-0 max-w-3xl text-sm text-muted">{t('statusPage.intro')}</p>
+      <Explanation title={t('statusPage.explanationTitle')}>{t('statusPage.explanation')}</Explanation>
       {page.isError && <Notice kind="error">{t('statusPage.error')}</Notice>}
       {page.isPending && <Loading text={t('statusPage.loading')} />}
       {p && (
