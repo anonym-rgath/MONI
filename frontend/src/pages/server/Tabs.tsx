@@ -22,32 +22,35 @@ import { Network } from './Network'
 import { History } from './History'
 import type { SectionId } from './historyData'
 
-export interface ServerContext { id: number; snapshot: Snapshot | undefined; range: SectionId; rangeMs: number }
+// ready: the snapshot arrived or there is none yet (404); until then the tabs claim nothing about the server.
+export interface ServerContext { id: number; snapshot: Snapshot | undefined; ready: boolean; range: SectionId; rangeMs: number }
 export const useServerContext = () => useOutletContext<ServerContext>()
 
 export function Summary() {
   const k = useServerContext()
   return (
     <>
-      <Metrics snapshot={k.snapshot} />
+      {k.ready && <Metrics snapshot={k.snapshot} />}
       <div className="flex flex-wrap gap-4">
         <AvailabilityCard serverId={k.id} />
         <ForecastCard serverId={k.id} />
       </div>
       <History serverId={k.id} snapshot={k.snapshot} range={k.range} />
-      <Container serverId={k.id} snapshot={k.snapshot} rangeMs={k.rangeMs} preview={5} />
+      {k.ready && <Container serverId={k.id} snapshot={k.snapshot} rangeMs={k.rangeMs} preview={5} />}
     </>
   )
 }
 
 export function ContainersTab() {
   const k = useServerContext()
+  if (!k.ready) return null
   // in the summary the history heading already names the time range
   return <Container serverId={k.id} snapshot={k.snapshot} rangeMs={k.rangeMs} range={t('server.history', { range: t(`server.last${k.range}`) })} />
 }
 
 export function FileSystemsTab() {
   const k = useServerContext()
+  if (!k.ready) return null
   return (
     <>
       <FileSystems serverId={k.id} snapshot={k.snapshot} />
@@ -58,6 +61,7 @@ export function FileSystemsTab() {
 
 export function ServicesTab() {
   const k = useServerContext()
+  if (!k.ready) return null
   return <Services snapshot={k.snapshot} />
 }
 
@@ -68,6 +72,7 @@ export function LogsTab() {
 
 export function NetworkTab() {
   const k = useServerContext()
+  if (!k.ready) return null
   return (
     <>
       <History networkOnly serverId={k.id} snapshot={k.snapshot} range={k.range} />

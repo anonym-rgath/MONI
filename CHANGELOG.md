@@ -13,6 +13,18 @@ Entries before 3.0.0 are in German.
 - `CLAUDE.md`: overview of the architecture (roles, folders, path of a measurement through the manager), test
   commands and pitfalls (OpenAPI files, route inventory, tests that fail on macOS).
 
+### Changed
+
+- Server detail: the container table shows state and health check as a colored status badge and lists problems first
+  (stopped, then unhealthy, restarting or paused). The summary, which shows five containers, no longer hides stopped ones.
+
+### Fixed
+
+- Server detail: while the current values load, a placeholder appears instead of "not available" or "Docker is not
+  available on this server."; if loading them fails, the page shows the error.
+- Long mount points wrap on narrow screens instead of making the overview, the open alerts and the server detail
+  wider than the screen.
+
 ## [3.0.2] – 2026-12-20
 
 Dependency updates only. No migration; agents on 3.0.x keep working.

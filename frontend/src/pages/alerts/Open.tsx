@@ -89,7 +89,7 @@ export function Open() {
                       {a.rule.name}{t('alerts.separator')}
                       <Link to={`/server/${a.server.id}`} className="underline underline-offset-3">{a.server.name}</Link>
                     </span>
-                    {Object.keys(a.labels).length > 0 && <span className="text-sm text-muted">{labelText(a.labels)}</span>}
+                    {Object.keys(a.labels).length > 0 && <span className="text-sm wrap-anywhere text-muted">{labelText(a.labels)}</span>}
                     {a.acknowledged && <span className="text-sm text-muted">
                       {t('alerts.ackedBy', { user: a.acknowledged.by, duration: a.acknowledged.at ? duration(secondsSince(Date.parse(a.acknowledged.at), now)) : '' })}
                       {a.acknowledged.comment && <>{t('alerts.separator')}{a.acknowledged.comment}</>}

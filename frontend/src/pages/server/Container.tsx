@@ -6,6 +6,7 @@ import { formatValue } from '../../strings/metrics'
 import { EmptyState } from '../../ui/EmptyState'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Icon } from '../../ui/Icon'
+import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { duration } from '../../ui/Time'
 import { Chart } from './Chart'
@@ -16,6 +17,11 @@ const nv = t('server.nv')
 const STATE: Record<string, StringKey> = { running: 'server.stateRunning', exited: 'server.stateExited', paused: 'server.statePaused', restarting: 'server.stateRestarting', created: 'server.stateCreated' }
 const HEALTH: Record<string, StringKey> = { healthy: 'server.healthHealthy', unhealthy: 'server.healthUnhealthy', starting: 'server.healthStarting', none: 'server.healthNone', unknown: 'server.healthUnknown' }
 const text = (w: Record<string, StringKey>, k: string | null | undefined, fallback: StringKey | null) => (k && w[k] ? t(w[k]) : (k ?? (fallback ? t(fallback) : nv)))
+// Same severity as the built-in alert rules: stopped is critical, unhealthy a warning. Without a tone (none, created) plain text is enough.
+const TONE: Record<string, Tone> = { running: 'ok', exited: 'crit', dead: 'crit', restarting: 'warn', paused: 'warn', healthy: 'ok', unhealthy: 'warn' }
+const badge = (k: string | null | undefined, label: string) => (k && TONE[k] ? <StatusBadge tone={TONE[k]}>{label}</StatusBadge> : label)
+const RANK: Record<Tone, number> = { crit: 0, warn: 1, ok: 2, neutral: 2 }
+const rank = (c: DockerContainer) => Math.min(...[c.status, c.health].map((k) => RANK[TONE[k ?? ''] ?? 'neutral']))
 // Design system "DataTable": Name always (with the history button), four more by default.
 const COLUMNS: Column[] = [
   { id: 'name', label: t('server.colName'), required: true },
@@ -60,7 +66,7 @@ export const Container = memo(function Container({ serverId, snapshot, rangeMs, 
   const base = useId()
   const [isOpen, setIsOpen] = useState<ReadonlySet<string>>(new Set())
   const columns = useColumns('containers', COLUMNS, DEFAULTS)
-  const all = snapshot?.containers ?? []
+  const all = (snapshot?.containers ?? []).toSorted((a, b) => rank(a) - rank(b)) // problems first; otherwise the agent's order
   const list = preview === undefined ? all : all.slice(0, preview)
   if (all.length === 0) {
     return <EmptyState text={snapshot?.docker?.reachable ? t('server.noContainers') : t('server.noDocker')} />
@@ -92,8 +98,8 @@ export const Container = memo(function Container({ serverId, snapshot, rangeMs, 
                 </span>
               </RowHeader>
               {columns.has('image') && <Cell><span className="code text-meta">{c.image ?? nv}</span></Cell>}
-              {columns.has('state') && <Cell>{text(STATE, c.status, null)}</Cell>}
-              {columns.has('health') && <Cell>{text(HEALTH, c.health, 'server.healthNone')}</Cell>}
+              {columns.has('state') && <Cell>{badge(c.status, text(STATE, c.status, null))}</Cell>}
+              {columns.has('health') && <Cell>{badge(c.health, text(HEALTH, c.health, 'server.healthNone'))}</Cell>}
               {columns.has('cpu') && <Cell num>{metricInfo('moni_container_cpu_usage_percent', c.cpu_percent)}</Cell>}
               {columns.has('ram') && <Cell num>{metricInfo('moni_container_memory_usage_bytes', c.memory_usage_bytes)}</Cell>}
               {columns.has('restarts') && <Cell num>{metricInfo('moni_container_restarts', c.restart_count)}</Cell>}

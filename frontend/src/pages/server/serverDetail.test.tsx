@@ -285,6 +285,26 @@ describe('Server detail', () => {
     expect(screen.getByText('Docker is not available on this server.')).toBeInTheDocument()
   })
 
+  test.each(['', '/containers', '/file-systems'])('a snapshot still loading shows a placeholder, no empty state (tab "%s")', async (tab) => {
+    const s = data()
+    server.use(sessionResponse(sessionAdmin), http.get(`${BASE}/servers/${s.id}/snapshot`, () => new Promise<never>(() => {})))
+    const { container } = showApp(`/server/${s.id}${tab}`)
+    await screen.findByRole('navigation', { name: 'Server sections' })
+    await act(() => new Promise((r) => setTimeout(r, 500))) // past the Suspense fallback, which looks the same (React shows it for at least 300 ms)
+    expect(container.querySelector('main [aria-busy="true"]')).toBeInTheDocument()
+    for (const text of ['not available', 'Docker is not available on this server.', 'No file systems reported.']) expect(screen.queryByText(text)).not.toBeInTheDocument()
+  })
+
+  test('a failed snapshot shows the error, no empty state; the charts stay', async () => {
+    const s = data()
+    server.use(sessionResponse(sessionAdmin), http.get(`${BASE}/servers/${s.id}/snapshot`, () => problem(500, 'Snapshot broken')))
+    showApp(`/server/${s.id}`)
+    expect(await screen.findByText('Snapshot broken')).toBeInTheDocument()
+    expect(screen.queryByText('not available')).not.toBeInTheDocument()
+    expect(screen.queryByText('Docker is not available on this server.')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: 'CPU' })).toBeInTheDocument()
+  })
+
   test('without a snapshot (404) the page stays usable', async () => {
     await show({ snapshot: null })
     expect((await screen.findAllByText('not available')).length).toBeGreaterThan(0)
@@ -392,6 +412,16 @@ describe('Tabs', () => {
     const cont = await screen.findByRole('region', { name: 'Containers' })
     expect(within(cont).getAllByRole('rowheader')).toHaveLength(5)
     expect(screen.getByRole('link', { name: 'View all 7' })).toHaveAttribute('href', `/server/${serverSau.id}/containers`)
+  })
+
+  test('container problems come first and carry a status badge, also in the shortened summary', async () => {
+    const healthy = many(6).containers!
+    const bad = (name: string, status: string, health: string) => ({ ...healthy[0], id: name, name, status, health })
+    await show({ snapshot: { ...snapshotSau, containers: [...healthy, bad('sick', 'running', 'unhealthy'), bad('stopped', 'exited', 'none')] } })
+    const cont = await screen.findByRole('region', { name: 'Containers' })
+    expect(within(cont).getAllByRole('rowheader').map((r) => r.textContent)).toEqual(['stopped', 'sick', 'dienst-0', 'dienst-1', 'dienst-2'])
+    expect(within(cont).getByText('exited')).toHaveClass('text-crit-text')
+    expect(within(cont).getByText('unhealthy')).toHaveClass('text-warn-text')
   })
 
   test('the Containers tab shows all containers', async () => {
