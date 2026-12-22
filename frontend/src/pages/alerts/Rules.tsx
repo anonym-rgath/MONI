@@ -11,6 +11,7 @@ import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { PageActions } from '../../ui/PageHeader'
+import { RowActions } from '../../ui/RowActions'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { Count } from '../../ui/Toolbar'
@@ -74,10 +75,8 @@ export function Rules() {
             {columns.has('active') && <Cell><StatusBadge tone={r.enabled ? 'ok' : 'neutral'}>{t(r.enabled ? 'alerts.activeYes' : 'alerts.activeNo')}</StatusBadge></Cell>}
             {admin && (
               <td className="px-3 py-2">
-                <div className="flex gap-2">
-                  <Button onClick={() => { setMessage(''); setEditing(r) }}>{t('alerts.edit')}<span className="sr-only"> {r.name}</span></Button>
-                  <Button onClick={() => { setMessage(''); setDeleting(r) }}>{t('alerts.delete')}<span className="sr-only"> {r.name}</span></Button>
-                </div>
+                <RowActions name={r.name} main={{ text: t('alerts.edit'), onClick: () => { setMessage(''); setEditing(r) } }}
+                  more={[{ text: t('alerts.delete'), danger: true, onClick: () => { setMessage(''); setDeleting(r) } }]} />
               </td>
             )}
           </tr>

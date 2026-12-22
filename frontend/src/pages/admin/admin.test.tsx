@@ -7,6 +7,7 @@ import { axe } from 'vitest-axe'
 import { describe, expect, test, vi } from 'vitest'
 import type { AgentToken, AuditEntry, Enrollment, Users, OidcConfig, Token } from '../../api/types'
 import { allServers, serverOne, sessionAdmin, sessionViewer } from '../../test/fixtures'
+import { chooseAction, openActions } from '../../test/actions'
 import { showApp } from '../../test/render'
 import { BASE, problem, server, sessionResponse } from '../../test/server'
 
@@ -206,12 +207,17 @@ describe('Servers', () => {
     data()
     await show('/admin/servers', 'Servers')
     await screen.findByRole('row', { name: /pi/ })
-    const local = screen.getByRole('row', { name: /^pi / })
-    expect(within(local).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
-    expect(within(local).queryByRole('button', { name: /Agent tokens/ })).not.toBeInTheDocument() // backend: only for mTLS (422 otherwise)
-    expect(within(screen.getByRole('row', { name: /vps-backup/ })).queryByRole('button', { name: /Agent tokens/ })).not.toBeInTheDocument() // Token mode
-    expect(within(screen.getByRole('row', { name: /sau-index/ })).getByRole('button', { name: /Agent tokens/ })).toBeInTheDocument()
-    expect(within(screen.getByRole('row', { name: /sau-index/ })).getByRole('button', { name: /Remove/ })).toBeInTheDocument()
+    const user = userEvent.setup()
+    await openActions(user, 'pi')
+    expect(screen.getByRole('button', { name: 'Disable pi' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Agent tokens/ })).not.toBeInTheDocument() // backend: only for mTLS (422 otherwise)
+    await openActions(user, 'vps-backup')
+    expect(screen.getByRole('button', { name: 'Remove vps-backup' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Agent tokens/ })).not.toBeInTheDocument() // Token mode
+    await openActions(user, 'sau-index')
+    expect(screen.getByRole('button', { name: 'Agent tokens sau-index' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove sau-index' })).toBeInTheDocument()
   })
 
   test('remove asks first and deletes only after confirmation', async () => {
@@ -219,13 +225,13 @@ describe('Servers', () => {
     const user = userEvent.setup()
     await show('/admin/servers', 'Servers')
     record('delete', '/servers/11')
-    await user.click(await screen.findByRole('button', { name: /Remove sau-index/ }))
+    await chooseAction(user, 'Remove', 'sau-index')
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Remove server “sau-index”? History and alerts of this server are deleted.')
     expect(byMethod('DELETE')).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(byMethod('DELETE')).toHaveLength(0)
-    await user.click(screen.getByRole('button', { name: /Remove sau-index/ }))
+    await chooseAction(user, 'Remove', 'sau-index')
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(byMethod('DELETE')).toHaveLength(1))
     expect(latest().path).toBe('/servers/11')
@@ -237,11 +243,11 @@ describe('Servers', () => {
     const user = userEvent.setup()
     await show('/admin/servers', 'Servers')
     record('patch', '/servers/2', () => HttpResponse.json({}))
-    await user.click(await screen.findByRole('button', { name: /Enable beta/ }))
+    await chooseAction(user, 'Enable', 'beta')
     await waitFor(() => expect(byMethod('PATCH')).toHaveLength(1))
     expect(latest().body).toEqual({ enabled: true })
     record('patch', '/servers/1', () => HttpResponse.json({}))
-    await user.click(screen.getByRole('button', { name: /Disable alpha/ }))
+    await chooseAction(user, 'Disable', 'alpha')
     expect(byMethod('PATCH')).toHaveLength(1)
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disable' }))
     await waitFor(() => expect(byMethod('PATCH')).toHaveLength(2))
@@ -383,7 +389,7 @@ describe('Pairing', () => {
     const user = userEvent.setup()
     await show('/admin/servers', 'Servers')
     expect(await screen.findByText('Agent · connects to the manager')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: `Renew token ${serverOne.name}` }))
+    await chooseAction(user, 'Renew token', serverOne.name)
     record('post', `/servers/${serverOne.id}/push-token`, () => HttpResponse.json({ push_token: 'moni_push_new' }))
     const confirm = await screen.findByRole('dialog', { name: 'Renew push token' })
     await user.click(within(confirm).getByRole('button', { name: 'Renew token' }))
@@ -458,7 +464,7 @@ describe('Agent tokens', () => {
     data()
     const user = userEvent.setup()
     await show('/admin/servers', 'Servers')
-    await user.click(await screen.findByRole('button', { name: /Agent tokens sau-index/ }))
+    await chooseAction(user, 'Agent tokens', 'sau-index')
     const dialog = await screen.findByRole('dialog', { name: 'Agent tokens of sau-index' })
     expect(await within(dialog).findByRole('row', { name: /Prometheus/ })).toHaveTextContent('Read')
 
@@ -476,7 +482,7 @@ describe('Agent tokens', () => {
     expect(screen.queryByText('agent-secret-123')).not.toBeInTheDocument()
     await user.keyboard('{Escape}') // after confirming, Esc closes again
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await user.click(await screen.findByRole('button', { name: /Agent tokens sau-index/ }))
+    await chooseAction(user, 'Agent tokens', 'sau-index')
     expect(await within(dialog).findByRole('row', { name: /Prometheus/ })).toBeInTheDocument()
 
     record('delete', '/servers/11/agent-tokens/a1', () => problem(404, 'Agent token not found'))
@@ -642,9 +648,15 @@ describe('Users', () => {
     const oidc = screen.getByRole('row', { name: /Nutzer 4/ })
     expect(oidc).toHaveTextContent('OIDC')
     expect(oidc).toHaveTextContent('Disabled')
-    expect(within(oidc).queryByRole('button', { name: /Reset password/ })).not.toBeInTheDocument() // local accounts only
-    expect(within(screen.getByRole('row', { name: /Nutzer 2/ })).queryByRole('button', { name: /Unlock/ })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('row', { name: /Nutzer 3/ })).getByRole('button', { name: /Unlock/ })).toBeInTheDocument()
+    const user = userEvent.setup()
+    await openActions(user, 'Nutzer 4')
+    expect(screen.getByRole('button', { name: 'Enable Nutzer 4' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Reset password/ })).not.toBeInTheDocument() // local accounts only
+    await openActions(user, 'Nutzer 2')
+    expect(screen.getByRole('button', { name: 'Disable Nutzer 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Unlock/ })).not.toBeInTheDocument()
+    await openActions(user, 'Nutzer 3')
+    expect(screen.getByRole('button', { name: 'Unlock Nutzer 3' })).toBeInTheDocument()
   })
 
   test('create: initial password only for local accounts', async () => {
@@ -696,7 +708,7 @@ describe('Users', () => {
     const user = userEvent.setup()
     await show('/admin/users', 'Users & access')
     record('patch', '/users/1', () => problem(409, 'The last active admin cannot be removed, demoted or disabled'))
-    await user.click(await screen.findByRole('button', { name: /Disable Robin/ }))
+    await chooseAction(user, 'Disable', 'Robin')
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Robin can no longer sign in')
     expect(byMethod('PATCH')).toHaveLength(0)
@@ -718,7 +730,7 @@ describe('Users', () => {
     expect(latest().body).toEqual({ role: 'admin' })
 
     record('post', '/users/2/password')
-    await user.click(await screen.findByRole('button', { name: /Reset password Nutzer 2/ }))
+    await chooseAction(user, 'Reset password', 'Nutzer 2')
     dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('New password'), 'New-Password-9')
     await user.click(within(dialog).getByRole('button', { name: 'Reset password' }))
@@ -726,7 +738,7 @@ describe('Users', () => {
     expect(latest().body).toEqual({ password: 'New-Password-9' })
 
     record('post', '/users/2/reset-2fa')
-    await user.click(await screen.findByRole('button', { name: /Reset 2FA Nutzer 2/ }))
+    await chooseAction(user, 'Reset 2FA', 'Nutzer 2')
     dialog = await screen.findByRole('dialog')
     expect(byMethod('POST')).toHaveLength(1)
     await user.click(within(dialog).getByRole('button', { name: 'Reset 2FA' }))
@@ -734,11 +746,11 @@ describe('Users', () => {
     expect(latest().path).toBe('/users/2/reset-2fa')
 
     record('post', '/users/3/unlock')
-    await user.click(screen.getByRole('button', { name: /Unlock Nutzer 3/ }))
+    await chooseAction(user, 'Unlock', 'Nutzer 3')
     await waitFor(() => expect(latest().path).toBe('/users/3/unlock'))
 
     record('delete', '/users/2')
-    await user.click(screen.getByRole('button', { name: /Delete Nutzer 2/ }))
+    await chooseAction(user, 'Delete', 'Nutzer 2')
     dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Nutzer 2 will be deleted. This cannot be undone.')
     expect(byMethod('DELETE')).toHaveLength(0)

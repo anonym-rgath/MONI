@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, test } from 'vitest'
 import { allServers, emailChannel, ruleCpu, ruleFileSystem, sessionAdmin, webhookChannel } from '../test/fixtures'
+import { openActions } from '../test/actions'
 import { showApp } from '../test/render'
 import { BASE, server, sessionResponse } from '../test/server'
 
 // Every list with deletable entries: the focus must not get lost with the entry, and the message names it.
-interface List { path: string; h1: string; get: string; entries: { id: number | string }[]; names: [string, string]; button: string; confirm?: string; message: string; body?: (e: object[]) => object }
+interface List { menu?: boolean; path: string; h1: string; get: string; entries: { id: number | string }[]; names: [string, string]; button: string; confirm?: string; message: string; body?: (e: object[]) => object }
 
 const dates = { created_at: '2026-11-01T08:00:00Z', updated_at: '2026-11-01T08:00:00Z', expires_at: null }
 const user = (id: number, name: string) => ({
@@ -26,16 +27,19 @@ const waiting = (id: number, name: string) => ({ ...dates, id, name, os: 'linux'
 const remote = allServers.filter((s) => !s.is_local).slice(0, 2)
 
 const LISTS: [string, List][] = [
-  ['alert rules', { path: '/alerts/rules', h1: 'Alerts', get: '/alert-rules', entries: [ruleFileSystem, ruleCpu], names: [ruleFileSystem.name, ruleCpu.name], button: 'Delete', message: 'Rule “{name}” deleted.' }],
+  ['alert rules', { menu: true, path: '/alerts/rules', h1: 'Alerts', get: '/alert-rules', entries: [ruleFileSystem, ruleCpu], names: [ruleFileSystem.name, ruleCpu.name], button: 'Delete', message: 'Rule “{name}” deleted.' }],
   ['alert channels', { path: '/alerts/channels', h1: 'Alerts', get: '/alert-channels', entries: [webhookChannel, emailChannel], names: [webhookChannel.name, emailChannel.name], button: 'Delete', message: 'Channel “{name}” deleted.' }],
-  ['maintenance windows', { path: '/alerts/maintenance', h1: 'Alerts', get: '/maintenance-windows', entries: [maintenance(1, 'Backup'), maintenance(2, 'Updates')], names: ['Backup', 'Updates'], button: 'Delete', message: 'Maintenance window “{name}” deleted.' }],
-  ['checks', { path: '/checks', h1: 'Service checks', get: '/checks', entries: [check(1, 'Website'), check(2, 'Database')], names: ['Website', 'Database'], button: 'Delete', message: 'Check “{name}” deleted.' }],
-  ['users', { path: '/admin/users', h1: 'Users & access', get: '/users', entries: [user(1, 'Ada'), user(2, 'Grace')], names: ['Ada', 'Grace'], button: 'Delete', message: 'User “{name}” deleted.' }],
+  ['maintenance windows', { menu: true, path: '/alerts/maintenance', h1: 'Alerts', get: '/maintenance-windows', entries: [maintenance(1, 'Backup'), maintenance(2, 'Updates')], names: ['Backup', 'Updates'], button: 'Delete', message: 'Maintenance window “{name}” deleted.' }],
+  ['checks', { menu: true, path: '/checks', h1: 'Service checks', get: '/checks', entries: [check(1, 'Website'), check(2, 'Database')], names: ['Website', 'Database'], button: 'Delete', message: 'Check “{name}” deleted.' }],
+  ['users', { menu: true, path: '/admin/users', h1: 'Users & access', get: '/users', entries: [user(1, 'Ada'), user(2, 'Grace')], names: ['Ada', 'Grace'], button: 'Delete', message: 'User “{name}” deleted.' }],
   ['API tokens', { path: '/admin/tokens', h1: 'API tokens', get: '/tokens', entries: ['Grafana', 'Backup'].map((name, i) => ({ ...dates, id: `t${i}`, name, scope: 'read', created_by: null, last_used_at: null })), names: ['Grafana', 'Backup'], button: 'Revoke', message: 'Token “{name}” revoked.' }],
-  ['servers', { path: '/admin/servers', h1: 'Servers', get: '/servers', entries: remote, names: [remote[0]!.name, remote[1]!.name], button: 'Remove', message: 'Server “{name}” removed.' }],
+  ['servers', { menu: true, path: '/admin/servers', h1: 'Servers', get: '/servers', entries: remote, names: [remote[0]!.name, remote[1]!.name], button: 'Remove', message: 'Server “{name}” removed.' }],
   ['waiting installations', { path: '/admin/servers', h1: 'Servers', get: '/agent-enrollments', entries: [waiting(1, 'web-1'), waiting(2, 'web-2')], names: ['web-1', 'web-2'], button: 'Cancel', confirm: 'Cancel agent installation', message: 'Installation of the agent on “{name}” canceled.' }],
   ['SSO providers', { path: '/admin/sso', h1: 'Users & access', get: '/auth/oidc/providers', entries: [provider('a', 'Keycloak'), provider('b', 'Entra')], names: ['Keycloak', 'Entra'], button: 'Delete', message: 'Provider “{name}” deleted.', body: (providers) => ({ public_url: 'https://moni.example.org', providers }) }],
 ]
+
+// The button that is always visible in the entry's row: the menu, or the delete button itself.
+const handle = (l: List, i: 0 | 1) => new RegExp(l.menu ? `^More actions for ${l.names[i]}$` : `^${l.button} ?${l.names[i]}$`)
 
 // Serves the list, deletes entry i in the interface and waits until it is gone.
 async function remove(l: List, entries: List['entries'], i: 0 | 1) {
@@ -50,16 +54,17 @@ async function remove(l: List, entries: List['entries'], i: 0 | 1) {
   const u = userEvent.setup()
   showApp(l.path)
   await screen.findByRole('heading', { level: 1, name: l.h1 })
+  if (l.menu) await openActions(u, l.names[i])
   await u.click(await screen.findByRole('button', { name: new RegExp(`^${l.button} ?${l.names[i]}$`) }))
   await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: l.confirm ?? l.button }))
-  await waitFor(() => expect(screen.queryByRole('button', { name: new RegExp(`^${l.button} ?${l.names[i]}$`) })).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByRole('button', { name: handle(l, i) })).not.toBeInTheDocument())
 }
 
 describe.each(LISTS)('Deleting from the list of %s', (_, l) => {
   test('names the entry and moves the focus to the next one', async () => {
     await remove(l, l.entries, 0)
     expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain(l.message.replace('{name}', l.names[0]))
-    await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(`^${l.button} ?${l.names[1]}$`) }).closest('tr, li')).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: handle(l, 1) }).closest('tr, li')).toHaveFocus())
   })
 
   test('moves the focus out of an empty list to the table or the page title', async () => {

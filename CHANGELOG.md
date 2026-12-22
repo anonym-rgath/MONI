@@ -17,6 +17,10 @@ Entries before 3.0.0 are in German.
 - Lists and settings are built the same way everywhere: above a list, filters or the number of entries on the left,
   columns and export on the right; every setting is one row with title and text on the left and the card on the right,
   as in the account. The two-factor requirement, which applies at once, is a switch.
+- In lists, each entry keeps its most used action as a button (**Edit**, **Change role**); all others, such as
+  **Disable**, **Reset 2FA**, **Renew token** or **Delete**, are in the menu **…** next to it.
+- The **Status page** has two tabs: **Current state** only shows, **Public page** holds the publication, the servers
+  and checks it shows, and the groups, next to their save button.
 
 ## [3.1.0] – 2026-12-22
 

@@ -32,7 +32,7 @@ set up on the host yourself:
 - On Windows `C:\ProgramData\Moni\agent\agent.env` and the scripts in `C:\ProgramData\Moni\checks`
   ([Windows agent](windows.md#settings)).
 
-A lost push token is no problem: **Renew token** in the manager issues a new one.
+A lost push token is no problem: **Renew token** in the server's menu **…** in the manager issues a new one.
 
 ## Automatic backup before migrations
 

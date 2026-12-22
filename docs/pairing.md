@@ -102,7 +102,7 @@ docker compose -f compose.agent.yaml restart moni-agent
 ```
 
 `pair reset` discards the agent's certificate and CA and prints a new pairing code. Then paste the code in the
-manager. Remove the server's old entry in the manager first (**Remove**), otherwise the name is taken. This deletes
+manager. Remove the server's old entry in the manager first (menu **…**, **Remove**), otherwise the name is taken. This deletes
 the history and alerts of that server.
 
 ## The manager's CA

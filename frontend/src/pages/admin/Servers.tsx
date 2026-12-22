@@ -12,6 +12,7 @@ import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { PageActions } from '../../ui/PageHeader'
+import { RowActions } from '../../ui/RowActions'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { Count } from '../../ui/Toolbar'
@@ -75,7 +76,6 @@ export function Server() {
         <Table single left={<Count n={list.data.length} />} id="server-h" title={t('admin.serverList')} header={COLUMNS.map((k) => t(k))}>
           {list.data.map((s) => {
             const st = s.enabled ? STATUS[s.status] : { text: 'status.disabled' as const, tone: 'neutral' as const }
-            const name = <>{' '}<span className="sr-only">{s.name}</span></>
             return (
               <tr key={s.id} {...servers.entry(s.id)} className="border-t border-border">
                 <RowHeader>
@@ -95,15 +95,14 @@ export function Server() {
                 <Cell><span className="code break-all">{s.url ?? '–'}</span></Cell>
                 <Cell num>{day(s.cert_not_after)}</Cell>
                 <Cell>
-                  <div className="flex flex-wrap gap-2">
-                    {s.enabled
-                      ? <Button onClick={() => { setMessage(''); setAction({ kind: 'disable', server: s }) }}>{t('server.disable')}{name}</Button>
-                      : <Button disabled={enable.isPending} onClick={() => { setMessage(''); enable.mutate(s) }}>{t('server.enable')}{name}</Button>}
-                    <Button onClick={() => { setMessage(''); setGrouping(s) }}>{t('admin.edit')}{name}</Button>
-                    {s.connection === 'push' && <Button onClick={() => { setMessage(''); setAction({ kind: 'renew', server: s }) }}>{t('admin.renewPushToken')}{name}</Button>}
-                    {s.security === 'mtls' && <Button onClick={() => { setMessage(''); setTokensOf(s) }}>{t('admin.agentTokens')}{name}</Button>}
-                    {!s.is_local && <Button onClick={() => { setMessage(''); setAction({ kind: 'remove', server: s }) }}>{t('admin.remove')}{name}</Button>}
-                  </div>
+                  <RowActions name={s.name} main={{ text: t('admin.edit'), onClick: () => { setMessage(''); setGrouping(s) } }} more={[
+                    s.security === 'mtls' && { text: t('admin.agentTokens'), onClick: () => { setMessage(''); setTokensOf(s) } },
+                    s.connection === 'push' && { text: t('admin.renewPushToken'), onClick: () => { setMessage(''); setAction({ kind: 'renew', server: s }) } },
+                    s.enabled
+                      ? { text: t('server.disable'), onClick: () => { setMessage(''); setAction({ kind: 'disable', server: s }) } }
+                      : { text: t('server.enable'), disabled: enable.isPending, onClick: () => { setMessage(''); enable.mutate(s) } },
+                    !s.is_local && { text: t('admin.remove'), danger: true, onClick: () => { setMessage(''); setAction({ kind: 'remove', server: s }) } },
+                  ]} />
                 </Cell>
               </tr>
             )

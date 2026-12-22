@@ -14,6 +14,7 @@ import { Loading } from '../../ui/Loading'
 import { Confirm, Message, errorText } from '../../ui/Messages'
 import { Notice } from '../../ui/Notice'
 import { PageActions } from '../../ui/PageHeader'
+import { RowActions } from '../../ui/RowActions'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { allTags } from '../../ui/tags'
 import { useTitle } from '../../ui/useTitle'
@@ -125,10 +126,8 @@ export function Maintenance() {
               <span className="font-medium">{w.name}</span>
               <span className="text-sm text-muted">{scheduleText(w)}{t('alerts.separator')}{scopeText(w, servers)}</span>
             </div>
-            {isAdmin && <div className="flex flex-wrap gap-2">
-              <Button onClick={() => { setMessage(''); setEditing(w) }}>{t('alerts.edit')}<span className="sr-only"> {w.name}</span></Button>
-              <Button onClick={() => { setMessage(''); setDeleting(w) }}>{t('alerts.delete')}<span className="sr-only"> {w.name}</span></Button>
-            </div>}
+            {isAdmin && <RowActions name={w.name} main={{ text: t('alerts.edit'), onClick: () => { setMessage(''); setEditing(w) } }}
+              more={[{ text: t('alerts.delete'), danger: true, onClick: () => { setMessage(''); setDeleting(w) } }]} />}
           </li>
         ))}
       </ul>}

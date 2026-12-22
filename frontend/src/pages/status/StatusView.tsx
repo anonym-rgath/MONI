@@ -52,12 +52,8 @@ function groupText(e: StatusEntry): string | null {
   return t(e.mode === 'any' ? 'statusPage.anyOf' : 'statusPage.allOf', { names: names || t('statusPage.noMembers') })
 }
 
-export function Entries({ id, title, entries, days, pick }: {
-  id: string; title: string; entries: StatusEntry[]; days: string[]
-  pick?: { selected: Set<number>; toggle: (id: number) => void }
-}) {
+export function Entries({ id, title, entries, days }: { id: string; title: string; entries: StatusEntry[]; days: string[] }) {
   const header = [t('statusPage.colName'), t('statusPage.colState'), t('statusPage.colDays'), t('statusPage.colUptime')]
-  if (pick) header.push(t('statusPage.colPublic'))
   return (
     <Table id={id} title={title} header={header}>
       {entries.map((e) => {
@@ -71,12 +67,6 @@ export function Entries({ id, title, entries, days, pick }: {
             <Cell><StatusBadge tone={tone}>{t(key)}</StatusBadge></Cell>
             <Cell><Days entry={e} days={days} /></Cell>
             <Cell num>{percent(e.uptime_percent)}</Cell>
-            {pick && e.id !== undefined && (
-              <Cell>
-                <input type="checkbox" checked={pick.selected.has(e.id)} onChange={() => pick.toggle(e.id!)}
-                  aria-label={t('statusPage.pick', { name: e.name })} className="size-5 accent-[var(--primary)]" />
-              </Cell>
-            )}
           </tr>
         )
       })}

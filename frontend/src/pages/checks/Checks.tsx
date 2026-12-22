@@ -12,6 +12,7 @@ import { Dialog } from '../../ui/Dialog'
 import { Confirm, errorText, Message } from '../../ui/Messages'
 import { Notice } from '../../ui/Notice'
 import { PageHeader } from '../../ui/PageHeader'
+import { RowActions } from '../../ui/RowActions'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Cell, RowHeader, Table } from '../../ui/Table'
 import { ago, duration, secondsSince, useNow } from '../../ui/Time'
@@ -98,10 +99,8 @@ export function Checks() {
                 {columns.has('interval') && <Cell>{t('checks.every', { duration: duration(c.interval_seconds) })}</Cell>}
                 {admin && (
                   <td className="px-3 py-2">
-                    <div className="flex gap-2">
-                      <Button onClick={() => { setMessage(''); setEditing(c) }}>{t('checks.edit')}<span className="sr-only"> {c.name}</span></Button>
-                      <Button onClick={() => { setMessage(''); setDeleting(c) }}>{t('checks.delete')}<span className="sr-only"> {c.name}</span></Button>
-                    </div>
+                    <RowActions name={c.name} main={{ text: t('checks.edit'), onClick: () => { setMessage(''); setEditing(c) } }}
+                      more={[{ text: t('checks.delete'), danger: true, onClick: () => { setMessage(''); setDeleting(c) } }]} />
                   </td>
                 )}
               </tr>

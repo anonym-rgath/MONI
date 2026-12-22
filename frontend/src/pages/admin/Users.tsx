@@ -11,6 +11,7 @@ import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { PageActions } from '../../ui/PageHeader'
+import { RowActions } from '../../ui/RowActions'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
@@ -69,7 +70,6 @@ export function Users() {
         <Table single left={<Count n={list.data.length} />} id="users-h" title={t('admin.userList')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), t('admin.colActions')]}
           action={<ColumnPicker all={COLUMNS} columns={columns} />}>
           {list.data.map((b) => {
-            const who = <>{' '}<span className="sr-only">{b.name || b.email}</span></>
             const status = b.disabled ? 'admin.stDisabled' : b.locked ? 'admin.stLocked' : 'admin.stActive'
             return (
               <tr key={b.id} {...entry(b.id)} className="border-t border-border">
@@ -82,16 +82,15 @@ export function Users() {
                 {columns.has('status') && <Cell><StatusBadge tone={b.disabled || b.locked ? 'warn' : 'ok'}>{t(status)}</StatusBadge></Cell>}
                 {columns.has('lastSignIn') && <Cell num>{b.last_login ? instant(b.last_login) : t('admin.neverSignedIn')}</Cell>}
                 <Cell>
-                  <div className="flex flex-wrap gap-2">
-                    <Button onClick={() => open('role', b)}>{t('admin.changeRole')}{who}</Button>
-                    {b.disabled
-                      ? <Button disabled={direct.isPending} onClick={() => { setMessage(''); direct.mutate({ u: b, gone: 'enable' }) }}>{t('admin.enable')}{who}</Button>
-                      : <Button onClick={() => open('disable', b)}>{t('admin.disable')}{who}</Button>}
-                    {b.locked && <Button disabled={direct.isPending} onClick={() => { setMessage(''); direct.mutate({ u: b, gone: 'unlock' }) }}>{t('admin.unlock')}{who}</Button>}
-                    {b.kind === 'local' && <Button onClick={() => open('password', b)}>{t('admin.resetPassword')}{who}</Button>}
-                    {b.kind === 'local' && <Button onClick={() => open('twoFactor', b)}>{t('admin.resetTwoFactor')}{who}</Button>}
-                    <Button onClick={() => open('delete', b)}>{t('admin.delete')}{who}</Button>
-                  </div>
+                  <RowActions name={b.name || b.email} main={{ text: t('admin.changeRole'), onClick: () => open('role', b) }} more={[
+                    b.locked && { text: t('admin.unlock'), disabled: direct.isPending, onClick: () => { setMessage(''); direct.mutate({ u: b, gone: 'unlock' }) } },
+                    b.kind === 'local' && { text: t('admin.resetPassword'), onClick: () => open('password', b) },
+                    b.kind === 'local' && { text: t('admin.resetTwoFactor'), onClick: () => open('twoFactor', b) },
+                    b.disabled
+                      ? { text: t('admin.enable'), disabled: direct.isPending, onClick: () => { setMessage(''); direct.mutate({ u: b, gone: 'enable' }) } }
+                      : { text: t('admin.disable'), onClick: () => open('disable', b) },
+                    { text: t('admin.delete'), danger: true, onClick: () => open('delete', b) },
+                  ]} />
                 </Cell>
               </tr>
             )

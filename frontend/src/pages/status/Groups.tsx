@@ -3,14 +3,9 @@ import { t } from '../../strings/en'
 import { Button } from '../../ui/Button'
 import { Field } from '../../ui/Field'
 import { Checkbox, Selection } from '../alerts/fields'
+import { toggle } from './form'
 
 export interface GroupForm { name: string; mode: 'all' | 'any'; servers: Set<number>; checks: Set<number>; public: boolean }
-
-const toggle = (set: Set<number>, id: number) => {
-  const next = new Set(set)
-  if (!next.delete(id)) next.add(id)
-  return next
-}
 
 // Admins only, inside the status page form: name, how members combine, and the members from the page's own lists.
 export function GroupsEditor({ groups, servers, checks, onChange }: {
