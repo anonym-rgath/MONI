@@ -130,7 +130,7 @@ three reasons:
 
 ## Tags and dependencies
 
-On the page **Manage servers** (sidebar **Servers, Pair server**), **Edit** gives every server up to 10 **tags**
+Under **Administration, Servers**, **Edit** gives every server up to 10 **tags**
 (letters, digits, `.`, `_`, `-`, up to 32 characters, stored in lower case) and an optional server it **depends on**.
 Tags filter the overview and scope rules and maintenance windows. A rule with a tag applies only to servers that carry
 it; an alert of such a rule ends silently with the reason `tag removed` when the tag goes away. Dependencies cannot form

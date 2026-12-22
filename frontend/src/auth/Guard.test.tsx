@@ -43,7 +43,7 @@ describe('Route guard', () => {
     server.use(sessionResponse(sessionViewer))
     showApp('/admin/users')
     expect(await h1('Permission denied')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Users' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Users & access' })).not.toBeInTheDocument()
   })
 
   test('Permission denied sets document.title', async () => {
@@ -56,7 +56,7 @@ describe('Route guard', () => {
   test('an admin sees the administration', async () => {
     server.use(sessionResponse(sessionAdmin))
     showApp('/admin/users')
-    expect(await h1('Users')).toBeInTheDocument()
+    expect(await h1('Users & access')).toBeInTheDocument()
   })
 
   test('every route from D9 has a page with an H1', async () => {

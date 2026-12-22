@@ -81,6 +81,12 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
     await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible()
   } })
 
+  // tabs of Users & access
+  const accessTab = (link: string, path: RegExp) => ({ where: `Administration: ${link}`, open: async () => {
+    await page.getByRole('navigation', { name: 'Users & access sections' }).getByRole('link', { name: link }).click()
+    await expect(page).toHaveURL(path)
+  } })
+
   // server detail tabs (routes under /server/:id)
   const tab = (link: string | RegExp, path: RegExp, where: string) => ({ where: `Server detail: ${where}`, open: async () => {
     await page.getByRole('navigation', { name: 'Server sections' }).getByRole('link', { name: link }).click()
@@ -140,7 +146,7 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
       where: 'Administration: pair server',
       open: async () => {
         await page.locator('aside').getByRole('link', { name: 'Pair server', exact: true }).click()
-        await expect(page.getByRole('heading', { level: 1, name: 'Manage servers' })).toBeVisible()
+        await expect(page.getByRole('heading', { level: 1, name: 'Servers' })).toBeVisible()
         // the link opens the modal pairing dialog; while open it blocks all further clicks
         const dialog = page.getByRole('dialog', { name: 'Pair server' })
         await expect(dialog).toBeVisible()
@@ -148,11 +154,12 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
         await expect(dialog).toBeHidden()
       },
     },
-    admin('Users', 'Users'),
-    admin('User roles', 'User roles'),
+    admin('Servers', 'Servers'),
+    admin('Users & access', 'Users & access'),
+    accessTab('Single sign-on', /\/admin\/sso$/),
     admin('API tokens', 'API tokens'),
     admin('Audit log', 'Audit log'),
-    admin('Single sign-on', 'Single sign-on'),
+    admin('Help', 'Help'),
   ]
   for (const theme of ['Light', 'Dark']) {
     // The appearance choice now exists only in the account

@@ -2,7 +2,7 @@
 
 Besides what the agents measure on their hosts, the manager checks services from the outside: a website, a port, a
 host or a DNS name. A check fails when the service does not answer as expected, even while the server behind it runs
-fine. Admins manage checks in the interface (**Checks**) or through the API (`/api/v1/checks`, see
+fine. Admins manage checks in the interface (**Service checks**) or through the API (`/api/v1/checks`, see
 [API](api.md#service-checks)); viewers see them.
 
 ## Kinds

@@ -135,6 +135,27 @@ describe('Sidebar', () => {
     expect(within(group).getByRole('link', { name: /srv-rg/ })).toBeInTheDocument()
   })
 
+  test('shows at most eight servers, problems first, and all on request', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 12 }, (_, i): Server => ({ ...serverOne, id: i + 1, name: `web-${String(i + 1).padStart(2, '0')}`, status: i === 11 ? 'unreachable' : 'ok' }))
+    const { unmount } = await showFrame(sessionAdmin, many)
+    const names = () => within(screen.getByRole('list', { name: 'Servers' })).getAllByRole('link').map((l) => /web-\d\d/.exec(l.textContent)![0])
+    await user.click(await screen.findByRole('button', { name: 'Show all 12' }))
+    expect(names()).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }))
+    expect(names()).toHaveLength(8)
+    expect(names()[0]).toBe('web-12') // unreachable
+    // the search looks through all of them
+    await user.type(screen.getByRole('searchbox', { name: 'Search servers' }), 'web-11')
+    expect(names()).toEqual(['web-11'])
+    unmount()
+    // the open server stays visible
+    await showFrame(sessionAdmin, many, '/server/11/network')
+    await screen.findByRole('button', { name: 'Show all 12' })
+    expect(names()).toHaveLength(9)
+    expect(within(screen.getByRole('list', { name: 'Servers' })).getByRole('link', { name: /web-11/ })).toHaveAttribute('aria-current', 'page')
+  })
+
   test('administration expands and is open on /admin/...', async () => {
     const user = userEvent.setup()
     const { unmount } = await showFrame(sessionAdmin)

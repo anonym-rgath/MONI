@@ -132,8 +132,8 @@ and start the agent (`./scripts/start.sh agent`; with your own Compose file, pas
 `environment`). The agent's port then needs no firewall rule and can stay on `127.0.0.1`. The agent sends every collect
 interval and, after an outage, everything the manager is missing from its ring buffer (`MONI_BUFFER_SECONDS`, two hours
 by default). A server that sends nothing for two intervals is marked as failing like a polled one and becomes
-**unreachable** after three cycles. **Renew token** next to the server under **Manage servers** issues a new token; the
-old one stops working at once. Agents behind one address count together against `MONI_RATE_LIMIT_PER_MINUTE` (120
+**unreachable** after three cycles. **Renew token** next to the server under **Administration, Servers** issues a new token;
+the old one stops working at once. Agents behind one address count together against `MONI_RATE_LIMIT_PER_MINUTE` (120
 requests a minute, an agent sends four at the default interval); raise it for many agents behind one NAT.
 
 Manager and agent on the same host are possible. The Compose files carry fixed project names (`moni-manager` and

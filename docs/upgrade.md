@@ -141,8 +141,8 @@ Procedure: install the new stack, pair the agent, check that it works (`./script
 
 ## Updating agents
 
-The manager compares every agent's version with its own. **Manage servers** (sidebar **Servers, Pair server**) shows the
-version and **Update available** for older agents; the server detail of such an agent shows admins what to do:
+The manager compares every agent's version with its own. **Administration, Servers** shows the version and
+**Update available** for older agents; the server detail of such an agent shows admins what to do:
 
 - **Linux agents installed from the manager** (`/opt/moni-agent`): a command to run on the host. It sets
   `MONI_AGENT_IMAGE` in `.env` to the manager's version, pulls the image and restarts the agent, each step with `sudo`
@@ -181,11 +181,14 @@ database; agent and manager of one major version work together, even if the agen
   sends one "flapping" message instead of every change; set the limit to 0 under **Alerts, Channels** for the old
   behavior. Receivers that compare `event` see the new value `flapping`.
 - Two-factor authentication is optional now. Existing accounts keep theirs, but accounts without it can skip the setup.
-  To keep it mandatory, turn on **Administration, Users, Require two-factor authentication** after the update
+  To keep it mandatory, turn on **Administration, Users & access, Require two-factor authentication** after the update
   ([Operations](operations.md#two-factor-authentication)). No migration.
 - The [status page](operations.md#status-page) moved to **Administration, Status page**: users who are not admins no
   longer see it. To show them the state, switch on the public page there. **Administration, Configuration** is now
   called **Import & export**.
+- The menu is tidier: **Administration, Servers** is the former page **Manage servers**; **Users & access** holds users,
+  roles and single sign-on. Addresses stay, only `/admin/roles` now leads to the users.
+  The running version is under **Administration, Help**.
 
 ### Notes for 2.1
 

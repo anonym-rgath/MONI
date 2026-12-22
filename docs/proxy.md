@@ -129,8 +129,8 @@ an additional header; it takes precedence.
 
 OIDC sign-in (Google, Microsoft, Keycloak, Authentik and others) redirects the browser back to a fixed address of the
 manager. For that the manager needs a real domain with a valid HTTPS certificate, so a proxy as above. The public
-address must start with `https://` and have no path. Enter it in the administration under **Single sign-on, Public
-URL of the manager**; the redirect URI of every provider is derived from it. An admin creates users with their email
+address must start with `https://` and have no path. Enter it under **Administration, Users & access,
+Single sign-on, Public URL of the manager**; the redirect URI of every provider is derived from it. An admin creates users with their email
 address beforehand; accounts are not created automatically.
 
 When creating an OIDC account the admin chooses the **SSO provider**. Only through this provider can the account sign
