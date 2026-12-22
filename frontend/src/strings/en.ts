@@ -536,7 +536,7 @@ export const en = {
     cancel: 'Cancel',
     save: 'Save',
     saved: 'Saved.',
-    ruleDeleted: 'Rule deleted.',
+    ruleDeleted: 'Rule “{name}” deleted.',
     channelDeleted: 'Channel deleted.',
     immediately: 'immediately',
     onEntry: 'on entry',
