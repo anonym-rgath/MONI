@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { useAlerts, useChecks, useInfo, useServer } from '../api/queries'
+import { useAlerts, useChecks, useServer } from '../api/queries'
 import { useSession } from '../auth/Session'
 import { sortRows, state } from '../pages/overview/urgency'
 import { kindShort, MARKER } from '../pages/overview/marker'
@@ -18,10 +18,10 @@ const ADMIN: [string, StringKey, IconName][] = [
   ['/admin/status-page', 'frame.statusPage', 'wifi'],
   ['/admin/audit', 'pages.audit', 'list'],
   ['/admin/import-export', 'pages.importExport', 'box'],
+  ['/admin/help', 'pages.help', 'help'],
 ]
 // Longer lists would push Administration out of view; the most urgent servers come first.
 const MAX_SERVERS = 8
-const DOCS = 'https://github.com/anonym-rgath/MONI/tree/v'
 // Current item: a raised white pill on the grey sidebar (design system "Navigation").
 const entry = 'feedback flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 font-medium text-text-2 hover:bg-surface hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-text aria-[current=page]:shadow-[0_0_0_1px_var(--card-border),0_2px_6px_var(--raised-shadow)] md:min-h-9.5'
 const group = 'eyebrow px-2.5 pb-1 text-muted'
@@ -56,7 +56,6 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
   const checksDown = (useChecks().data ?? []).filter((c) => c.status === 'down').length
   const [search, setSearch] = useState('')
   const [all, setAll] = useState(false)
-  const version = useInfo().data?.version
   const [manual, setManual] = useState<boolean | null>(null)
   const admin = user?.role === 'admin'
   const adminOpen = manual ?? pathname.startsWith('/admin')
@@ -89,7 +88,7 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
 
   return (
     <aside id="sidebar" ref={bar} aria-label={t('frame.sidebar')}
-      className={`${isOpen ? 'flex' : 'hidden'} drawer fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-5 overflow-y-auto bg-bg p-3 pt-18 pb-0 tall:scroll-pb-28 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:pt-4`}>
+      className={`${isOpen ? 'flex' : 'hidden'} drawer fixed inset-y-0 left-0 z-20 w-72 max-w-full flex-col gap-5 overflow-y-auto bg-bg p-3 pt-18 pb-0 tall:scroll-pb-20 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:pt-4`}>
       <div className="px-2 pt-1"><Logo className="h-7" /></div>
       <Search value={search} onChange={setSearch} />
       <nav aria-label={t('frame.mainNav')} className="flex flex-col gap-0.5">
@@ -165,8 +164,8 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
           </nav>
         </div>
       )}
-      {/* always in view: account, sign-out and the running version; on very low screens it scrolls along, or it would cover the menu */}
-      <div className="bottom-0 -mx-3 mt-auto flex flex-col gap-1 border-t border-border bg-bg px-3 pt-2 pb-3 tall:sticky">
+      {/* always in view: account and sign-out; on very low screens it scrolls along, or it would cover the menu */}
+      <div className="bottom-0 -mx-3 mt-auto border-t border-border bg-bg px-3 pt-2 pb-3 tall:sticky">
         <div className="flex items-center gap-1">
           {user && (
             <NavLink to="/account" className={`${entry} min-w-0 flex-1`} onClick={onClose}>
@@ -177,13 +176,6 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
           <button type="button" aria-label={t('frame.signOut')} title={t('frame.signOut')} onClick={() => void signOut()}
             className="feedback grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted hover:bg-surface hover:text-text md:size-9.5"><Icon name="signout" /></button>
         </div>
-        {version && (
-          <p className="m-0 flex flex-wrap gap-x-1.5 px-2.5 text-meta text-muted">
-            <span className="num">{t('frame.version', { version })}</span>
-            <span aria-hidden="true">·</span>
-            <a href={`${DOCS}${version}/docs`} target="_blank" rel="noreferrer" className="underline underline-offset-3 hover:text-text">{t('frame.docs')}</a>
-          </p>
-        )}
       </div>
     </aside>
   )

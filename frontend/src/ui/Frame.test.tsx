@@ -156,14 +156,6 @@ describe('Sidebar', () => {
     expect(within(screen.getByRole('list', { name: 'Servers' })).getByRole('link', { name: /web-11/ })).toHaveAttribute('aria-current', 'page')
   })
 
-  test('shows the running version with a link to its documentation, for viewers too', async () => {
-    server.use(http.get(`${BASE}/info`, () => HttpResponse.json({ version: '9.8.7' })))
-    await showFrame(sessionViewer)
-    const bar = screen.getByRole('complementary')
-    expect(await within(bar).findByText('moni 9.8.7')).toBeInTheDocument()
-    expect(within(bar).getByRole('link', { name: 'Documentation' })).toHaveAttribute('href', 'https://github.com/anonym-rgath/MONI/tree/v9.8.7/docs')
-  })
-
   test('administration expands and is open on /admin/...', async () => {
     const user = userEvent.setup()
     const { unmount } = await showFrame(sessionAdmin)
@@ -171,7 +163,7 @@ describe('Sidebar', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false')
     await user.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
-    expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getAllByRole('link')).toHaveLength(6)
+    expect(within(screen.getByRole('navigation', { name: 'Administration sections' })).getAllByRole('link')).toHaveLength(7)
     unmount()
     await showFrame(sessionAdmin, [pi, srv], '/admin/tokens')
     expect(screen.getByRole('button', { name: 'Administration' })).toHaveAttribute('aria-expanded', 'true')
@@ -249,11 +241,11 @@ describe('Sidebar', () => {
     expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     const search = screen.getByRole('searchbox', { name: 'Search servers' })
-    const last = await screen.findByRole('link', { name: 'Documentation' })
+    const signOut = screen.getByRole('button', { name: 'Sign out' })
     await user.tab({ shift: true })
     expect(search).toHaveFocus()
     await user.tab({ shift: true })
-    expect(last).toHaveFocus()
+    expect(signOut).toHaveFocus()
     await user.tab()
     expect(search).toHaveFocus()
   })

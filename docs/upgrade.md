@@ -188,6 +188,7 @@ database; agent and manager of one major version work together, even if the agen
   called **Import & export**.
 - The menu is tidier: **Administration, Servers** is the former page **Manage servers**; **Users & access** holds users,
   roles and single sign-on. Addresses stay, only `/admin/roles` now leads to the users.
+  The running version is under **Administration, Help**.
 
 ### Notes for 2.1
 

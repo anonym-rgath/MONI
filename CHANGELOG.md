@@ -28,18 +28,19 @@ updated.
   "all must be up" or "one is enough" (redundant servers), with days and 30-day share; optionally on the public page
   without showing the members. Field `groups` in `GET /api/v1/status` and `PUT /api/v1/status-page`
   ([Groups](docs/operations.md#groups)).
-- **Users & access › Require two-factor authentication**: makes the setup mandatory again for all local accounts, from the next
-  sign-in. Off by default, also after the update. The change is recorded as `totp.policy_changed`.
+- **Users & access › Require two-factor authentication**: makes the setup mandatory again for all local accounts, from
+  the next sign-in. Off by default, also after the update. The change is recorded as `totp.policy_changed`.
 - Account, Security: accounts without two-factor authentication can set it up there, after confirming the password.
-- The sidebar always shows the running version of the manager, with a link to its documentation.
+- **Administration › Help** shows the running version of the manager and links to the documentation and the changes of
+  exactly this version.
 
 ### Changed
 
-- Tidier menu: **Administration** has six entries in a clearer order. **Servers** (formerly "Manage servers", only
+- Tidier menu: **Administration** is in a clearer order. **Servers** (formerly "Manage servers", only
   reachable through "Pair server") is one of them, **Users & access** combines users and single sign-on as tabs, and
   the users page explains the roles. The old address `/admin/roles` leads there.
-- The server list in the sidebar shows at most eight servers, problems first, and all of them with **Show all**. Account,
-  sign-out and version stay in view at the bottom.
+- The server list in the sidebar shows at most eight servers, problems first, and all of them with **Show all**. Account
+  and sign-out stay in view at the bottom.
 - The page **Checks** is called **Service checks**, as in the reports and on the status page.
 - The status page moved from the main menu to **Administration › Status page** and is now visible to admins only; other
   users can use the [public status page](docs/operations.md#public-status-page), which stays off by default. The old

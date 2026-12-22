@@ -22,6 +22,7 @@ import { SsoProviders } from './pages/admin/SsoProviders'
 import { Audit } from './pages/admin/Audit'
 import { ImportExport } from './pages/admin/ImportExport'
 import { Users } from './pages/admin/Users'
+import { Help } from './pages/admin/Help'
 import { Server } from './pages/admin/Servers'
 import { Tokens } from './pages/admin/Tokens'
 import { Admin } from './pages/admin/Admin'
@@ -84,6 +85,7 @@ export function AppRoutes() {
             <Route path="status-page" element={<Admin title="statusPage.title"><Status /></Admin>} />
             <Route path="import-export" element={<Admin title="pages.importExport"><ImportExport /></Admin>} />
             <Route path="configuration" element={<Navigate to="/admin/import-export" replace />} />{/* address until 3.0.x */}
+            <Route path="help" element={<Admin title="pages.help"><Help /></Admin>} />
             <Route path="sso" element={<Admin title="pages.sso"><SsoProviders /></Admin>} />
           </Route>
           <Route path="account" element={<Account />}>

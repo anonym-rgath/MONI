@@ -69,13 +69,13 @@ const show = async (path: string, h1: string, s = sessionAdmin) => {
 const location = () => screen.getByTestId('location').textContent
 
 describe('Section navigation', () => {
-  test('six links with aria-current; /admin leads to the users', async () => {
+  test('seven links with aria-current; /admin leads to the users', async () => {
     data()
     const user = userEvent.setup()
     await show('/admin', 'Users & access')
     expect(location()).toBe('/admin/users')
     const nav = screen.getByRole('navigation', { name: 'Administration sections' })
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Servers', 'Users & access', 'API tokens', 'Status page', 'Audit log', 'Import & export'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Servers', 'Users & access', 'API tokens', 'Status page', 'Audit log', 'Import & export', 'Help'])
     expect(within(nav).getByRole('link', { name: 'Users & access' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: 'Audit log' }))
     await screen.findByRole('heading', { level: 1, name: 'Audit log' })
@@ -152,6 +152,27 @@ describe('Roles', () => {
     expect(location()).toBe('/admin/users')
     expect(within(screen.getByRole('region', { name: 'Admin' })).getByText('Create and revoke API tokens')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Viewer' })).queryByText('Create and revoke API tokens')).toBeNull()
+  })
+})
+
+describe('Help', () => {
+  test('shows the running version and links to the documentation of exactly that version', async () => {
+    data()
+    server.use(http.get(`${BASE}/info`, () => HttpResponse.json({ version: '9.8.7' })))
+    await show('/admin/help', 'Help')
+    expect(await screen.findByText('moni 9.8.7')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'What is new' })).toHaveAttribute('href', 'https://github.com/anonym-rgath/MONI/blob/v9.8.7/CHANGELOG.md')
+    const docs = within(screen.getByRole('region', { name: 'Documentation' })).getAllByRole('link')
+    expect(docs).toHaveLength(8)
+    for (const d of docs) expect(d.getAttribute('href')).toMatch(/^https:\/\/github\.com\/anonym-rgath\/MONI\/blob\/v9\.8\.7\/docs\/[a-z]+\.md$/)
+  })
+
+  test('without an answer from the manager an error, but still the way to report a problem', async () => {
+    data()
+    server.use(http.get(`${BASE}/info`, () => HttpResponse.json({}, { status: 500 })))
+    await show('/admin/help', 'Help')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Report a problem on GitHub' })).toBeInTheDocument()
   })
 })
 
@@ -897,7 +918,7 @@ describe('SSO providers', () => {
 })
 
 describe('Access and accessibility', () => {
-  test.each(['/admin/servers', '/admin/users', '/admin/tokens', '/admin/audit', '/admin/sso'])('a viewer gets "Permission denied" on %s', async (path) => {
+  test.each(['/admin/servers', '/admin/users', '/admin/tokens', '/admin/audit', '/admin/sso', '/admin/help'])('a viewer gets "Permission denied" on %s', async (path) => {
     data()
     await show(path, 'Permission denied', sessionViewer)
   })
@@ -908,6 +929,7 @@ describe('Access and accessibility', () => {
     ['/admin/tokens', 'API tokens', 'Token t1'],
     ['/admin/audit', 'Audit log', 'user.created'],
     ['/admin/sso', 'Users & access', 'Keycloak'],
+    ['/admin/help', 'Help', 'moni 3.0.3'],
   ])('administration without axe violations: %s', async (path, h1, wait) => {
     data()
     const { container } = await show(path, h1)

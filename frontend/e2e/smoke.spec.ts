@@ -55,9 +55,6 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
   await expect(page.getByRole('main').getByText('Manager · local')).toBeVisible()
 
-  // the running version is always in the sidebar
-  await expect(page.locator('#sidebar').getByText(/^moni \d+\.\d+/)).toBeInViewport()
-
   // Motion is feedback only: with prefers-reduced-motion nothing fades, slides or turns. The rest of the test runs that way,
   // so axe never measures the contrast of a half-faded color.
   const moving = () => page.evaluate(() => ['#sidebar', '#sidebar a', '#sidebar .turn', 'main button']
@@ -162,6 +159,7 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
     accessTab('Single sign-on', /\/admin\/sso$/),
     admin('API tokens', 'API tokens'),
     admin('Audit log', 'Audit log'),
+    admin('Help', 'Help'),
   ]
   for (const theme of ['Light', 'Dark']) {
     // The appearance choice now exists only in the account
