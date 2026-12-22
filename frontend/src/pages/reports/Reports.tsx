@@ -5,13 +5,13 @@ import type { MonthlyReport } from '../../api/types'
 import { t } from '../../strings/en'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
+import { Explanation } from '../../ui/Explanation'
 import { Icon } from '../../ui/Icon'
 import { Loading } from '../../ui/Loading'
 import { Notice } from '../../ui/Notice'
 import { PageHeader } from '../../ui/PageHeader'
 import { Cell, RowHeader, Table } from '../../ui/Table'
 import { useTitle } from '../../ui/useTitle'
-import { Selection } from '../alerts/fields'
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
@@ -62,21 +62,25 @@ export function Reports() {
   const r = report.data
   return (
     <>
-      <PageHeader title={t('reports.title')} actions={(
-        <div className="flex flex-wrap items-end gap-2 print:hidden">
-          <Selection label={t('reports.month')} value={month} onChange={(e) => setMonth(e.target.value)}>
-            {choices.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
-          </Selection>
+      <PageHeader title={t('reports.title')} intro={t('reports.intro')} actions={(
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted">{t('reports.month')}</span>
+            <select value={month} onChange={(e) => setMonth(e.target.value)} className="field min-h-11 md:min-h-10">
+              {choices.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
+            </select>
+          </label>
           <Button disabled={!r} onClick={() => r && download(r)}><Icon name="arrowd" size={16} />{t('reports.csv')}</Button>
           <Button disabled={!r} onClick={() => window.print()}>{t('reports.print')}</Button>
         </div>
       )} />
-      <p className="m-0 max-w-3xl text-sm text-muted">{t('reports.intro', { zone: tz })}</p>
+      <Explanation title={t('reports.explanationTitle')}>{t('reports.explanation', { zone: tz })}</Explanation>
       {report.isError && <Notice kind="error">{t('reports.error')}</Notice>}
       {report.isPending && <Loading text={t('reports.loading')} />}
       {r && (
         <>
-          <h2 className="m-0 text-lg font-semibold">{monthName(r.month)}</h2>
+          {/* on screen the month is in the header; its controls are not printed */}
+          <p className="m-0 hidden text-title font-semibold print:block">{monthName(r.month)}</p>
           {r.availability_from > r.from && (
             <Notice>{t('reports.partial', { date: day(r.availability_from) })}</Notice>
           )}

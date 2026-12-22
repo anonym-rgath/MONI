@@ -79,7 +79,7 @@ export function Audit() {
       {audit.isPending && <Loading text={t('admin.loading')} />}
       {audit.data && entries.length === 0 && <EmptyState text={filtered ? t('audit.noMatch') : t('admin.auditEmpty')} />}
       {entries.length > 0 && (
-        <Table id="audit-h" title={t('admin.auditList')} grouped header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)}
+        <Table single id="audit-h" title={t('admin.auditList')} grouped header={COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label)}
           action={(
             <div className="flex flex-wrap items-center gap-2">
               <ColumnPicker all={COLUMNS} columns={columns} />

@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Changed
+
+- All pages start the same way: title at one height, one sentence on what the page is for, page-wide controls and the
+  one primary button (**Create token**, **Add check** …) on the right, tabs below. Headings that only repeated the
+  title or the tab are gone, as are the breadcrumbs in the administration. Longer explanations in **Reports** and on
+  the **Status page** open on request and stay part of a printed report.
+
 ## [3.1.0] – 2026-12-22
 
 Package updates per host, flapping detection, status page groups, optional two-factor authentication and a tidier menu.

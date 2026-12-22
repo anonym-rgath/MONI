@@ -10,6 +10,7 @@ import { Notice } from '../../ui/Notice'
 import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
+import { PageActions } from '../../ui/PageHeader'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { useLeaving } from '../../ui/useLeaving'
@@ -53,15 +54,11 @@ export function Rules() {
 
   return (
     <div className="flex flex-col gap-3">
+      {admin && <PageActions><Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createRule')}</Button></PageActions>}
       <Message sticky text={message} />
       {rules.isError && <Notice kind="error">{errorText(rules.error)}</Notice>}
-      <Table id="rules-h" title={t('alerts.rules')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('alerts.colActions')] : [])]}
-        action={(
-          <div className="flex flex-wrap items-center gap-2">
-            <ColumnPicker all={COLUMNS} columns={columns} />
-            {admin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createRule')}</Button>}
-          </div>
-        )}>
+      <Table single id="rules-h" title={t('alerts.rules')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('alerts.colActions')] : [])]}
+        action={<ColumnPicker all={COLUMNS} columns={columns} />}>
         {(rules.isPending || rules.data?.length === 0) && (
           <tr className="border-t border-border"><Cell colSpan={span}>{t(rules.isPending ? 'alerts.loading' : 'alerts.rulesEmpty')}</Cell></tr>
         )}

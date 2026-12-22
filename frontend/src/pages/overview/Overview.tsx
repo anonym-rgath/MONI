@@ -52,9 +52,7 @@ export function Overview() {
     <>
       <PageHeader
         title={t('frame.overview')}
-        below={list && servers.dataUpdatedAt > 0 && (
-          <p className="m-0 text-muted">{t('overview.header', { n: list.length, ago: ago(secondsSince(servers.dataUpdatedAt, now)) })}</p>
-        )}
+        intro={list && servers.dataUpdatedAt > 0 && t('overview.header', { n: list.length, ago: ago(secondsSince(servers.dataUpdatedAt, now)) })}
         actions={<>
           {tags.length > 0 && (
             <label className="flex items-center gap-2 text-sm">

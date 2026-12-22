@@ -65,18 +65,14 @@ export function Checks() {
 
   return (
     <>
-      <PageHeader title={t('frame.checks')} />
+      <PageHeader title={t('frame.checks')} intro={t('checks.intro')}
+        actions={admin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('checks.create')}</Button>} />
       <div className="flex flex-col gap-3">
         <Message sticky text={message} />
         {checks.isError && <Notice kind="error">{errorText(checks.error)}</Notice>}
-        <Table id="checks-h" title={t('checks.title')} below={t('checks.below')}
+        <Table single id="checks-h" title={t('checks.title')}
           header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('checks.colActions')] : [])]}
-          action={(
-            <div className="flex flex-wrap items-center gap-2">
-              <ColumnPicker all={COLUMNS} columns={columns} />
-              {admin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('checks.create')}</Button>}
-            </div>
-          )}>
+          action={<ColumnPicker all={COLUMNS} columns={columns} />}>
           {(checks.isPending || checks.data?.length === 0) && (
             <tr className="border-t border-border"><Cell colSpan={span}>{t(checks.isPending ? 'checks.loading' : 'checks.empty')}</Cell></tr>
           )}

@@ -72,6 +72,22 @@ checks links, variables and image versions; the content is up to the author and 
 - Examples in documentation and tests use `example.org` and placeholders like `<TOKEN>`, never real host names or
   secrets.
 
+## Page layout
+
+Every page of the interface starts with the same header (`Page` or `PageHeader` in `frontend/src/ui/PageHeader.tsx`):
+
+1. The title, and below it **one sentence** on what one sees or does here (`intro`, at most one line on a desktop).
+2. On the right, controls that apply to the whole page and at most **one primary button**. Content behind tabs puts its
+   button there with `PageActions`.
+3. Tabs, if the page has sections. Breadcrumbs only where there is a level to go back to (server detail).
+
+Below the header:
+
+- A block has a heading only if the page has several blocks, and it does not repeat the title or tab (`single` on
+  `Table` for the only one).
+- Longer explanations belong to the block they explain, or into `Explanation`, closed by default.
+- Charts belong on Overview and in the server detail, not on lists and settings.
+
 ## Glossary
 
 Binding for user interface, code and documentation. The German column names the terms used before 3.0.

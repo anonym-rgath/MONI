@@ -31,6 +31,7 @@ export function Account() {
     <>
       <PageHeader
         title={t('pages.account')}
+        intro={t('account.intro')}
         tab={[
           { to: '/account', text: t('account.tabDetails'), end: true },
           { to: '/account/security', text: t('account.tabSecurity') },

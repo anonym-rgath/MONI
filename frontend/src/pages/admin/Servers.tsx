@@ -11,6 +11,7 @@ import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
+import { PageActions } from '../../ui/PageHeader'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
 import { useLeaving } from '../../ui/useLeaving'
@@ -58,22 +59,19 @@ export function Server() {
     gcTime: 0,
   })
 
-  const header = (
-    <div className="flex flex-wrap gap-2">
-      <Button onClick={() => { setMessage(''); setInstall(true) }}>{t('admin.install')}</Button>
-      <Button kind="primary" onClick={() => { setMessage(''); setPair(true) }}>{t('admin.pair')}</Button>
-    </div>
-  )
-
   return (
     <div className="flex flex-col gap-4">
+      <PageActions>
+        <Button onClick={() => { setMessage(''); setInstall(true) }}>{t('admin.install')}</Button>
+        <Button kind="primary" onClick={() => { setMessage(''); setPair(true) }}>{t('admin.pair')}</Button>
+      </PageActions>
       <Message sticky text={message} />
       {list.isError && <Notice kind="error">{errorText(list.error)}</Notice>}
       {enable.error && <Notice kind="error">{errorText(enable.error)}</Notice>}
       {list.isPending && <Loading text={t('admin.loading')} />}
-      {list.data?.length === 0 && <EmptyState text={t('admin.serversEmpty')}>{header}</EmptyState>}
+      {list.data?.length === 0 && <EmptyState text={t('admin.serversEmpty')} />}
       {list.data && list.data.length > 0 && (
-        <Table id="server-h" title={t('admin.serverList')} header={COLUMNS.map((k) => t(k))} action={header}>
+        <Table single id="server-h" title={t('admin.serverList')} header={COLUMNS.map((k) => t(k))}>
           {list.data.map((s) => {
             const st = s.enabled ? STATUS[s.status] : { text: 'status.disabled' as const, tone: 'neutral' as const }
             const name = <>{' '}<span className="sr-only">{s.name}</span></>

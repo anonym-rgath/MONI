@@ -86,6 +86,11 @@
   dialog:modal {
     overscroll-behavior: contain;
   }
+  @media print {
+    details::details-content {
+      content-visibility: visible;
+    }
+  }
   dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
