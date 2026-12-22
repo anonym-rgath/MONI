@@ -31,13 +31,15 @@ updated.
 
 ### Changed
 
-- Alert rules: after deleting a rule, the message names it and stays in view while scrolling. The row fades out once the
-  dialog closes; with "reduce motion" set in the system, it disappears at once.
+- Lists with deletable entries (alert rules, channels, maintenance windows, checks, users, API tokens, servers, waiting
+  installations, SSO providers): after deleting, the message names the entry and stays in view while scrolling. The entry
+  fades out once the dialog closes; with "reduce motion" set in the system, it disappears at once.
 
 ### Fixed
 
-- Alert rules: deleting a rule no longer loses the keyboard focus. It moves to the neighboring row, or to the table when
-  the list is empty.
+- Deleting an entry from these lists no longer loses the keyboard focus. It moves to the neighboring entry, or to the
+  table or the page title when the list is empty. After revoking an agent token, or canceling that, the focus stays in the
+  dialog.
 
 ## [3.0.3] – 2026-12-22
 

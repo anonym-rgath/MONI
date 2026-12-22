@@ -192,7 +192,7 @@ describe('Servers', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(byMethod('DELETE')).toHaveLength(1))
     expect(latest().path).toBe('/servers/11')
-    expect(await screen.findByText('Server removed.')).toBeInTheDocument()
+    expect(await screen.findByText('Server “sau-index” removed.')).toBeInTheDocument()
   })
 
   test('disable asks first, enable sends {enabled: true}', async () => {
@@ -271,7 +271,7 @@ describe('Agent installation', () => {
     await user.click(within(table).getByRole('button', { name: 'Cancel web-1' }))
     const confirm = await screen.findByRole('dialog', { name: 'Cancel agent installation' })
     await user.click(within(confirm).getByRole('button', { name: 'Cancel agent installation' }))
-    expect(await screen.findByText('Agent installation canceled.')).toBeInTheDocument()
+    expect(await screen.findByText('Installation of the agent on “web-1” canceled.')).toBeInTheDocument()
     expect(latest()).toMatchObject({ method: 'DELETE', path: '/agent-enrollments/7' })
   })
 })
@@ -448,6 +448,11 @@ describe('Agent tokens', () => {
     expect(byMethod('DELETE')).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: 'Revoke' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Agent token not found')
+
+    record('delete', '/servers/11/agent-tokens/a1')
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }))
+    expect(await within(dialog).findByText('Token “Prometheus” revoked.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('group', { name: 'Agent tokens of sau-index' })).toHaveFocus() // the confirmation is gone, the focus stays in the dialog
   })
 })
 
@@ -537,7 +542,7 @@ describe('API tokens', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Revoke' }))
     await waitFor(() => expect(byMethod('DELETE')).toHaveLength(1))
     expect(latest().path).toBe('/tokens/t1')
-    expect(await screen.findByText('Token revoked.')).toBeInTheDocument()
+    expect(await screen.findByText('Token “Token t1” revoked.')).toBeInTheDocument()
   })
 
   test('a double click on revoke sends only one request', async () => {
@@ -548,7 +553,7 @@ describe('API tokens', () => {
     await user.click(await screen.findByRole('button', { name: /Revoke Token t1/ }))
     const button = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoke' })
     act(() => { button.click(); button.click() }) // in the same tick, before the locked state is rendered
-    expect(await screen.findByText('Token revoked.')).toBeInTheDocument()
+    expect(await screen.findByText('Token “Token t1” revoked.')).toBeInTheDocument()
     expect(byMethod('DELETE')).toHaveLength(1)
   })
 })

@@ -16,6 +16,7 @@ import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Cell, RowHeader, Table } from '../../ui/Table'
 import { ago, duration, secondsSince, useNow } from '../../ui/Time'
 import { useTitle } from '../../ui/useTitle'
+import { useLeaving } from '../../ui/useLeaving'
 import { CheckForm } from './CheckForm'
 
 const COLUMNS: Column[] = [
@@ -52,17 +53,21 @@ export function Checks() {
   const [message, setMessage] = useState('')
   const serverName = (c: Check) => (c.server_id == null ? servers.find((s) => s.is_local)?.name : servers.find((s) => s.id === c.server_id)?.name) ?? t('admin.none')
 
+  const { leave, entry } = useLeaving(() => {
+    void qc.invalidateQueries({ queryKey: queryKeys.alerts })
+    return qc.invalidateQueries({ queryKey: queryKeys.checks })
+  })
   async function remove(c: Check) {
     await api.delete(`/checks/${c.id}`)
-    await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.checks }), qc.invalidateQueries({ queryKey: queryKeys.alerts })])
-    setMessage(t('checks.deleted'))
+    leave(c.id)
+    setMessage(t('checks.deleted', { name: c.name }))
   }
 
   return (
     <>
       <PageHeader title={t('frame.checks')} />
       <div className="flex flex-col gap-3">
-        <Message text={message} />
+        <Message sticky text={message} />
         {checks.isError && <Notice kind="error">{errorText(checks.error)}</Notice>}
         <Table id="checks-h" title={t('checks.title')} below={t('checks.below')}
           header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('checks.colActions')] : [])]}
@@ -78,7 +83,7 @@ export function Checks() {
           {checks.data?.map((c) => {
             const [tone, text] = STATUS[c.status]
             return (
-              <tr key={c.id} className="border-t border-border">
+              <tr key={c.id} {...entry(c.id)} className="border-t border-border">
                 <RowHeader>{c.name}<span className="block text-meta font-normal text-muted">{t(KIND[c.kind])}</span></RowHeader>
                 {columns.has('status') && (
                   <td className="px-3 py-3.5">

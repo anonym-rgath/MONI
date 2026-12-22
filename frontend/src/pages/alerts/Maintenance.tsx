@@ -16,6 +16,7 @@ import { Notice } from '../../ui/Notice'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { allTags } from '../../ui/tags'
 import { useTitle } from '../../ui/useTitle'
+import { useLeaving } from '../../ui/useLeaving'
 import { Checkbox, Selection } from './fields'
 
 const DAYS: StringKey[] = ['alerts.dayMon', 'alerts.dayTue', 'alerts.dayWed', 'alerts.dayThu', 'alerts.dayFri', 'alerts.daySat', 'alerts.daySun']
@@ -98,10 +99,11 @@ export function Maintenance() {
   const [editing, setEditing] = useState<MaintenanceWindow | 'new' | null>(null)
   const [deleting, setDeleting] = useState<MaintenanceWindow | null>(null)
   const [message, setMessage] = useState('')
+  const { leave, entry } = useLeaving(() => qc.invalidateQueries({ queryKey: queryKeys.maintenance }))
   async function remove(w: MaintenanceWindow) {
     await api.delete(`/maintenance-windows/${w.id}`)
-    await qc.invalidateQueries({ queryKey: queryKeys.maintenance })
-    setMessage(t('alerts.mwDeleted'))
+    leave(w.id)
+    setMessage(t('alerts.mwDeleted', { name: w.name }))
   }
 
   return (
@@ -111,13 +113,13 @@ export function Maintenance() {
         {isAdmin && <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.mwCreate')}</Button>}
       </div>
       <p className="m-0 text-muted">{t('alerts.mwIntro')}</p>
-      <Message text={message} />
+      <Message sticky text={message} />
       {windows.isError && <Notice kind="error">{errorText(windows.error)}</Notice>}
       {windows.isPending && <Loading text={t('alerts.loading')} />}
       {windows.data?.length === 0 && <EmptyState text={t('alerts.mwEmpty')} />}
       {windows.data && windows.data.length > 0 && <ul className="m-0 flex list-none flex-col card p-2">
         {windows.data.map((w) => (
-          <li key={w.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border px-3 py-3.5 first:border-t-0">
+          <li key={w.id} {...entry(w.id)} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border px-3 py-3.5 first:border-t-0">
             <span className="min-w-24">
               {w.active ? <StatusBadge tone="warn">{t('alerts.mwActive')}</StatusBadge>
                 : <StatusBadge tone="neutral">{t(w.enabled ? 'alerts.mwWaiting' : 'alerts.channelDisabled')}</StatusBadge>}

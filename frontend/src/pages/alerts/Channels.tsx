@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { queryKeys, useChannels } from '../../api/queries'
 import { ApiError, api } from '../../api/client'
 import type { Channel } from '../../api/types'
@@ -11,6 +11,7 @@ import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { useTitle } from '../../ui/useTitle'
+import { useLeaving } from '../../ui/useLeaving'
 import { Reminder } from './Reminder'
 import { ChannelForm, CHANNEL_KINDS } from './ChannelForm'
 
@@ -25,7 +26,7 @@ function kind(k: Channel): string {
   return t('alerts.channelPush', { service: label ? t(label) : k.kind })
 }
 
-function Card({ channel, onEdit, onDelete }: { channel: Channel; onEdit: () => void; onDelete: () => void }) {
+function Card({ channel, entry, onEdit, onDelete }: { channel: Channel; entry: ComponentProps<'li'>; onEdit: () => void; onDelete: () => void }) {
   const test = useMutation({ mutationFn: () => api.post<{ ok: boolean; error: string | null }>(`/alert-channels/${channel.id}/test`), gcTime: 0 })
   // The result sits in a permanent role="status" region so screen readers announce it.
   const result = test.isPending ? t('alerts.testRunning')
@@ -33,7 +34,7 @@ function Card({ channel, onEdit, onDelete }: { channel: Channel; onEdit: () => v
     : test.data?.ok ? t('alerts.testOk')
     : test.data ? <><span>{t('alerts.testFailed')}</span> <span>{test.data.error}</span></> : null
   return (
-    <li className="flex flex-col gap-3 card px-5 py-4.5">
+    <li {...entry} className="flex flex-col gap-3 card px-5 py-4.5">
       <div>
         <h3 className="m-0 text-base font-medium">{channel.name}{!channel.enabled && <span className="ml-2 text-sm font-normal text-muted">({t('alerts.channelDisabled')})</span>}</h3>
         <div className="text-sm text-muted">{kind(channel)}</div>
@@ -61,10 +62,11 @@ export function Channels() {
   const [editing, setEditing] = useState<Channel | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Channel | null>(null)
   const [message, setMessage] = useState('')
+  const { leave, entry } = useLeaving(() => qc.invalidateQueries({ queryKey: queryKeys.channels }))
   async function remove(k: Channel) {
     await api.delete(`/alert-channels/${k.id}`)
-    await qc.invalidateQueries({ queryKey: queryKeys.channels })
-    setMessage(t('alerts.channelDeleted'))
+    leave(k.id)
+    setMessage(t('alerts.channelDeleted', { name: k.name }))
   }
 
   return (
@@ -74,13 +76,13 @@ export function Channels() {
           <h2 id="channels-h" className="m-0 text-title font-semibold tracking-tight">{t('alerts.channels')}</h2>
           <Button kind="primary" onClick={() => { setMessage(''); setEditing('new') }}>{t('alerts.createChannel')}</Button>
         </div>
-        <Message text={message} />
+        <Message sticky text={message} />
         {channels.isError && <Notice kind="error">{errorText(channels.error)}</Notice>}
         {channels.isPending && <Loading text={t('alerts.loading')} />}
         {channels.data?.length === 0 && <EmptyState text={t('alerts.channelsEmpty')} />}
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-4 p-0">
           {channels.data?.map((k) => (
-            <Card key={k.id} channel={k} onEdit={() => { setMessage(''); setEditing(k) }} onDelete={() => { setMessage(''); setDeleting(k) }} />
+            <Card key={k.id} channel={k} entry={entry(k.id)} onEdit={() => { setMessage(''); setEditing(k) }} onDelete={() => { setMessage(''); setDeleting(k) }} />
           ))}
         </ul>
       </section>
