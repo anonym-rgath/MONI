@@ -6,7 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.0.3] – 2026-12-22
+
+Clearer server detail page, visible feedback on buttons and tabs, dependency updates. No migration; agents on 3.0.x
+keep working.
 
 ### Added
 
