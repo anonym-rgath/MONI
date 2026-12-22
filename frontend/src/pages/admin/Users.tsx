@@ -13,6 +13,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { ColumnPicker, useColumns, type Column } from '../../ui/Columns'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { useLeaving } from '../../ui/useLeaving'
 import { CreateUser, SetPassword, ChangeRole } from './UserForms'
 import { instant } from './helpers'
 
@@ -36,6 +37,7 @@ export function Users() {
   const [dialog, setDialog] = useState<{ kind: Kind; u?: UserEntry } | null>(null)
   const [message, setMessage] = useState('')
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.users })
+  const { leave, entry } = useLeaving(reload)
   const u = dialog?.u
   const display = u ? u.name || u.email : ''
   const close = () => setDialog(null)
@@ -53,7 +55,7 @@ export function Users() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Message text={message} />
+      <Message sticky text={message} />
       {list.isError && <Notice kind="error">{errorText(list.error)}</Notice>}
       {direct.error && <Notice kind="error">{errorText(direct.error)}</Notice>}
       {list.isPending && <Loading text={t('admin.loading')} />}
@@ -70,7 +72,7 @@ export function Users() {
             const who = <>{' '}<span className="sr-only">{b.name || b.email}</span></>
             const status = b.disabled ? 'admin.stDisabled' : b.locked ? 'admin.stLocked' : 'admin.stActive'
             return (
-              <tr key={b.id} className="border-t border-border">
+              <tr key={b.id} {...entry(b.id)} className="border-t border-border">
                 <RowHeader>{b.name || b.email}</RowHeader>
                 {columns.has('email') && <Cell>{b.email}</Cell>}
                 {columns.has('role') && <Cell>{t(b.role === 'admin' ? 'admin.roleAdmin' : 'admin.roleViewer')}</Cell>}
@@ -114,7 +116,7 @@ export function Users() {
         onConfirm={confirm(() => api.post(`/users/${u!.id}/reset-2fa`), t('admin.twoFactorReset'))} />
       <Confirm title={t('admin.deleteTitle')} text={t('admin.deleteText', { name: display })} action={t('admin.delete')}
         isOpen={dialog?.kind === 'delete'} onClose={close}
-        onConfirm={confirm(() => api.delete(`/users/${u!.id}`), t('admin.userDeleted'))} />
+        onConfirm={async () => { await api.delete(`/users/${u!.id}`); leave(u!.id); setMessage(t('admin.userDeleted', { name: display })) }} />
     </div>
   )
 }

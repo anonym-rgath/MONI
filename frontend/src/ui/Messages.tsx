@@ -11,8 +11,9 @@ import { Button } from './Button'
 export const errorText = (e: unknown) => (e instanceof ApiError ? e.detail : t('error.generic'))
 
 // Result of an action; the region is always in the DOM so screen readers announce the new text (D11).
-export function Message({ text }: { text: string }) {
-  return <div role="status">{text && <p className="m-0 rounded-lg bg-surface-2 px-3 py-2.5 text-sm">{text}</p>}</div>
+// sticky: stays in view while scrolling, for lists whose deleted entry can be far below the top (top-18 clears the mobile header).
+export function Message({ text, sticky = false }: { text: string; sticky?: boolean }) {
+  return <div role="status" className={sticky ? 'sticky top-18 z-1 md:top-2' : undefined}>{text && <p className="m-0 rounded-lg bg-surface-2 px-3 py-2.5 text-sm">{text}</p>}</div>
 }
 
 

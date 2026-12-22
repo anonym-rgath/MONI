@@ -13,6 +13,7 @@ import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
+import { useLeaving } from '../../ui/useLeaving'
 import { AgentTokens } from './AgentTokens'
 import { day, instant } from './helpers'
 import { InstallAgent } from './InstallAgent'
@@ -43,6 +44,8 @@ export function Server() {
   const [message, setMessage] = useState('')
   const [renewed, setRenewed] = useState<{ name: string; token: string } | null>(null) // one-time value: state only
   const reload = () => qc.invalidateQueries({ queryKey: queryKeys.server, exact: true })
+  const servers = useLeaving(reload)
+  const installs = useLeaving(() => qc.invalidateQueries({ queryKey: queryKeys.enrollments, exact: true }))
 
   // ?pair=1 (link from the overview) opens the dialog once; then the parameter disappears.
   const demanded = params.has('pair')
@@ -64,7 +67,7 @@ export function Server() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Message text={message} />
+      <Message sticky text={message} />
       {list.isError && <Notice kind="error">{errorText(list.error)}</Notice>}
       {enable.error && <Notice kind="error">{errorText(enable.error)}</Notice>}
       {list.isPending && <Loading text={t('admin.loading')} />}
@@ -75,7 +78,7 @@ export function Server() {
             const st = s.enabled ? STATUS[s.status] : { text: 'status.disabled' as const, tone: 'neutral' as const }
             const name = <>{' '}<span className="sr-only">{s.name}</span></>
             return (
-              <tr key={s.id} className="border-t border-border">
+              <tr key={s.id} {...servers.entry(s.id)} className="border-t border-border">
                 <RowHeader>
                   {s.name}
                   {(s.tags ?? []).length > 0 && <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
@@ -112,7 +115,7 @@ export function Server() {
       {waiting.data && waiting.data.length > 0 && (
         <Table id="waiting-h" title={t('admin.waitingList')} header={WAITING.map((k) => t(k))}>
           {waiting.data.map((e) => (
-            <tr key={e.id} className="border-t border-border">
+            <tr key={e.id} {...installs.entry(e.id)} className="border-t border-border">
               <RowHeader>{e.name}</RowHeader>
               <Cell>{t(e.os === 'linux' ? 'admin.installLinux' : 'admin.installWindows')}</Cell>
               <Cell><span className="code break-all">{e.url}</span></Cell>
@@ -130,8 +133,8 @@ export function Server() {
         isOpen={cancel !== null} onClose={() => setCancel(null)}
         onConfirm={async () => {
           await api.delete(`/agent-enrollments/${cancel!.id}`)
-          await qc.invalidateQueries({ queryKey: queryKeys.enrollments, exact: true })
-          setMessage(t('admin.installCanceled'))
+          installs.leave(cancel!.id)
+          setMessage(t('admin.installCanceled', { name: cancel!.name }))
         }} />
       <Dialog title={t('admin.pair')} isOpen={pair} onClose={() => setPair(false)}>
         <Pair onCancel={() => setPair(false)} onDone={(pushed) => { setPair(false); setMessage(t(pushed ? 'admin.pushAdded' : 'admin.paired')) }} />
@@ -143,7 +146,7 @@ export function Server() {
       <AgentTokens server={tokensOf} onClose={() => setTokensOf(null)} />
       <Confirm title={t('admin.removeTitle')} text={action?.kind === 'remove' ? t('admin.removeText', { name: action.server.name }) : ''} action={t('admin.remove')}
         isOpen={action?.kind === 'remove'} onClose={() => setAction(null)}
-        onConfirm={async () => { await api.delete(`/servers/${action!.server.id}`); await reload(); setMessage(t('admin.removed')) }} />
+        onConfirm={async () => { await api.delete(`/servers/${action!.server.id}`); servers.leave(action!.server.id); setMessage(t('admin.removed', { name: action!.server.name })) }} />
       <Confirm title={t('admin.renewPushTokenTitle')} text={action?.kind === 'renew' ? t('admin.renewPushTokenText', { name: action.server.name }) : ''} action={t('admin.renewPushToken')}
         isOpen={action?.kind === 'renew'} onClose={() => setAction(null)}
         onConfirm={async () => {

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { queryKeys, useAgentTokens } from '../../api/queries'
 import { ApiError, api } from '../../api/client'
 import type { AgentToken, Server } from '../../api/types'
@@ -48,6 +49,7 @@ export function AgentTokens({ server, onClose }: { server: Server | null; onClos
   const [revoke, setRevoke] = useState<AgentToken | null>(null)
   const [message, setMessage] = useState('')
   const [locked, setLocked] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
   const close = () => { setView('list'); setRevoke(null); setMessage(''); onClose() }
   const reload = () => (server ? qc.invalidateQueries({ queryKey: queryKeys.agentTokens(server.id) }) : Promise.resolve())
 
@@ -60,24 +62,24 @@ export function AgentTokens({ server, onClose }: { server: Server | null; onClos
       throw e
     }
     await reload()
-    setMessage(t('admin.revoked'))
+    setMessage(t('admin.revoked', { name: revoke.name ?? revoke.id }))
   }
 
   return (
     <Dialog wide title={t('admin.agentTitle', { name: server?.name ?? '' })} isOpen={server !== null} locked={locked} onClose={close}>
       {server && revoke === null && (view === 'list'
         ? (
-          <>
+          <div ref={list} role="group" aria-label={t('admin.agentTitle', { name: server.name })} tabIndex={-1} className="flex flex-col gap-4">
             <Message text={message} />
             <List server={server} onNew={() => { setMessage(''); setView('new') }} onUndo={(k) => { setMessage(''); setRevoke(k) }} />
             <Button onClick={close}>{t('admin.close')}</Button>
-          </>
+          </div>
         )
         : <CreateToken path={`/servers/${server.id}/agent-tokens`} withSection={false} titleNew={t('admin.newAgentTitle')} onCreated={reload}
             onShown={() => setLocked(true)} onDone={() => { setLocked(false); setView('list') }} onCancel={() => setView('list')} />)}
       {server && revoke !== null && (
         <ConfirmContent text={t('admin.revokeText', { name: revoke.name ?? revoke.id })} action={t('admin.revoke')}
-          onClose={() => setRevoke(null)} onConfirm={undo} />
+          onClose={() => { flushSync(() => setRevoke(null)); list.current?.focus() }} onConfirm={undo} />
       )}
     </Dialog>
   )

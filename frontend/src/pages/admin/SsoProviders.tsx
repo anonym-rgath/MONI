@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { queryKeys, useOidcConfig } from '../../api/queries'
 import { api } from '../../api/client'
 import type { OidcProvider } from '../../api/types'
@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button'
 import { errorText, Message, Confirm } from '../../ui/Messages'
 import { Loading } from '../../ui/Loading'
 import { EmptyState } from '../../ui/EmptyState'
+import { useLeaving } from '../../ui/useLeaving'
 import { ProviderForm } from './ProviderForm'
 
 const redirectUri = (base: string, id: string) => `${base}/api/v1/auth/oidc/callback/${id}`
@@ -34,7 +35,7 @@ function PublicUrl({ value, onSaved }: { value: string; onSaved: () => void }) {
   )
 }
 
-function Card({ a, base, onEdit, onDelete, onMessage }: { a: OidcProvider; base: string | null; onEdit: () => void; onDelete: () => void; onMessage: (text: string) => void }) {
+function Card({ a, base, entry, onEdit, onDelete, onMessage }: { a: OidcProvider; base: string | null; entry: ComponentProps<'li'>; onEdit: () => void; onDelete: () => void; onMessage: (text: string) => void }) {
   const uri = base ? redirectUri(base, a.id) : null
   async function copy() {
     try {
@@ -45,7 +46,7 @@ function Card({ a, base, onEdit, onDelete, onMessage }: { a: OidcProvider; base:
     }
   }
   return (
-    <li className="flex flex-col gap-3 card px-5 py-4.5">
+    <li {...entry} className="flex flex-col gap-3 card px-5 py-4.5">
       <h3 className="m-0 text-base font-medium">{a.label}</h3>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         <dt className="text-muted">{t('admin.fId')}</dt><dd className="code m-0">{a.id}</dd>
@@ -69,11 +70,12 @@ export function SsoProviders() {
   const [editing, setEditing] = useState<OidcProvider | 'new' | null>(null)
   const [deleting, setDeleting] = useState<OidcProvider | null>(null)
   const [message, setMessage] = useState('')
+  const { leave, entry } = useLeaving(() => qc.invalidateQueries({ queryKey: queryKeys.oidcConfig }))
   const base = config.data?.public_url ?? null
 
   return (
     <div className="flex flex-col gap-6">
-      <Message text={message} />
+      <Message sticky text={message} />
       {config.isError && <Notice kind="error">{errorText(config.error)}</Notice>}
       {config.isPending && <Loading text={t('admin.loading')} />}
       {config.data && (
@@ -87,7 +89,7 @@ export function SsoProviders() {
             {config.data.providers.length === 0 && <EmptyState text={t('admin.providersEmpty')} />}
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-4 p-0">
               {config.data.providers.map((a) => (
-                <Card key={a.id} a={a} base={base} onMessage={setMessage} onEdit={() => { setMessage(''); setEditing(a) }} onDelete={() => { setMessage(''); setDeleting(a) }} />
+                <Card key={a.id} a={a} entry={entry(a.id)} base={base} onMessage={setMessage} onEdit={() => { setMessage(''); setEditing(a) }} onDelete={() => { setMessage(''); setDeleting(a) }} />
               ))}
             </ul>
           </section>
@@ -99,7 +101,7 @@ export function SsoProviders() {
       </Dialog>
       <Confirm title={t('admin.deleteProviderTitle')} text={deleting ? t('admin.deleteProviderText', { name: deleting.label }) : ''} action={t('admin.delete')}
         isOpen={deleting !== null} onClose={() => setDeleting(null)}
-        onConfirm={async () => { await api.delete(`/auth/oidc/providers/${deleting!.id}`); await qc.invalidateQueries({ queryKey: queryKeys.oidcConfig }); setMessage(t('admin.providerDeleted')) }} />
+        onConfirm={async () => { await api.delete(`/auth/oidc/providers/${deleting!.id}`); leave(deleting!.id); setMessage(t('admin.providerDeleted', { name: deleting!.label })) }} />
     </div>
   )
 }
