@@ -210,7 +210,35 @@ describe('Rules', () => {
     record('delete', '/alert-rules/1', () => new HttpResponse(null, { status: 204 }))
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(last().method).toBe('DELETE'))
-    await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent === 'Rule deleted.')).toBe(true))
+    await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent === 'Rule “File system full” deleted.')).toBe(true))
+  })
+
+  test.each([
+    ['the next row', [ruleFileSystem, ruleCpu], ruleFileSystem, () => screen.getByRole('row', { name: new RegExp(ruleCpu.name) })],
+    ['the previous row after the last one', [ruleFileSystem, ruleCpu], ruleCpu, () => screen.getByRole('row', { name: new RegExp(ruleFileSystem.name) })],
+    ['the table region when the list is empty', [ruleCpu], ruleCpu, () => screen.getByRole('region', { name: 'Rules' })],
+  ])('after deleting a rule the focus moves to %s', async (_, rules, rule, target) => {
+    const d: Data = { rules }
+    data(d)
+    const user = userEvent.setup()
+    await show('/alerts/rules')
+    record('delete', `/alert-rules/${rule.id}`, () => { d.rules = rules.filter((r) => r !== rule); return new HttpResponse(null, { status: 204 }) })
+    await user.click(await screen.findByRole('button', { name: new RegExp(`Delete.*${rule.name}`) }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.queryByRole('rowheader', { name: rule.name })).not.toBeInTheDocument())
+    await waitFor(() => expect(target()).toHaveFocus())
+  })
+
+  test('a failed deletion leaves the row as it is and shows the error in the dialog', async () => {
+    data()
+    const user = userEvent.setup()
+    await show('/alerts/rules')
+    record('delete', '/alert-rules/1', () => problem(503, 'Database is busy'))
+    await user.click(await screen.findByRole('button', { name: /Delete.*File system full/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Database is busy')
+    expect(screen.getByRole('rowheader', { name: 'File system full' }).closest('tr')).not.toHaveClass('leave')
   })
 })
 

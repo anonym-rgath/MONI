@@ -180,6 +180,13 @@
     transition: rotate var(--motion-panel) var(--motion-ease);
   }
 }
+/* Deleted table row: fades out before the list reloads. */
+@utility leave {
+  opacity: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity var(--motion-fast) var(--motion-ease);
+  }
+}
 /* Backdrop of the mobile menu: fades in, disappears at once. */
 @utility fade {
   @media (prefers-reduced-motion: no-preference) {
