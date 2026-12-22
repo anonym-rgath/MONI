@@ -157,6 +157,49 @@
   text-transform: uppercase;
 }
 
+/* Motion: the only place with durations and curves. Without prefers-reduced-motion: no-preference nothing moves or fades. */
+:root {
+  --motion-fast: 120ms;
+  --motion-panel: 150ms;
+  --motion-ease: ease-out;
+}
+/* Buttons, tabs, sidebar entries: hover fades, a press shows at once. The focus outline is deliberately not in the list. */
+@utility feedback {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease);
+  }
+  &:active:not(:disabled) {
+    opacity: 0.7;
+    transition-duration: 0s;
+  }
+}
+
+/* Disclosure arrow: turns with rotate-90. */
+@utility turn {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: rotate var(--motion-panel) var(--motion-ease);
+  }
+}
+/* Backdrop of the mobile menu: fades in, disappears at once. */
+@utility fade {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity var(--motion-panel) var(--motion-ease);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+/* Mobile menu: slides in from the left; from md on the sidebar is static. It closes at once on purpose: while it slid out,
+   FocusOnNavigate still saw the clicked link as visible and focus could end up on body. */
+@utility drawer {
+  @media (prefers-reduced-motion: no-preference) and (width < 48rem) {
+    transition: transform var(--motion-panel) var(--motion-ease);
+    @starting-style {
+      transform: translateX(-100%);
+    }
+  }
+}
+
 .skip {
   position: absolute;
   left: 12px;

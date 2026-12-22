@@ -55,6 +55,15 @@ test('the UI runs under the CSP, by keyboard and without axe violations', async 
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
   await expect(page.getByRole('main').getByText('Manager · local')).toBeVisible()
 
+  // Motion is feedback only: with prefers-reduced-motion nothing fades, slides or turns. The rest of the test runs that way,
+  // so axe never measures the contrast of a half-faded color.
+  const moving = () => page.evaluate(() => ['#sidebar', '#sidebar a', '#sidebar .turn', 'main button']
+    .filter((q) => getComputedStyle(document.querySelector(q)!).transitionDuration.split(', ').some((d) => parseFloat(d) > 0)))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await moving()).toEqual(['#sidebar a', '#sidebar .turn', 'main button']) // the sidebar itself slides on phones only
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await moving()).toEqual([])
+
   // keyboard: the first tab stop is the skip link, Enter jumps into main
   await page.reload() // fresh focus starting point (after the route change focus is on the H1)
   await expect(page.getByRole('main').getByText('Manager · local')).toBeVisible()

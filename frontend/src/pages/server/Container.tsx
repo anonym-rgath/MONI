@@ -91,8 +91,8 @@ export const Container = memo(function Container({ serverId, snapshot, rangeMs, 
               <RowHeader>
                 <span className="flex items-center gap-2">
                   <button type="button" aria-expanded={expanded} aria-controls={row} aria-label={t('server.historyOf', { name })} onClick={() => toggle(name)}
-                    className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text">
-                    <Icon name="chev" size={16} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
+                    className="feedback grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-track hover:text-text">
+                    <Icon name="chev" size={16} className={`turn ${expanded ? 'rotate-90' : ''}`} />
                   </button>
                   {name}
                 </span>
