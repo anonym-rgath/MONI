@@ -36,7 +36,6 @@ class StatusPageSettings(BaseModel):
     servers: list[StrictInt]
     checks: list[StrictInt]
     groups: list[StatusGroup] | None = None  # missing keeps the stored groups
-    enabled: StrictBool | None = None  # missing keeps the stored value
 
 
 def _build(request: Request, public: bool) -> dict:
@@ -47,22 +46,17 @@ def _build(request: Request, public: bool) -> dict:
 @router.get("/status", dependencies=[read])
 def internal_status(request: Request):
     """Every enabled server and check and every group with state and 30-day availability; `public` marks what the
-    public page shows. 404 while the status page is switched off."""
-    with db.request_conn(request) as conn:
-        if not status_page.enabled(conn):
-            raise ApiProblem(404, "status_page_off", "The status page is switched off")
+    public page shows."""
     return _build(request, public=False)
 
 
 @router.get("/status/public")
 def public_status(request: Request):
-    """The public page without sign-in: only the picked entries, by name. 404 while the page is not public or
-    switched off.
+    """The public page without sign-in: only the picked entries, by name. 404 while the page is not public.
 
     The answer is kept for 30 seconds, so frequent calls do not load the database."""
     with db.request_conn(request) as conn:
-        cfg = status_page.settings(conn)
-    on = cfg["enabled"] and cfg["public"]
+        on = status_page.settings(conn)["public"]
     if not on:
         raise ApiProblem(404, "status_page_not_public", "The status page is not public")
     now = time.monotonic()
@@ -82,8 +76,7 @@ def get_settings(request: Request):
 
 @router.put("/status-page")
 def put_settings(request: Request, body: StatusPageSettings, p: Principal = admin):
-    """The whole status page on or off, public on or off, title, the IDs of the servers and checks the public
-    page shows, and the groups."""
+    """Public on or off, title, the IDs of the servers and checks the public page shows, and the groups."""
     with db.request_conn(request) as conn:
         conn.execute("BEGIN IMMEDIATE")
         with conn:

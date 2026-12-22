@@ -69,13 +69,13 @@ const show = async (path: string, h1: string, s = sessionAdmin) => {
 const location = () => screen.getByTestId('location').textContent
 
 describe('Section navigation', () => {
-  test('six links with aria-current; /admin leads to the users', async () => {
+  test('seven links with aria-current; /admin leads to the users', async () => {
     data()
     const user = userEvent.setup()
     await show('/admin', 'Users')
     expect(location()).toBe('/admin/users')
     const nav = screen.getByRole('navigation', { name: 'Administration sections' })
-    expect(within(nav).getAllByRole('link')).toHaveLength(6)
+    expect(within(nav).getAllByRole('link')).toHaveLength(7)
     expect(within(nav).queryByRole('link', { name: 'Servers' })).toBeNull() // pairing servers lives under Servers
     expect(within(nav).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: 'Audit log' }))
@@ -86,7 +86,7 @@ describe('Section navigation', () => {
   })
 })
 
-describe('Configuration', () => {
+describe('Import & export', () => {
   test('a file is checked first and applied only on request', async () => {
     data()
     const user = userEvent.setup()
@@ -95,7 +95,7 @@ describe('Configuration', () => {
       { section: 'channels', name: 'Hook', action: 'skip', reason: 'Needs its secret' }, { section: 'rules', name: 'CPU', action: 'unchanged' },
     ] })
     record('post', '/config/import', () => HttpResponse.json(plan(calls.filter((c) => c.path === '/config/import').length > 1)))
-    const { container } = await show('/admin/configuration', 'Configuration')
+    const { container } = await show('/admin/import-export', 'Import & export')
     expect(screen.getByRole('link', { name: 'Download configuration' })).toHaveAttribute('href', '/api/v1/config/export')
     const file = new File([JSON.stringify({ format: 'moni-config', version: 1 })], 'c.json', { type: 'application/json' })
     await user.upload(screen.getByLabelText('Check a file for import'), file)
@@ -116,7 +116,7 @@ describe('Configuration', () => {
   test('a file that is not JSON is refused before upload', async () => {
     data()
     const user = userEvent.setup()
-    await show('/admin/configuration', 'Configuration')
+    await show('/admin/configuration', 'Import & export') // the old address leads here
     await user.upload(screen.getByLabelText('Check a file for import'), new File(['{'], 'c.json', { type: 'application/json' }))
     expect(await screen.findByText('The file is not valid JSON.')).toBeInTheDocument()
     expect(calls.filter((c) => c.path === '/config/import')).toHaveLength(0)

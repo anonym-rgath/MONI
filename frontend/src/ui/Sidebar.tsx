@@ -15,7 +15,8 @@ const ADMIN: [string, StringKey, IconName][] = [
   ['/admin/roles', 'admin.navRoles', 'shield'],
   ['/admin/tokens', 'admin.navTokens', 'key'],
   ['/admin/audit', 'admin.navAudit', 'list'],
-  ['/admin/configuration', 'admin.navConfiguration', 'box'],
+  ['/admin/status-page', 'frame.statusPage', 'wifi'],
+  ['/admin/import-export', 'admin.navImportExport', 'box'],
   ['/admin/sso', 'admin.navSso', 'link'],
 ]
 // Current item: a raised white pill on the grey sidebar (design system "Navigation").
@@ -44,7 +45,7 @@ const Search = ({ value, onChange }: { value: string; onChange: (w: string) => v
 }
 
 export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClose: () => void; onCancel: () => void }) {
-  const { user, statusPage, signOut } = useSession()
+  const { user, signOut } = useSession()
   const { pathname } = useLocation()
   const servers = useServer().data ?? []
   const alerts = useAlerts().data ?? []
@@ -98,11 +99,6 @@ export function Sidebar({ isOpen, onClose, onCancel }: { isOpen: boolean; onClos
         <NavLink to="/reports" className={entry} onClick={onClose}>
           <Icon name="activity" />{t('frame.reports')}
         </NavLink>
-        {statusPage && (
-          <NavLink to="/status" className={entry} onClick={onClose}>
-            <Icon name="wifi" />{t('frame.statusPage')}
-          </NavLink>
-        )}
       </nav>
       <section className="flex flex-col gap-1">
         <div id="sidebar-server" className={group}>{t('frame.serverGroup')}</div>

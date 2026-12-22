@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints
 
 from ..errors import ApiProblem
-from ..manager import db, status_page
+from ..manager import db
 from . import audit, passwords, policy
 from .deps import Principal, client_ip, require_scope, require_stage
 from .sessions import COOKIE, Session, SessionStore
@@ -306,9 +306,7 @@ def session_info(request: Request, auth=Depends(require_stage("mfa", "enroll", "
     session, user = auth
     with db.request_conn(request) as conn:
         required = policy.two_factor_required(conn)
-        status_page_on = status_page.enabled(conn)  # the interface hides the menu entry while it is off
     return {"stage": session.stage, "csrf_token": session.csrf, "two_factor_required": required,
-            "status_page": status_page_on,
             "user": {"id": user.id, "email": user.email, "name": user.name, "role": user.role, "kind": user.kind,
                      "totp_enabled": user.totp_enabled, "appearance": user.appearance}}
 

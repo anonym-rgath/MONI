@@ -7,7 +7,6 @@ import { Icon } from '../../ui/Icon'
 import { Notice } from '../../ui/Notice'
 import { StatusBadge, type Tone } from '../../ui/StatusBadge'
 import { Table, RowHeader, Cell } from '../../ui/Table'
-import { StatusSwitch } from '../status/StatusSwitch'
 
 type Action = 'create' | 'update' | 'unchanged' | 'skip' | 'error'
 interface Plan {
@@ -27,7 +26,7 @@ const SECTION: Record<string, StringKey> = {
 const MAX_BYTES = 1024 * 1024
 
 // Configuration as a file: download, then upload; the upload is always checked first and applied only on request.
-export function Configuration() {
+export function ImportExport() {
   const client = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
   const [doc, setDoc] = useState<unknown>(null)
@@ -93,7 +92,6 @@ export function Configuration() {
           )}
         </>
       )}
-      <StatusSwitch />
     </>
   )
 }

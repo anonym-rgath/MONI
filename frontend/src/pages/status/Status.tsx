@@ -2,19 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from '../../api/client'
 import type { StatusPage, StatusPageSettings } from '../../api/types'
-import { useSession } from '../../auth/Session'
 import { t } from '../../strings/en'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { Field } from '../../ui/Field'
 import { Loading } from '../../ui/Loading'
 import { Notice } from '../../ui/Notice'
-import { PageHeader } from '../../ui/PageHeader'
-import { useTitle } from '../../ui/useTitle'
 import { Checkbox } from '../alerts/fields'
 import { Entries, Overall } from './StatusView'
 import { GroupsEditor, type GroupForm } from './Groups'
-import { StatusSwitch } from './StatusSwitch'
 
 interface Form { public: boolean; title: string; servers: Set<number>; checks: Set<number>; groups: GroupForm[] }
 
@@ -24,14 +20,11 @@ const toggle = (set: Set<number>, id: number) => {
   return next
 }
 
-// Signed-in view of all servers and checks; admins also pick what the public page shows and switch it on.
+// Administration: all servers and checks with their state; here an admin also picks what the public page shows and switches it on.
 export function Status() {
-  useTitle(t('statusPage.title'))
-  const { user, statusPage } = useSession()
-  const admin = user?.role === 'admin'
   const client = useQueryClient()
-  const page = useQuery({ queryKey: ['status'], queryFn: () => api.get<StatusPage>('/status'), enabled: statusPage, refetchInterval: 60_000 })
-  const settings = useQuery({ queryKey: ['status-page'], queryFn: () => api.get<StatusPageSettings>('/status-page'), enabled: admin })
+  const page = useQuery({ queryKey: ['status'], queryFn: () => api.get<StatusPage>('/status'), refetchInterval: 60_000 })
+  const settings = useQuery({ queryKey: ['status-page'], queryFn: () => api.get<StatusPageSettings>('/status-page') })
   // the form starts from the stored settings until the admin changes something
   const [edited, setForm] = useState<Form | null>(null)
   const s = settings.data
@@ -50,19 +43,15 @@ export function Status() {
     e.preventDefault()
     if (form) save.mutate(form)
   }
-  // the error covers an open page whose session data is older than the switch
-  const off = !statusPage || (page.error instanceof ApiError && page.error.code === 'status_page_off')
-  const p = off ? undefined : page.data
-  const editing = !off && admin && form !== null
+  const p = page.data
+  const editing = form !== null
   const groups = p?.groups ?? []
   const publicUrl = `${location.origin}/public/status`
   return (
     <>
-      <PageHeader title={t('statusPage.title')} />
       <p className="m-0 max-w-3xl text-sm text-muted">{t('statusPage.intro')}</p>
-      {off && <Notice>{t('statusPage.off')}</Notice>}
-      {page.isError && !off && <Notice kind="error">{t('statusPage.error')}</Notice>}
-      {page.isPending && !off && <Loading text={t('statusPage.loading')} />}
+      {page.isError && <Notice kind="error">{t('statusPage.error')}</Notice>}
+      {page.isPending && <Loading text={t('statusPage.loading')} />}
       {p && (
         <>
           <Overall page={p} />
@@ -94,7 +83,6 @@ export function Status() {
           <div><Button kind="primary" type="submit" disabled={save.isPending}>{t('statusPage.save')}</Button></div>
         </form>
       )}
-      {admin && <StatusSwitch />}
     </>
   )
 }

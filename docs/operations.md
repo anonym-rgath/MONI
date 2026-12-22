@@ -83,8 +83,10 @@ can sign in sees it; **Download CSV** saves the numbers, **Print or save as PDF*
 
 ## Status page
 
-**Status page** shows every active server and [service check](checks.md) with its state, an overall state and a bar
-per day for the last 30 days, plus the share over those 30 days. Everyone who can sign in sees it.
+**Administration › Status page** shows every active server and [service check](checks.md) with its state,
+an overall state and a bar per day for the last 30 days, plus the share over those 30 days. Only admins see it in the
+interface; what others should see goes on the [public status page](#public-status-page). `GET /api/v1/status` stays
+readable for every account and read token.
 
 - **State:** a server is *up* when the last poll worked, *down* when it is unreachable or answers with an error,
   *maintenance* during one of its [maintenance windows](alerts.md#muting-and-maintenance-windows), otherwise *unknown*. A check
@@ -126,20 +128,11 @@ show, set a title and switch on **Publish the status page without sign-in**.
   to keep the rest of the manager private, pass only these.
 - Changes appear in the audit log as `status_page.changed` (area `system`).
 
-### Switching the status page off
-
-Admins who do not need the status page clear **Status page switched on** at the bottom of the page. It takes effect at
-once: the menu entry disappears for everyone and `/public/status` says that the page is not public. An interface that is
-already open drops the menu entry when it loads the session again, at the latest on a reload.
-
-To switch it on again, use the same switch under **Administration › Configuration**. Groups, picks and title are kept,
-and a page that was published before is public again at once. Monitoring, service checks and alerts are not affected.
-
 ## Configuration as a file
 
 Alert rules, service checks, maintenance windows, alert channels, the reminder interval, the flapping limit and the tags and dependencies
 of servers can be kept as one JSON file, for version control or to move them to another manager. Admins use
-**Administration, Configuration** or the CLI in the manager container:
+**Administration › Import & export** or the CLI in the manager container:
 
 ```
 docker compose -f compose.manager.yaml exec -T moni-manager python -m moni.cli config export > moni-config.json

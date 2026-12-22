@@ -14,7 +14,6 @@ interface SessionValue {
   stage: Stage
   user: SessionUser | null
   csrf: string
-  statusPage: boolean // the status page is switched on
   twoFactorRequired: boolean
   load: boolean
   error: ApiError | null // the first session fetch failed with something other than 401
@@ -121,7 +120,6 @@ function Inner({ children }: { children: ReactNode }) {
       stage,
       user: q.data?.user ?? null,
       csrf: q.data?.csrf_token ?? '',
-      statusPage: q.data?.status_page ?? true,
       twoFactorRequired: q.data?.two_factor_required ?? true,
       load: load,
       error: q.data === undefined && q.error instanceof ApiError ? q.error : null,

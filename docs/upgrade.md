@@ -183,6 +183,9 @@ database; agent and manager of one major version work together, even if the agen
 - Two-factor authentication is optional now. Existing accounts keep theirs, but accounts without it can skip the setup.
   To keep it mandatory, turn on **Administration, Users, Require two-factor authentication** after the update
   ([Operations](operations.md#two-factor-authentication)). No migration.
+- The [status page](operations.md#status-page) moved to **Administration, Status page**: users who are not admins no
+  longer see it. To show them the state, switch on the public page there. **Administration, Configuration** is now
+  called **Import & export**.
 
 ### Notes for 2.1
 

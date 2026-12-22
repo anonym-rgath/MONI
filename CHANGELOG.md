@@ -28,17 +28,17 @@ updated.
   "all must be up" or "one is enough" (redundant servers), with days and 30-day share; optionally on the public page
   without showing the members. Field `groups` in `GET /api/v1/status` and `PUT /api/v1/status-page`
   ([Groups](docs/operations.md#groups)).
-- The status page can be switched off, on the page itself or under **Administration › Configuration**: it disappears
-  from the menu for everyone and the public page is not reachable. Groups, picks and title are kept. On by default,
-  also after the update. API: field `enabled` in `GET`/`PUT /api/v1/status-page`, `status_page` in
-  `GET /api/v1/auth/session`, `404 status_page_off` from `GET /api/v1/status` while it is off
-  ([Switching the status page off](docs/operations.md#switching-the-status-page-off)).
 - **Users › Require two-factor authentication**: makes the setup mandatory again for all local accounts, from the next
   sign-in. Off by default, also after the update. The change is recorded as `totp.policy_changed`.
 - Account, Security: accounts without two-factor authentication can set it up there, after confirming the password.
 
 ### Changed
 
+- The status page moved from the main menu to **Administration › Status page** and is now visible to admins only; other
+  users can use the [public status page](docs/operations.md#public-status-page), which stays off by default. The old
+  address `/status` leads there. The API is unchanged: `GET /api/v1/status` still needs only the scope `read`.
+- **Administration › Configuration** is now called **Import & export**, which is what the page does. The old address
+  leads there.
 - Two-factor authentication is optional: local accounts, admins included, can skip the setup. Until it is set up, moni
   asks again at every sign-in. Accounts that have it still need the code; it cannot be skipped.
 - The 72-hour deadline after an admin sets a password or resets 2FA now ends with the first complete sign-in, with or

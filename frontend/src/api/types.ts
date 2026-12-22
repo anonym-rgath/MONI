@@ -14,7 +14,6 @@ export interface SessionUser {
 export interface Session {
   stage: Exclude<Stage, 'none'>
   csrf_token: string
-  status_page?: boolean // false: switched off by an admin
   two_factor_required: boolean // false: a local account may skip the 2FA setup at sign-in
   user: SessionUser
 }
@@ -331,4 +330,4 @@ export interface StatusPage {
 }
 // GET/PUT /status-page (admin)
 export interface StatusGroup { name: string; mode: 'all' | 'any'; servers: number[]; checks: number[]; public: boolean }
-export interface StatusPageSettings { enabled?: boolean; public: boolean; title: string; servers: number[]; checks: number[]; groups?: StatusGroup[] }
+export interface StatusPageSettings { public: boolean; title: string; servers: number[]; checks: number[]; groups?: StatusGroup[] }

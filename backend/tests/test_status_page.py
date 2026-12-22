@@ -44,14 +44,14 @@ def _check(conn, name, ok):
 
 
 def test_settings_default_validate_and_save(conn):
-    assert status_page.settings(conn) == {"enabled": True, "public": False, "title": "Status", "servers": [], "checks": [], "groups": []}
+    assert status_page.settings(conn) == {"public": False, "title": "Status", "servers": [], "checks": [], "groups": []}
     sid = _server(conn, "alpha", 0)
     cid = _check(conn, "Database", True)
     out = status_page.save_settings(conn, {"public": True, "title": " Our services ", "servers": [sid, sid],
                                            "checks": [cid]})
-    assert out == {"enabled": True, "public": True, "title": "Our services", "servers": [sid], "checks": [cid], "groups": []}
+    assert out == {"public": True, "title": "Our services", "servers": [sid], "checks": [cid], "groups": []}
     assert status_page.settings(conn) == out
-    for bad, msg in (({"public": "yes"}, "public"), ({"enabled": 1}, "enabled"), ({"title": ""}, "Title"), ({"title": "a\nb"}, "Title"),
+    for bad, msg in (({"public": "yes"}, "public"), ({"title": ""}, "Title"), ({"title": "a\nb"}, "Title"),
                      ({"title": "x" * 81}, "Title"), ({"servers": [0]}, "positive"), ({"servers": [999]}, "Server 999"),
                      ({"checks": [999]}, "Check 999"), ({"checks": "1"}, "list")):
         with pytest.raises(ValueError, match=msg):
@@ -223,7 +223,7 @@ def test_api(admin, mgr_app, make_user, login_cookie):
     assert inner["public"] is False
     sid = inner["servers"][0]["id"]
     body = {"public": True, "title": "Home lab", "servers": [sid], "checks": []}
-    assert admin.put(f"{P}/status-page", json=body).json() == body | {"groups": [], "enabled": True}
+    assert admin.put(f"{P}/status-page", json=body).json() == body | {"groups": []}
     group = {"name": "Lab", "mode": "any", "servers": [sid], "checks": [], "public": True}
     assert admin.put(f"{P}/status-page", json=body | {"groups": [group]}).json()["groups"] == [group]
     assert admin.put(f"{P}/status-page", json=body | {"groups": [group | {"mode": "x"}]}).status_code == 422
@@ -244,46 +244,13 @@ def test_api(admin, mgr_app, make_user, login_cookie):
     assert [e["action"] for e in entries].count("status_page.changed") == 3
 
 
-def test_switching_the_page_off_keeps_its_settings(admin, mgr_app, make_user, login_cookie):
-    anon, viewer = (TestClient(mgr_app, base_url="https://testserver") for _ in range(2))
-    viewer.cookies.set(COOKIE, login_cookie(make_user("viewer"))[0])
-    assert viewer.get(f"{P}/auth/session").json()["status_page"] is True
-    sid = admin.get(f"{P}/status").json()["servers"][0]["id"]
-    group = {"name": "Lab", "mode": "any", "servers": [sid], "checks": [], "public": True}
-    body = {"public": True, "title": "Home lab", "servers": [sid], "checks": [], "groups": [group]}
-    assert admin.put(f"{P}/status-page", json=body).status_code == 200
-    assert anon.get(f"{P}/status/public").status_code == 200
-
-    assert admin.put(f"{P}/status-page", json=body | {"enabled": False}).json() == body | {"enabled": False}
-    for c in (admin, viewer):
-        r = c.get(f"{P}/status")
-        assert r.status_code == 404 and r.json()["code"] == "status_page_off"
-        assert c.get(f"{P}/auth/session").json()["status_page"] is False
-    r = anon.get(f"{P}/status/public")  # at once despite the cache, and no hint that a page exists
-    assert r.status_code == 404 and r.json()["code"] == "status_page_not_public"
-    assert admin.put(f"{P}/status-page", json=body).json()["enabled"] is False  # a client without the field
-    entry = admin.get(f"{P}/audit", params={"category": "system"}).json()["entries"][0]
-    assert entry["action"] == "status_page.changed" and "enabled" in str(entry["details"])
-
-    stored = admin.get(f"{P}/status-page").json()
-    assert admin.put(f"{P}/status-page", json=stored | {"enabled": True}).json() == body | {"enabled": True}
-    assert viewer.get(f"{P}/status").status_code == 200
-    assert anon.get(f"{P}/status/public").json()["title"] == "Home lab"
-
-
-def test_settings_stored_before_the_switch_stay_on(conn):
-    conn.execute("INSERT INTO meta (key, value) VALUES ('status_page', ?)",
-                 ('{"public": true, "title": "Old", "servers": [], "checks": []}',))
-    assert status_page.enabled(conn) and status_page.settings(conn)["public"] is True
-
-
 def test_deleted_entries_leave_the_public_picks(conn):
     store = ServerStore(conn, SecretBox(generate_key()))
     a = _server(conn, "alpha", 0)
     c = _check(conn, "Database", True)
     status_page.save_settings(conn, {"public": True, "title": "Status", "servers": [a], "checks": [c]})
     assert store.delete(a) and checks.CheckStore(conn).delete(c)
-    assert status_page.settings(conn) == {"enabled": True, "public": True, "title": "Status", "servers": [], "checks": [], "groups": []}
+    assert status_page.settings(conn) == {"public": True, "title": "Status", "servers": [], "checks": [], "groups": []}
     # SQLite hands out the highest ID again: the new server must not inherit the opt-in
     b = _server(conn, "beta", 0)
     assert b == a
