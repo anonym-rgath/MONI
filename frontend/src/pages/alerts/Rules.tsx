@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { queryKeys, useRules, useServer } from '../../api/queries'
 import { api } from '../../api/client'
 import type { Rule } from '../../api/types'
@@ -39,16 +40,33 @@ export function Rules() {
   const server = useServer().data ?? []
   const [editing, setEditing] = useState<Rule | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Rule | null>(null)
+  const [leaving, setLeaving] = useState<Rule | null>(null) // deleted on the server, the row still fades out
+  const leavingRow = useRef<HTMLTableRowElement>(null)
   const [message, setMessage] = useState('')
   async function remove(r: Rule) {
     await api.delete(`/alert-rules/${r.id}`)
-    await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.rules }), qc.invalidateQueries({ queryKey: queryKeys.alerts })])
-    setMessage(t('alerts.ruleDeleted'))
+    setLeaving(r)
+    setMessage(t('alerts.ruleDeleted', { name: r.name }))
   }
+  // Runs once the dialog has closed: fade, reload, then move the focus, which would otherwise be lost with the row.
+  useEffect(() => {
+    if (!leaving) return
+    const row = leavingRow.current // null if another reload has already removed it
+    const target = row?.nextElementSibling ?? row?.previousElementSibling ?? row?.closest('[role="region"]')
+    void (async () => {
+      await Promise.allSettled(row?.getAnimations?.().map((a) => a.finished) ?? []) // none with reduced motion; jsdom lacks the method
+      void qc.invalidateQueries({ queryKey: queryKeys.alerts })
+      await qc.invalidateQueries({ queryKey: queryKeys.rules })
+      flushSync(() => setLeaving(null)) // row gone first: the dialog's late close event would pull the focus back to its button
+      const active = document.activeElement
+      if (target instanceof HTMLElement && (active === document.body || row?.contains(active))) target.focus({ preventScroll: true })
+    })()
+  }, [leaving, qc])
 
   return (
     <div className="flex flex-col gap-3">
-      <Message text={message} />
+      {/* stays in view: the deleted row can be far below the top; top-18 clears the mobile header */}
+      <div className="sticky top-18 z-1 md:top-2"><Message text={message} /></div>
       {rules.isError && <Notice kind="error">{errorText(rules.error)}</Notice>}
       <Table id="rules-h" title={t('alerts.rules')} header={[...COLUMNS.filter((c) => columns.has(c.id)).map((c) => c.label), ...(admin ? [t('alerts.colActions')] : [])]}
         action={(
@@ -61,7 +79,7 @@ export function Rules() {
           <tr className="border-t border-border"><Cell colSpan={span}>{t(rules.isPending ? 'alerts.loading' : 'alerts.rulesEmpty')}</Cell></tr>
         )}
         {rules.data?.map((r) => (
-          <tr key={r.id} className="border-t border-border">
+          <tr key={r.id} ref={leaving?.id === r.id ? leavingRow : undefined} tabIndex={-1} className={`border-t border-border ${leaving?.id === r.id ? 'leave' : ''}`}>
             <RowHeader>{r.name}</RowHeader>
             {columns.has('condition') && <td className="min-w-60 px-3 py-3.5 text-muted">{condition(r)} <code className="code text-meta">{r.metric}</code></td>}
             {columns.has('warning') && <Cell num>{thresholdText(r, r.warning)}</Cell>}

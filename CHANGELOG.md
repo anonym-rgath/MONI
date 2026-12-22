@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Changed
+
+- Alert rules: after deleting a rule, the message names it and stays in view while scrolling. The row fades out once the
+  dialog closes; with "reduce motion" set in the system, it disappears at once.
+
+### Fixed
+
+- Alert rules: deleting a rule no longer loses the keyboard focus. It moves to the neighboring row, or to the table when
+  the list is empty.
+
 ## [3.0.3] – 2026-12-22
 
 Clearer server detail page, visible feedback on buttons and tabs, dependency updates. No migration; agents on 3.0.x
