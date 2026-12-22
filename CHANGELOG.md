@@ -28,6 +28,17 @@ Entries before 3.0.0 are in German.
 - Long mount points wrap on narrow screens instead of making the overview, the open alerts and the server detail
   wider than the screen.
 
+### Dependencies
+
+- Only versions at least 14 days old. Frontend: @tanstack/react-query 5.108.7, @fontsource/geist-sans and geist-mono
+  5.3.1, vite 8.4.2, msw 3.0.10, typescript-eslint 8.75.0. Backend: uvicorn 0.56.0, httpx2 2.18.1 (tests only). CI:
+  actions/setup-node 7.2.0. Replaces Dependabot PRs #148, #156 and #157.
+- `frontend/.npmrc` sets `min-release-age=14`: npm now applies the 14-day rule to indirect packages too, not only to
+  the ones listed in `package.json`.
+- Five indirect frontend packages in 3.0.2 were younger than 14 days, contrary to what its section says. They go back
+  to versions that meet the rule: victory-vendor 38.1.1 (part of the interface, through recharts), and for build and
+  tests only @mswjs/interceptors 0.45.15, @rolldown/pluginutils 1.1.1, ignore 7.0.17 and postcss 8.5.34.
+
 ## [3.0.2] – 2026-12-20
 
 Dependency updates only. No migration; agents on 3.0.x keep working.

@@ -128,6 +128,10 @@ cd backend && export UV_EXCLUDE_NEWER=<date 14 days ago> && uv pip compile --uni
 The limit is deliberately set in the environment, not in the command: the command ends up in the file header, and
 Dependabot later runs it exactly as written.
 
+For the frontend, `min-release-age=14` in `frontend/.npmrc` makes npm apply the same limit when it resolves versions,
+indirect packages included. It needs npm 11.10 or later; older versions ignore the setting. Packages that are already
+in `package-lock.json` are not checked again.
+
 ## Regenerating OpenAPI
 
 If you change routes or models, regenerate the files in `docs/api/` (commands in the
