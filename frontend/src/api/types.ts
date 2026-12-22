@@ -67,6 +67,8 @@ export interface Snapshot {
     disks?: { device?: string; read_bytes_per_second?: number | null; write_bytes_per_second?: number | null; busy_percent?: number | null }[] | null
     services?: { name?: string; running?: boolean }[] | null // watched services (MONI_WATCH_SERVICES)
     watched_processes?: { name?: string; count?: number | null }[] | null
+    // pending package updates (apt hosts) and the restart flag; null where the host does not provide it, missing from older agents
+    updates?: { pending?: number | null; security?: number | null; reboot_required?: boolean | null } | null
     script_checks?: { name?: string; status?: 'ok' | 'warning' | 'critical' | 'unknown'; text?: string; duration_seconds?: number; ran_at?: string }[] | null // MONI_CHECKS_DIR
     // packets, errors, drops: cumulative, only from agent 2.2
     network?: { interface?: string; rx_bytes?: number | null; tx_bytes?: number | null; rx_packets?: number | null; tx_packets?: number | null; rx_errors?: number | null; tx_errors?: number | null; rx_dropped?: number | null; tx_dropped?: number | null }[]

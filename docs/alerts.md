@@ -62,6 +62,8 @@ On the first start the manager creates these rules (warning/critical, duration).
 | Service stopped | a [watched service](installation.md#watching-services-and-processes) is not running (critical) | 1 min |
 | Process not running | no process with a watched name (critical) | 1 min |
 | Script check failed | a [check script](checks.md#script-checks) ends with warning (1) or critical (2) or gives no result (unknown, critical), per script | immediately |
+| Security updates pending | at least one [package update](installation.md#package-updates-and-restart-required) from a security source is not installed (warning) | 1 day |
+| Restart required | the host asks for a restart after an update (warning) | 1 day |
 
 **Container stopped** and **File system full** also report a removed container or an unmounted file system once
 ("no longer reported"). The certificates renew themselves 30 days (manager client certificate: 60 days) before
@@ -72,7 +74,7 @@ they expire, so **Certificate expiring** only fires when the renewal keeps faili
 
 Existing installations get the rules from Disk full soon to Server restarted and the "no longer reported" option on the
 two seed rules with migration 0010, the three check rules with migration 0012, the inode, disk, service and process
-rules with migration 0015, **Script check failed** with migration 0017; rules you created yourself stay unchanged.
+rules with migration 0015, **Script check failed** with migration 0017, **Security updates pending** and **Restart required** with migration 0018; rules you created yourself stay unchanged.
 Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
 already exists (see [Upgrade](upgrade.md)).
 

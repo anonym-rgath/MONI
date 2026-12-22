@@ -147,6 +147,8 @@ Prometheus.
 | `moni_host_swap_used_bytes` | – | Used swap |
 | `moni_host_uptime_seconds`, `moni_host_processes` | – | Uptime, number of processes |
 | `moni_host_temperature_celsius` | `zone`, `id` | Temperature per zone |
+| `moni_host_updates_pending`, `moni_host_updates_security` | – | Package updates not installed yet, and those from a security source ([details](installation.md#package-updates-and-restart-required)); only hosts with `apt` |
+| `moni_host_reboot_required` | – | 1 if the host asks for a restart after an update |
 | `moni_filesystem_size_bytes`, `moni_filesystem_used_bytes`, `moni_filesystem_usage_percent` | `mountpoint`, `device`, `fstype` | Size, use and usage per file system |
 | `moni_filesystem_inodes_usage_percent` | `mountpoint`, `device`, `fstype` | Share of used inodes; missing where the file system has no inode limit (btrfs, NTFS) |
 | `moni_disk_read_bytes`, `moni_disk_write_bytes` | `device` | Bytes read and written per whole disk (cumulative) |
@@ -179,7 +181,9 @@ mounted). Older agents send no `host.os`. `host.disks` lists per disk `device`, 
 `write_bytes`, `busy_ms` and the rates `read_bytes_per_second`, `write_bytes_per_second` and `busy_percent`;
 `host.services` (`name`, `running`) and `host.watched_processes` (`name`, `count`) are empty lists without watched
 names. `host.script_checks` lists the results of [check scripts](checks.md#script-checks) (`name`, `status` `ok`,
-`warning`, `critical` or `unknown`, `text`, `duration_seconds`, `ran_at`), `null` without a checks folder. File systems
+`warning`, `critical` or `unknown`, `text`, `duration_seconds`, `ran_at`), `null` without a checks folder.
+`host.updates` has `pending`, `security` (numbers) and `reboot_required` (boolean), each `null` where the host does
+not provide it; older agents send no `host.updates`. File systems
 carry `inodes_total`, `inodes_used` and `inodes_usage_percent` (`null` without a limit). The warnings "Disk counters not
 readable", "Services not readable (cgroup tree missing)" and "Watched processes not readable" name a part the agent
 could not read.

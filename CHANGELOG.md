@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+Migration 0018 (database version 18). Agents on 3.0.x keep working; they report package updates once updated.
+
+### Added
+
+- Pending package updates and "restart required" per host: the agent compares `/var/lib/dpkg/status` with apt's
+  package lists (read only, it never runs apt) and reads `/run/reboot-required`; on Windows it reads the restart
+  flags of Windows Update. New tile **Updates** in the server detail, metrics `moni_host_updates_pending`,
+  `moni_host_updates_security` and `moni_host_reboot_required`, snapshot field `host.updates`, default rules
+  **Security updates pending** and **Restart required** (warning after one day, migration 0018)
+  ([Package updates and restart required](docs/installation.md#package-updates-and-restart-required)).
+
 ## [3.0.3] – 2026-12-22
 
 Clearer server detail page, visible feedback on buttons and tabs, dependency updates. No migration; agents on 3.0.x

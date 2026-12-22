@@ -14,7 +14,8 @@
 
 - **Agent** (`moni-agent`): a measuring service without a user interface on every host. It reports CPU, memory, file
   systems with inodes, disk load, network, temperature, [watched services and
-  processes](docs/installation.md#watching-services-and-processes) and the state of the Docker containers through an encrypted, token-protected API and in
+  processes](docs/installation.md#watching-services-and-processes), [pending package updates and "restart
+  required"](docs/installation.md#package-updates-and-restart-required) and the state of the Docker containers through an encrypted, token-protected API and in
   Prometheus format (`/metrics`). On Linux it runs as a container, on Windows as a native service
   ([Windows agent](docs/windows.md)).
 - **Manager** (`moni-manager`): polls several agents, stores history in SQLite (configurable retention), evaluates
