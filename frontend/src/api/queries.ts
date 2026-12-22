@@ -8,6 +8,7 @@ export const queryKeys = {
   oidcProviders: ['oidc-providers'] as const,
   oidcConfig: ['oidc-config'] as const, // administration; oidcProviders belongs to the sign-in page (different response)
   users: ['users'] as const,
+  twoFactorPolicy: ['two-factor-policy'] as const,
   tokens: ['tokens'] as const,
   audit: ['audit'] as const,
   agentTokens: (id: number) => ['agent-tokens', id] as const,
@@ -92,6 +93,7 @@ export const useChannels = () => useQuery({ queryKey: queryKeys.channels, queryF
 export const useReminder = () => useQuery({ queryKey: queryKeys.reminder, queryFn: () => api.get<{ remind_minutes: number }>('/alert-settings') })
 
 // Administration (admins only; the routes are protected). None of the lists contains secrets.
+export const useTwoFactorPolicy = () => useQuery({ queryKey: queryKeys.twoFactorPolicy, queryFn: () => api.get<{ required: boolean }>('/two-factor-policy') })
 export const useUsers = () => useQuery({ queryKey: queryKeys.users, queryFn: () => api.get<Users[]>('/users') })
 export const useTokens = () => useQuery({ queryKey: queryKeys.tokens, queryFn: () => api.get<Token[]>('/tokens') })
 export const useAgentTokens = (id: number) => useQuery({ queryKey: queryKeys.agentTokens(id), queryFn: () => api.get<AgentToken[]>(`/servers/${id}/agent-tokens`) })

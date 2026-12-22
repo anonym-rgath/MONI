@@ -29,6 +29,20 @@ moni writes no passwords, tokens, pairing codes or keys to the log. The only exc
 manager's first start (see [Installation](installation.md#installing-the-manager)); it is valid only until the first
 admin exists. The manager's access logs contain no query strings.
 
+## Two-factor authentication
+
+Two-factor authentication (2FA) is optional for local accounts, admins included. Whoever has not set it up sees a
+reminder at every sign-in and can set it up or skip it; later it is under **Account, Security**. Without 2FA a stolen
+password is enough to sign in, so it is recommended for admins, above all if the manager is reachable from the internet
+without another sign-in in front of it.
+
+- **Making it mandatory:** **Administration, Users, Require two-factor authentication**. It applies from the next
+  sign-in to all local accounts; running sessions stay. SSO accounts are not affected
+  ([Proxy](proxy.md)). The user list shows who has no 2FA.
+- Accounts that have set it up always need the code. Only an admin can remove it (**Reset 2FA** or the CLI below).
+- **Lockout:** five wrong passwords lock an account without 2FA for 15 minutes, for everyone. With 2FA only the address
+  the attempts came from is blocked for this account.
+
 ## Resetting an admin
 
 If the last admin is locked out, reset it with the CLI in the manager container. The password comes from a file or
@@ -46,10 +60,10 @@ docker compose -f compose.manager.yaml exec moni-manager python -m moni.cli user
 lockout after failed attempts. Each of these steps is recorded in the audit log. The password briefly ends up in the
 shell history if you type `printf` as above: use a file with mode 600 instead and delete it afterwards.
 
-**Deadline for the 2FA setup:** if an admin creates a local account or resets the password or 2FA (interface or CLI),
-the password without a second factor is valid for only **72 hours**. In that time the user signs in and sets up TOTP;
-afterwards moni rejects the sign-in like a wrong password (in the audit log as `login.enroll_expired`) until an admin
-sets a password again. Accounts with 2FA set up are not affected.
+**Deadline for the first sign-in:** if an admin creates a local account or resets the password or 2FA (interface or
+CLI), the password without a second factor is valid for only **72 hours**. In that time the user signs in once, with or
+without setting up 2FA; afterwards moni rejects the sign-in like a wrong password (in the audit log as
+`login.enroll_expired`) until an admin sets a password again. Accounts with 2FA set up are not affected.
 
 More CLI commands: `server add|list|remove`, `token create|list|revoke`, `secret generate|reencrypt`,
 `config export|import` (see below), `pair code|reset` (agent), `openapi`.
@@ -136,9 +150,10 @@ actor `cli`, automatic ones (manager start with version, agent certificate renew
 
 - Rejected API tokens and missing rights (401/403) are recorded as `access.token_rejected` and `access.denied`, at most
   once per minute for the same caller, action and IP. Requests without any credentials are not recorded.
-- Sign-ins carry a coarse device (`Firefox · macOS`); the raw User-Agent is not stored.
+- Sign-ins carry the `method` (`password` means: without a second factor) and a coarse device (`Firefox · macOS`); the raw User-Agent is not stored.
 - Changes carry before/after values (`{"changes": {field: {"from": …, "to": …}}}`). URLs, secrets, user names and
   recipients of alert channels appear only as `{"hidden": true}`.
+- Turning mandatory 2FA on or off appears as `totp.policy_changed` (area `users`).
 - Agent installations from the manager appear as `agent_enrollment.created` (with agent URL, operating system and
   manager address, never the token) and `agent_enrollment.revoked`. When the agent registers itself, the manager
   records `server.added` with the actor `enrollment` and the admin who created the script (`enrolled_by`).

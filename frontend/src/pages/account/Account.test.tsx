@@ -99,6 +99,27 @@ describe('Account', () => {
     expect(JSON.stringify(qc.getQueryCache().getAll().map((q) => q.state.data))).not.toContain(NEW[0])
   })
 
+  test('without 2FA the setup asks for the password first and then shows "Set up"', async () => {
+    const user = userEvent.setup()
+    const without = { ...sessionAdmin, user: { ...sessionAdmin.user, totp_enabled: false } }
+    post('/auth/totp/setup', () => HttpResponse.json({ secret: SECRET, otpauth_uri: URI }))
+    post('/auth/totp/confirm', () => { server.use(sessionResponse(sessionAdmin)); return HttpResponse.json({ recovery_codes: NEW }) })
+    await show(without)
+    expect(within(twoFactor()).getByText('Not set up')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Set up two-factor authentication' }))
+    const section = within(twoFactor())
+    await user.type(section.getByLabelText('Current password'), 'my-password')
+    await user.click(section.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText(SECRET)).toBeInTheDocument()
+    expect(sentTo('/auth/totp/setup')[0]?.body).toEqual({ current_password: 'my-password' })
+    await enterCode(user, 'Code from the app', '654321', 'Confirm')
+    expect(await screen.findByText(NEW[0]!)).toBeInTheDocument()
+    await user.click(screen.getByLabelText('I have stored the codes safely'))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await section.findByText('Set up')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain(NEW[0])
+  })
+
   test('a wrong current code when changing shows the error text and does not sign out', async () => {
     const user = userEvent.setup()
     post('/auth/totp/setup', () => problem(401, 'Sign-in failed', 'sign_in_failed'))

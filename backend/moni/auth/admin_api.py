@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Strict
 from ..errors import ApiProblem
 from ..manager import db
 from ..timeutil import iso, utcnow
-from . import audit, oidc
+from . import audit, oidc, policy
 from .deps import Principal, client_ip, require_scope
 from .sessions import SessionStore
 from .tokens import NewToken as BaseNewToken
@@ -46,6 +46,10 @@ class UserPatch(_Body):
 
 class PasswordBody(_Body):
     password: Str
+
+
+class TwoFactorPolicy(_Body):
+    required: StrictBool
 
 
 class NewToken(BaseNewToken):
@@ -191,6 +195,26 @@ def unlock_user(request: Request, user_id: UserId, p: Principal = Depends(requir
         users.unlock(user_id)
         audit.record(conn, p.actor, "user.unlocked", target=u.email, ip=client_ip(request))
     return Response(status_code=204)
+
+
+@router.get("/two-factor-policy", dependencies=[admin])
+def get_two_factor_policy(request: Request):
+    with db.request_conn(request) as conn:
+        return {"required": policy.two_factor_required(conn)}
+
+
+@router.put("/two-factor-policy")
+def put_two_factor_policy(request: Request, body: TwoFactorPolicy, p: Principal = Depends(require_scope("admin"))):
+    """Applies from the next sign-in; running sessions stay."""
+    with db.request_conn(request) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        with conn:
+            before = policy.two_factor_required(conn)
+            if before != body.required:
+                policy.set_two_factor_required(conn, body.required)
+                audit.record(conn, p.actor, "totp.policy_changed", ip=client_ip(request),
+                             details=audit.changes({"required": before}, {"required": body.required}, ["required"]))
+    return {"required": body.required}
 
 
 def _token_out(t, emails: dict[int, str]) -> dict:  # deliberately without hash

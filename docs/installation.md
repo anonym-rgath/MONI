@@ -70,8 +70,8 @@ attestation. The process that creates them is described in [Release](release.md)
    ```
 
 5. Open `https://localhost:8443` (browser warning: the certificate comes from the manager's own CA), create the
-   first admin with the setup token and set up two-factor authentication (TOTP). Keep the recovery codes in a safe
-   place.
+   first admin with the setup token and set up two-factor authentication (TOTP), or skip it for now
+   ([Operations](operations.md#two-factor-authentication)). Keep the recovery codes in a safe place.
 
 ### Master key
 

@@ -1,4 +1,4 @@
-"""Sign-in API of the manager: initial setup, login with mandatory 2FA, TOTP, logout, own account.
+"""Sign-in API of the manager: initial setup, login with optional 2FA, TOTP, logout, own account.
 
 Never passwords, codes, secrets, cookies or CSRF values in logs, audit details or error messages.
 """
@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, StrictStr, StringConstraints
 
 from ..errors import ApiProblem
 from ..manager import db
-from . import audit, passwords
+from . import audit, passwords, policy
 from .deps import Principal, client_ip, require_scope, require_stage
 from .sessions import COOKIE, Session, SessionStore
 from .throttle import throttle_key
@@ -48,7 +48,8 @@ class CodeBody(_Body):
 
 
 class TotpSetupBody(_Body):
-    current_code: Str | None = None
+    current_code: Str | None = None  # signed in with 2FA: change the authenticator
+    current_password: Str | None = None  # signed in without 2FA: set it up later
 
 
 class AppearanceBody(_Body):
@@ -110,7 +111,7 @@ def _email_or_none(raw: str) -> str | None:
 
 
 def _no_reenrol(session: Session, user: User) -> None:
-    """P3-R3: an old enroll session must not replace an active TOTP without a second factor."""
+    """P3-R3: an old enroll session must neither replace nor skip an active TOTP without a second factor."""
     if session.stage == "enroll" and user.totp_enabled:
         raise ApiProblem(401, "sign_in_failed", _FAILED)
 
@@ -232,12 +233,17 @@ def totp_setup(request: Request, body: TotpSetupBody, auth=Depends(require_stage
     _no_reenrol(session, user)
     with db.request_conn(request) as conn:
         users = UserStore(conn, request.app.state.box)
-        if session.stage == "full" and user.totp_enabled:
+        if session.stage == "full":
             now = int(time.time())
             _throttle(request, now)
-            _check_factor(request, conn, user, session, now, "mfa.failure",
-                          lambda: _is_totp(body.current_code)
-                          and users.verify_second_factor(user.id, body.current_code, now) == "totp")
+            if user.totp_enabled:
+                _check_factor(request, conn, user, session, now, "mfa.failure",
+                              lambda: _is_totp(body.current_code)
+                              and users.verify_second_factor(user.id, body.current_code, now) == "totp")
+            else:  # otherwise a foreign session could lock the owner out with its own authenticator
+                _check_factor(request, conn, user, session, now, "password.failure",
+                              lambda: body.current_password is not None
+                              and users.check_password(user.id, body.current_password))
         secret, uri = users.begin_totp(user.id)
     return {"secret": secret, "otpauth_uri": uri}
 
@@ -256,10 +262,12 @@ def totp_confirm(request: Request, response: Response, body: CodeBody, auth=Depe
             request.app.state.throttle.fail(throttle_key(request), now)
             raise ApiProblem(401, "sign_in_failed", _FAILED)
         audit.record(conn, _actor(user), "totp.enabled", target=user.email, ip=ip, now=now)
+        sessions = SessionStore(conn, request.app.state.settings)
+        if session.stage == "full" and not user.totp_enabled:  # the others were opened with the password alone
+            sessions.delete_for_user(user.id, keep=session.id_hash)
         if session.stage == "enroll":
-            sessions = SessionStore(conn, request.app.state.settings)
             new, plain = sessions.rotate(session, "full", now, ip)
-            sessions.delete_for_user(user.id, keep=new.id_hash, pre_auth_only=True)  # other mfa/enroll sessions (P3-R3)
+            sessions.delete_for_user(user.id, keep=new.id_hash)  # all others had no second factor (P3-R3)
             users.register_success(user.id, now)
             audit.record(conn, _actor(user), "login.success", target=user.email, ip=ip,
                          details={"method": "enroll", "device": audit.device(request.headers.get("user-agent"))}, now=now)
@@ -267,10 +275,36 @@ def totp_confirm(request: Request, response: Response, body: CodeBody, auth=Depe
     return {"recovery_codes": codes}
 
 
-@router.get("/auth/session")
-def session_info(auth=Depends(require_stage("mfa", "enroll", "full"))):
+@router.post("/auth/totp/skip")
+def totp_skip(request: Request, response: Response, auth=Depends(require_stage("enroll"))):
+    """Completes the sign-in without a second factor; the next sign-in offers the setup again."""
     session, user = auth
-    return {"stage": session.stage, "csrf_token": session.csrf,
+    now = int(time.time())
+    ip = client_ip(request)
+    with db.request_conn(request) as conn:
+        users = UserStore(conn, request.app.state.box)
+        with users._tx(immediate=True):  # policy and 2FA state must not change between check and full session
+            if policy.two_factor_required(conn):
+                raise ApiProblem(403, "two_factor_mandatory", "Two-factor authentication is required")
+            fresh = users.get(user.id)
+            if fresh is None or fresh.disabled:
+                raise ApiProblem(401, "not_signed_in", "Not signed in")
+            _no_reenrol(session, fresh)
+            _, plain = SessionStore(conn, request.app.state.settings).rotate(session, "full", now, ip)
+            users.end_enrollment(user.id)
+            users.register_success(user.id, now)
+            audit.record(conn, _actor(user), "login.success", target=user.email, ip=ip,
+                         details={"method": "password", "device": audit.device(request.headers.get("user-agent"))}, now=now)
+    _set_cookie(response, plain)
+    return {"stage": "full"}
+
+
+@router.get("/auth/session")
+def session_info(request: Request, auth=Depends(require_stage("mfa", "enroll", "full"))):
+    session, user = auth
+    with db.request_conn(request) as conn:
+        required = policy.two_factor_required(conn)
+    return {"stage": session.stage, "csrf_token": session.csrf, "two_factor_required": required,
             "user": {"id": user.id, "email": user.email, "name": user.name, "role": user.role, "kind": user.kind,
                      "totp_enabled": user.totp_enabled, "appearance": user.appearance}}
 

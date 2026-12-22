@@ -113,7 +113,7 @@ describe('Session', () => {
   })
 
   test('expiry in stage enroll signs out (expired)', async () => {
-    server.use(sessionResponse(sessionEnroll), http.post('/api/v1/auth/totp/setup', () => problem(401, 'Not signed in')))
+    server.use(sessionResponse({ ...sessionEnroll, two_factor_required: true }), http.post('/api/v1/auth/totp/setup', () => problem(401, 'Not signed in')))
     showApp('/setup/two-factor')
     await waitFor(() => expect(location()).toBe('/login?expired=1'))
     expect(await h1('Sign in')).toBeInTheDocument()

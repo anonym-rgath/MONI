@@ -14,6 +14,7 @@ export interface SessionUser {
 export interface Session {
   stage: Exclude<Stage, 'none'>
   csrf_token: string
+  two_factor_required: boolean // false: a local account may skip the 2FA setup at sign-in
   user: SessionUser
 }
 
