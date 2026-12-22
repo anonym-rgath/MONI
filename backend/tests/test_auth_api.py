@@ -641,6 +641,16 @@ def test_skip_refused_when_required(mgr_client, mgr_app, make_user):
     assert mgr_client.get("/api/v1/auth/session").json()["stage"] == "enroll"
 
 
+def test_locked_account_cannot_skip(mgr_client, mgr_app, make_user):
+    u = make_user("admin")
+    login(mgr_client, u.email)
+    _store(mgr_app, lambda s, c: [s.register_failure(u.id, int(time.time())) for _ in range(5)])
+    r = skip(mgr_client)
+    assert (r.status_code, r.json()) == (401, FAIL)
+    assert mgr_client.get("/api/v1/servers").status_code == 401
+    assert _store(mgr_app, lambda s, c: s.is_locked(s.get(u.id), int(time.time())))  # the lock stays
+
+
 def test_skip_ends_enroll_deadline(mgr_client, mgr_app, make_user):
     u = make_user("viewer")
     _store(mgr_app, lambda s, c: s.start_enrollment(u.id, int(time.time())))

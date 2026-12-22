@@ -290,6 +290,8 @@ def totp_skip(request: Request, response: Response, auth=Depends(require_stage("
             if fresh is None or fresh.disabled:
                 raise ApiProblem(401, "not_signed_in", "Not signed in")
             _no_reenrol(session, fresh)
+            if users.is_locked(fresh, now):  # locked since the password step: neither sign in nor lift the lock
+                raise ApiProblem(401, "sign_in_failed", _FAILED)
             _, plain = SessionStore(conn, request.app.state.settings).rotate(session, "full", now, ip)
             users.end_enrollment(user.id)
             users.register_success(user.id, now)

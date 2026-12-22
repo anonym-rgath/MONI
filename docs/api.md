@@ -412,7 +412,7 @@ After the password, `POST /api/v1/auth/login` answers with the next stage: `mfa`
 
 - `POST /api/v1/auth/totp/skip` completes the sign-in in stage `enroll` without a second factor and answers
   `{"stage": "full"}`. The next sign-in returns `enroll` again. Errors: `403 two_factor_mandatory` if an admin has made 2FA
-  mandatory, `401 sign_in_failed` if the account has 2FA by now, `401 not_signed_in` in any other stage.
+  mandatory, `401 sign_in_failed` if the account has 2FA or is locked by now, `401 not_signed_in` in any other stage.
 - `POST /api/v1/auth/totp/setup` starts the setup. In stage `enroll` the body is empty; signed in, it needs
   `current_password` (no 2FA yet) or `current_code` (change of the authenticator).
 - `GET /api/v1/auth/session` carries `two_factor_required`.
