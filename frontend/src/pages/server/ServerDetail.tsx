@@ -54,7 +54,10 @@ function Detail({ id }: { id: number }) {
   const s = server.data
   const snap = snapshot.data
   const ms = SECTIONS.find((b) => b.id === range)!.ms
-  const context = useMemo<ServerContext>(() => ({ id, snapshot: snap, range, rangeMs: ms }), [id, snap, range, ms])
+  // 404: the agent has not delivered yet, "not available" is the truth. Any other missing snapshot is loading or an error, never an empty state.
+  const noSnapshot = snapshot.error instanceof ApiError && snapshot.error.status === 404
+  const ready = snap !== undefined || noSnapshot
+  const context = useMemo<ServerContext>(() => ({ id, snapshot: snap, ready, range, rangeMs: ms }), [id, snap, ready, range, ms])
   useTitle(s?.name ?? t('pages.servers'))
 
   const h1 = <h1 tabIndex={-1} className="m-0 text-[1.75rem] leading-tight font-semibold tracking-tight">{s?.name ?? t('pages.servers')}</h1>
@@ -106,6 +109,7 @@ function Detail({ id }: { id: number }) {
     { to: `/server/${id}/alerts`, text: t('frame.alerts') },
   ]
 
+  const needsSnapshot = !/\/(alerts|logs)\/?$/.test(pathname)
   const rangeVisible = !/\/(file-systems|alerts|services|logs)\/?$/.test(pathname) // no effect there
   return (
     <>
@@ -123,7 +127,7 @@ function Detail({ id }: { id: number }) {
         )}
         below={(
           <>
-            <p className="m-0">
+            <p className="wrap-anywhere m-0">
               {problem ? <><span className={`font-medium ${COLOR[problem.severity]}`}>{t(problem.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}:</span> {problem.text}</>
                 : s.enabled ? t('server.noProblems') : t('server.disabledNotPolled')}
             </p>
@@ -151,6 +155,8 @@ function Detail({ id }: { id: number }) {
       {s.last_error && s.security === 'mtls' && (
         <Notice>{t('server.pairBefore')}<code className="num">{t('server.pairCommand')}</code>{t('server.pairAfter')}</Notice>
       )}
+      {needsSnapshot && snapshot.isError && !noSnapshot && !server.isError && <Notice kind="error">{errorText(snapshot.error)}</Notice>}
+      {needsSnapshot && snapshot.isPending && <Loading text={t('server.loading')} />}
       {/* a throwing tab leaves header and tabs in place; a tab change resets the boundary */}
       <ErrorBoundary key={pathname}>
         <Suspense fallback={<Loading text={t('server.loading')} />}><Outlet context={context} /></Suspense>

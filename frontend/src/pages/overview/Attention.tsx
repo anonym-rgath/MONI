@@ -62,7 +62,7 @@ export function Attention({ problems, others, alerts, rules, now }: { problems: 
             <li key={s.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border py-2.5 first:border-t-0">
               <span className={`inline-flex min-w-24 items-center gap-2 font-medium ${COLOR[z.severity]}`}><span aria-hidden="true" className={`size-2 rounded-full ${DOT[z.severity]}`} />{t(z.severity === 'critical' ? 'overview.severityCritical' : 'overview.severityWarning')}</span>
               <Link to={`/server/${s.id}`} className="font-medium underline underline-offset-3">{s.name}</Link>
-              <span>{z.text}</span>
+              <span className="wrap-anywhere">{z.text}</span>
               {mutedUntil(s, now) && <span className="text-muted">{mutedUntil(s, now)}</span>}
               {z.since != null && <span className="text-muted">{t('overview.since', { duration: duration(secondsSince(z.since, now)) })}</span>}
             </li>

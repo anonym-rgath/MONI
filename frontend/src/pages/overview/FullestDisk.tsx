@@ -16,7 +16,7 @@ export function FullestDisk({ server }: { server: Server[] }) {
   return (
     <section aria-labelledby="fullest-h" className="flex flex-[1_1_300px] flex-col gap-2 rounded-[20px] bg-feature p-5 text-on-feature shadow-[0_0_0_1px_var(--card-border)]">
       <h2 id="fullest-h" className="m-0 text-title font-semibold tracking-tight">{t('overview.fullestTitle')}</h2>
-      <p className="code m-0 text-meta text-muted-feature">{t('overview.fullestWhere', { server: fullest.server.name, mountpoint: fullest.fs.mountpoint })}</p>
+      <p className="code m-0 text-meta wrap-anywhere text-muted-feature">{t('overview.fullestWhere', { server: fullest.server.name, mountpoint: fullest.fs.mountpoint })}</p>
       <div className="relative mx-auto my-auto w-full max-w-72 py-2">
         <Gauge value={fullest.fs.percent} warn={BOUNDS.warn} crit={BOUNDS.crit} />
         <p className="absolute inset-x-0 bottom-1 m-0 text-center">
