@@ -10,8 +10,8 @@ const WIDTH = 208 // panel width in px (w-52)
 // Actions of one list entry (CONTRIBUTING, "Page layout"): the most used one stays visible, all others are behind "…".
 // name: the entry, for screen readers. Falsy entries in more are skipped, so callers can write conditions inline.
 export function RowActions({ name, main, more }: { name: string; main: Action; more: (Action | false)[] }) {
-  // fixed, because the scrolling table region would cut the panel off
-  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number } | null>(null)
+  // fixed, because the scrolling table region would cut the panel off; z-40 is above the mobile header
+  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useId()
@@ -22,16 +22,17 @@ export function RowActions({ name, main, more }: { name: string; main: Action; m
   useEffect(() => {
     if (!open) return
     const close = () => setPlace(null)
+    const scroll = (e: Event) => { if (!(e.target instanceof Node && box.current?.contains(e.target))) close() } // scrolling inside a long menu keeps it open
     const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) close() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); button.current?.focus() } }
     document.addEventListener('mousedown', down)
     document.addEventListener('keydown', key)
-    window.addEventListener('scroll', close, true) // the panel does not move with its button
+    window.addEventListener('scroll', scroll, true) // the panel does not move with its button
     window.addEventListener('resize', close)
     return () => {
       document.removeEventListener('mousedown', down)
       document.removeEventListener('keydown', key)
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', scroll, true)
       window.removeEventListener('resize', close)
     }
   }, [open])
@@ -41,7 +42,11 @@ export function RowActions({ name, main, more }: { name: string; main: Action; m
     if (open || !r) return setPlace(null)
     const left = Math.max(8, r.right - WIDTH)
     const height = actions.length * 44 + 16 // upper bound: rows are 44 px on phones
-    setPlace(r.bottom + height + 8 > window.innerHeight && r.top > height ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 })
+    const below = window.innerHeight - r.bottom - 14 // 6 px to the button, 8 px to the edge
+    const above = r.top - 14
+    setPlace(below >= height || below >= above
+      ? { left, top: r.bottom + 6, maxHeight: below }
+      : { left, bottom: window.innerHeight - r.top + 6, maxHeight: above })
   }
 
   return (
@@ -54,7 +59,7 @@ export function RowActions({ name, main, more }: { name: string; main: Action; m
         </button>
       )}
       {open && (
-        <ul id={panel} style={place} className="pop fixed z-20 m-0 w-52 list-none rounded-2xl bg-surface p-2">
+        <ul id={panel} style={place} className="pop fixed z-40 m-0 w-52 list-none overflow-y-auto rounded-2xl bg-surface p-2">
           {actions.map((a) => (
             <li key={a.text}>
               <button type="button" disabled={a.disabled}

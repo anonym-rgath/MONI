@@ -46,3 +46,16 @@ test('Escape, a click outside, scrolling and leaving with Tab close the menu', a
   window.dispatchEvent(new Event('scroll'))
   await vi.waitFor(closed)
 })
+
+test('where the menu fits neither below nor above, it takes the larger side and scrolls inside', async () => {
+  const user = userEvent.setup()
+  vi.stubGlobal('innerHeight', 300)
+  const rect = vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(200, 180, 44, 40))
+  render(<RowActions name="web" main={{ text: 'Edit', onClick: vi.fn() }} more={['A', 'B', 'C', 'Delete'].map((text) => ({ text, onClick: vi.fn() }))} />)
+  await user.click(screen.getByRole('button', { name: 'More actions for web' }))
+  const menu = screen.getByRole('list')
+  expect(menu).toHaveStyle({ bottom: '126px', maxHeight: '166px' })
+  menu.dispatchEvent(new Event('scroll'))
+  expect(screen.getByRole('button', { name: 'Delete web' })).toBeInTheDocument()
+  rect.mockRestore()
+})
