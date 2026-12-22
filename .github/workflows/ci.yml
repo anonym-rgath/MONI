@@ -270,7 +270,8 @@ jobs:
           echo "OK CLI next to the running manager"
           # Sign-in: the setup token comes from the log (D9), files instead of pipes in grep -q (R7)
           docker compose -f compose.manager.yaml logs > manager.log
-          SETUP_TOKEN=$(grep -oE 'setup token setup_[A-Za-z0-9_-]+' manager.log | head -n1 | cut -d' ' -f3)
+          # -a: a stray NUL byte in the Docker log makes grep treat the file as binary and print no match
+          SETUP_TOKEN=$(grep -aoE 'setup token setup_[A-Za-z0-9_-]+' manager.log | head -n1 | cut -d' ' -f3)
           test -n "$SETUP_TOKEN"
           python3 scripts/ci/manager_auth_smoke.py https://127.0.0.1:8443 "$SETUP_TOKEN" "$RUNNER_TEMP/ci-recovery"
           # P3-R6: the OIDC code must not end up in the access logs (status irrelevant)
