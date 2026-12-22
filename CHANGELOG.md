@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
-## [Unreleased]
+## [3.2.0] – 2026-12-22
+
+One structure for all pages, lists and settings of the interface. No migration, and nothing changes for agents.
 
 ### Changed
 
