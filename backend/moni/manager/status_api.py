@@ -1,6 +1,7 @@
 """Status page: the internal view (read), its settings (admin) and the public view without sign-in, when switched on."""
 import threading
 import time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -19,12 +20,22 @@ PUBLIC_CACHE_SECONDS = 30
 _lock = threading.Lock()
 
 
+class StatusGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: StrictStr
+    mode: Literal["all", "any"] = "all"
+    servers: list[StrictInt] = []
+    checks: list[StrictInt] = []
+    public: StrictBool = False
+
+
 class StatusPageSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     public: StrictBool
     title: StrictStr
     servers: list[StrictInt]
     checks: list[StrictInt]
+    groups: list[StatusGroup] | None = None  # missing keeps the stored groups
 
 
 def _build(request: Request, public: bool) -> dict:
@@ -34,7 +45,8 @@ def _build(request: Request, public: bool) -> dict:
 
 @router.get("/status", dependencies=[read])
 def internal_status(request: Request):
-    """Every enabled server and check with state and 30-day availability; `public` marks what the public page shows."""
+    """Every enabled server and check and every group with state and 30-day availability; `public` marks what the
+    public page shows."""
     return _build(request, public=False)
 
 
@@ -64,7 +76,7 @@ def get_settings(request: Request):
 
 @router.put("/status-page")
 def put_settings(request: Request, body: StatusPageSettings, p: Principal = admin):
-    """Public on or off, title, and the IDs of the servers and checks the public page shows."""
+    """Public on or off, title, the IDs of the servers and checks the public page shows, and the groups."""
     with db.request_conn(request) as conn:
         conn.execute("BEGIN IMMEDIATE")
         with conn:

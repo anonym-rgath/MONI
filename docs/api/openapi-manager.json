@@ -985,6 +985,50 @@
         "title": "SetupBody",
         "type": "object"
       },
+      "StatusGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "mode": {
+            "default": "all",
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "public": {
+            "default": false,
+            "title": "Public",
+            "type": "boolean"
+          },
+          "servers": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Servers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "StatusGroup",
+        "type": "object"
+      },
       "StatusPageSettings": {
         "additionalProperties": false,
         "properties": {
@@ -994,6 +1038,20 @@
             },
             "title": "Checks",
             "type": "array"
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StatusGroup"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups"
           },
           "public": {
             "title": "Public",
@@ -4038,7 +4096,7 @@
     },
     "/api/v1/status": {
       "get": {
-        "description": "Every enabled server and check with state and 30-day availability; `public` marks what the public page shows.",
+        "description": "Every enabled server and check and every group with state and 30-day availability; `public` marks what the\npublic page shows.",
         "operationId": "internal_status_api_v1_status_get",
         "responses": {
           "200": {
@@ -4069,7 +4127,7 @@
         "summary": "Get Settings"
       },
       "put": {
-        "description": "Public on or off, title, and the IDs of the servers and checks the public page shows.",
+        "description": "Public on or off, title, the IDs of the servers and checks the public page shows, and the groups.",
         "operationId": "put_settings_api_v1_status_page_put",
         "requestBody": {
           "content": {

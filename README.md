@@ -23,11 +23,13 @@
   roles (admin, viewer). Alerts go to webhooks, email, ntfy, Telegram, Discord, Slack, Teams, Pushover or Gotify.
 - **Service checks** from the manager: HTTP(S) with status and keyword, TCP ports with optional TLS, ping and DNS,
   with response time, availability and certificate expiry ([Service checks](docs/checks.md)).
-- **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers and server tags
+- **Alert workflow:** acknowledge alerts, recurring maintenance windows, dependencies between servers, server tags and
+  one message instead of many for [flapping](docs/alerts.md#flapping) alerts
   ([Alerts](docs/alerts.md#acknowledging)).
 - **Monthly reports** of availability, alerts and check success per server, as a page, CSV or PDF
   ([Operations](docs/operations.md#monthly-reports)).
-- **Status page** with state and 30 days of availability per server and check, optionally public without sign-in
+- **Status page** with state and 30 days of availability per server, check and group (for example "Website" from proxy,
+  app and database), optionally public without sign-in
   for picked entries ([Operations](docs/operations.md#status-page)).
 - **Configuration as a file:** rules, checks, maintenance windows, channels (without secrets) and server grouping as
   JSON to export and import, in the interface or with the CLI ([Operations](docs/operations.md#configuration-as-a-file)).

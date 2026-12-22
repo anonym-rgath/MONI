@@ -44,18 +44,85 @@ def _check(conn, name, ok):
 
 
 def test_settings_default_validate_and_save(conn):
-    assert status_page.settings(conn) == {"public": False, "title": "Status", "servers": [], "checks": []}
+    assert status_page.settings(conn) == {"public": False, "title": "Status", "servers": [], "checks": [], "groups": []}
     sid = _server(conn, "alpha", 0)
     cid = _check(conn, "Database", True)
     out = status_page.save_settings(conn, {"public": True, "title": " Our services ", "servers": [sid, sid],
                                            "checks": [cid]})
-    assert out == {"public": True, "title": "Our services", "servers": [sid], "checks": [cid]}
+    assert out == {"public": True, "title": "Our services", "servers": [sid], "checks": [cid], "groups": []}
     assert status_page.settings(conn) == out
     for bad, msg in (({"public": "yes"}, "public"), ({"title": ""}, "Title"), ({"title": "a\nb"}, "Title"),
                      ({"title": "x" * 81}, "Title"), ({"servers": [0]}, "positive"), ({"servers": [999]}, "Server 999"),
                      ({"checks": [999]}, "Check 999"), ({"checks": "1"}, "list")):
         with pytest.raises(ValueError, match=msg):
             status_page.save_settings(conn, {"public": True, "title": "Status", "servers": [], "checks": []} | bad)
+
+
+def _page(conn, groups, **kw):
+    return status_page.save_settings(conn, {"public": True, "title": "Status", "servers": [], "checks": [],
+                                            "groups": groups} | kw)
+
+
+def test_group_validation(conn):
+    sid = _server(conn, "alpha", 0)
+    g = {"name": "Website", "servers": [sid]}
+    assert _page(conn, [g])["groups"] == [{"name": "Website", "mode": "all", "servers": [sid], "checks": [],
+                                           "public": False}]
+    for bad, msg in (([g, {**g, "name": "website"}], "unique"), ([{**g, "mode": "most"}], "mode"),
+                     ([{**g, "servers": []}], "at least one"), ([{**g, "name": ""}], "Group name"),
+                     ([{**g, "servers": [999]}], "Server 999"), ([g] * 51, "at most 50"),
+                     ([{**g, "public": 1}], "public")):
+        with pytest.raises(ValueError, match=msg):
+            _page(conn, bad)
+    # a client without groups keeps them
+    out = status_page.save_settings(conn, {"public": False, "title": "Status", "servers": [], "checks": []})
+    assert [x["name"] for x in out["groups"]] == ["Website"]
+
+
+def test_group_state_all_and_any(conn):
+    a, b = _server(conn, "alpha", 0, "ok"), _server(conn, "beta", 0, "unreachable")
+    db_ok, db_down = _check(conn, "DB", True), _check(conn, "DB2", False)
+    _page(conn, [{"name": "Website", "mode": "all", "servers": [a], "checks": [db_ok]},
+                 {"name": "Broken", "mode": "all", "servers": [a, b]},
+                 {"name": "Redundant", "mode": "any", "servers": [a, b]},
+                 {"name": "Gone", "mode": "any", "servers": [b], "checks": [db_down]}])
+    page = status_page.build(conn, NOW, 30, public=False)
+    assert {g["name"]: g["state"] for g in page["groups"]} == {"Website": "up", "Broken": "down", "Redundant": "up",
+                                                               "Gone": "down"}
+    web = page["groups"][0]
+    assert web["members"] == [{"kind": "server", "id": a, "name": "alpha", "state": "up"},
+                              {"kind": "check", "id": db_ok, "name": "DB", "state": "up"}]
+    assert status_page._group_state("all", ["up", "maintenance"]) == "maintenance"
+    assert status_page._group_state("any", ["down", "unknown"]) == "unknown"
+    assert status_page._group_state("all", []) == "unknown"
+
+
+def test_group_days_take_the_weakest_or_strongest_member(conn):
+    a, b = _server(conn, "alpha", TODAY - DAY), _server(conn, "beta", TODAY - DAY)
+    tsdb.write_snapshots(conn, a, [snap(t) for t in range(TODAY - DAY, TODAY - DAY // 2, 60)])  # half of yesterday
+    tsdb.write_snapshots(conn, b, [snap(t) for t in range(TODAY - DAY, TODAY, 60)])
+    _page(conn, [{"name": "All", "mode": "all", "servers": [a, b]}, {"name": "Any", "mode": "any", "servers": [a, b]}])
+    groups = {g["name"]: g for g in status_page.build(conn, NOW, 60, public=False)["groups"]}
+    assert groups["All"]["days"][-2] == 50.0 and groups["Any"]["days"][-2] == 100.0
+    assert groups["All"]["days"][0] is None
+
+
+def test_public_group_hides_its_members(conn):
+    a, hidden = _server(conn, "alpha", 0, "ok"), _server(conn, "internal-db", 0, "unreachable")
+    _page(conn, [{"name": "Website", "mode": "all", "servers": [a, hidden], "public": True},
+                 {"name": "Private", "servers": [a]}], servers=[a])
+    page = status_page.build(conn, NOW, 30, public=True)
+    assert page["groups"] == [{"name": "Website", "mode": "all", "state": "down", "uptime_percent": 0.0,
+                               "days": page["groups"][0]["days"]}]
+    assert [s["name"] for s in page["servers"]] == ["alpha"]  # the member itself is not shown
+    assert page["overall"] == "degraded"
+
+
+def test_deleting_a_member_leaves_the_group(conn):
+    a, b = _server(conn, "alpha", 0), _server(conn, "beta", 0)
+    _page(conn, [{"name": "Website", "servers": [a, b]}])
+    status_page.forget(conn, "servers", b)
+    assert status_page.settings(conn)["groups"][0]["servers"] == [a]
 
 
 def test_broken_settings_in_db_keep_the_page_private(conn):
@@ -148,7 +215,10 @@ def test_api(admin, mgr_app, make_user, login_cookie):
     assert inner["public"] is False
     sid = inner["servers"][0]["id"]
     body = {"public": True, "title": "Home lab", "servers": [sid], "checks": []}
-    assert admin.put(f"{P}/status-page", json=body).json() == body
+    assert admin.put(f"{P}/status-page", json=body).json() == body | {"groups": []}
+    group = {"name": "Lab", "mode": "any", "servers": [sid], "checks": [], "public": True}
+    assert admin.put(f"{P}/status-page", json=body | {"groups": [group]}).json()["groups"] == [group]
+    assert admin.put(f"{P}/status-page", json=body | {"groups": [group | {"mode": "x"}]}).status_code == 422
     assert admin.put(f"{P}/status-page", json=body | {"servers": [9999]}).json()["code"] == "invalid_input"
     assert admin.put(f"{P}/status-page", json=body | {"extra": 1}).status_code == 422
     r = anon.get(f"{P}/status/public")
@@ -163,7 +233,7 @@ def test_api(admin, mgr_app, make_user, login_cookie):
     assert admin.put(f"{P}/status-page", json=body | {"public": False}).status_code == 200
     assert anon.get(f"{P}/status/public").status_code == 404
     entries = admin.get(f"{P}/audit", params={"category": "system"}).json()["entries"]
-    assert [e["action"] for e in entries].count("status_page.changed") == 2
+    assert [e["action"] for e in entries].count("status_page.changed") == 3
 
 
 def test_deleted_entries_leave_the_public_picks(conn):
@@ -172,7 +242,7 @@ def test_deleted_entries_leave_the_public_picks(conn):
     c = _check(conn, "Database", True)
     status_page.save_settings(conn, {"public": True, "title": "Status", "servers": [a], "checks": [c]})
     assert store.delete(a) and checks.CheckStore(conn).delete(c)
-    assert status_page.settings(conn) == {"public": True, "title": "Status", "servers": [], "checks": []}
+    assert status_page.settings(conn) == {"public": True, "title": "Status", "servers": [], "checks": [], "groups": []}
     # SQLite hands out the highest ID again: the new server must not inherit the opt-in
     b = _server(conn, "beta", 0)
     assert b == a

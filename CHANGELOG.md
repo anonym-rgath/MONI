@@ -24,6 +24,10 @@ updated.
   hour without a change it ends with the open alert or "flapping (stopped)". Limit `flap_firings` next to the reminder
   (0 off, default 3), new event `flapping`, field `flapping_since` in `GET /api/v1/alerts`, also in the configuration
   file (migration 0019, [Flapping](docs/alerts.md#flapping)).
+- Groups on the status page: sum up servers and checks to one entry ("Website" = proxy + app + database), either
+  "all must be up" or "one is enough" (redundant servers), with days and 30-day share; optionally on the public page
+  without showing the members. Field `groups` in `GET /api/v1/status` and `PUT /api/v1/status-page`
+  ([Groups](docs/operations.md#groups)).
 
 ## [3.0.3] – 2026-12-22
 

@@ -312,15 +312,21 @@ export interface MonthlyReport {
 
 // GET /status (signed in) and GET /status/public (without sign-in: no id and no public flag)
 export type ComponentState = 'up' | 'down' | 'maintenance' | 'unknown'
-export interface StatusEntry { id?: number; name: string; state: ComponentState; uptime_percent: number | null; days: (number | null)[]; public?: boolean }
+export interface StatusEntry {
+  id?: number; name: string; state: ComponentState; uptime_percent: number | null; days: (number | null)[]; public?: boolean
+  mode?: 'all' | 'any' // groups only
+  members?: { kind: 'server' | 'check'; id: number; name: string; state: ComponentState }[] // groups, signed in only
+}
 export interface StatusPage {
   title: string
   updated_at: string
   overall: 'operational' | 'degraded' | 'outage' | 'maintenance' | 'unknown'
   days: string[]
+  groups?: StatusEntry[] // not from older managers
   servers: StatusEntry[]
   checks: StatusEntry[]
   public?: boolean
 }
 // GET/PUT /status-page (admin)
-export interface StatusPageSettings { public: boolean; title: string; servers: number[]; checks: number[] }
+export interface StatusGroup { name: string; mode: 'all' | 'any'; servers: number[]; checks: number[]; public: boolean }
+export interface StatusPageSettings { public: boolean; title: string; servers: number[]; checks: number[]; groups?: StatusGroup[] }

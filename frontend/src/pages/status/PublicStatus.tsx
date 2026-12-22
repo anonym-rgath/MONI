@@ -29,6 +29,7 @@ export function PublicStatus() {
         <>
           <h1 className="m-0 text-2xl font-semibold tracking-tight">{p.title}</h1>
           <Overall page={p} />
+          {(p.groups?.length ?? 0) > 0 && <Entries id="public-groups-h" title={t('statusPage.groups')} entries={p.groups!} days={p.days} />}
           {p.servers.length > 0 && <Entries id="public-servers-h" title={t('statusPage.servers')} entries={p.servers} days={p.days} />}
           {p.checks.length > 0 && <Entries id="public-checks-h" title={t('statusPage.checks')} entries={p.checks} days={p.days} />}
           <p className="m-0 text-sm text-muted">{t('statusPage.updated', { time: time(p.updated_at) })}</p>

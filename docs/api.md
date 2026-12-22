@@ -320,13 +320,16 @@ See [Operations](operations.md#status-page).
 
 - `GET /api/v1/status` (scope `read`) answers `{"title", "updated_at", "overall", "public", "days": [UTC day start,
   …30], "servers": [{"id", "name", "state", "uptime_percent", "days": [percent or null, …30], "public"}], "checks":
-  [same]}`. `overall` is `operational`, `degraded`, `outage`, `maintenance` or `unknown`; `state` is `up`, `down`,
-  `maintenance` or `unknown`; `public` on an entry says whether the public page shows it.
-- `GET /api/v1/status/public` (no sign-in) answers the same without `public` and without IDs, only for the picked
-  entries, with `Cache-Control: public, max-age=30`. `404 status_page_not_public` while the page is not public.
+  [same], "groups": [{"name", "mode", "state", "uptime_percent", "days", "members": [{"kind": "server" or "check",
+  "id", "name", "state"}], "public"}]}`. `overall` is `operational`, `degraded`, `outage`, `maintenance` or `unknown`;
+  `state` is `up`, `down`, `maintenance` or `unknown`; `public` on an entry says whether the public page shows it.
+  `mode` of a [group](operations.md#groups) is `all` or `any`.
+- `GET /api/v1/status/public` (no sign-in) answers the same without `public`, without IDs and without group members,
+  only for the picked entries, with `Cache-Control: public, max-age=30`. `404 status_page_not_public` while the page is not public.
 - `GET /api/v1/status-page` and `PUT /api/v1/status-page` (admins) read and set `{"public": bool, "title": 1–80
-  characters, "servers": [IDs], "checks": [IDs]}`; unknown IDs give `422 invalid_input`. Recorded as
-  `status_page.changed`.
+  characters, "servers": [IDs], "checks": [IDs], "groups": [{"name": 1–80 characters, unique, "mode": "all" or "any",
+  "servers": [IDs], "checks": [IDs], "public": bool}]}`; at most 50 groups, each with at least one member. Unknown IDs
+  give `422 invalid_input`. A `PUT` without `groups` keeps the stored groups. Recorded as `status_page.changed`.
 
 ## Configuration as a file
 
