@@ -23,7 +23,7 @@ function data(d: Data = {}) {
     http.get(`${BASE}/alerts`, () => HttpResponse.json(d.alerts ?? [alertSau])),
     http.get(`${BASE}/alert-rules`, () => HttpResponse.json(d.rules ?? [ruleFileSystem, ruleCpu])),
     http.get(`${BASE}/alert-channels`, () => HttpResponse.json(d.channels ?? [webhookChannel, emailChannel])),
-    http.get(`${BASE}/alert-settings`, () => HttpResponse.json({ remind_minutes: 240 })),
+    http.get(`${BASE}/alert-settings`, () => HttpResponse.json({ remind_minutes: 240, flap_firings: 3 })),
     http.get(`${BASE}/alerts/history`, ({ request }) => {
       const url = new URL(request.url)
       requests.push({ method: 'GET', url, body: null })
@@ -81,6 +81,13 @@ describe('Open', () => {
     expect(screen.getByRole('heading', { level: 2, name: '2 open alerts' })).toBeInTheDocument()
   })
 
+  test('a flapping alert says so', async () => {
+    data({ alerts: [{ ...alertSau, flapping_since: new Date(Date.now() - 20 * 60_000).toISOString() }] })
+    await show('/alerts')
+    const row = (await screen.findAllByRole('listitem')).find((z) => z.textContent?.includes('File system full'))!
+    expect(row).toHaveTextContent('Flapping for 20 min: changes are recorded, not sent')
+  })
+
   test('without alerts: empty state', async () => {
     data({ alerts: [] })
     await show('/alerts')
@@ -89,6 +96,12 @@ describe('Open', () => {
 })
 
 describe('History', () => {
+  test('a flapping alert shows as "flapping" in the history', async () => {
+    data({ history: () => ({ entries: [entry(5, { event: 'flapping', reason: 'started' })], next_before: null }) })
+    await show('/alerts/history')
+    expect(await screen.findByText('flapping')).toBeInTheDocument()
+  })
+
   test('a vanished container or disk shows as "no longer reported"', async () => {
     data({ history: () => ({ entries: [entry(5, { event: 'missing', reason: null })], next_before: null }) })
     await show('/alerts/history')
@@ -383,10 +396,14 @@ describe('Channels', () => {
     expect(screen.getByText('0 turns reminders off, at most 10080 (7 days).')).toBeInTheDocument()
     await user.clear(field)
     await user.type(field, '60')
-    record('put', '/alert-settings', () => HttpResponse.json({ remind_minutes: 60 }))
-    await user.click(screen.getByRole('button', { name: 'Save reminder' }))
-    await waitFor(() => expect(last().body).toEqual({ remind_minutes: 60 }))
-    await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent === 'Reminder saved.')).toBe(true))
+    const flap = screen.getByLabelText('Flapping: firings per hour that pause messages')
+    expect(flap).toHaveValue(3)
+    await user.clear(flap)
+    await user.type(flap, '0')
+    record('put', '/alert-settings', () => HttpResponse.json({ remind_minutes: 60, flap_firings: 0 }))
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await waitFor(() => expect(last().body).toEqual({ remind_minutes: 60, flap_firings: 0 }))
+    await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent === 'Settings saved.')).toBe(true))
   })
 })
 

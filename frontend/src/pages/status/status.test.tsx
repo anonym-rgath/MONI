@@ -61,10 +61,55 @@ describe('Status page', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Publish the status page without sign-in' }))
     await user.clear(screen.getByRole('textbox', { name: 'Title of the public page' }))
     await user.type(screen.getByRole('textbox', { name: 'Title of the public page' }), 'Home lab')
-    await user.click(screen.getByRole('button', { name: 'Save public page' }))
+    await user.click(screen.getByRole('button', { name: 'Save status page' }))
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
-    expect(sent).toEqual([{ public: true, title: 'Home lab', servers: [1], checks: [4] }])
+    expect(sent).toEqual([{ public: true, title: 'Home lab', servers: [1], checks: [4], groups: [] }])
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test('groups show their members and how they combine', async () => {
+    const group = { name: 'Home lab', mode: 'all' as const, state: 'down' as const, uptime_percent: 50, days: Array(30).fill(50),
+      members: [{ kind: 'server' as const, id: 1, name: 'pi', state: 'up' as const }, { kind: 'check' as const, id: 4, name: 'Website', state: 'down' as const }] }
+    server.use(sessionResponse(sessionViewer), ...frame, http.get(`${BASE}/status`, () => HttpResponse.json(page({ groups: [group] }))))
+    showApp('/status')
+    const groups = await screen.findByRole('region', { name: 'Services' })
+    expect(within(groups).getByRole('rowheader', { name: /Home lab/ }).closest('tr')).toHaveTextContent('Home labAll of: pi, WebsiteDown50.00 %')
+  })
+
+  test('admins add a group with members', async () => {
+    const sent: StatusPageSettings[] = []
+    server.use(
+      sessionResponse(sessionAdmin), ...frame,
+      http.get(`${BASE}/status`, () => HttpResponse.json(page())),
+      http.get(`${BASE}/status-page`, () => HttpResponse.json({ public: false, title: 'Status', servers: [1], checks: [], groups: [] })),
+      http.put(`${BASE}/status-page`, async ({ request }) => {
+        const body = await request.json() as StatusPageSettings
+        sent.push(body)
+        return HttpResponse.json(body)
+      }),
+    )
+    const user = userEvent.setup()
+    const { container } = showApp('/status')
+    await user.click(await screen.findByRole('button', { name: 'Add group' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name of the group' }), ' Home lab ')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Combine' }), 'any')
+    const members = screen.getByRole('group', { name: 'Members of Home lab' })
+    await user.click(within(members).getByRole('checkbox', { name: 'pi' }))
+    await user.click(within(members).getByRole('checkbox', { name: 'Website' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Show this group on the public page (members stay hidden)' }))
+    await user.click(screen.getByRole('button', { name: 'Save status page' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(sent[0]?.groups).toEqual([{ name: 'Home lab', mode: 'any', servers: [1], checks: [4], public: true }])
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test('the public page shows a group without its members', async () => {
+    const pub = page({ title: 'Home lab', overall: 'operational', servers: [], checks: [],
+      groups: [{ name: 'Website', mode: 'any', state: 'up', uptime_percent: 100, days: Array(30).fill(100) }] })
+    server.use(sessionResponse(null), http.get(`${BASE}/status/public`, () => HttpResponse.json(pub)))
+    showApp('/public/status')
+    const groups = await screen.findByRole('region', { name: 'Services' })
+    expect(within(groups).getByRole('rowheader', { name: /Website/ })).toHaveTextContent('WebsiteOne part is enough')
   })
 
   test('the public page works without sign-in and says when it is off', async () => {

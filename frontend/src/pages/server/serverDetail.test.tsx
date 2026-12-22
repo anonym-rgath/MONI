@@ -285,6 +285,24 @@ describe('Server detail', () => {
     expect(screen.getByText('Docker is not available on this server.')).toBeInTheDocument()
   })
 
+  test('pending updates and the restart flag get their own tile, hosts without them none', async () => {
+    await show({ snapshot: { timestamp: snapshotSau.timestamp, host: { uptime_seconds: 60, updates: { pending: 12, security: 3, reboot_required: true } } } })
+    const tile = (await screen.findByText('Updates', { selector: 'dt' })).parentElement!
+    expect(tile).toHaveTextContent('12')
+    expect(tile).toHaveTextContent('3 security · Restart required')
+  })
+
+  test('an apt host without pending updates reads "None"', async () => {
+    await show({ snapshot: { timestamp: snapshotSau.timestamp, host: { uptime_seconds: 60, updates: { pending: 0, security: 0, reboot_required: false } } } })
+    expect((await screen.findByText('Updates', { selector: 'dt' })).nextElementSibling).toHaveTextContent('None')
+  })
+
+  test('a host without update data shows no updates tile', async () => {
+    await show({ snapshot: { timestamp: snapshotSau.timestamp, host: { uptime_seconds: 60, updates: { pending: null, security: null, reboot_required: null } } } })
+    await screen.findByText('Uptime', { selector: 'dt' })
+    expect(screen.queryByText('Updates', { selector: 'dt' })).not.toBeInTheDocument()
+  })
+
   test.each(['', '/containers', '/file-systems'])('a snapshot still loading shows a placeholder, no empty state (tab "%s")', async (tab) => {
     const s = data()
     server.use(sessionResponse(sessionAdmin), http.get(`${BASE}/servers/${s.id}/snapshot`, () => new Promise<never>(() => {})))

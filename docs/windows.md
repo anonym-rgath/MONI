@@ -20,6 +20,7 @@ for Windows; Docker Desktop or WSL would only measure their Linux VM, not Window
 | Load average | no, Windows has none |
 | Temperature | no, Windows offers no generally readable sensors |
 | Docker containers | no, Docker is switched off (`DOCKER_API_BASE=off`) |
+| Restart required | yes, from the restart flags of Windows Update in the registry; pending updates are not counted ([details](installation.md#package-updates-and-restart-required)) |
 | Operating system | name and version, e.g. `Windows Server 2022 Standard (21H2)`, under the uptime in the server detail |
 
 What Windows does not have is not reported as a warning. Rules on load or temperature simply have no values for this

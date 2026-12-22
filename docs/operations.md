@@ -81,13 +81,29 @@ per day for the last 30 days, plus the share over those 30 days. Everyone who ca
   [monthly reports](#monthly-reports)); for a check it is the share of successful runs. Days before
   `MONI_RETENTION_MINUTE_DAYS` (default 30) have no minute data and stay grey.
 
+### Groups
+
+A group sums up servers and checks to one entry under **Services**, for example "Website" from the proxy server, the
+app's HTTP check and the database check. Admins add groups at the bottom of the status page (**Groups**, **Add
+group**): a name, the members and how they combine:
+
+- **All must be up** (`all`): the group is *down* as soon as one member is down, otherwise the worst remaining state
+  counts (*unknown* before *maintenance* before *up*).
+- **One is enough** (`any`): the group is *up* while one member is up, for redundant servers.
+
+The days and the 30-day share of a group are those of its weakest member (all) or its strongest member (any). Outages
+of different members at different times are not added up, so an "all" group can look slightly better than it was.
+Disabled members do not count; a deleted server or check leaves its groups, and a group whose last member is deleted
+is removed. Groups count towards the overall state.
+
 ### Public status page
 
 Admins can publish the page without sign-in at `https://<manager>/public/status`, for example for family or the
 users of a service. It is off by default. Under **Public page** on the status page, tick the servers and checks to
 show, set a title and switch on **Publish the status page without sign-in**.
 
-- The public page shows only the ticked entries, by name, with state, days and 30-day share. Addresses, errors,
+- The public page shows only the ticked entries, by name, with state, days and 30-day share. A group ticked with
+  **Show this group on the public page** shows its state and how it combines, but not its members. Addresses, errors,
   alert details, tags and IDs are never shown; choose names that may be public.
 - Deleting a server or check removes it from the picks, so a later entry never inherits the opt-in.
 - The answer is cached for 30 seconds, so frequent visits do not load the database. Switching the page off takes
@@ -98,7 +114,7 @@ show, set a title and switch on **Publish the status page without sign-in**.
 
 ## Configuration as a file
 
-Alert rules, service checks, maintenance windows, alert channels, the reminder interval and the tags and dependencies
+Alert rules, service checks, maintenance windows, alert channels, the reminder interval, the flapping limit and the tags and dependencies
 of servers can be kept as one JSON file, for version control or to move them to another manager. Admins use
 **Administration, Configuration** or the CLI in the manager container:
 

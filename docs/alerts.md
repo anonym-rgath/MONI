@@ -62,6 +62,8 @@ On the first start the manager creates these rules (warning/critical, duration).
 | Service stopped | a [watched service](installation.md#watching-services-and-processes) is not running (critical) | 1 min |
 | Process not running | no process with a watched name (critical) | 1 min |
 | Script check failed | a [check script](checks.md#script-checks) ends with warning (1) or critical (2) or gives no result (unknown, critical), per script | immediately |
+| Security updates pending | at least one [package update](installation.md#package-updates-and-restart-required) from a security source is not installed (warning) | 1 day |
+| Restart required | the host asks for a restart after an update (warning) | 1 day |
 
 **Container stopped** and **File system full** also report a removed container or an unmounted file system once
 ("no longer reported"). The certificates renew themselves 30 days (manager client certificate: 60 days) before
@@ -72,7 +74,7 @@ they expire, so **Certificate expiring** only fires when the renewal keeps faili
 
 Existing installations get the rules from Disk full soon to Server restarted and the "no longer reported" option on the
 two seed rules with migration 0010, the three check rules with migration 0012, the inode, disk, service and process
-rules with migration 0015, **Script check failed** with migration 0017; rules you created yourself stay unchanged.
+rules with migration 0015, **Script check failed** with migration 0017, **Security updates pending** and **Restart required** with migration 0018; rules you created yourself stay unchanged.
 Installations from before 3.0 keep their German rule names where a rule was renamed or a rule with the English name
 already exists (see [Upgrade](upgrade.md)).
 
@@ -86,6 +88,20 @@ reminds after the configured time ("still active"). Set the reminder time in the
 minutes while an alert is open", API `PUT /api/v1/alert-settings` with `remind_minutes`; default 240 minutes, 0 to
 10080; 0 turns reminders off). The interface and `GET /api/v1/alerts` or `/api/v1/alerts/history` show open alerts
 and the history.
+
+## Flapping
+
+An alert that keeps firing and resolving (a service that crashes and restarts, a value right at the threshold) is
+**flapping**. From the third firing of the same alert (rule, server and label set) within an hour, moni sends one
+message "flapping (started)" instead of every change. The changes still go to the history, marked `flapping`, and
+**Alerts, Open** shows "Flapping for …". Once the alert has neither fired nor resolved for an hour, the flapping ends:
+if the alert is open then, moni sends it once as fired; if it is resolved, the message is "flapping (stopped)".
+Reminders pause while an alert flaps.
+
+Set the limit next to the reminder (field "Flapping: firings per hour that pause messages", API `PUT
+/api/v1/alert-settings` with `flap_firings`): 0 turns the detection off and releases alerts held back as flapping
+(an open one is sent once), otherwise 2 to 20; default 3. A rule with a
+duration ("for 5 min") already damps short spikes; flapping catches what the duration lets through.
 
 ## Acknowledging
 
@@ -154,7 +170,8 @@ receivers; for chat and push apps the [push services](#push-services) format the
 }
 ```
 
-`event` is `firing`, `resolved`, `changed`, `reminder`, `missing` (no longer reported) or `test`. `severity` is `warning` or `critical`. `value`,
+`event` is `firing`, `resolved`, `changed`, `reminder`, `missing` (no longer reported), `flapping` (with `reason`
+`started` or `stopped`, see [Flapping](#flapping)) or `test`. `severity` is `warning` or `critical`. `value`,
 `threshold` and `reason` can be `null`. `text` is a ready-made summary for chat receivers.
 
 **HMAC signature (optional).** If you set an HMAC secret on the channel, moni signs the body and sends two headers:

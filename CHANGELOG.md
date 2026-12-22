@@ -8,6 +8,27 @@ Entries before 3.0.0 are in German.
 
 ## [Unreleased]
 
+Migrations 0018 and 0019 (database version 19). Agents on 3.0.x keep working; they report package updates once
+updated.
+
+### Added
+
+- Pending package updates and "restart required" per host: the agent compares `/var/lib/dpkg/status` with apt's
+  package lists (read only, it never runs apt) and reads `/run/reboot-required`; on Windows it reads the restart
+  flags of Windows Update. New tile **Updates** in the server detail, metrics `moni_host_updates_pending`,
+  `moni_host_updates_security` and `moni_host_reboot_required`, snapshot field `host.updates`, default rules
+  **Security updates pending** and **Restart required** (warning after one day, migration 0018)
+  ([Package updates and restart required](docs/installation.md#package-updates-and-restart-required)).
+- Flapping detection: from the third firing of one alert within an hour, moni sends one message "flapping (started)"
+  instead of every change, records the changes in the history and shows "Flapping for …" under open alerts; after an
+  hour without a change it ends with the open alert or "flapping (stopped)". Limit `flap_firings` next to the reminder
+  (0 off, default 3), new event `flapping`, field `flapping_since` in `GET /api/v1/alerts`, also in the configuration
+  file (migration 0019, [Flapping](docs/alerts.md#flapping)).
+- Groups on the status page: sum up servers and checks to one entry ("Website" = proxy + app + database), either
+  "all must be up" or "one is enough" (redundant servers), with days and 30-day share; optionally on the public page
+  without showing the members. Field `groups` in `GET /api/v1/status` and `PUT /api/v1/status-page`
+  ([Groups](docs/operations.md#groups)).
+
 ### Changed
 
 - Lists with deletable entries (alert rules, channels, maintenance windows, checks, users, API tokens, servers, waiting

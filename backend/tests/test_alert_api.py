@@ -232,14 +232,19 @@ def test_history_paging(admin_client, conn, server_id):
 
 
 def test_settings_validation(admin_client):
-    assert admin_client.get(f"{P}/alert-settings").json() == {"remind_minutes": 240}
-    assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": 60}).json() == {"remind_minutes": 60}
-    assert admin_client.get(f"{P}/alert-settings").json() == {"remind_minutes": 60}
+    assert admin_client.get(f"{P}/alert-settings").json() == {"remind_minutes": 240, "flap_firings": 3}
+    want = {"remind_minutes": 60, "flap_firings": 3}
+    assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": 60}).json() == want
+    assert admin_client.get(f"{P}/alert-settings").json() == want
     for bad in (-1, 10081, True, "5"):
         assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": bad}).status_code == 422
+    for bad in (1, 21, True, "3"):
+        assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": 60, "flap_firings": bad}).status_code == 422
     assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": 1, "x": 1}).status_code == 422
     e = admin_client.get(f"{P}/audit").json()["entries"][0]
     assert (e["action"], e["details"]) == ("alerting.settings_changed", {"changes": {"remind_minutes": {"from": 240, "to": 60}}})
+    assert admin_client.put(f"{P}/alert-settings", json={"remind_minutes": 60, "flap_firings": 0}).json() == \
+        {"remind_minutes": 60, "flap_firings": 0}
 
 
 def _firing_rule(admin_client, conn, server_id):

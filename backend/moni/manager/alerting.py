@@ -18,6 +18,9 @@ log = logging.getLogger("moni.manager.alerting")
 _RANK = {"warning": 0, "critical": 1}
 _REMIND_DEFAULT = 240
 _REMIND_MAX = 10080
+_FLAP_DEFAULT = 3  # firings within FLAP_WINDOW that make an alert flapping; 0 turns the detection off
+_FLAP_MAX = 20
+FLAP_WINDOW = 3600
 EVENTS_KEEP = 365 * 86400
 OUTBOX_KEEP = 30 * 86400
 DELIVERY_WINDOW = 86400
@@ -34,23 +37,37 @@ def _tx(conn: sqlite3.Connection):
         yield
 
 
+def _int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _flap_ok(v) -> bool:
+    return _int(v) and (v == 0 or 2 <= v <= _FLAP_MAX)
+
+
 def settings(conn: sqlite3.Connection) -> dict:
     r = conn.execute("SELECT value FROM meta WHERE key='alerting'").fetchone()
     try:
-        m = json.loads(r[0]).get("remind_minutes", _REMIND_DEFAULT) if r else _REMIND_DEFAULT
-        if not (isinstance(m, int) and not isinstance(m, bool) and 0 <= m <= _REMIND_MAX):
+        stored = json.loads(r[0]) if r else {}
+        m = stored.get("remind_minutes", _REMIND_DEFAULT)
+        f = stored.get("flap_firings", _FLAP_DEFAULT)
+        if not (_int(m) and 0 <= m <= _REMIND_MAX and _flap_ok(f)):
             raise ValueError
     except (ValueError, AttributeError):  # only reachable by hand in the DB: do not stop the evaluation
         log.warning("meta.alerting is invalid, defaults are used")
-        m = _REMIND_DEFAULT
-    return {"remind_minutes": m}
+        m, f = _REMIND_DEFAULT, _FLAP_DEFAULT
+    return {"remind_minutes": m, "flap_firings": f}
 
 
-def save_settings(conn: sqlite3.Connection, remind_minutes) -> dict:
-    if not (isinstance(remind_minutes, int) and not isinstance(remind_minutes, bool)
-            and 0 <= remind_minutes <= _REMIND_MAX):
+def save_settings(conn: sqlite3.Connection, remind_minutes, flap_firings=None) -> dict:
+    """flap_firings None keeps the stored value (older clients send only remind_minutes)."""
+    if not (_int(remind_minutes) and 0 <= remind_minutes <= _REMIND_MAX):
         raise ValueError("Reminder must be between 0 and 10080 minutes")
-    value = {"remind_minutes": remind_minutes}
+    if flap_firings is None:
+        flap_firings = settings(conn)["flap_firings"]
+    if not _flap_ok(flap_firings):
+        raise ValueError("Flapping must be 0 (off) or 2 to 20 firings per hour")
+    value = {"remind_minutes": remind_minutes, "flap_firings": flap_firings}
     with _tx(conn):
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('alerting', ?)", (json.dumps(value),))
     return value
@@ -193,20 +210,45 @@ def _values(conn, rule: Rule, srv: sqlite3.Row, now: int, cache: dict,
     return values_for(rule, snap), _present(rule.metric, snap)
 
 
+def _flap_start(conn, rule: Rule, srv: sqlite3.Row, t: Transition, now: int, limit: int) -> bool:
+    """True if this firing is the limit-th within FLAP_WINDOW: the alert flaps from now on."""
+    if limit == 0:
+        return False
+    before = conn.execute("SELECT COUNT(*) FROM alert_events WHERE ts >= ? AND rule_id=? AND server_id=? AND key=? "
+                          "AND event='firing'", (now - FLAP_WINDOW, rule.id, srv["id"], t.key)).fetchone()[0]
+    return before + 1 >= limit
+
+
 def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transition, now: int, muted: bool,
-           channels, acked: bool = False) -> int:
+           channels, acked: bool = False, flapping: dict | None = None, flap_limit: int = 0) -> int:
+    """flapping: the open flapping alerts by (rule, server, key), updated in place when one starts."""
     inst, event = t.instance, t.event
+    ref = (rule.id, srv["id"], t.key)
+    flapping = {} if flapping is None else flapping
     if (muted or acked) and event == "reminder":  # P5-R2: discarded while muted; acknowledged: no more reminders
         event = None
-    if not muted and not acked and event in (None, "changed") and inst is not None and inst.state == "firing" \
-            and inst.last_notified is None:
+    if not muted and not acked and ref not in flapping and event in (None, "changed") and inst is not None \
+            and inst.state == "firing" and inst.last_notified is None:
         event = "firing"  # D5: catch up after the mute (also instead of a changed that would never be reported)
+    started = event == "firing" and ref not in flapping and _flap_start(conn, rule, srv, t, now, flap_limit)
+    quiet = ref in flapping or started  # changes while flapping go to the history only
     n = 0
     if event is not None:
         eid = _event(conn, now, rule.id, rule.name, srv["id"], srv["name"], t.key, event, t.severity, t.value,
-                     t.threshold, t.reason, muted)
+                     t.threshold, t.reason or ("flapping" if quiet and event != "reminder" else None), muted)
         n = 1
-        if not muted and (event in ("firing", "reminder", "missing")
+        if started:
+            conn.execute("INSERT INTO alert_flapping (rule_id, server_id, key, since, severity) VALUES (?,?,?,?,?)",
+                         (*ref, now, t.severity))
+            flapping[ref] = t.severity
+            fid = _event(conn, now, rule.id, rule.name, srv["id"], srv["name"], t.key, "flapping", t.severity,
+                         t.value, t.threshold, "started", muted)
+            n += 1
+            if not muted:
+                _queue(conn, fid, t.severity, channels, now)
+        if quiet and event != "reminder":
+            pass  # a firing stays "not notified" (last_notified None): D5 reports it once the flapping ends
+        elif not muted and (event in ("firing", "reminder", "missing")
                           or (old is not None and old.last_notified is not None)):
             prior = frozenset()
             if event in ("changed", "resolved", "missing") and old.fired_at is not None:
@@ -239,11 +281,37 @@ def _apply(conn, rule: Rule, srv: sqlite3.Row, old: Instance | None, t: Transiti
     return n
 
 
+def _flap_end(conn, now: int, channels, quiet: dict) -> int:
+    """Ends flapping without a firing or resolve for FLAP_WINDOW. If the alert is open then, the next cycle reports it
+    (D5, it was never notified); otherwise a message says the flapping stopped."""
+    n = 0
+    for r in conn.execute(
+            "SELECT f.*, r.name AS rule_name, s.name AS server_name, i.state, i.value, "
+            "(SELECT MAX(ts) FROM alert_events e WHERE e.ts >= f.since AND e.rule_id=f.rule_id AND "
+            "e.server_id=f.server_id AND e.key=f.key AND e.event IN ('firing','resolved','missing')) AS last "
+            "FROM alert_flapping f JOIN alert_rules r ON r.id=f.rule_id JOIN servers s ON s.id=f.server_id "
+            "LEFT JOIN alert_instances i ON i.rule_id=f.rule_id AND i.server_id=f.server_id AND i.key=f.key").fetchall():
+        if now - max(r["since"], r["last"] or 0) < FLAP_WINDOW:
+            continue
+        conn.execute("DELETE FROM alert_flapping WHERE rule_id=? AND server_id=? AND key=?",
+                     (r["rule_id"], r["server_id"], r["key"]))
+        if r["state"] == "firing":
+            continue
+        muted = r["server_id"] in quiet
+        eid = _event(conn, now, r["rule_id"], r["rule_name"], r["server_id"], r["server_name"], r["key"], "flapping",
+                     r["severity"], r["value"], None, "stopped", muted)
+        n += 1
+        if not muted:
+            _queue(conn, eid, r["severity"], channels, now)
+    return n
+
+
 def run(conn: sqlite3.Connection, now: int, certs: dict[str, int] | None = None) -> int:
     """Evaluates all active rules; returns the number of new events.
 
     certs: expiry (Unix seconds) of the manager's own certificates by name, shown on the local server."""
-    remind = settings(conn)["remind_minutes"] * 60
+    conf = settings(conn)
+    remind = conf["remind_minutes"] * 60
     rules = RuleStore(conn).list()
     by_id = {r.id: r for r in rules}
     srvs = conn.execute("SELECT id, name, status, last_snapshot, muted_until, is_local, cert_not_after, tags "
@@ -251,6 +319,10 @@ def run(conn: sqlite3.Connection, now: int, certs: dict[str, int] | None = None)
     tags = {s["id"]: workflow.server_tags(s["tags"]) for s in srvs}
     quiet = workflow.suppression(conn, now)
     channels = conn.execute("SELECT id, min_severity FROM alert_channels WHERE enabled=1 ORDER BY id").fetchall()
+    if conf["flap_firings"] == 0:  # switched off: nothing stays held back; an open alert is caught up (D5)
+        conn.execute("DELETE FROM alert_flapping")
+    flapping = {(r[0], r[1], r[2]): r[3] for r in
+                conn.execute("SELECT rule_id, server_id, key, severity FROM alert_flapping")}
     n, snaps = 0, {}
     current: dict[tuple[int, int], dict[str, Instance]] = {}
     acked: set[tuple[int, int, str]] = set()
@@ -278,8 +350,8 @@ def run(conn: sqlite3.Connection, now: int, certs: dict[str, int] | None = None)
             values, present = _values(conn, rule, srv, now, snaps, certs or {})
             for t in evaluate(rule, values, cur, now, remind, present):
                 n += _apply(conn, rule, srv, cur.get(t.key), t, now, muted, channels,
-                            (rule.id, srv["id"], t.key) in acked)
-    return n
+                            (rule.id, srv["id"], t.key) in acked, flapping, conf["flap_firings"])
+    return n + _flap_end(conn, now, channels, quiet)
 
 
 def prune(conn: sqlite3.Connection, now: int) -> None:

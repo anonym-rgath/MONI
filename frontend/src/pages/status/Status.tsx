@@ -13,8 +13,9 @@ import { PageHeader } from '../../ui/PageHeader'
 import { useTitle } from '../../ui/useTitle'
 import { Checkbox } from '../alerts/fields'
 import { Entries, Overall } from './StatusView'
+import { GroupsEditor, type GroupForm } from './Groups'
 
-interface Form { public: boolean; title: string; servers: Set<number>; checks: Set<number> }
+interface Form { public: boolean; title: string; servers: Set<number>; checks: Set<number>; groups: GroupForm[] }
 
 const toggle = (set: Set<number>, id: number) => {
   const next = new Set(set)
@@ -32,12 +33,16 @@ export function Status() {
   // the form starts from the stored settings until the admin changes something
   const [edited, setForm] = useState<Form | null>(null)
   const s = settings.data
-  const form: Form | null = edited ?? (s ? { public: s.public, title: s.title, servers: new Set(s.servers), checks: new Set(s.checks) } : null)
+  const form: Form | null = edited ?? (s ? {
+    public: s.public, title: s.title, servers: new Set(s.servers), checks: new Set(s.checks),
+    groups: (s.groups ?? []).map((g) => ({ ...g, servers: new Set(g.servers), checks: new Set(g.checks) })),
+  } : null)
   const save = useMutation({
     mutationFn: (f: Form) => api.put<StatusPageSettings>('/status-page', {
       public: f.public, title: f.title, servers: [...f.servers], checks: [...f.checks],
+      groups: f.groups.map((g) => ({ ...g, name: g.name.trim(), servers: [...g.servers], checks: [...g.checks] })),
     }),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ['status'] }); void client.invalidateQueries({ queryKey: ['status-page'] }) },
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ['status'] }); void client.invalidateQueries({ queryKey: ['status-page'] }); setForm(null) },
   })
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -45,6 +50,7 @@ export function Status() {
   }
   const p = page.data
   const editing = admin && form !== null
+  const groups = p?.groups ?? []
   const publicUrl = `${location.origin}/public/status`
   return (
     <>
@@ -56,6 +62,9 @@ export function Status() {
         <>
           <Overall page={p} />
           {p.servers.length + p.checks.length === 0 && <EmptyState text={t('statusPage.empty')} />}
+          {groups.length > 0 && (
+            <Entries id="status-groups-h" title={t('statusPage.groups')} entries={groups} days={p.days} />
+          )}
           {p.servers.length > 0 && (
             <Entries id="status-servers-h" title={t('statusPage.servers')} entries={p.servers} days={p.days}
               pick={editing ? { selected: form.servers, toggle: (id) => setForm({ ...form, servers: toggle(form.servers, id) }) } : undefined} />
@@ -74,6 +83,7 @@ export function Status() {
           <Field label={t('statusPage.pageTitle')} value={form.title} maxLength={80} required
             onChange={(e) => setForm({ ...form, title: e.target.value })} />
           {settings.data?.public && <p className="m-0 text-sm">{t('statusPage.link', { url: publicUrl })}</p>}
+          {p && <GroupsEditor groups={form.groups} servers={p.servers} checks={p.checks} onChange={(g) => setForm({ ...form, groups: g })} />}
           {save.isError && <Notice kind="error">{save.error instanceof ApiError ? save.error.detail : String(save.error)}</Notice>}
           {save.isSuccess && <p role="status" className="m-0 text-sm text-ok-text">{t('statusPage.saved')}</p>}
           <div><Button kind="primary" type="submit" disabled={save.isPending}>{t('statusPage.save')}</Button></div>
