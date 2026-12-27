@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, test } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { Page, PageActions, PageHeader } from './PageHeader'
 
 const show = (path: string) =>
@@ -17,6 +18,9 @@ const show = (path: string) =>
       />
     </MemoryRouter>,
   )
+
+// jsdom has no scrollIntoView
+afterEach(() => { delete (Element.prototype as Partial<Element>).scrollIntoView })
 
 describe('Page header', () => {
   test('breadcrumbs: link and current page', () => {
@@ -54,6 +58,29 @@ describe('Page header', () => {
     expect(screen.getByRole('button', { name: 'New' })).toBeInTheDocument()
     expect(screen.getByText('Meta')).toBeInTheDocument()
     expect(screen.getByText('Who can sign in')).toBeInTheDocument()
+  })
+
+  test('the active tab is scrolled into view when the page opens and after a tab change', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = function (options) { scrolled(this.textContent, options) }
+    show('/a/history')
+    expect(scrolled.mock.calls).toEqual([['History', { block: 'nearest', inline: 'center' }]])
+    await userEvent.click(screen.getByRole('link', { name: /Open/ }))
+    expect(scrolled).toHaveBeenCalledTimes(2)
+    expect(scrolled.mock.lastCall![0]).toBe('Open3')
+  })
+
+  test('a tab or counter that loads later scrolls again, a new value does not', () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    const header = (addition?: string, more: { to: string; text: string }[] = []) => <MemoryRouter initialEntries={['/a/history']}><PageHeader title="Users" intro="Who can sign in" tab={[{ to: '/a', text: 'Open', end: true, addition }, ...more, { to: '/a/history', text: 'History' }]} /></MemoryRouter>
+    const { rerender } = render(header())
+    rerender(header('3'))
+    expect(scrolled).toHaveBeenCalledTimes(2)
+    rerender(header('4'))
+    expect(scrolled).toHaveBeenCalledTimes(2)
+    rerender(header('4', [{ to: '/a/services', text: 'Services' }]))
+    expect(scrolled).toHaveBeenCalledTimes(3)
   })
 
   test('the content places its button in the header', () => {
