@@ -215,6 +215,53 @@
   }
 }
 
+/* Wrapper around a sideways scroller (its first child): content fades into the surface on each side where more follows.
+   Tied to the scroll position, not to time, so it also applies with reduced motion. Browsers without scroll timelines
+   show no fade. An overlay, because a mask on the scroller would also cut off the row menu (ui/RowActions). */
+@utility scroll-hint {
+  position: relative;
+  @supports (timeline-scope: --scroll-hint) {
+    timeline-scope: --scroll-hint;
+    & > :first-child {
+      scroll-timeline: --scroll-hint inline;
+    }
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      animation: scroll-hint linear both;
+      animation-timeline: --scroll-hint;
+    }
+    &::before {
+      background: linear-gradient(to right, var(--surface), transparent 32px);
+      animation-range: 0 32px;
+    }
+    &::after {
+      background: linear-gradient(to left, var(--surface), transparent 32px);
+      animation-direction: reverse;
+      animation-range: calc(100% - 32px) 100%;
+    }
+    /* browsers leave a half-visible element where it is on focus: its focus ring must not fade */
+    &:has(> * :focus-visible)::before,
+    &:has(> * :focus-visible)::after {
+      animation: none;
+    }
+  }
+}
+@keyframes scroll-hint {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .skip {
   position: absolute;
   left: 12px;
