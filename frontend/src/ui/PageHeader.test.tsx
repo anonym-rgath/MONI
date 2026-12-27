@@ -19,8 +19,12 @@ const show = (path: string) =>
     </MemoryRouter>,
   )
 
-// jsdom has no scrollIntoView
-afterEach(() => { delete (Element.prototype as Partial<Element>).scrollIntoView })
+// jsdom has no layout: the bar is 100 wide, the current tab sits at 300 and is 50 wide, so centring it scrolls by 275.
+const layout = () => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+  return this.hasAttribute('aria-current') ? new DOMRect(300, 0, 50, 10) : new DOMRect(0, 0, 100, 10)
+})
+const scrolled = () => screen.getByRole('navigation', { name: 'Bereiche' }).scrollLeft
+afterEach(() => { vi.restoreAllMocks() })
 
 describe('Page header', () => {
   test('breadcrumbs: link and current page', () => {
@@ -61,26 +65,23 @@ describe('Page header', () => {
   })
 
   test('the active tab is scrolled into view when the page opens and after a tab change', async () => {
-    const scrolled = vi.fn()
-    Element.prototype.scrollIntoView = function (options) { scrolled(this.textContent, options) }
+    layout()
     show('/a/history')
-    expect(scrolled.mock.calls).toEqual([['History', { block: 'nearest', inline: 'center' }]])
+    expect(scrolled()).toBe(275)
     await userEvent.click(screen.getByRole('link', { name: /Open/ }))
-    expect(scrolled).toHaveBeenCalledTimes(2)
-    expect(scrolled.mock.lastCall![0]).toBe('Open3')
+    expect(scrolled()).toBe(550)
   })
 
   test('a tab or counter that loads later scrolls again, a new value does not', () => {
-    const scrolled = vi.fn()
-    Element.prototype.scrollIntoView = scrolled
-    const header = (addition?: string, more: { to: string; text: string }[] = []) => <MemoryRouter initialEntries={['/a/history']}><PageHeader title="Users" intro="Who can sign in" tab={[{ to: '/a', text: 'Open', end: true, addition }, ...more, { to: '/a/history', text: 'History' }]} /></MemoryRouter>
+    layout()
+    const header = (addition?: string, more: { to: string; text: string }[] = []) => <MemoryRouter initialEntries={['/a/history']}><PageHeader title="Users" intro="Who can sign in" tabLabel="Bereiche" tab={[{ to: '/a', text: 'Open', end: true, addition }, ...more, { to: '/a/history', text: 'History' }]} /></MemoryRouter>
     const { rerender } = render(header())
     rerender(header('3'))
-    expect(scrolled).toHaveBeenCalledTimes(2)
+    expect(scrolled()).toBe(550)
     rerender(header('4'))
-    expect(scrolled).toHaveBeenCalledTimes(2)
+    expect(scrolled()).toBe(550)
     rerender(header('4', [{ to: '/a/services', text: 'Services' }]))
-    expect(scrolled).toHaveBeenCalledTimes(3)
+    expect(scrolled()).toBe(825)
   })
 
   test('the content places its button in the header', () => {

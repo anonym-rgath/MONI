@@ -54,7 +54,11 @@ function TabBar({ tab, label }: { tab: Tabs[]; label?: string }) {
   // On narrow screens the current tab can be scrolled out of view, e.g. after opening its address directly.
   // A tab or counter that loads later pushes the current one away: scroll again, but not when a counter only changes its value.
   useEffect(() => {
-    nav.current?.querySelector('[aria-current=page]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+    const active = nav.current?.querySelector('[aria-current=page]')
+    if (!nav.current || !active) return
+    // not scrollIntoView: that would also pull the page back up to the tabs while someone reads further down
+    const [bar, current] = [nav.current.getBoundingClientRect(), active.getBoundingClientRect()]
+    nav.current.scrollLeft += current.left + current.width / 2 - (bar.left + bar.width / 2)
   }, [pathname, tab.length, counters])
   return (
     <div className="scroll-hint max-w-full self-start rounded-full">
