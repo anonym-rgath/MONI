@@ -237,6 +237,7 @@ export const en = {
     needAttention: '{n} need attention',
     needsAttention: '{n} needs attention',
     alertsCritical: '{n} of them critical',
+    alertsNoneCritical: 'none critical',
     alertsQuiet: 'all quiet',
     containersRunning: 'running',
     metrics: 'Metrics',

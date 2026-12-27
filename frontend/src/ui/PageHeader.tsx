@@ -1,6 +1,6 @@
-import { createContext, Fragment, useContext, useState, type ComponentProps, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { t } from '../strings/en'
 
 export interface Breadcrumb { text: string; to?: string }
@@ -42,19 +42,35 @@ export function PageHeader({ title, intro, breadcrumbs, tab, tabLabel, actions, 
         {(actions || slot) && <div ref={slot} className="flex flex-wrap items-center gap-2 empty:hidden sm:justify-end">{actions}</div>}
       </div>
       {below}
-      {tab && (
-        <div className="scroll-hint max-w-full self-start rounded-full">
-          <nav aria-label={tabLabel} className="flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 shadow-[inset_0_0_0_1px_var(--card-border)]">
-            {tab.map((r) => (
-              <NavLink key={r.to} to={r.to} end={r.end} className={TABS}>
-                {r.text}
-                {r.addition && <span className="num text-meta opacity-70">{r.addition}</span>}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
-      )}
+      {tab && <TabBar tab={tab} label={tabLabel} />}
     </header>
+  )
+}
+
+function TabBar({ tab, label }: { tab: Tabs[]; label?: string }) {
+  const { pathname } = useLocation()
+  const nav = useRef<HTMLElement>(null)
+  const counters = tab.filter((r) => r.addition).length
+  // On narrow screens the current tab can be scrolled out of view, e.g. after opening its address directly.
+  // A tab or counter that loads later pushes the current one away: scroll again, but not when a counter only changes its value.
+  useEffect(() => {
+    const active = nav.current?.querySelector('[aria-current=page]')
+    if (!nav.current || !active) return
+    // not scrollIntoView: that would also pull the page back up to the tabs while someone reads further down
+    const [bar, current] = [nav.current.getBoundingClientRect(), active.getBoundingClientRect()]
+    nav.current.scrollLeft += current.left + current.width / 2 - (bar.left + bar.width / 2)
+  }, [pathname, tab.length, counters])
+  return (
+    <div className="scroll-hint max-w-full self-start rounded-full">
+      <nav ref={nav} aria-label={label} className="flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 shadow-[inset_0_0_0_1px_var(--card-border)]">
+        {tab.map((r) => (
+          <NavLink key={r.to} to={r.to} end={r.end} className={TABS}>
+            {r.text}
+            {r.addition && <span className="num text-meta opacity-70">{r.addition}</span>}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
   )
 }
 

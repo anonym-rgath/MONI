@@ -177,6 +177,18 @@ describe('Overview', () => {
     expect(within(screen.getByRole('table')).getAllByRole('link').map((l) => l.textContent)).toEqual(['vps-backup Agent · token', 'sau-index Agent · mTLS'])
   })
 
+  test.each([
+    ['all quiet', []],
+    ['all quiet', [{ ...alertSau, state: 'pending' as const }]],
+    ['none critical', [alertSau]],
+    ['1 of them critical', [alertSau, { ...alertSau, key: 'second', severity: 'critical' as const }]],
+  ])('open alerts: "%s" below the number', async (text, alerts) => {
+    data(allServers, alerts)
+    await show()
+    await rowOf('pi')
+    expect(within(card('Open alerts')).getByText(text)).toBeInTheDocument()
+  })
+
   test('metrics count servers, open alerts and containers', async () => {
     data()
     await show()

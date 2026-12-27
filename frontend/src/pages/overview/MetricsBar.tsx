@@ -39,7 +39,7 @@ export function MetricsBar({ server, alerts }: { server: Server[]; alerts: Alert
         below={problems === 0 ? t('overview.allReachable') : t(problems === 1 ? 'overview.needsAttention' : 'overview.needAttention', { n: problems })} />
       <Stat icon="bell" label={t('overview.statAlerts')}
         badge={critical > 0 ? { tone: 'crit', text: t('overview.severityCritical') } : undefined} value={String(isOpen.length)}
-        below={critical > 0 ? t('overview.alertsCritical', { n: critical }) : t('overview.alertsQuiet')} />
+        below={critical > 0 ? t('overview.alertsCritical', { n: critical }) : t(isOpen.length > 0 ? 'overview.alertsNoneCritical' : 'overview.alertsQuiet')} />
       <Stat icon="box" label={t('overview.statContainers')} value={withData.length > 0 ? `${run}/${total}` : t('card.noData')} below={t('overview.containersRunning')} />
       <Stat icon="activity" label={t('overview.statNetwork')} badge={net.length > 0 ? { tone: 'neutral', text: t('overview.badgeLive') } : undefined} value={net.length > 0 ? `${formatValue('moni_network_receive_bytes', net.reduce((a, b) => a + b, 0))}/s` : t('card.noData')} below={t('overview.statNetworkSub')} />
     </ul>

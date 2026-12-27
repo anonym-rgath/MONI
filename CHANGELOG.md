@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Fixed
+
+- On narrow screens, the tabs scroll to the current one. Before, a page opened by its address, such as the **Logs** of a
+  server, could show tabs with none marked, because the current one was out of sight.
+- The overview says **none critical** below the number of open alerts when all of them are warnings, not **all quiet**.
+
 ## [3.2.1] – 2026-12-27
 
 On phones, tabs and tables show that they scroll sideways. No migration, and nothing changes for agents.
