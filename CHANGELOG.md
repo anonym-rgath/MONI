@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 Entries before 3.0.0 are in German.
 
+## [Unreleased]
+
+### Changed
+
+- The corners of table headers follow the corners of their card.
+
+### Fixed
+
+- On narrow screens, tabs and tables that scroll sideways fade out on the side where more follows. Before, the tabs of
+  the server detail seemed to end after **File systems**, with **Network**, **Logs** and **Alerts** out of sight.
+  Browsers without CSS scroll timelines (before Chrome and Edge 116, Safari 26 and Firefox 159) show no fade, as before.
+
 ## [3.2.0] – 2026-12-22
 
 One structure for all pages, lists and settings of the interface. No migration, and nothing changes for agents.

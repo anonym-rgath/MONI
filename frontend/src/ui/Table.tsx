@@ -16,16 +16,18 @@ export function Table({ id, title, below, header, action, grouped = false, singl
           </>
         )}>{action}</Toolbar>
       )}
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-reachable (WCAG 2.1.1) */}
-      <div role="region" {...(single ? { 'aria-label': title } : { 'aria-labelledby': id })} tabIndex={0} className="relative overflow-x-auto card p-2">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="text-muted">
-              {header.map((k) => <th key={k} scope="col" className="eyebrow bg-surface-2 px-3 py-2.5 whitespace-nowrap first:rounded-l-lg last:rounded-r-lg">{k}</th>)}
-            </tr>
-          </thead>
-          {grouped ? children : <tbody>{children}</tbody>}
-        </table>
+      <div className="scroll-hint rounded-[20px]">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-reachable (WCAG 2.1.1) */}
+        <div role="region" {...(single ? { 'aria-label': title } : { 'aria-labelledby': id })} tabIndex={0} className="relative overflow-x-auto card p-2">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="text-muted">
+                {header.map((k) => <th key={k} scope="col" className="eyebrow bg-surface-2 px-3 py-2.5 whitespace-nowrap first:rounded-l-xl last:rounded-r-xl">{k}</th>)}
+              </tr>
+            </thead>
+            {grouped ? children : <tbody>{children}</tbody>}
+          </table>
+        </div>
       </div>
     </section>
   )

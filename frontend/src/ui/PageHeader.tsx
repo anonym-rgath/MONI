@@ -43,14 +43,16 @@ export function PageHeader({ title, intro, breadcrumbs, tab, tabLabel, actions, 
       </div>
       {below}
       {tab && (
-        <nav aria-label={tabLabel} className="flex max-w-full gap-1 self-start overflow-x-auto rounded-full bg-surface-2 p-1 shadow-[inset_0_0_0_1px_var(--card-border)]">
-          {tab.map((r) => (
-            <NavLink key={r.to} to={r.to} end={r.end} className={TABS}>
-              {r.text}
-              {r.addition && <span className="num text-meta opacity-70">{r.addition}</span>}
-            </NavLink>
-          ))}
-        </nav>
+        <div className="scroll-hint max-w-full self-start rounded-full">
+          <nav aria-label={tabLabel} className="flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 shadow-[inset_0_0_0_1px_var(--card-border)]">
+            {tab.map((r) => (
+              <NavLink key={r.to} to={r.to} end={r.end} className={TABS}>
+                {r.text}
+                {r.addition && <span className="num text-meta opacity-70">{r.addition}</span>}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
       )}
     </header>
   )
