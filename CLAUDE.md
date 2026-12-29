@@ -1,5 +1,7 @@
 # Notes for Claude
 
+@AGENTS.md
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first: style, glossary, commits, tests and security rules apply to you too.
 
 ## Commands
