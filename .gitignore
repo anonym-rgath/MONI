@@ -28,3 +28,7 @@ frontend/playwright-report/
 .claude/*
 !.claude/rules/
 !.claude/skills/
+
+# Plans and specs stay local, this repository is public
+docs/superpowers/
+docs/archive/
