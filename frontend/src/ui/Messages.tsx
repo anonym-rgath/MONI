@@ -42,7 +42,8 @@ export function ConfirmContent({ text, action, onClose, onConfirm }: { text: str
       <p className="m-0">{text}</p>
       {error && <Notice kind="error">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
-        <Button kind="primary" disabled={running} onClick={() => void go()}>{action}</Button>
+        {/* Not disabled: the browser would take the focus away, and after an error the keyboard would be nowhere. The lock stops repeats. */}
+        <Button kind="primary" aria-disabled={running} onClick={() => void go()}>{action}</Button>
         <Button onClick={onClose}>{t('admin.cancel')}</Button>
       </div>
     </>
